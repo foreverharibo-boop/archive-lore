@@ -52,7 +52,7 @@ test('repeated source metadata shrinks materially without removing any original 
 test('revision fifteen migrates only the shipped selector and preserves custom settings and prompts',()=>{
     const saved={promptRevision:14,reviewTokens:5000,injectionTokens:3000,recentCount:2,prompts:{select:PREVIOUS_EXPANDED_SELECT,questions:'My questions',collect:'My collector'}};
     const before=structuredClone(saved),next=normalizeSettings(saved);
-    assert.equal(next.promptRevision,15);assert.equal(next.prompts.select,SELECT_PROMPT);
+    assert.equal(next.promptRevision,16);assert.equal(next.prompts.select,SELECT_PROMPT);
     assert.equal(next.prompts.questions,'My questions');assert.equal(next.prompts.collect,'My collector');
     assert.equal(next.reviewTokens,5000);assert.equal(next.injectionTokens,3000);assert.equal(next.recentCount,2);
     assert.deepEqual(saved,before);assert.deepEqual(normalizeSettings(next),next);

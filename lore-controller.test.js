@@ -877,7 +877,7 @@ for(const generousRecall of [false,true])test(`question-only selection preserves
     const questions=['When was the first hospital visit and what happened, excluding simulations?'];
     let planners=0,selectors=0;
     f.host.ask=async(_p,system,data)=>{
-        if(!data.memories){planners++;assert(data.dialogue.includes('RECENT-CONTEXT'));assert(data.dialogue.includes('LATEST-INPUT'));assert(!data.dialogue.includes('OLD-NOT-SELECTED'));assert.match(system,/preserve explicit exclusions/);return JSON.stringify({questions});}
+        if(!data.memories){planners++;assert(data.dialogue.includes('RECENT-CONTEXT'));assert(data.dialogue.includes('LATEST-INPUT'));assert(!data.dialogue.includes('OLD-NOT-SELECTED'));assert.match(system,/preserve explicit exclusions/);assert.match(system,/Broaden event labels/);assert.match(system,/alternatives, never assumed facts/);return JSON.stringify({questions});}
         selectors++;assert.deepEqual(data.questions,questions);assert(!Object.hasOwn(data,'latestUser'));assert(!Object.hasOwn(data,'dialogue'));
         assert(!JSON.stringify(data).includes('RECENT-CONTEXT'));assert(!JSON.stringify(data).includes('LATEST-INPUT'));assert(system.length<2300);
         return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Recorded hospital visit'}]});

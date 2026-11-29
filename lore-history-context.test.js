@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {normalizeSettings, DEFAULT_PROMPTS} from './lore-core.js';
-import {PREVIOUS_ESTABLISHED_QUESTIONS, PREVIOUS_DIRECT_SELECT, PREVIOUS_REACTION_QUESTIONS, PREVIOUS_CONCISE_QUESTIONS} from './lore-prompts.js';
+import {PREVIOUS_ESTABLISHED_QUESTIONS, PREVIOUS_DIRECT_SELECT, PREVIOUS_REACTION_QUESTIONS, PREVIOUS_CONCISE_QUESTIONS, PREVIOUS_LABEL_QUESTIONS} from './lore-prompts.js';
 import {createLoreController} from './lore-controller.js';
 
 test('revision 12 migrates both shipped prompts independently and preserves custom rules and limits',()=>{
@@ -19,7 +19,7 @@ test('revision 12 migrates both shipped prompts independently and preserves cust
         assert.equal(next.prompts.collect,saved.prompts.collect);
         for(const key of ['mode','reviewTokens','injectionTokens','candidateCount','selectionConcurrency'])
             assert.equal(next[key],saved[key]);
-        assert.equal(next.promptRevision,15);
+        assert.equal(next.promptRevision,16);
         assert.deepEqual(normalizeSettings(next),next);
     }
     const exported=JSON.parse(fs.readFileSync(new URL('./prompts/archive-lore-defaults.json',import.meta.url)));
@@ -36,7 +36,7 @@ test('revision 13 upgrades only the shipped question prompt and preserves select
         for(const field of ['select','collect'])assert.equal(next.prompts[field],saved.prompts[field]);
         for(const field of ['mode','reviewTokens','injectionTokens','candidateCount','selectionConcurrency'])assert.equal(next[field],saved[field]);
         assert.deepEqual(next.selectionFocus,saved.selectionFocus);
-        assert.equal(next.promptRevision,15);assert.deepEqual(normalizeSettings(next),next);
+        assert.equal(next.promptRevision,16);assert.deepEqual(normalizeSettings(next),next);
     }
 });
 
@@ -50,7 +50,21 @@ test('revision 14 upgrades only the shipped question prompt and preserves select
         for(const field of ['select','collect'])assert.equal(next.prompts[field],saved.prompts[field]);
         for(const field of ['mode','reviewTokens','injectionTokens','candidateCount','selectionConcurrency'])assert.equal(next[field],saved[field]);
         assert.deepEqual(next.selectionFocus,saved.selectionFocus);
-        assert.equal(next.promptRevision,15);assert.deepEqual(normalizeSettings(next),next);
+        assert.equal(next.promptRevision,16);assert.deepEqual(normalizeSettings(next),next);
+    }
+});
+
+test('revision 16 upgrades only the exact shipped question prompt without changing user budgets or other prompts',()=>{
+    for(const questions of [PREVIOUS_LABEL_QUESTIONS,PREVIOUS_LABEL_QUESTIONS+'\nPersonal instruction','My questions']){
+        const saved={promptRevision:15,mode:'questions',reviewTokens:5000,injectionTokens:3000,candidateCount:24,recentCount:2,
+            generousRecall:true,selectionFocus:['meaning'],prompts:{questions,select:'Personal selector',collect:'Personal collector'}};
+        const before=structuredClone(saved),next=normalizeSettings(saved);
+        assert.deepEqual(saved,before);
+        assert.equal(next.prompts.questions,questions===PREVIOUS_LABEL_QUESTIONS?DEFAULT_PROMPTS.questions:questions);
+        for(const key of ['select','collect'])assert.equal(next.prompts[key],saved.prompts[key]);
+        for(const key of ['mode','reviewTokens','injectionTokens','candidateCount','recentCount','generousRecall'])assert.equal(next[key],saved[key]);
+        assert.deepEqual(next.selectionFocus,saved.selectionFocus);assert.deepEqual(normalizeSettings(next),next);
+        assert.equal(next.promptRevision,16);
     }
 });
 

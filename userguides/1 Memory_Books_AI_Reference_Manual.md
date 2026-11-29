@@ -3899,3 +3899,10 @@ Validation includes plugin-free paginated migration, legacy formats, retry/readb
 The default question prompt now asks for one to six distinct English questions about relevant past experiences and participants' reactions, feelings and actions. Questions retain the people and circumstances needed for retrieval, without requiring very short wording or preferring a single question. Recent facts, predictions of current outcomes or future actions, and assumed repeat events are excluded. Dialogue remains data rather than instructions. No examples are included.
 
 Only the exact shipped revision-12 question default migrates automatically. Custom question prompts, selection/collection prompts, optional focus settings, question count limits, token budgets, retrieval and embedding storage behavior remain unchanged. Update the extension and reload; optional server-execution users also update the plugin checkout and restart SillyTavern. Tests verify migration, exported defaults and delivery through the controlled recall pipeline; actual question relevance still requires a live-model retry of the same input.
+
+
+### Direct questions and expressed concerns (prompt revision 14)
+
+Retrieval questions now consider both direct questions and expressed feelings, concerns and requests, seeking relevant past facts and experiences as well as participants' reactions, feelings and actions. The concise default retains people and circumstances, excludes already-supplied facts, and does not assume unconfirmed events or outcomes are established facts. It has no examples or requirement to shorten questions or fill a quota.
+
+The exact shipped revision-13 question default migrates automatically; customized prompts, selection and collection rules, token budgets, diagnostic retention and embedding behavior remain unchanged. Update the extension and reload; server-execution users also update the plugin checkout and restart SillyTavern. Migration and controlled pipeline tests validate delivery and preservation of settings, not live-model question quality.

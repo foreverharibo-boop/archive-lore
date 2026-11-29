@@ -6,8 +6,9 @@ import { createReviewWindows } from './lore-review-windows.js';
 export const DEFAULT_REVIEW_TOKENS = 8000;
 export const normalizeReviewTokens = value => integer(value ?? DEFAULT_REVIEW_TOKENS, DEFAULT_REVIEW_TOKENS, 1000, 64000);
 export const BOUNDED_REVIEW_PROMPT = `\n\nBOUNDED SOURCE REVIEW
-The supplied memories are retrieved excerpts with nearby original context, NOT complete entries or the entire history. Source indices can contain gaps. Never infer that an omitted outcome did not happen, that an old obligation is still pending, or that another batch will provide missing evidence. Select only facts that can be faithfully understood from this batch. Preserve required attribution, conditions, negation and supported outcomes together; omit an event if essential context is missing. Keep original wording. Do not request or fabricate missing IDs.`;
+The supplied memories are retrieved excerpts with nearby original context, NOT complete entries or the entire history. Source indices can contain gaps. Never infer that an omitted outcome did not happen, that an old obligation is still pending, or that another batch will provide missing evidence. Select only facts that can be faithfully understood from this batch. Preserve required attribution, conditions, negation and supported outcomes together; omit an event if essential context is missing. Keep original wording. Do not request or fabricate missing IDs. For a first/earliest event, verify that the event actually matches before comparing recorded dates. The earliest supplied match is not proof that no earlier event exists.`;
 const key = unit => JSON.stringify([unit.entryId, unit.index]);
+const proseUnits = chunk => reviewUnits([chunk]).filter(u=>u.text.trim()&&!/^\s*(?:#+\s*)?\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\s*$/.test(u.text));
 
 // Count original text across ALL planned batches, including boundary overlap.
 // Instructions, recent dialogue and JSON labels are not original-memory tokens.
@@ -25,7 +26,7 @@ export function prepareReview(candidates, chunks, tokenLimit, queries = []) {
     const questionLists=questionCandidateLists(ranked),balanced=questionLists.some(list=>list.length);
     const reviewOrder=[];
     let batches=[],sourceTokens=0,skippedCandidates=0,expandedContexts=0,focusedCandidates=0;
-    const focusWindow=createReviewWindows(chunks,queries);
+    const focusWindow=createReviewWindows(chunks,queries,{compact:balanced});
     const identify=units=>units.map(unit=>{
         const id=key(unit);
         if(!identities.has(id))identities.set(id,{...unit,id:`u${identities.size}`});
@@ -55,40 +56,69 @@ export function prepareReview(candidates, chunks, tokenLimit, queries = []) {
         const last=units.findLastIndex(u=>u.entryId===candidate.id&&core.has(u.index));
         const fallback=first<0?null:units.slice(Math.max(0,first-2),last+3);
         const focused=focusWindow(candidate,units,fallback);
-        const value={neighborhood,window:focused.units,focused:focused.focused};
+        const value={neighborhood,window:focused.units,compact:focused.compact,focused:focused.focused};
         windows.set(id,value);return value;
     }
-    function attempt(candidate,allowance,question,final){
+    const temporal = q => /\b(?:first(?!\s+name)|earliest|oldest|initial)\b|처음|최초|가장\s*(?:먼저|이른)/iu.test(q);
+    const queue=balanced?[...new Map([...roundRobinCandidates(questionLists),...ranked].map(c=>[candidateKey(c),c])).values()]:ranked;
+    const seedShare=Math.max(1,Math.floor(limit/Math.max(1,queue.length)));
+    function previews(candidate){
+        const data=sourceWindow(candidate);
+        if(data.compact?.length)return data.compact;
+        const core=proseUnits(candidate);
+        // Whole source units only. A large indivisible sentence may exceed its
+        // initial share and is reconsidered after all candidates have a chance.
+        if(!core.length)return data.window?[data.window]:[];
+        const packet=[];
+        for(const unit of core.slice(0,5)){
+            if(packet.length&&reviewSourceTokens([[...packet,unit]])>seedShare)break;
+            packet.push(unit);
+        }
+        return [packet];
+    }
+    function attempt(candidate,allowance,question,final,compact=false){
         const id=candidateKey(candidate);if(included.has(id))return true;
-        const {neighborhood,window,focused}=sourceWindow(candidate),ok=window&&admit(window,allowance);
+        const {neighborhood,window,focused}=sourceWindow(candidate);
+        const options=compact?previews(candidate):(window?[window]:[]);
+        const ok=options.some(units=>units.length&&admit(units,allowance));
         if(ok){included.add(id);includedEntries.add(candidate.id);accepted.push({candidate,neighborhood});if(focused)focusedCandidates++;}
         if(ok||final){
             reviewOrder.push({entryId:candidate.id,index:candidate.index,title:candidate.title,score:candidate.score,
                 questionRanks:candidate.questionRanks,questionScores:candidate.questionScores,question,
-                status:ok?'reviewed':window?'budget':'missing-source',focused:!!focused});
+                status:ok?'reviewed':window?'budget':'missing-source',focused:!!focused,compact:ok&&compact});
             if(!ok)skippedCandidates++;
         }
         return !!ok;
     }
     if(balanced){
-        // First offer each question one intact source window within an equal
-        // share. Shared hits cost nothing twice. Unused shares are released;
-        // oversized windows are reconsidered below, never chopped to fit.
-        const share=Math.floor(limit/questionLists.filter(list=>list.length).length);
         questionLists.forEach((list,q)=>{
-            for(const candidate of list)if(attempt(candidate,share,q+1,false))break;
+            for(const candidate of list)if(attempt(candidate,seedShare,q+1,false,true))break;
         });
-    }
-    const queue=balanced?[...new Map([...roundRobinCandidates(questionLists),...ranked].map(c=>[candidateKey(c),c])).values()]:ranked;
-    if(balanced){
-        // Keep the per-question reservations above, then offer unrepresented
-        // entries an intact window before revisiting entries already admitted.
-        // Entry identity includes the book; titles/dates are not identities.
-        // A failed window does not reserve its entry: a later smaller window
-        // may still fit. Deferred candidates get their final status below.
-        for(const candidate of queue){
-            if(!includedEntries.has(candidate.id))attempt(candidate,limit,null,false);
+        // Breadth before depth: offer one short packet from every distinct entry,
+        // then remaining chunks, without spending released shares on full windows.
+        for(const candidate of queue)if(!includedEntries.has(candidate.id))attempt(candidate,seedShare,null,false,true);
+        for(const candidate of queue)attempt(candidate,seedShare,null,false,true);
+        // Shares are soft. Retry an indivisible larger packet with remaining
+        // space only after every candidate's initial compact offer.
+        const questionShare=Math.floor(limit/questionLists.filter(list=>list.length).length);
+        questionLists.forEach((list,q)=>{
+            if(reviewOrder.some(row=>row.question===q+1))return;
+            for(const candidate of list)if(attempt(candidate,questionShare,q+1,false,true))break;
+        });
+        for(const candidate of queue)if(!includedEntries.has(candidate.id))attempt(candidate,limit,null,false,true);
+        for(const candidate of queue)attempt(candidate,limit,null,false,true);
+        // For chronological event searches, offer the beginning of the immediately
+        // preceding chunk. This is evidence, not a claim that it is the same event.
+        // Do this before expanding already successful windows in rank order.
+        for(const {candidate,neighborhood} of accepted){
+            const ranks=candidate.questionRanks||[];
+            const best=Math.min(...ranks.filter(Number.isFinite));
+            if(!queries.some((q,i)=>temporal(q)&&ranks[i]===best))continue;
+            const prior=neighborhood.find(c=>c.index===candidate.index-1);if(!prior)continue;
+            const opening=proseUnits(prior).slice(0,3);
+            if(opening.length&&!opening.every(u=>selected.has(key(u)))&&admit(opening))expandedContexts++;
         }
+        for(const {candidate} of accepted){const {window}=sourceWindow(candidate);if(window)admit(window);}
     }
     for(const candidate of queue)attempt(candidate,limit,null,true);
     // Spend remaining space on nearby context only after ranked hits have had a chance.
@@ -102,5 +132,5 @@ export function prepareReview(candidates, chunks, tokenLimit, queries = []) {
     return {offered:[...selected.values()],batches,reviewTokenLimit:limit,reviewSourceTokens:sourceTokens,
         skippedCandidates,reviewedCandidates:accepted.length,expandedContexts,focusedCandidates,
         reviewScope:focusedCandidates?'query-focused-outcomes-v2':'retrieved-nearby-v1',
-        reviewOrderPolicy:balanced?'question-balanced-entry-first-v2':'fused-score-first-v1',reviewOrder};
+        reviewOrderPolicy:balanced?'question-balanced-compact-first-v3':'fused-score-first-v1',reviewOrder};
 }

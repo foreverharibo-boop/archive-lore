@@ -14,8 +14,12 @@ const terms = text => new Set((String(text || '').toLowerCase().normalize('NFKC'
 // hypothetical outcomes stay verbatim for the selector to interpret in context.
 const STATUS = /\b(return\w*|retreat\w*|withdraw\w*|cancel\w*|fulfill\w*|complet\w*|resolv\w*|repay\w*|repaid|refund\w*|receiv\w*|handover|handed|replac\w*|revok\w*|rescind\w*|recover\w*|refus\w*|declin\w*|releas\w*|end(?:ed|s)?|finish\w*|repair\w*|remov\w*|deactivat\w*|disabl\w*|retract\w*)\b|철수|취소|반납|반환|완료|이행|해결|철회|거절|해제|회복|返却|取消/iu;
 
-export function createReviewWindows(chunks, queries = []) {
-    const queryTerms = new Set(queries.flatMap(q=>[...terms(q)]));
+const TEMPORAL = new Set('first earliest oldest initial exact date dates year years month months day days very'.split(' '));
+
+export function createReviewWindows(chunks, queries = [], {compact=false} = {}) {
+    // Chronology words are a request to compare events, not evidence that a
+    // sentence containing 'first' describes the event being sought.
+    const queryTerms = new Set(queries.flatMap(q=>[...terms(q)]).filter(t=>!compact||!TEMPORAL.has(t)));
     if (!queryTerms.size) return (_candidate,_nearby,fallback)=>({units:fallback,focused:false});
     const byEntry = new Map();
     for (const chunk of chunks) {
@@ -66,7 +70,28 @@ export function createReviewWindows(chunks, queries = []) {
         const source = new Map(nearbyUnits.map(unit=>[unit.index,unit]));
         const template = nearbyUnits.find(unit=>unit.entryId===candidate.id);
         if (!template) return {units:fallback,focused:false};
-        const units = entry.filter(unit=>wanted.has(unit.index)).map(unit=>source.get(unit.index) || {...template,index:unit.index,text:unit.text});
-        return {units,focused:true};
+        const materialize = indices => entry.filter(unit=>indices.has(unit.index)).map(unit=>source.get(unit.index) || {...template,index:unit.index,text:unit.text});
+        const packets=compact?anchors.map(anchor=>{
+            const indices=new Set();
+            const around=index=>{
+                for(let i=Math.max(0,index-1);i<=Math.min(entry.length-1,index+1);i++)
+                    if(Math.abs(entry[i].index-entry[index].index)<=1)indices.add(entry[i].index);
+            };
+            around(anchor.index);
+            // A neighbor can itself be another matched setup. Close over all
+            // anchors brought into this packet so their known outcomes cannot
+            // be orphaned by choosing a different, shorter packet.
+            let count;
+            do{
+                count=indices.size;
+                for(const linked of anchors.filter(a=>indices.has(entry[a.index].index))){
+                    entry.forEach((unit,index)=>{
+                        if(index>linked.index&&STATUS.test(unit.text)&&linked.hits.some(word=>words[index].has(word)))around(index);
+                    });
+                }
+            }while(indices.size!==count);
+            return materialize(indices);
+        }):undefined;
+        return {units:materialize(wanted),compact:packets,focused:true};
     };
 }

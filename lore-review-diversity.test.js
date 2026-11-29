@@ -74,3 +74,41 @@ test('dialogue mode without per-question ranks retains its existing score order'
     assert.deepEqual(plan.reviewOrder.map(r=>r.entryId),['a','a','b']);
     assert.equal(plan.reviewOrderPolicy,'fused-score-first-v1');assert(!plan.offered.some(u=>u.entryId==='b'));
 });
+
+test('compact first pass offers all 24 multi-sentence candidates before full window expansion',()=>{
+    const rows=Array.from({length:24},(_,i)=>({...chunk('entry-'+i,0,i+1,0,[i+1]),
+        units:Array.from({length:18},(_,j)=>({index:j,text:`Person ${i} described detail ${j}. `+'Additional original context. '.repeat(4)}))}));
+    const before=structuredClone(rows),plan=prepareReview(rows,rows,5000,['What happened?']);
+    assert.equal(plan.reviewedCandidates,24);assert.equal(plan.skippedCandidates,0);
+    assert(plan.reviewOrder.every(row=>row.compact));
+    assert(plan.reviewSourceTokens<=5000);assert.equal(plan.reviewSourceTokens,reviewSourceTokens(plan.batches));
+    for(const row of rows)assert(plan.offered.some(u=>u.entryId===row.id));
+    for(const u of plan.offered)assert.equal(u.text,rows.find(c=>c.id===u.entryId).units[u.index].text);
+    assert.deepEqual(rows,before);
+});
+
+test('chronological queries give an adjacent event opening a chance after every candidate preview',()=>{
+    const filler=Array.from({length:23},(_,i)=>({...chunk('other-'+i,0,i+1,0,[i+1]),
+        units:Array.from({length:18},(_,j)=>({index:j,text:`Person ${i} describes item ${j}. `+'They talked quietly. '.repeat(5)}))}));
+    const origin={id:'early',index:0,title:'2021-05-03',units:[
+        {index:0,text:'### 2021-05-03'},
+        {index:1,text:'A false rumor about Morgan appeared in the newspaper.'},
+        {index:2,text:'Lee felt betrayed and refused to answer the calls.'},
+        {index:3,text:'Morgan arrived to explain what had actually happened.'},
+        ...Array.from({length:15},(_,i)=>({index:4+i,text:'They discussed the evidence carefully. '.repeat(12)}))]};
+    const aftermath={...chunk('early',0,24,0,[24]),index:1,title:origin.title,
+        units:[{index:19,text:'The tension faded after they made peace.'},
+            ...Array.from({length:15},(_,i)=>({index:20+i,text:'They prepared dinner together. '.repeat(12)}))]};
+    const plan=prepareReview([...filler,aftermath],[...filler,origin,aftermath],5000,['When did they have their first argument?']);
+    assert.equal(plan.reviewedCandidates,24);assert(plan.reviewSourceTokens<=5000);
+    for(const text of [origin.units[1].text,origin.units[2].text,aftermath.units[0].text])assert(plan.offered.some(u=>u.text===text));
+    assert(!plan.offered.some(u=>u.entryId==='early'&&u.index===18),'does not include an entire long neighboring chunk');
+});
+
+test('compact review keeps every linked outcome even when another setup enters as adjacent context',()=>{
+    const setup={...chunk('loan',0,1,0,[1]),units:[{index:0,text:'Morgan borrowed a telescope.'},{index:1,text:'Lee borrowed a microscope.'}]};
+    const outcome={id:'loan',index:3,title:'loan',units:[{index:10,text:'Morgan returned the telescope.'},
+        {index:11,text:'Lee returned the microscope. '+'Receipt details. '.repeat(350)}]};
+    const p=prepareReview([setup],[setup,outcome],1000,["What happened to Morgan's telescope and Lee's microscope?"]);
+    assert.equal(p.reviewedCandidates,0);assert.equal(p.offered.length,0);
+});

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {normalizeSettings, DEFAULT_PROMPTS} from './lore-core.js';
-import {PREVIOUS_ESTABLISHED_QUESTIONS, PREVIOUS_DIRECT_SELECT} from './lore-prompts.js';
+import {PREVIOUS_ESTABLISHED_QUESTIONS, PREVIOUS_DIRECT_SELECT, PREVIOUS_REACTION_QUESTIONS} from './lore-prompts.js';
 import {createLoreController} from './lore-controller.js';
 
 test('revision 12 migrates both shipped prompts independently and preserves custom rules and limits',()=>{
@@ -19,11 +19,25 @@ test('revision 12 migrates both shipped prompts independently and preserves cust
         assert.equal(next.prompts.collect,saved.prompts.collect);
         for(const key of ['mode','reviewTokens','injectionTokens','candidateCount','selectionConcurrency'])
             assert.equal(next[key],saved[key]);
-        assert.equal(next.promptRevision,12);
+        assert.equal(next.promptRevision,13);
         assert.deepEqual(normalizeSettings(next),next);
     }
     const exported=JSON.parse(fs.readFileSync(new URL('./prompts/archive-lore-defaults.json',import.meta.url)));
     assert.deepEqual(exported.prompts,DEFAULT_PROMPTS);
+});
+
+test('revision 13 upgrades only the shipped question prompt and preserves selection, collection and limits',()=>{
+    for(const questions of [PREVIOUS_REACTION_QUESTIONS,PREVIOUS_REACTION_QUESTIONS+'\nPersonal instruction','My questions']){
+        const saved={promptRevision:12,mode:'questions',reviewTokens:5000,injectionTokens:3000,candidateCount:24,
+            selectionFocus:['affection'],selectionConcurrency:2,prompts:{questions,select:'Personal selector',collect:'Personal collector'}};
+        const before=structuredClone(saved),next=normalizeSettings(saved);
+        assert.deepEqual(saved,before);
+        assert.equal(next.prompts.questions,questions===PREVIOUS_REACTION_QUESTIONS?DEFAULT_PROMPTS.questions:questions);
+        for(const field of ['select','collect'])assert.equal(next.prompts[field],saved.prompts[field]);
+        for(const field of ['mode','reviewTokens','injectionTokens','candidateCount','selectionConcurrency'])assert.equal(next[field],saved[field]);
+        assert.deepEqual(next.selectionFocus,saved.selectionFocus);
+        assert.equal(next.promptRevision,13);assert.deepEqual(normalizeSettings(next),next);
+    }
 });
 
 // Controlled model replies verify prompt delivery and preservation through the
@@ -35,11 +49,11 @@ test(`historical reaction can survive alone; genuine empty stays empty: generous
         'Lee recovered and they returned home the next morning.'];
     const book={entries:{0:{uid:0,comment:'Earlier illness',content:sentences.join('\n')}}};
     const before=structuredClone(book),cache=new Map();let planners=0,selectors=0;
-    const config=normalizeSettings({promptRevision:11,mode:'questions',generousRecall,
+    const config=normalizeSettings({promptRevision:12,mode:'questions',generousRecall,
         reviewTokens:5000,injectionTokens:3000,
-        prompts:{questions:PREVIOUS_ESTABLISHED_QUESTIONS,select:PREVIOUS_DIRECT_SELECT}});
+        prompts:{questions:PREVIOUS_REACTION_QUESTIONS,select:DEFAULT_PROMPTS.select}});
     const host={settings:()=>config,context:()=>({key:'history-context',messages:[
-        {name:'Lee',is_user:true,mes:'At the city hospital, I wake after surgery and reach for Morgan.'}]}),
+        {name:'Lee',is_user:true,mes:'I am afraid to get up because it might hurt. I am still sore. Lee hesitates and reaches for Morgan.'}]}),
         books:()=>['book'],target:()=>'',loadBook:async()=>structuredClone(book),
         store:{get:async key=>cache.get(key),put:async(key,value)=>cache.set(key,value)},
         embed:async()=>[1,0],countTokens:text=>Math.ceil(text.length/4),changed:()=>{},

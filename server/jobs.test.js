@@ -731,7 +731,7 @@ for(const generousRecall of [false,true])test(`server ordinal selection sorts da
         const data=JSON.parse(payload.messages[1].content);
         assert.deepEqual(data.memories.map(e=>e.title),['2026-05-03','2027-08-09']);
         assert(!data.latestUser&&!data.dialogue);assert.match(data.memoryFormat,/no entry prefix/);
-        assert.match(payload.messages[0].content,/compare ALL plausible matches/);
+        assert.match(payload.messages[0].content,/compare ALL matching events/);
         const [first,...context]=data.memories[0].units;
         return JSON.stringify({selections:[{id:first[0],priority:3,reason:'Earlier conflict and reconciliation',contextIds:context.map(u=>u[0]),outcomeIds:[]}]});
     });

@@ -1,4 +1,5 @@
 // Archive Lore — AGPL-3.0-only
+import { createSearchCapture } from './lore-search-capture.js';
 import { makeId } from './lore-api.js';
 import { DIAGNOSTIC_EVENT_LIMIT, diagnosticSummary } from './lore-retention.js';
 import { redact } from './lore-telemetry.js';
@@ -18,10 +19,10 @@ export function createDiagnosticStore(factory=globalThis.indexedDB) {
 }
 
 // One ring for the whole extension session, shared across chats and operations.
-// Active traces retain recall evidence as strings, never raw API/vector arrays.
-// No disk snapshots, IndexedDB, timers or separate export archive.
+// Normal traces retain bounded recall evidence as strings. Explicit one-shot
+// search captures are kept separately in memory only; no disk writes or timers.
 export function createDiagnostics({secrets=()=>[],detailed=()=>true}={}) {
-    const recent=[];
+    const recent=[], searchCapture=createSearchCapture();
     let revision=0;
     const rows=(chatKey,mode='all')=>{
         const grouped=new Map();
@@ -34,6 +35,8 @@ export function createDiagnostics({secrets=()=>[],detailed=()=>true}={}) {
         return [...grouped.values()];
     };
     return {
+        armSearch:chatKey=>searchCapture.arm(chatKey),
+        exportSearch:chatKey=>searchCapture.export(chatKey),
         begin(meta={},options={}) {
             const enabled=options.enabled||detailed,hidden=options.secrets||secrets;
             const info={id:makeId(),chatKey:String(meta.chatKey||'').slice(0,512),kind:String(meta.kind||'operation').slice(0,80),mode:String(meta.mode||'').slice(0,80),started:new Date().toISOString()};
@@ -55,7 +58,7 @@ export function createDiagnostics({secrets=()=>[],detailed=()=>true}={}) {
                     else appendRaw(stage,data);
                 }catch{appendRaw('diagnostic.summary-error',{message:'진단 요약 일부를 표시하지 못했어. 실제 검색·선별은 계속 진행돼.'});}
             };
-            return {id:info.id,event:async(stage,data={})=>append(stage,data),finish:async(next,data={})=>{
+            return {id:info.id,captureSearch:makeReport=>searchCapture.capture(String(meta.chatKey||''),makeReport,hidden()),event:async(stage,data={})=>append(stage,data),finish:async(next,data={})=>{
                 status=next;for(const row of recent)if(row.meta.id===info.id)row.status=status;
                 // Refresh recall evidence after long API phases, including errors.
                 if(enabled()&&seenRevision===revision&&audit?.text())appendRaw('recall.review',{recallReview:audit.text(),recallDetails:audit.details()});
@@ -67,6 +70,6 @@ export function createDiagnostics({secrets=()=>[],detailed=()=>true}={}) {
         async preview(){return formatDiagnosticPreview(rows());},
         // Compatibility consumers receive exactly the same small diagnostic list.
         async export(_chatKey,_mode){return formatDiagnosticPreview(rows());},
-        clear(){recent.length=0;revision++;},
+        clear(){recent.length=0;revision++;searchCapture.clear();},
     };
 }

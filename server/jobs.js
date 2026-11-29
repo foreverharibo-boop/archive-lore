@@ -192,6 +192,8 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
         },
         vectors:vectorStore,
         // Diagnostics are a single in-memory ring per signed-in server user.
+        async armSearch(user,key){return diagnosticSession(user).armSearch(key);},
+        async exportSearch(user,key){return {text:diagnosticSession(user).exportSearch(key)};},
         async logFiles(user){diagnosticSession(user);return [];},
         async logPreview(user){const runs=await diagnosticSession(user).previewRuns();return {diagnosticMode:'memory-errors-v1',recallDiagnostics:true,fullRecallDiagnostics:true,text:formatDiagnosticPreview(runs),runs};},
         async logList(user,key){return diagnosticSession(user).list(key);},

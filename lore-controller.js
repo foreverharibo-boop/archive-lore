@@ -15,6 +15,7 @@ import { selectionFocusPrompt, focusQuestionPrompt, focusSearchQuery, orderFocus
 import { fitFocusedInjection } from './lore-focus-injection.js';
 import { withAbort } from './lore-cancellation.js';
 import { mapOrdered } from './lore-parallel.js';
+import { searchReport } from './lore-search-capture.js';
 import { queryVectors } from './lore-query-vectors.js';
 import { generousRecall } from './lore-generous-recall.js';
 import { errorInfo, observer } from './lore-telemetry.js';
@@ -320,7 +321,7 @@ export function createLoreController(host) {
             if (chunks.length && focus.latestUser) {
                 const plain=config.mode==='embedding';
                 const queryStarted=Date.now();
-                const {lanes,groups,dimensions}=await queryVectors(plain?{context:[recent.text]}:
+                const {lanes,groups,dimensions,texts:queryTexts}=await queryVectors(plain?{context:[recent.text]}:
                     {focus:[focus.latestUser],questions:directQuestions,context:[focus.context],emphasis:emphasisQueries},
                     (text,querySignal)=>embedTracked(config,text,true,querySignal),config.selectionConcurrency,signal);
                 timings.embeddingRequestMs=timings.embeddingMs;
@@ -328,6 +329,8 @@ export function createLoreController(host) {
                 const ranked=plain ? rankChunks(chunks,lanes.context,chunks.length) : rankFocusedChunks(chunks,lanes,directQuestions.length ? directQuestions : [focus.latestUser],
                     {questionGroups:config.mode==='questions'?groups.questions:[]});
                 const candidates=plain ? ranked.slice(0,config.candidateCount) : chooseCandidates(ranked,config.candidateCount,config.mode); candidateTotal = candidates.length;
+                trace?.captureSearch?.(()=>searchReport({config,policy:retrievalPolicy,questions,queryTexts,lanes,groups,chunks,
+                    missing:cacheStatus.filter(c=>!c.hit),ranked,candidates}));
                 const candidateKeys=new Set(candidates.map(c=>JSON.stringify([c.id,c.index])));
                 await log('search.ranking',{indexedChunks:chunks.length,missingChunks:pending,queryDimensions:dimensions,policy:retrievalPolicy,ranked:ranked.map(({vector,cacheKey,...item},index)=>({...item,rank:index+1,offered:candidateKeys.has(JSON.stringify([item.id,item.index]))})),notRanked:chunks.filter(c=>!ranked.some(r=>r.id===c.id&&r.index===c.index)).map(c=>({entryId:c.id,chunk:c.index,reason:'non-positive similarity or incompatible vector dimensions'}))});
                 if (plain) {

@@ -215,6 +215,14 @@ const backgroundRecall=createBackgroundRecall({
     },
 });
 const diagnosticView={
+    async armSearch(chatKey){
+        if(settings()?.serverEnabled)return serverCall('/debug/search/arm',{chatKey});
+        return diagnostics.armSearch(chatKey);
+    },
+    async exportSearch(chatKey){
+        if(settings()?.serverEnabled)return (await serverCall('/debug/search/export',{chatKey})).text;
+        return diagnostics.exportSearch(chatKey);
+    },
     async preview(key){
         const local=await diagnostics.previewRuns(key);if(!settings()?.serverEnabled)return formatDiagnosticPreview(local);
         try{

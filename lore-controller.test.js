@@ -826,3 +826,21 @@ for(const generousRecall of [false,true])for(const selectionFocus of [[],['affec
     assert.equal(f.controller.state().lastRecall.questions.length,3);assert.deepEqual(f.book,before);
     const report=await diagnostics.preview();assert.match(report,/question-balanced-entry-first-v2/);assert.match(report,/질문 3 우선 배분/);
 });
+
+test('one-shot search report uses exact recall vectors with no extra provider calls',async()=>{
+    const f=fixture(),diagnostics=createDiagnostics();f.host.diagnostics=diagnostics;
+    f.config={mode:'questions',candidateCount:1};
+    f.book={entries:{0:{uid:0,comment:'May',content:'They argued and reconciled.'},1:{uid:1,comment:'September',content:'They married.'}}};
+    f.host.ask=async(_p,_s,data)=>data.memories?JSON.stringify({selections:[{id:data.memories[0].id,priority:2,reason:'Relevant'}]}):'{"questions":["When did they argue?"]}';
+    await f.controller.index();f.calls.length=0;
+    await f.controller.recall();const normalCalls=f.calls.filter(c=>c==='query').length;
+    assert.throws(()=>diagnostics.exportSearch('chat-a'));
+    f.calls.length=0;diagnostics.armSearch('chat-a');await f.controller.recall();
+    assert.equal(f.calls.filter(c=>c==='query').length,normalCalls);
+    const data=JSON.parse(diagnostics.exportSearch('chat-a'));
+    assert.equal(data.chunks.length,2);assert.equal(data.candidates.length,1);
+    assert.deepEqual(data.questionGroups,[[[1,0]]]);
+    assert.deepEqual(data.queryTexts.questions,[['\nWhen did they argue?']]);
+    assert(data.chunks.every(c=>c.vector.length===2));
+    assert.equal(data.chunks.filter(c=>c.offered).length,1);
+});

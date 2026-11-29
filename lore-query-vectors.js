@@ -11,7 +11,7 @@ export async function queryVectors(inputs,embed,concurrency,signal){
     const unique=[...new Set(Object.values(texts).flat())];
     const values=await mapOrdered(unique,concurrency,(text,_index,workerSignal)=>embed(text,workerSignal),signal);
     const cache=new Map(unique.map((text,i)=>[text,values[i]]));
-    return {lanes:Object.fromEntries(Object.entries(texts).map(([lane,list])=>[lane,list.map(text=>cache.get(text))])),
+    return {texts:grouped,lanes:Object.fromEntries(Object.entries(texts).map(([lane,list])=>[lane,list.map(text=>cache.get(text))])),
         groups:Object.fromEntries(Object.entries(grouped).map(([lane,groups])=>[lane,groups.map(list=>list.map(text=>cache.get(text)))])),
         dimensions:values.map(vector=>vector.length)};
 }

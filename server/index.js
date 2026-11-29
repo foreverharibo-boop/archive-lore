@@ -93,6 +93,8 @@ export function registerRoutes(router,service,embedding=embed,bridge=null,comple
     });
     route('/logs/list',(user,body)=>service.logList(user,body.chatKey));
     route('/logs/preview',(user,body)=>service.logPreview(user,body.chatKey));
+    route('/debug/search/arm',(user,body)=>service.armSearch(user,body.chatKey));
+    route('/debug/search/export',(user,body)=>service.exportSearch(user,body.chatKey));
     route('/debug/recent',(user)=>service.logPreview(user));
     // Keep /logs compatible with older clients, but stream instead of res.json
     // constructing another copy of all diagnostic bodies in the server heap.

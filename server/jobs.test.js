@@ -677,3 +677,19 @@ for (const generousRecall of [false,true]) test(`focused review reaches server s
     assert.match(JSON.stringify(logs),/query-focused-outcomes-v2/);
     assert.deepEqual(json(f.book),before);
 });
+
+test('one-shot search export follows server recall and remains isolated per signed-in user',async t=>{
+    const f=fixture(t),other=fixture(t);
+    atomic(f.book,{entries:{0:{uid:0,comment:'May',content:'They argued then reconciled.'}}});
+    const input=f.input();input.settings.mode='embedding';input.settings.diagnosticsDetailed=false;
+    let job=await f.service.submit(f.user,'index',input,randomUUID());await done(f.service,f.user,job.id);
+    await f.service.armSearch(f.user,input.context.key);
+    job=await f.service.submit(f.user,'recall',input,randomUUID());const result=await done(f.service,f.user,job.id);
+    assert.equal(result.status,'completed');
+    const {text}=await f.service.exportSearch(f.user,input.context.key),report=JSON.parse(text);
+    assert.equal(report.chunks.length,1);assert.deepEqual(report.queryVectors.context,[[1,0]]);
+    assert(!text.includes('private-embedding-key'));assert.equal(f.calls.length,0);
+    await assert.rejects(f.service.exportSearch(other.user,input.context.key),/진단이 없어/);
+    const restarted=createJobService(f.dependencies);
+    await assert.rejects(restarted.exportSearch(f.user,input.context.key),/진단이 없어/);
+});

@@ -57,7 +57,7 @@ export function createLoreUI(api) {
             ${s.embeddingProvider==='vertex'?field('Google Cloud 프로젝트 ID',input('embeddingVertexProjectId',s.embeddingVertexProjectId,'text','spellcheck="false"'))+field('리전',input('embeddingVertexRegion',s.embeddingVertexRegion,'text','placeholder="global" spellcheck="false"')):''}
             <div data-openai ${s.embeddingProvider === 'openai' ? '' : 'hidden'}>${field('임베딩 API 주소',input('embeddingUrl',s.embeddingUrl,'url'))}</div>
             </div><div class="al-actions">${button('embedding-test','임베딩 연결 확인')}</div><div data-embedding-status role="status"></div></details>
-            <section data-debug-settings><h3>디버그 기록</h3>${check('diagnosticsDetailed','디버그 모드 · 최근 10단계 기록',s.diagnosticsDetailed)}<p class="al-muted">검색 후보, AI 선택·미선택, 주입 한도 적용과 슬롯 등록 여부를 오류 정보와 함께 기록합니다. 선별에 제공한 원문 전체·선택 결과·제공된 선택 근거와 최종 주입 원문 전체를 표시하며 API 키는 가립니다.</p><p class="al-muted al-optional-help">작업·채팅을 합쳐 최근 10단계만 임시로 유지합니다. 한 번의 검색 과정은 요약 한 단계로 묶습니다. 선별 검토와 주입 원문은 화면·복사·TXT 저장에서 자르지 않습니다. 복사 또는 TXT 저장을 누르면 최신 기록을 불러옵니다. TXT 파일은 버튼을 누를 때만 다운로드합니다. 브라우저는 새로고침, 서버는 재시작하면 초기화됩니다.</p><textarea class="text_pole al-debug-log" data-debug-log readonly rows="10" aria-label="디버그 로그" spellcheck="false" placeholder="기록 불러오는 중…"></textarea><div class="al-actions">${button('debug-refresh','새로고침')}${button('debug-copy','복사','disabled')}${button('debug-download','TXT 저장','disabled')}<span data-debug-status role="status"></span></div></section>
+            <section data-debug-settings><h3>디버그 기록</h3>${check('diagnosticsDetailed','디버그 모드 · 최근 10단계 기록',s.diagnosticsDetailed)}<p class="al-muted">검색 후보, AI 선택·미선택, 주입 한도 적용과 슬롯 등록 여부를 오류 정보와 함께 기록합니다. 선별에 제공한 원문 전체·선택 결과·제공된 선택 근거와 최종 주입 원문 전체를 표시하며 API 키는 가립니다.</p><p class="al-muted al-optional-help">작업·채팅을 합쳐 최근 10단계만 임시로 유지합니다. 한 번의 검색 과정은 요약 한 단계로 묶습니다. 선별 검토와 주입 원문은 화면·복사·TXT 저장에서 자르지 않습니다. 복사 또는 TXT 저장을 누르면 최신 기록을 불러옵니다. TXT 파일은 버튼을 누를 때만 다운로드합니다. 브라우저는 새로고침, 서버는 재시작하면 초기화됩니다.</p><p class="al-muted">검색 진단은 준비 버튼을 누른 뒤 같은 채팅의 검색 1회만 기록합니다. 후보 밖 기억의 원문·점수·임베딩도 포함하며 API 키는 제외합니다. 파일은 직접 저장해 주세요. 브라우저 새로고침 또는 서버 재시작 시 사라집니다.</p><textarea class="text_pole al-debug-log" data-debug-log readonly rows="10" aria-label="디버그 로그" spellcheck="false" placeholder="기록 불러오는 중…"></textarea><div class="al-actions">${button('debug-refresh','새로고침')}${button('debug-copy','복사','disabled')}${button('debug-download','TXT 저장','disabled')}${button('search-debug-arm','다음 검색 진단 준비')}${button('search-debug-download','검색 진단 JSON 저장')}<span data-debug-status role="status"></span></div></section>
             </section><section data-settings-pane="collection" hidden><details open><summary>수집·검색 설정</summary><div class="al-fields">
             ${field('검색 방식',select('mode',[['dialogue','대화로 검색'],['questions','질문으로 검색'],['embedding','일반 임베딩']],s.mode))}
             ${field('최근 대화 참고 개수',input('recentCount',s.recentCount,'number','min="1" max="200"'))}
@@ -233,6 +233,20 @@ export function createLoreUI(api) {
                         node.textContent=`${result.formatValid?'연결 성공 · 확인 응답 정상':'AI 응답 수신 · 확인용 JSON 형식 불일치'}${label?' · '+label:''} · ${(result.elapsedMs/1000).toFixed(1)}초`;
                     } catch(error) {node.textContent=`${error.category==='response-format'?'AI 응답 수신 · 내용 확인 실패':error.category==='profile'?'프로필 확인 실패':'연결 확인 실패'} · ${error.message}`;throw error;}
                     finally{target.disabled=false;void loadDebugLog(container);}break;
+                }
+                case 'search-debug-arm':case 'search-debug-download':{
+                    const key=api.context().key,status=container.querySelector('[data-debug-status]');target.disabled=true;
+                    try{
+                        if(target.dataset.action==='search-debug-arm'){
+                            await api.diagnostics.armSearch(key);
+                            status.textContent='준비됐어! 같은 채팅에서 검색을 한 번 실행한 뒤 검색 진단 JSON 저장을 눌러 줘.';
+                        }else{
+                            const text=await api.diagnostics.exportSearch(key);
+                            if(key!==api.context().key)throw Error('채팅방이 바뀌었어. 원래 채팅에서 다시 저장해 줘.');
+                            download(text,`archive-lore-search-${new Date().toISOString().replace(/[:.]/g,'-')}.json`,'application/json');
+                            status.textContent='검색 진단 파일 다운로드를 시작했어!';
+                        }
+                    }catch(error){status.textContent=error.message;throw error;}finally{target.disabled=false;}break;
                 }
                 case 'debug-refresh':await loadDebugLog(container);break;
                 case 'debug-copy':if(await loadDebugLog(container))await copyDebugLog(container);break;

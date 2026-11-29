@@ -1,3 +1,5 @@
+import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEventSources, bookmarkEvents, contentFingerprint } from './lore-recent-events.js';
+import { fitRecentInjection } from './lore-recent-injection.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
 import { NS, normalizeSettings, sourceRange, matchesRange, validReceipts, nextStart,
@@ -12,7 +14,6 @@ import { digest, embeddingKey, makeId } from './lore-api.js';
 import { prepareReview } from './lore-review-budget.js';
 import { retrievalFocus, rankFocusedChunks, chooseCandidates, recallMessages, selectorMemories } from './lore-retrieval.js';
 import { focusQuestionPrompt, focusSearchQuery, orderFocusedUnits, MAX_EVENT_SELECTIONS } from './lore-selection-focus.js';
-import { fitFocusedInjection } from './lore-focus-injection.js';
 import { withAbort } from './lore-cancellation.js';
 import { mapOrdered } from './lore-parallel.js';
 import { searchReport } from './lore-search-capture.js';
@@ -170,7 +171,7 @@ export function createLoreController(host) {
                 const payload = { dialogue, existing, sideRecords: facts, currentStoryDate: knownStoryDate };
                 if (estimateTokens(JSON.stringify(payload)) > 24000) throw new Error('이 수집 범위와 기존 기록이 검토 한도를 넘었어. 범위를 줄이거나 긴 기록을 정리해 줘.');
                 notify(`기억 수집 #${start}–#${stop}`);
-                const system = config.prompts.collect + '\n\n' + sideInstructions(config) + '\n\n' + COLLECTION_SCHEMA;
+                const system = config.prompts.collect + '\n\n' + sideInstructions(config) + '\n\n' + COLLECTION_SCHEMA + (config.recentEventsEnabled ? EVENT_BOOKMARK_PROMPT : '');
                 const response = dialogue.length ? await askTracked(config.profile, system, payload, signal, 6000)
                     : '{"entries":[],"sideChanges":[]}';
                 const memories = parseCollection(response, existing);
@@ -181,11 +182,21 @@ export function createLoreController(host) {
                 const fresh = await host.loadBook(book);
                 if (JSON.stringify(fresh) !== before) throw new Error('수집 중 로어북이 변경됐어. 다시 수집해 줘.');
                 const staged = structuredClone(data);
-                for (const memory of memories) {
+                const rawEvents=config.recentEventsEnabled ? parseJson(response).entries : [];
+                const eventSnapshot=config.recentEventsEnabled ? captureEventSources(snapshot.messages,snapshot.key,dialogue.map(m=>m.message)) : null;
+                for (const [memoryIndex,memory] of memories.entries()) {
                     if (Object.values(staged.entries).some(e => e.content === memory.content)) continue;
                     const entry = host.newEntry(staged);
                     Object.assign(entry, { comment: memory.title, content: memory.content, key: memory.keywords, constant: false, vectorized: false });
                     entry[NS] = { source, collectedAt: new Date().toISOString(), supersedes: memory.supersedes, date: memory.date, time: memory.time, location: memory.location };
+                    if(config.recentEventsEnabled) {
+                        const raw=rawEvents[memoryIndex];
+                        const meta=bookmarkEvents(raw.content.trim(),raw.events,eventSnapshot,start,stop);
+                        const prefix=entry.content.length-raw.content.trim().length;
+                        meta.events=meta.events.map(event=>({...event,from:event.from+prefix,to:event.to+prefix}));
+                        meta.contentHash=contentFingerprint(entry.content);
+                        entry[EVENT_FIELD]=meta;
+                    }
                     saved++;
                 }
                 // Work on the version visible in this branch, while retaining every former version.
@@ -268,11 +279,21 @@ export function createLoreController(host) {
             const rows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
             const core = rows.filter(r => isCore(r.entry)).map(r => r.entry.content).join('\n\n');
             const messages=recallMessages(snapshot.messages,options.generationType);
+            const recentEvents=config.recentEventsEnabled ? recentEventCandidates(rows,{...snapshot,messages}) : {units:[],skipped:[]};
+            const fit=units=>fitRecentInjection(units,recentEvents.units,config,host.countTokens);
             const recent = recentDialogue(messages, config.recentCount);
             const focus = retrievalFocus(messages, config.recentCount);
             await log('dialogue.context', {requested:config.recentCount,generationType:options.generationType,excludedTail:snapshot.messages.length-messages.length, recent, sourceMessages:messages.map((m,index)=>({index,name:m.name,is_user:m.is_user,is_system:m.is_system,text:m.mes})).filter(m=>!m.is_system&&String(m.text||'').trim()).slice(-config.recentCount)});
             await log('core.records',{records:rows.filter(r=>isCore(r.entry)),text:core});
-            if (!recent.text) { lastRecall={text:'',core,units:[],questions:[],pending:0,candidateTotal:0,tokens:0,mode:config.mode,records:rows.filter(r=>isCore(r.entry))};await log('retrieval.empty',{reason:'no dialogue'});return { text: '', core, selected: new Set(), books: host.books() }; }
+            if (!recent.text) {
+                const fitted=await fit([]);
+                assertCurrent(snapshot,signal);
+                if(JSON.stringify(snapshot.messages)!==JSON.stringify(host.context().messages))throw Error('검색 중 대화가 바뀌었어. 다시 시도해 줘.');
+                const current=settings();
+                if(current.recentEventsEnabled!==config.recentEventsEnabled || current.recentEventsPercent!==config.recentEventsPercent || current.injectionTokens!==config.injectionTokens)throw Error('검색 중 최근 사건 설정이 바뀌어서 주입하지 않았어.');
+                lastRecall={...fitted,recentSkipped:[...recentEvents.skipped,...(fitted.recentSkipped||[])],core,questions:[],pending:0,candidateTotal:0,mode:config.mode,records:rows.filter(r=>isCore(r.entry)||fitted.units.some(u=>u.entryId===r.id))};
+                await log('retrieval.empty',{reason:'no dialogue'});return {...fitted,core,selected:new Set(fitted.units.map(u=>u.entryId)),books:host.books()};
+            }
             const chunks = [], reviewChunks = [], cacheStatus=[]; let pending = 0;
             const cacheStarted=Date.now();
             for (const row of rows.filter(r => !isCore(r.entry)))reviewChunks.push(...await chunksFor(row,config));
@@ -321,7 +342,7 @@ export function createLoreController(host) {
             const hasSpellings=spellingQueries.some(list=>list.length>1);
             const retrievalPolicy=config.mode==='questions'?(hasSpellings?'question-spelling-balanced-v2':'question-first-balanced-v1'):emphasisQueries.length?'focus-aspects-v1':config.mode==='embedding'?'cosine-similarity':'latest-user-reserved-v1';
             await log('search.queries',{mode:config.mode,spellingQueries,emphasisQueries,selectionFocus:config.selectionFocus,queries:config.mode==='questions'?questions:config.mode==='embedding'?[recent.text]:[focus.latestUser,focus.context],latestUser:focus.latestUser,context:focus.context,policy:retrievalPolicy});
-            let fitted = { text: '', units: [], tokens: 0 }, candidateTotal = 0;
+            let fitted = await fit([]), candidateTotal = 0;
             if (chunks.length && focus.latestUser) {
                 const plain=config.mode==='embedding';
                 const queryStarted=Date.now();
@@ -343,14 +364,14 @@ export function createLoreController(host) {
                         const units=reviewUnits([c]);
                         return units.length ? {...units[0],selectionFormat:'embedding',reason:'cosine similarity',score:c.score,requiredContext:units.slice(1)} : null;
                     }).filter(Boolean);
-                    fitted=await fitFocusedInjection(groups,config,host.countTokens);
+                    fitted=await fit(groups);
                     await log('injection.budget',{policy:'embedding-chunks',limit:config.injectionTokens,tokens:fitted.tokens,kept:fitted.units,dropped:groups.filter(u=>!fitted.units.some(k=>k.entryId===u.entryId&&k.index===u.index))});
                 } else if (config.generousRecall) {
                     const selectionStarted=Date.now();
                     const result=await generousRecall({candidates,
                         chunks:reviewChunks,config,latestUser:focus.latestUser,dialogue:recent.text,questions,
                         ask:(system,data,signal,maxTokens)=>askRecall(config.searchProfile || config.profile,system,data,signal,maxTokens),
-                        countTokens:host.countTokens,signal,log,notify});
+                        countTokens:host.countTokens,signal,log,notify,fit});
                     fitted=result;candidateTotal=result.candidateTotal;
                     timings.selectionRequestMs=timings.selectionMs;
                     timings.selectionMs=Date.now()-selectionStarted;
@@ -388,17 +409,19 @@ export function createLoreController(host) {
                     selected.push(...batchSelections.flat());
                     // Direct facts precede support; checked aspects group matching events within each priority.
                     const beforeBudget=orderFocusedUnits(selected.sort((a,b)=>b.priority-a.priority),config.selectionFocus);
-                    fitted = await fitFocusedInjection(beforeBudget, config, host.countTokens);
+                    fitted = await fit(beforeBudget);
                     await log('injection.budget',{policy:config.selectionFocus.length?'focused-event-priority-v1':'selection-priority-v1',limit:config.injectionTokens,tokens:fitted.tokens,kept:fitted.units,dropped:beforeBudget.filter(u=>!fitted.units.some(k=>k.id===u.id))});
                 }
             }
             assertCurrent(snapshot, signal);
             if (JSON.stringify(snapshot.messages) !== JSON.stringify(host.context().messages)) throw new Error('검색 중 대화가 바뀌었어. 다시 시도해 줘.');
             const current=settings();
-            if(current.mode!==config.mode || current.generousRecall!==config.generousRecall || JSON.stringify(current.selectionFocus)!==JSON.stringify(config.selectionFocus) || JSON.stringify(current.excludedSidePromptKeys)!==JSON.stringify(config.excludedSidePromptKeys))throw new Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
+            if(current.recentEventsEnabled!==config.recentEventsEnabled || current.recentEventsPercent!==config.recentEventsPercent || current.injectionTokens!==config.injectionTokens || current.mode!==config.mode || current.generousRecall!==config.generousRecall || JSON.stringify(current.selectionFocus)!==JSON.stringify(config.selectionFocus) || JSON.stringify(current.excludedSidePromptKeys)!==JSON.stringify(config.excludedSidePromptKeys))throw new Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
             timings.totalMs=Date.now()-started;timings.otherMs=Math.max(0,timings.totalMs-timings.cacheMs-timings.questionMs-timings.embeddingMs-timings.selectionMs);
             await log('recall.timing',timings);
             assertCurrent(snapshot, signal);
+            fitted.recentSkipped=[...recentEvents.skipped,...(fitted.recentSkipped||[])];
+            if(config.recentEventsEnabled)await log('injection.recent',{limit:fitted.recentLimit,tokens:fitted.recentTokens,kept:fitted.units.filter(u=>u.lane==='recent'),skipped:fitted.recentSkipped});
             lastRecall = { ...fitted, timings:{...timings}, questions: config.mode === 'questions' ? questions : [], pending,
                 candidateTotal, core, selectionFocus:config.selectionFocus, emphasisQueries, records:rows.filter(r=>isCore(r.entry)||fitted.units.some(u=>u.entryId===r.id)),shortened: recent.shortened, mode: config.mode, time: new Date().toISOString() };
             await log('injection.prepared',{core,recalled:fitted.text,guidance:fitted.guidance||'',guidanceTokens:fitted.guidanceTokens||0,guidanceOmitted:fitted.guidanceOmitted,tokens:fitted.tokens,selected:fitted.units,pending,candidateTotal});

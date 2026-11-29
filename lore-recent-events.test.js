@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {EVENT_FIELD,captureEventSources,bookmarkEvents,recentEventCandidates,withEventSchema,attachEventBookmarks} from './lore-recent-events.js';
+import {fitRecentInjection,formatRecentEvents} from './lore-recent-injection.js';
+import {normalizeSettings} from './lore-core.js';
+import {createLoreController} from './lore-controller.js';
+
+function fixture() {
+    const messages=Array.from({length:8},(_,i)=>({mes:`Message ${i}`,name:'Character',is_system:i<6,send_date:`date-${i}`}));
+    const content='They argued about lateness.\n\nThe bus had broken down. They apologized and reconciled.\n\nThey chose a weekend destination.';
+    const descriptors=[{start:1,end:3,paragraphStart:0,paragraphEnd:1},{start:4,end:5,paragraphStart:2,paragraphEnd:2}];
+    const meta=bookmarkEvents(content,descriptors,captureEventSources(messages,'chat',messages.map((_,i)=>i)),0,7);
+    const entry={uid:0,comment:'One long memory',content,[EVENT_FIELD]:meta};
+    const row={id:'book:0',book:'book',entry},context={key:'chat',messages};
+    return {messages,content,descriptors,meta,entry,row,context,candidates:()=>recentEventCandidates([row],context)};
+}
+test('several paragraphs remain an exact, atomic event; latest source end wins',()=>{
+    const f=fixture(),result=f.candidates();
+    assert.equal(f.meta.status,'ready');assert.equal(result.units.length,2);
+    assert.equal(result.units[0].source.end,5);
+    assert.equal(result.units[1].text,'They argued about lateness.\n\nThe bus had broken down. They apologized and reconciled.');
+});
+test('partial hiding includes a bundle; fully visible and another chat do not',()=>{
+    const f=fixture();f.messages[4].is_system=false;
+    assert.equal(f.candidates().units.length,2);
+    f.messages[5].is_system=false;assert.equal(f.candidates().units.length,1);
+    f.context.key='other';assert.equal(f.candidates().units.length,0);
+});
+test('source edits invalidate only the affected event, and pure index shifts relocate',()=>{
+    const f=fixture();f.messages[4].mes='Changed on reroll';
+    assert.equal(f.candidates().units.length,1);assert.equal(f.candidates().units[0].source.end,3);
+    f.messages.splice(0,1);const remaining=f.candidates().units;
+    assert.equal(remaining.length,1);assert.deepEqual(remaining[0].source,{start:0,end:2});
+});
+test('source deletion, edited saved body, ambiguous duplicates and legacy never guess bookmarks',()=>{
+    const f=fixture();f.messages.splice(2,1);assert.equal(f.candidates().units.length,1);
+    f.entry.content+=' New text';assert.equal(f.candidates().units.length,0);
+    const duplicate=fixture();duplicate.messages.push(...structuredClone(duplicate.messages));assert.equal(duplicate.candidates().units.length,0);
+    delete f.entry[EVENT_FIELD];assert.equal(f.candidates().skipped[0].reason,'legacy');
+});
+test('invalid AI indices or missing supplied source keep prose but disable recent bookmarks',()=>{
+    const f=fixture(),snapshot=captureEventSources(f.messages,'chat',[0,1,3,4,5,6,7]);
+    assert.equal(bookmarkEvents(f.content,f.descriptors,snapshot,0,7).status,'invalid');
+    for(const events of [[{start:0,end:99,paragraphStart:0,paragraphEnd:2}],
+        [{start:0,end:1,paragraphStart:1,paragraphEnd:2}],
+        [{start:0,end:1,paragraphStart:0,paragraphEnd:0}],
+        [{start:0,end:1,paragraphStart:0,paragraphEnd:2},{start:2,end:3,paragraphStart:2,paragraphEnd:2}]]) {
+        assert.equal(bookmarkEvents(f.content,events,captureEventSources(f.messages,'chat',f.messages.map((_,i)=>i)),0,7).status,'invalid');
+    }
+    assert.equal(f.entry.content,f.content);
+});
+test('schema extension does not mutate normal or date schema; date entries use their own ranges',()=>{
+    const schema={value:{required:['content'],properties:{content:{type:'string'}}}};
+    assert(withEventSchema(schema).value.properties.events);assert.equal(schema.value.properties.events,undefined);
+    const f=fixture(),result={dateMemories:[{content:'First event.',metadata:{sceneRange:'0-2'}},{content:'Second event.',metadata:{sceneRange:'3-5'}}]};
+    attachEventBookmarks(result,{memories:[{events:[{start:1,end:2,paragraphStart:0,paragraphEnd:0}]},{events:[{start:1,end:2,paragraphStart:0,paragraphEnd:0}]}]},captureEventSources(f.messages,'chat',f.messages.map((_,i)=>i)));
+    assert.equal(result.dateMemories[0].metadata[EVENT_FIELD].status,'ready');
+    assert.equal(result.dateMemories[1].metadata[EVENT_FIELD].status,'invalid');
+});
+test('skip an oversized latest bundle, keep smaller ones, order injected events chronologically',async()=>{
+    const f=fixture(),units=f.candidates().units;
+    const huge={...units[0],text:'Huge '.repeat(500),id:'huge',source:{start:8,end:9}};
+    const config=normalizeSettings({recentEventsEnabled:true,recentEventsPercent:70,injectionTokens:1200});
+    const result=await fitRecentInjection([], [huge,...units],config,t=>t.length);
+    assert(!result.text.includes('Huge'));assert.equal(result.recentSkipped[0].reason,'budget');
+    assert(result.text.indexOf('They argued')<result.text.indexOf('They chose'));
+    assert.equal(result.units.length,2);assert(result.tokens<=1200);assert(result.recentTokens<=840);
+});
+test('unused reservation goes to search, duplicate groups are removed whole, combined cap includes wrappers',async()=>{
+    const f=fixture(),recent=f.candidates().units;
+    const duplicate={id:'u0',entryId:f.row.id,index:0,text:'They argued about lateness.',title:'One long memory',requiredContext:[]};
+    const search={id:'u1',entryId:'other',index:0,text:'Other relevant memory. '.repeat(20),title:'Other',requiredContext:[]};
+    const config=normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:1400});
+    const result=await fitRecentInjection([duplicate,search],recent,config,t=>t.length);
+    assert.equal(result.text.split('They argued about lateness.').length,2);
+    assert(result.text.includes(search.text));assert(result.tokens<=1400);
+    assert.equal(result.tokens,result.text.length);
+    const empty=await fitRecentInjection([search],[],config,t=>t.length);
+    assert(empty.text.includes(search.text));assert.equal(empty.recentTokens,0);
+});
+test('disabled is the existing path; enabled with too small allowance never cuts a paragraph',async()=>{
+    const f=fixture(),units=f.candidates().units;
+    const disabled=await fitRecentInjection([],units,normalizeSettings({}),t=>t.length);
+    assert.equal(disabled.text,'');
+    const small=await fitRecentInjection([],units,normalizeSettings({recentEventsEnabled:true,recentEventsPercent:1,injectionTokens:256}),t=>t.length);
+    assert.equal(small.text,'');assert.equal(small.recentSkipped.length,2);
+    await assert.rejects(fitRecentInjection([],units,normalizeSettings({recentEventsEnabled:true}),()=>NaN));
+});
+test('real recall injects unindexed hidden events without calling AI, and unhide takes effect next time',async()=>{
+    const f=fixture();let aiCalls=0;
+    const host={settings:()=>normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:2000}),
+        context:()=>f.context,books:()=>['book'],loadBook:async()=>({entries:{0:f.entry}}),
+        store:{get:async()=>null},ask:async()=>{aiCalls++;throw Error('Unexpected AI');},
+        embed:async()=>{throw Error('Unexpected embedding');},countTokens:async t=>t.length};
+    const controller=createLoreController(host),result=await controller.recall();
+    assert(result.text.includes('They chose'));assert.equal(aiCalls,0);assert.equal(result.units.length,2);
+    f.messages.forEach(m=>m.is_system=false);
+    const visible=await controller.recall();assert.equal(visible.text,'');assert.equal(aiCalls,0);
+});
+test('all-hidden chats still receive recent events and no search call',async()=>{
+    const f=fixture();f.messages.forEach(m=>m.is_system=true);
+    const host={settings:()=>normalizeSettings({recentEventsEnabled:true,recentEventsPercent:100,injectionTokens:2000}),
+        context:()=>f.context,books:()=>['book'],loadBook:async()=>({entries:{0:f.entry}}),countTokens:t=>t.length};
+    const result=await createLoreController(host).recall();assert.equal(result.units.length,2);
+});
+
+test('server client refits recent events with current hiding state and the actual tokenizer',async()=>{
+    const {createServerController,serverChatSnapshot}=await import('./lore-server.js');
+    for(const unhide of [false,true]){
+        const f=fixture(),settings=normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:1000});
+        const initial=await fitRecentInjection([],f.candidates().units,settings,t=>Math.ceil(t.length/3));
+        const controller=createServerController({local:{},enabled:()=>true,settings:()=>settings,context:()=>f.context,
+            input:async()=>({settings,context:serverChatSnapshot(f.context)}),sync:async()=>{},countTokens:async t=>t.length,
+            call:async route=>{
+                if(route==='/jobs/list')return [];
+                if(route==='/jobs')return {id:'recent-job',status:'queued'};
+                if(unhide)f.messages.forEach(m=>m.is_system=false);
+                return {id:'recent-job',kind:'recall',status:'completed',result:{core:'',lastRecall:{...initial,records:[f.row],timings:{}}}};
+            }});
+        const result=await controller.recall();
+        assert(result.tokens<=1000);assert((result.recentTokens||0)<=500);
+        if(unhide)assert.equal(result.text,'');else assert.equal(result.units.filter(u=>u.lane==='recent').length,2);
+    }
+});
+
+test('injection viewer separates recent events from related search in the same entry',async()=>{
+    const {injectionSnapshot}=await import('./lore-injection-view.js');
+    const f=fixture(),recent=f.candidates().units[0],search={entryId:f.row.id,index:0,text:'They argued about lateness.',title:f.entry.comment};
+    const result=await fitRecentInjection([search],[recent],normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:2000}),t=>t.length);
+    const snapshot=await injectionSnapshot({key:'chat',result,recall:{...result,records:[f.row]},settings:{},countTokens:t=>t.length});
+    assert.deepEqual(snapshot.rows.map(r=>r.kind),['최근 사건','검색 기억']);
+    assert(snapshot.recentReport.includes('최근 사건 1개'));assert.equal(snapshot.text,result.text);
+});
+
+test('actual native compiler captures original fingerprints and entry save retains bookmarks',async()=>{
+    const {readFileSync}=await import('node:fs');
+    const {recentContextKey}=await import('./lore-recent-events.js');
+    const extract=(file,name)=>{
+        const src=readFileSync(new URL(file,import.meta.url),'utf8'),a=src.indexOf('function '+name+'(');
+        return src.slice(a,src.indexOf('\n}',a)+2);
+    };
+    const chat=[{name:'User',mes:' first ',is_user:true},{name:'Bot',mes:'hidden',is_system:true},{name:'Bot',mes:'third'}];
+    const deps={chat,globalThis:{archiveLoreFork:true},extension_settings:{archiveLore:{recentEventsEnabled:true}},
+        cleanSpeakerName:n=>n,cleanMessageContent:t=>t.trim(),createGroupParticipantResolver:()=>null,
+        translate:t=>t,MODULE_NAME:'test',name1:'User',name2:'Bot',getCurrentMemoryBooksContext:()=>({}),
+        getContext:()=>({chatId:'chat',characterId:0,characters:[{avatar:'bot.png'}]}),
+        captureEventSources,recentContextKey,EVENT_FIELD};
+    const compile=Function(...Object.keys(deps),'return ('+extract('./chatcompile.js','compileScene')+')')(...Object.values(deps));
+    const result=compile({sceneStart:0,sceneEnd:2,chatId:'chat'});
+    assert.deepEqual(result.metadata[EVENT_FIELD].messages.map(m=>m.index),[0,2]);
+    assert.equal(result.metadata[EVENT_FIELD].key,JSON.stringify(['bot.png','chat']));
+    assert.equal(result.metadata[EVENT_FIELD].messages[0].hash,captureEventSources(chat,'chat',[0]).messages[0].hash);
+    const saveDeps={EVENT_FIELD,structuredClone,extractNumberFromTitle:()=>1,applyLorebookEntrySettings(){},applyMemoryCharacterFilter(){}};
+    const populate=Function(...Object.keys(saveDeps),'return ('+extract('./addlore.js','populateLorebookEntry')+')')(...Object.values(saveDeps));
+    const f=fixture(),entry={};
+    populate(entry,{content:f.content,metadata:{sceneRange:'0-7',chatId:'chat',[EVENT_FIELD]:f.meta}},'Title',{});
+    assert.deepEqual(entry[EVENT_FIELD],f.meta);assert.notEqual(entry[EVENT_FIELD],f.meta);
+    assert.equal(entry.content,f.content);assert.equal(entry.STMB_end,7);
+});

@@ -1,3 +1,4 @@
+import { EVENT_FIELD, EVENT_BOOKMARK_PROMPT, withEventSchema, attachEventBookmarks } from './lore-recent-events.js';
 import { withCollectionDate, DATE_COLLECTION_JSON_SCHEMA, validateDateCollectionResponse, splitDateMemoryResult } from './lore-date-collection.js';
 import { withArchiveLoreTitle } from './lore-native-title.js';
 import { collectionOptions, withoutCollectionKeywords, collectionSchemaWithoutKeywords, applyCollectionMemoryOptions } from './lore-collection-options.js';
@@ -1234,7 +1235,8 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
         }
 
         const useStructuredOutput = shouldUseStructuredOutput(profile, apiType);
-        const responseSchema = options.dateRanges ? DATE_COLLECTION_JSON_SCHEMA : MEMORY_RESPONSE_JSON_SCHEMA;
+        const baseSchema = options.dateRanges ? DATE_COLLECTION_JSON_SCHEMA : MEMORY_RESPONSE_JSON_SCHEMA;
+        const responseSchema = profile.archiveLoreRecentEventsEnabled ? withEventSchema(baseSchema) : baseSchema;
         const requestOptions = {
             model: conn.model,
             prompt: promptString,
@@ -1297,6 +1299,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
             content: jsonResult.content || jsonResult.summary || jsonResult.memory_content || '',
             title: jsonResult.title || 'Memory',
             keywords: jsonResult.keywords || [],
+            ...(profile.archiveLoreRecentEventsEnabled ? {events:jsonResult.events} : {}),
             profile: profile
         };
     } catch (error) {
@@ -1338,7 +1341,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
 export async function createMemory(compiledScene, profile, options = {}) {
     if (compiledScene?.metadata) applyGroupMemoryPolicy(compiledScene, {}, compiledScene.metadata);
     profile = getGroupMemoryProfile(profile, {}, compiledScene?.metadata);
-    if (globalThis.archiveLoreFork) profile = { ...profile, archiveLoreCollectionOptions: collectionOptions(extension_settings.STMemoryBooks?.moduleSettings, true) };
+    if (globalThis.archiveLoreFork) profile = { ...profile, archiveLoreCollectionOptions: collectionOptions(extension_settings.STMemoryBooks?.moduleSettings, true), archiveLoreRecentEventsEnabled: extension_settings.archiveLore?.recentEventsEnabled === true };
     
     try {
         validateInputs(compiledScene, profile);
@@ -1417,6 +1420,7 @@ export async function createMemory(compiledScene, profile, options = {}) {
         };
         
         const result = dateRanges ? splitDateMemoryResult(memoryResult,response,dateRanges) : memoryResult;
+        if (profile.archiveLoreRecentEventsEnabled) attachEventBookmarks(result,response,compiledScene.metadata[EVENT_FIELD]);
         return globalThis.archiveLoreFork ? applyCollectionMemoryOptions(result, profile.archiveLoreCollectionOptions) : result;
         
     } catch (error) {
@@ -1573,7 +1577,7 @@ function formatSceneForAI(messages, metadata, previousSummariesContext = [], add
             'STMemoryBooks_PromptFrame_UnknownSpeaker',
         );
         const content = (message.mes || '').trim();
-        return content ? `${metadata.archiveLoreDateRanges ? `[Message #${message.id}] ` : ""}${speaker}: ${content}` : null;
+        return content ? `${(metadata.archiveLoreDateRanges || metadata.archiveLoreRecentEvents) ? `[Message #${message.id}] ` : ""}${speaker}: ${content}` : null;
     }).filter(Boolean); // Filter out any empty/null messages
         
     const sceneHeader = [
@@ -1660,6 +1664,8 @@ async function buildPrompt(compiledScene, profile) {
         ? withCollectionDate(metadata.archiveLoreDateRanges ? basePrompt : withArchiveLoreTitle(basePrompt, profile.titleFormat), metadata) : basePrompt;
     if (globalThis.archiveLoreFork && profile.archiveLoreCollectionOptions?.skipKeywords) systemPrompt = withoutCollectionKeywords(systemPrompt);
     
+    if (profile.archiveLoreRecentEventsEnabled) systemPrompt += EVENT_BOOKMARK_PROMPT;
+
     // Use substituteParams to allow for standard macros like {{char}} and {{user}}
     const groupName = metadata.groupName || metadata.characterName || '';
     const processedSystemPrompt = substituteParams(systemPrompt, metadata.userName, metadata.characterName)

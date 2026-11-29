@@ -40,7 +40,7 @@ await globalThis.archiveLoreMemoryBooks?.sideTemplates?.();
 const settings = () => ({...extension_settings[NS], excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []});
 function saveSettings(patch = {}) {
     if(Object.hasOwn(patch,'serverEnabled') && controller.state().busy)throw Error('진행 중인 작업이 끝난 뒤 실행 위치를 바꿔 줘.');
-    if(Object.hasOwn(patch,'selectionFocus') || Object.hasOwn(patch,'mode') || Object.hasOwn(patch,'generousRecall'))controller.clearRecall();
+    if(Object.hasOwn(patch,'selectionFocus') || Object.hasOwn(patch,'mode') || Object.hasOwn(patch,'generousRecall') || Object.hasOwn(patch,'recentEventsEnabled') || Object.hasOwn(patch,'recentEventsPercent'))controller.clearRecall();
     extension_settings[NS] = normalizeSettings({ ...extension_settings[NS], ...patch });
     extension_settings[NS].cacheNamespace ||= makeId();
     saveSettingsDebounced(); clearPrompts();controller.invalidateEmbeddingCounts();

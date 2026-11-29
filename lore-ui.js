@@ -1,3 +1,4 @@
+import { recentEventReport } from './lore-recent-report.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
 import { applyNativeTheme } from './lore-native-preferences.js';
@@ -67,6 +68,12 @@ export function createLoreUI(api) {
             ${field(translate('동시에 검토할 AI 묶음 (1~2)','ArchiveLore_SelectionConcurrency'),input('selectionConcurrency',s.selectionConcurrency,'number','min="1" max="2"'))}
             ${field('검색 후보 구간',input('candidateCount',s.candidateCount,'number','min="1" max="40"'))}
             </div>${check('generousRecall',translate('관련 기억을 넉넉하게 주입','ArchiveLore_GenerousRecall'),s.generousRecall,s.mode==='embedding'?'disabled':'')}
+            ${check('recentEventsEnabled',translate('하이드된 최근 사건 함께 주입','ArchiveLore_RecentEvents'),s.recentEventsEnabled)}
+            <div data-recent-events-settings ${s.recentEventsEnabled?'':'hidden'}>
+            ${field(translate('최근 사건 비율 (%)','ArchiveLore_RecentEventsPercent'),input('recentEventsPercent',s.recentEventsPercent,'number','min="1" max="100"'))}
+            <small>${escape(translate('최종 주입 한도 안에서 최근 사건을 먼저 확보합니다. 남은 토큰은 관련 검색에 사용하며, 큰 사건은 자르지 않고 건너뜁니다.','ArchiveLore_RecentEventsHelp'))}</small>
+            <p class="al-muted">${escape(translate('켠 뒤 새로 수집한 기억부터 적용됩니다. 사건 출처가 없는 기존 기억은 기존 검색으로만 사용합니다.','ArchiveLore_RecentEventsLegacy'))}</p>
+            </div>
             ${check('keywordActivation','기존 키워드 발동도 허용',s.keywordActivation)}
             ${check('sideEnabled','사이드 기록 변화 자동 반영',s.sideEnabled !== false)}</details>
             <details data-selection-focus><summary>기억 선별 중점</summary>
@@ -212,6 +219,7 @@ export function createLoreUI(api) {
                 } else if(element.name==='embeddingKey') api.saveSettings({embeddingKey:value,embeddingKeys:{...api.settings().embeddingKeys,[api.settings().embeddingProvider]:value}});
                 else {
                     api.saveSettings({ [element.name]: value });
+                    if(element.name==='recentEventsEnabled')container.querySelector('[data-recent-events-settings]').hidden=!value;
                     if(element.name==='mode'){
                         container.querySelector('.al-selection-focus').disabled=value==='embedding';
                         container.querySelector('[name="reviewTokens"]').disabled=value==='embedding';
@@ -340,7 +348,7 @@ export function createLoreUI(api) {
         const serverJobs=api.serverJobs?.()||[];
         dialog.querySelector('[data-server-jobs]').innerHTML=serverJobs.slice().reverse().map(job=>`<div class="al-record"><span>${escape(job.kind)} · ${escape(job.status)}</span><div>${escape(job.message)}</div>${job.kind==='prepareMaintenance'&&job.status==='completed'&&job.draftAvailable!==false?button('server-draft','초안 열기',`data-id="${escape(job.id)}"`):''}</div>`).join('')||'서버 작업 없음';
         const recall = state.lastRecall;
-        dialog.querySelector('[data-recall]').textContent = recall ? `${recall.timings ? `기억 준비 ${((recall.timings.injectionMs ?? recall.timings.clientTotalMs ?? recall.timings.totalMs)/1000).toFixed(1)}초 · 질문 ${((recall.timings.questionMs || 0)/1000).toFixed(1)}초 · 임베딩 ${((recall.timings.embeddingMs || 0)/1000).toFixed(1)}초 · 선별 ${((recall.timings.selectionMs || 0)/1000).toFixed(1)}초\n` : ''}${recall.tokens}토큰 · 후보 ${recall.candidateTotal}구간 · 미임베딩 ${recall.pending}구간${recall.shortened?' · 긴 대화 일부 생략':''}\n${recall.questions.join('\n')}\n\n[코어 · 항상 주입]\n${recall.core || '없음'}\n\n[검색으로 선별한 기억]\n${recall.text || '선별한 기억 없음'}${recall.guidance?`\n\n[답변 안내 · 과거 사실 아님 · ${recall.guidanceTokens}토큰]\n${recall.guidance}`:''}` : '아직 회상한 기록 없음';
+        dialog.querySelector('[data-recall]').textContent = recall ? `${recall.timings ? `기억 준비 ${((recall.timings.injectionMs ?? recall.timings.clientTotalMs ?? recall.timings.totalMs)/1000).toFixed(1)}초 · 질문 ${((recall.timings.questionMs || 0)/1000).toFixed(1)}초 · 임베딩 ${((recall.timings.embeddingMs || 0)/1000).toFixed(1)}초 · 선별 ${((recall.timings.selectionMs || 0)/1000).toFixed(1)}초\n` : ''}${recall.tokens}토큰 · 후보 ${recall.candidateTotal}구간 · 미임베딩 ${recall.pending}구간${recall.shortened?' · 긴 대화 일부 생략':''}\n${recall.questions.join('\n')}\n\n[코어 · 항상 주입]\n${recall.core || '없음'}\n\n[최근 사건 + 검색 기억]\n${recall.text || '선별한 기억 없음'}${recall.recentLimit!==undefined?'\n\n'+recentEventReport(recall):''}${recall.guidance?`\n\n[답변 안내 · 과거 사실 아님 · ${recall.guidanceTokens}토큰]\n${recall.guidance}`:''}` : '아직 회상한 기록 없음';
         dialog.querySelector('[data-recall-translations]').innerHTML=(recall?.records || []).map(r=>translationHtml(api.translation?.(r.book,r.entry),`${isCore(r.entry)?'코어':'선택된 기억'} 전체 번역 · ${r.entry.comment || r.book}`)).join('');
         const runs=await api.diagnostics?.list(context.key) || [];
         if(!dialog?.isConnected || generation!==redraw)return;

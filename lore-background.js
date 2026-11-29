@@ -28,6 +28,7 @@ export function createBackgroundRecall(host) {
             const input=await withAbort(()=>host.input('recall',{generationType:type||'normal',replyTokenizer:tokenizer},
                 (stage,elapsedMs)=>trace?.event('server.input-stage',{stage,elapsedMs})),p.abort.signal);check();
             p.snapshot={...chatSnapshotInfo(input.context),snapshotVersion:1};
+            if(config.recentEventsEnabled)p.hidden=host.context().messages.map(m=>m.is_system===true);
             const result=await withAbort(()=>host.call('/reply/prepare',{ticket:p.ticket,input},{signal:p.abort.signal}),p.abort.signal);check();
             const slots=await withAbort(()=>reserveReplySlots(p.ticket,config.injectionTokens,host.countTokens),p.abort.signal);check();
             await trace?.event('relay.prepared',{ticket:p.ticket,injectionBudget:config.injectionTokens});
@@ -51,6 +52,7 @@ export function createBackgroundRecall(host) {
         data.__silly_relay_prepare={provider:REPLY_PROVIDER,ticket:''};
         if(!bound)throw Error('기억 주입 자리가 있는 요청의 답장 연결을 확인하지 못했어.');
         if(!valid(p) || !host.relay()?.enabled?.() || !matchesChatSnapshot(p.snapshot,host.context().messages))throw Error('대화 또는 릴레이 설정이 바뀌어서 서버 답변을 중단했어.');
+        if(p.hidden && JSON.stringify(p.hidden)!==JSON.stringify(host.context().messages.map(m=>m.is_system===true)))throw Error('하이드 상태가 바뀌어서 최근 사건 주입을 중단했어. 다시 생성해 줘.');
         replaceReplySlots(data,p.ticket,{memory:'',guidance:''});
         data.__silly_relay_prepare={provider:REPLY_PROVIDER,ticket:p.ticket};p.attached=true;
     }

@@ -1,3 +1,4 @@
+import { recentEventReport } from './lore-recent-report.js';
 // Archive Lore — AGPL-3.0-only. Read-only display; never translate or search on open.
 import { isCore, textUnits } from './lore-core.js';
 import { linkedTranslation } from './lore-translations.js';
@@ -44,10 +45,11 @@ export async function injectionSnapshot({key,result,recall,settings,countTokens,
     }else if(core)rows.push({title:'코어',kind:'코어',parts:[display(null,core)]});
     if(text && recall?.text===text && recall.units?.length){
         const groups=new Map();
-        for(const unit of recall.units){if(!groups.has(unit.entryId))groups.set(unit.entryId,[]);groups.get(unit.entryId).push(unit);}
-        for(const [id,units] of groups){
+        for(const unit of recall.units){const key=JSON.stringify([unit.entryId,unit.lane||'search']);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(unit);}
+        for(const units of groups.values()){
+            const id=units[0].entryId;
             const row=records.find(r=>r.id===id);
-            rows.push({title:row?.entry.comment || units[0].title || '제목 없음',kind:'검색 기억',parts:units.slice().sort((a,b)=>a.index-b.index).map(unit=>display(row,unit.text))});
+            rows.push({title:row?.entry.comment || units[0].title || '제목 없음',kind:units[0].lane==='recent'?'최근 사건':'검색 기억',parts:units.slice().sort((a,b)=>a.index-b.index).map(unit=>display(row,unit.text))});
         }
     }else if(text)rows.push({title:'검색 기억',kind:'검색 기억',parts:[display(null,text)]});
     const tokens={};
@@ -57,7 +59,7 @@ export async function injectionSnapshot({key,result,recall,settings,countTokens,
     // or dialogue search text. Older snapshots simply have no questions field.
     const questions=recall?.mode==='questions' && recall.text===text && Array.isArray(recall.questions)
         ? recall.questions.filter(q=>typeof q==='string' && q.trim()) : [];
-    return {version:1,key,time,text,core,guidance,rows,tokens,questions};
+    return {version:1,key,time,text,core,guidance,rows,tokens,questions,...(recall?.recentLimit!==undefined?{recentReport:recentEventReport(recall)}:{})};
 }
 
 // Store only one compact display per chat. Asynchronous token counting must not
@@ -91,6 +93,7 @@ export function createInjectionView(snapshot,doc=globalThis.document) {
     if(!snapshot){add(node,'p','아직 기록된 주입 내용이 없습니다. 주입 내용 보기를 켠 뒤 새 답변을 생성해 주세요.');return node;}
     add(node,'p',`${snapshot.tokens.total.toLocaleString()}토큰 · ${new Date(snapshot.time).toLocaleString()}`);
     add(node,'small',`아카이브 로어 원문 기준 · 코어 ${snapshot.tokens.core} · 검색 기억 ${snapshot.tokens.memory} · 답변 안내 ${snapshot.tokens.guidance}`);
+    if(snapshot.recentReport)add(node,'pre',snapshot.recentReport);
     if(snapshot.questions?.length){
         const block=add(node,'details','');add(block,'summary',`이번 검색 질문 · ${snapshot.questions.length}개`);
         for(const question of snapshot.questions)add(block,'pre',question);

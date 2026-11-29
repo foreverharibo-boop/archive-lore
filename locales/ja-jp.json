@@ -1593,5 +1593,9 @@
   "STMemoryBooks_Jobs_SortTitle": "ジョブのタイトル",
   "STMemoryBooks_Jobs_SortStatus": "状態",
   "STMemoryBooks_AutoRollback_UnhideUnsafe": "メモリーのロールバック後にメッセージが変更されました。非表示のメッセージを安全に再表示できませんでした。手動で再表示する前に、残っているチャットを確認してください。",
-    "ArchiveLore_SharedEmbeddingHelp": "更新済みのサーバープラグインがあれば、埋め込みはユーザー別の archive-lore-embeddings フォルダーに自動保存されます。サーバー実行をオフにしても保存先は変わりません。ブラウザー内の既存データは、そのブラウザーで接続すると移行され、元データも残ります。プラグイン未導入の既存ユーザーはブラウザー保存を継続します。"
+    "ArchiveLore_SharedEmbeddingHelp": "更新済みのサーバープラグインがあれば、埋め込みはユーザー別の archive-lore-embeddings フォルダーに自動保存されます。サーバー実行をオフにしても保存先は変わりません。ブラウザー内の既存データは、そのブラウザーで接続すると移行され、元データも残ります。プラグイン未導入の既存ユーザーはブラウザー保存を継続します。",
+    "ArchiveLore_RecentEvents": "非表示の最近の出来事も挿入",
+    "ArchiveLore_RecentEventsPercent": "最近の出来事の割合 (%)",
+    "ArchiveLore_RecentEventsHelp": "最終挿入上限内で最近の出来事を優先します。残りは関連検索に使い、大きすぎる出来事は切り取らずにスキップします。",
+    "ArchiveLore_RecentEventsLegacy": "有効化後に収集した記憶に適用されます。出来事の出典がない既存の記憶は従来の検索でのみ使用します。"
 }

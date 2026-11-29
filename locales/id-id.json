@@ -1593,5 +1593,9 @@
   "STMemoryBooks_Jobs_SortTitle": "Judul tugas",
   "STMemoryBooks_Jobs_SortStatus": "Status",
   "STMemoryBooks_AutoRollback_UnhideUnsafe": "Pesan berubah sejak rollback Memori. Pesan tersembunyi tidak dapat ditampilkan kembali dengan aman. Periksa chat yang tersisa sebelum menampilkannya secara manual.",
-    "ArchiveLore_SharedEmbeddingHelp": "Dengan plugin server terbaru, embedding otomatis disimpan di folder archive-lore-embeddings setiap pengguna, meskipun eksekusi server dimatikan. Data browser lama disalin saat Anda mengakses dari browser tersebut; data asli tetap disimpan. Pengguna lama tanpa plugin tetap memakai penyimpanan browser."
+    "ArchiveLore_SharedEmbeddingHelp": "Dengan plugin server terbaru, embedding otomatis disimpan di folder archive-lore-embeddings setiap pengguna, meskipun eksekusi server dimatikan. Data browser lama disalin saat Anda mengakses dari browser tersebut; data asli tetap disimpan. Pengguna lama tanpa plugin tetap memakai penyimpanan browser.",
+    "ArchiveLore_RecentEvents": "Sertakan peristiwa terbaru yang disembunyikan",
+    "ArchiveLore_RecentEventsPercent": "Porsi peristiwa terbaru (%)",
+    "ArchiveLore_RecentEventsHelp": "Utamakan peristiwa terbaru dalam batas total penyisipan. Sisanya digunakan untuk pencarian terkait. Peristiwa terlalu besar dilewati tanpa dipotong.",
+    "ArchiveLore_RecentEventsLegacy": "Berlaku untuk ingatan yang dikumpulkan setelah diaktifkan. Ingatan lama tanpa sumber peristiwa tetap tersedia melalui pencarian biasa."
 }

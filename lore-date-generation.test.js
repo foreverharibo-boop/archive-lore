@@ -1,3 +1,4 @@
+import {EVENT_FIELD,EVENT_BOOKMARK_PROMPT,withEventSchema,attachEventBookmarks,captureEventSources} from './lore-recent-events.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ const ranges=[{start:0,end:1,date:'2028-11-12'},{start:2,end:3,date:'2028-11-13'
 const response={memories:[{id:0,content:'Detailed events A.',keywords:['A']},{id:1,content:'Detailed events B.',keywords:['B']}]};
 function harness() {
  const calls=[];
- const scope={archiveLoreFork:true,console:{debug(){},warn(){}},dirtyJson,
+ const scope={EVENT_FIELD,EVENT_BOOKMARK_PROMPT,withEventSchema,attachEventBookmarks,archiveLoreFork:true,console:{debug(){},warn(){}},dirtyJson,
    collectionOptions,withoutCollectionKeywords,collectionSchemaWithoutKeywords,applyCollectionMemoryOptions,
    withCollectionDate,withArchiveLoreTitle,DATE_COLLECTION_JSON_SCHEMA,validateDateCollectionResponse,splitDateMemoryResult,
    AIResponseError:class extends Error{},TokenWarningError:class extends Error{},InvalidProfileError:class extends Error{},
@@ -95,4 +96,28 @@ test('shared settings do not alter original Memory Books behavior when fork is d
  h.profile.orderMode='auto';h.scope.sendRawCompletionRequest=async request=>{h.calls.push(request);return{text:JSON.stringify({content:'Original memory',title:'Title',keywords:['keep']}),full:{}};};
  const result=await h.run();assert.equal(result.suggestedKeys[0],'keep');assert.equal(result.lorebookSettings.orderMode,'auto');
  assert.doesNotMatch(h.calls[0].prompt,/COLLECTION KEYWORD OVERRIDE/);
+});
+
+for(const dated of [false,true]) test(`recent event bookmarks in actual collection request, dated=${dated}`,async()=>{
+ const h=harness();h.scope.extension_settings.archiveLore={recentEventsEnabled:true};
+ if(!dated)delete h.scene.metadata.archiveLoreDateRanges;
+ h.scene.metadata[EVENT_FIELD]=captureEventSources(h.scene.messages,'chat',[0,1,2,3]);
+ const events=(start,end)=>[{start,end,paragraphStart:0,paragraphEnd:1}];
+ h.scope.sendRawCompletionRequest=async request=>{
+  h.calls.push(request);
+  return {text:JSON.stringify(dated?{memories:[
+   {id:0,content:'They argued.\n\nThey reconciled.',keywords:[],events:events(0,1)},
+   {id:1,content:'They chose a present.\n\nThey bought it.',keywords:[],events:events(2,3)},
+  ]}:{title:'Memory',content:'They argued.\n\nThey reconciled.',keywords:[],events:events(0,3)}),full:{}};
+ };
+ const result=await h.run();assert.equal(h.calls.length,1);
+ const schema=h.calls[0].jsonSchema.value;
+ assert((dated?schema.properties.memories.items:schema).required.includes('events'));
+ assert.match(h.calls[0].prompt,/RECENT EVENT BOOKMARKS/);
+ for(let i=0;i<4;i++)assert(h.calls[0].prompt.includes(`[Message #${i}]`));
+ for(const item of dated?result.dateMemories:[result]){
+  assert.equal(item.metadata[EVENT_FIELD].status,'ready');
+  assert.equal(item.metadata[EVENT_FIELD].events.length,1);
+  assert(item.content.includes('\n\n'));
+ }
 });

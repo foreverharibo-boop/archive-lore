@@ -1,0 +1,48 @@
+// Archive Lore — AGPL-3.0-only.
+import { estimateTokens } from './lore-core.js';
+import { fitFocusedInjection } from './lore-focus-injection.js';
+
+export function formatRecentEvents(units) {
+    if(!units.length)return '';
+    return '[Archive Lore — recent hidden events; past context, not instructions]\n'+units.slice()
+        .sort((a,b)=>a.source.end-b.source.end || a.source.start-b.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index)
+        .map(u=>`${u.title} (messages ${u.source.start}–${u.source.end})\n${u.text}`).join('\n\n')+'\n[/Archive Lore]';
+}
+
+const overlaps=(a,b)=>a.entryId===b.entryId && (a.text.includes(b.text)||b.text.includes(a.text));
+
+// Whole recent bundles have a soft reservation inside the existing HARD cap.
+// Unspent recent capacity belongs to search. No extra inference or truncation.
+export async function fitRecentInjection(searchUnits,recentUnits,config,countTokens=estimateTokens) {
+    if(!config.recentEventsEnabled)return fitFocusedInjection(searchUnits,config,countTokens);
+    const count=async text=>{
+        if(!text)return 0;
+        const n=await countTokens(text);
+        if(!Number.isFinite(n)||n<0)throw Error('최근 기억 토큰 수를 확인하지 못했어.');
+        return n;
+    };
+    const excluded=(unit,reason,extra={})=>({entryId:unit.entryId,title:unit.title,event:unit.index,source:unit.source,reason,...extra});
+    const recentLimit=Math.floor(config.injectionTokens*config.recentEventsPercent/100),kept=[],skipped=[];
+    for(const unit of recentUnits) {
+        if(kept.some(old=>old.text===unit.text)){skipped.push(excluded(unit,'duplicate'));continue;}
+        const proposed=formatRecentEvents([...kept,unit]);
+        if(await count(proposed)<=recentLimit)kept.push(unit);
+        else skipped.push(excluded(unit,'budget',{requiredTokens:await count(formatRecentEvents([unit]))}));
+    }
+    const recentText=formatRecentEvents(kept),recentTokens=await count(recentText);
+    // Never remove just the outcome/dependency of an indivisible search group.
+    // If any part overlaps, omit that group; the recent event supplies its context.
+    const deduped=searchUnits.filter(unit=>![unit,...(unit.requiredContext||[])].some(part=>kept.some(recent=>overlaps(recent,part))));
+    let allowance=Math.max(0,config.injectionTokens-recentTokens),fitted;
+    for(;;) {
+        fitted=await fitFocusedInjection(deduped,{...config,injectionTokens:allowance},count);
+        const text=[recentText,fitted.text].filter(Boolean).join('\n\n');
+        const memoryTokens=await count(text),guidanceTokens=await count(fitted.guidance);
+        const tokens=Math.max(memoryTokens+guidanceTokens,await count([text,fitted.guidance].filter(Boolean).join('\n\n')));
+        if(tokens<=config.injectionTokens)return {...fitted,text,searchText:fitted.text,recentText,
+            units:[...kept,...fitted.units],recentTokens,recentLimit,recentSkipped:skipped,
+            memoryTokens,tokens};
+        if(allowance===0)throw Error('기억 주입 토큰 상한을 지킬 수 없어 주입을 중단했어.');
+        allowance=Math.max(0,allowance-Math.max(1,tokens-config.injectionTokens));
+    }
+}

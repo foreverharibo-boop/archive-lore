@@ -1,0 +1,114 @@
+// Archive Lore — AGPL-3.0-only. Exact saved prose, never a second summary.
+import { fingerprintChatMessage } from './chatSelection.js';
+import { stableHashString } from './clipReviewPolicy.js';
+
+export const EVENT_FIELD = 'archiveLoreRecentEvents';
+const fingerprint = message => fingerprintChatMessage({...message,is_system:false});
+export const contentFingerprint = content => stableHashString(String(content));
+
+export function recentContextKey(context) {
+    const id=context.getCurrentChatId?.() || context.chatId;
+    const owner=context.groupId || context.characters?.[context.characterId]?.avatar;
+    return id && owner ? JSON.stringify([owner,id]) : '';
+}
+
+export function captureEventSources(messages,key,indices) {
+    return {key,messages:indices.map(index=>({index,hash:fingerprint(messages[index])}))};
+}
+
+export const EVENT_BOOKMARK_PROMPT = `
+RECENT EVENT BOOKMARKS — additional metadata, not an abbreviated summary
+Preserve the user's full requested detail and language in content. Organize that SAME content into self-contained event bundles; an event can span multiple paragraphs. Keep causes, conditions, attribution, negation and the known outcome together. Do not split a conflict from its resolution just to make smaller bundles. Do not shorten or repeat the prose for this metadata.
+Also return "events": [{"start":0,"end":3,"paragraphStart":0,"paragraphEnd":2}]. start/end are inclusive SOURCE message numbers explicitly labelled in the supplied scene, never paragraph numbers, dates or positions in reference memories. Cite only messages in this collection range. paragraphStart/paragraphEnd are inclusive ZERO-BASED paragraph indices in the returned content; paragraphs are separated by a blank line. The event ranges of paragraphs must partition ALL content in order, with no gaps or overlap. Headers count as paragraphs when separated by a blank line; keep each header with its event. Events can cover several paragraphs. Each event must be independently understandable. A later recollection of an old incident is not a newly occurring incident: cite its actual source only when present in this scene; otherwise leave events empty rather than invent provenance. If reliable bookmarks are impossible, return events: [] and keep the full content.
+For an entries array add events to EACH entry, never only to the top-level object. For date-grouped output add events to EACH memory using only that memory's allowed source range. All other required JSON fields remain unchanged.`;
+
+export function withEventSchema(schema) {
+    const copy=structuredClone(schema),memory=copy.value.properties.memories?.items || copy.value;
+    memory.required=[...memory.required,'events'];
+    memory.properties.events={type:'array',items:{type:'object',additionalProperties:false,
+        required:['start','end','paragraphStart','paragraphEnd'],properties:Object.fromEntries(
+            ['start','end','paragraphStart','paragraphEnd'].map(key=>[key,{type:'integer'}]))}};
+    return copy;
+}
+
+// Retain offsets into the original string, including all internal whitespace.
+function paragraphs(content) {
+    const spans=[];let start=0;
+    for(const match of content.matchAll(/\r?\n[\t ]*\r?\n(?:[\t ]*\r?\n)*/g)) {
+        if(content.slice(start,match.index).trim())spans.push({start,end:match.index});
+        start=match.index+match[0].length;
+    }
+    if(content.slice(start).trim())spans.push({start,end:content.length});
+    return spans;
+}
+
+export function bookmarkEvents(content,events,snapshot,start,end) {
+    const base={version:1,key:snapshot?.key || '',contentHash:contentFingerprint(content),events:[]};
+    if(!snapshot?.key || !Array.isArray(events) || !events.length)return {...base,status:'missing'};
+    const parts=paragraphs(content),sources=new Map(snapshot.messages.map(m=>[m.index,m.hash]));
+    let next=0;
+    for(const event of events) {
+        const {paragraphStart:a,paragraphEnd:b,start:from,end:to}=event || {};
+        if(![a,b,from,to].every(Number.isSafeInteger) || a!==next || b<a || b>=parts.length
+            || from<start || to>end || to<from)return {...base,status:'invalid'};
+        const hashes=[];
+        for(let i=from;i<=to;i++) {
+            // A skipped/hidden message was not offered to the collecting AI.
+            if(!sources.has(i))return {...base,status:'invalid'};
+            hashes.push(sources.get(i));
+        }
+        base.events.push({start:from,end:to,hashes,from:parts[a].start,to:parts[b].end});
+        next=b+1;
+    }
+    return next===parts.length ? {...base,status:'ready'} : {...base,events:[],status:'invalid'};
+}
+
+export function attachEventBookmarks(result,response,snapshot) {
+    if(Array.isArray(result.dateMemories)) {
+        result.dateMemories=result.dateMemories.map((memory,i)=>attachEventBookmarks(memory,response.memories?.[i],snapshot));
+        return result;
+    }
+    const [start,end]=String(result.metadata.sceneRange).split('-').map(Number);
+    result.metadata[EVENT_FIELD]=bookmarkEvents(result.content,response?.events,snapshot,start,end);
+    return result;
+}
+
+// Relocate a sequence only when the whole unchanged source occurs exactly once.
+// Deletion/edits/swipes invalidate that event; pure index shifts do not.
+function locate(event,hashes,positionsByHash) {
+    if(!event || !Number.isSafeInteger(event.start) || !Number.isSafeInteger(event.end) || !Array.isArray(event.hashes) || !event.hashes.length || event.hashes.length!==event.end-event.start+1)return null;
+    const matches=i=>event.hashes.every((hash,j)=>hashes[i+j]===hash);
+    const positions=[];
+    for(const i of positionsByHash.get(event.hashes[0]) || [])if(matches(i))positions.push(i);
+    return positions.length===1 ? {start:positions[0],end:positions[0]+event.hashes.length-1} : null;
+}
+
+export function recentEventCandidates(records,context) {
+    const units=[],skipped=[],hashes=context.messages.map(fingerprint);
+    const positionsByHash=new Map();
+    hashes.forEach((hash,i)=>{if(!positionsByHash.has(hash))positionsByHash.set(hash,[]);positionsByHash.get(hash).push(i);});
+    for(const row of records) {
+        const entry=row.entry,meta=entry[EVENT_FIELD];
+        if(entry.constant || entry.disable)continue;
+        const note=reason=>skipped.push({entryId:row.id,title:entry.comment || '',reason});
+        if(!meta){note('legacy');continue;}
+        if(meta.version!==1 || meta.status!=='ready' || (!Array.isArray(meta.events) || !meta.events.length)){note('invalid-bookmarks');continue;}
+        if(meta.key!==context.key){note('other-chat');continue;}
+        if(meta.contentHash!==contentFingerprint(entry.content)){note('edited-memory');continue;}
+        for(const [index,event] of meta.events.entries()) {
+            const source=locate(event,hashes,positionsByHash);
+            const item={entryId:row.id,title:entry.comment || '',event:index};
+            if(!source){skipped.push({...item,reason:'changed-source'});continue;}
+            if(!context.messages.slice(source.start,source.end+1).some(m=>m?.is_system===true)){
+                skipped.push({...item,source,reason:'visible'});continue;
+            }
+            if(!Number.isSafeInteger(event.from)||!Number.isSafeInteger(event.to)||event.from<0||event.to<=event.from||event.to>entry.content.length){
+                skipped.push({...item,reason:'invalid-bookmarks'});continue;
+            }
+            units.push({...item,id:`recent:${row.id}:${index}`,index,book:row.book,
+                text:entry.content.slice(event.from,event.to),source,lane:'recent'});
+        }
+    }
+    units.sort((a,b)=>b.source.end-a.source.end || b.source.start-a.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index);
+    return {units,skipped};
+}

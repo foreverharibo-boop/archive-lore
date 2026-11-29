@@ -1593,5 +1593,9 @@
   "STMemoryBooks_Jobs_SortTitle": "Tajuk tugas",
   "STMemoryBooks_Jobs_SortStatus": "Status",
   "STMemoryBooks_AutoRollback_UnhideUnsafe": "Mesej telah berubah sejak rollback Memori. Mesej tersembunyi tidak dapat dinyahsembunyikan dengan selamat. Semak chat yang tinggal sebelum menyahsembunyikannya secara manual.",
-    "ArchiveLore_SharedEmbeddingHelp": "Dengan pemalam pelayan terkini, pembenaman disimpan secara automatik dalam folder archive-lore-embeddings setiap pengguna, walaupun pelaksanaan pelayan dimatikan. Data pelayar lama disalin apabila diakses melalui pelayar tersebut; data asal dikekalkan. Pengguna sedia ada tanpa pemalam terus menggunakan storan pelayar."
+    "ArchiveLore_SharedEmbeddingHelp": "Dengan pemalam pelayan terkini, pembenaman disimpan secara automatik dalam folder archive-lore-embeddings setiap pengguna, walaupun pelaksanaan pelayan dimatikan. Data pelayar lama disalin apabila diakses melalui pelayar tersebut; data asal dikekalkan. Pengguna sedia ada tanpa pemalam terus menggunakan storan pelayar.",
+    "ArchiveLore_RecentEvents": "Sertakan peristiwa terkini yang disembunyikan",
+    "ArchiveLore_RecentEventsPercent": "Bahagian peristiwa terkini (%)",
+    "ArchiveLore_RecentEventsHelp": "Utamakan peristiwa terkini dalam had keseluruhan penyisipan. Bakinya digunakan untuk carian berkaitan. Peristiwa terlalu besar dilangkau tanpa dipotong.",
+    "ArchiveLore_RecentEventsLegacy": "Terpakai pada ingatan yang dikumpulkan selepas diaktifkan. Ingatan lama tanpa sumber peristiwa kekal tersedia melalui carian biasa."
 }

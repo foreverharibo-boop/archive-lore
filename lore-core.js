@@ -73,6 +73,8 @@ export function normalizeSettings(value = {}) {
         enabled: value.enabled === true,
         autoEmbed: value.autoEmbed !== false,
         generousRecall: value.generousRecall === true,
+        recentEventsEnabled: value.recentEventsEnabled === true,
+        recentEventsPercent: integer(value.recentEventsPercent ?? 25,25,1,100),
         serverEnabled: value.serverEnabled === true,
         relayEnabled: value.relayEnabled === true,
         selectionConcurrency: integer(value.selectionConcurrency ?? 1,1,1,2),

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { chat, name1, name2 } from '../../../../script.js';
-import { getContext } from '../../../extensions.js';
+import { getContext, extension_settings } from '../../../extensions.js';
+import { captureEventSources, recentContextKey, EVENT_FIELD } from './lore-recent-events.js';
 import {
     createGroupParticipantResolver,
     estimateTokens,
@@ -126,6 +127,10 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
         metadata.presentCharacterNames = Array.from(presentCharacterNames);
     }
     
+    if (globalThis.archiveLoreFork && extension_settings.archiveLore?.recentEventsEnabled) {
+        metadata[EVENT_FIELD] = captureEventSources(chat,recentContextKey(getContext()),sceneMessages.map(m=>m.id));
+    }
+
     const compiledScene = {
         metadata,
         messages: sceneMessages

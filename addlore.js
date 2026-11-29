@@ -1,3 +1,4 @@
+import { EVENT_FIELD } from './lore-recent-events.js';
 import { ARCHIVE_LORE_TITLE_FORMAT, isArchiveLoreDateFormat, archiveLoreDateTitle } from './lore-native-title.js';
 import { maintainArchiveDisplayOrder } from './lore-display-order.js';
 import { collectionOptions, applyCollectionEntryOptions } from './lore-collection-options.js';
@@ -710,6 +711,8 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
 function populateLorebookEntry(entry, memoryResult, entryTitle, lorebookSettings) {
     // Core content and keywords
     entry.content = memoryResult.content;
+    if (memoryResult.metadata?.[EVENT_FIELD]) entry[EVENT_FIELD] = structuredClone(memoryResult.metadata[EVENT_FIELD]);
+    else delete entry[EVENT_FIELD];
     entry.key = memoryResult.suggestedKeys || [];
     entry.comment = entryTitle;
     

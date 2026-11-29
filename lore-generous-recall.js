@@ -40,7 +40,7 @@ export function parseGenerousSelections(response, offered, selectionFocus = []) 
 }
 
 export async function generousRecall({candidates, chunks, config, latestUser, dialogue, questions,
-    ask, countTokens, signal, log=async()=>{}, notify=()=>{}}) {
+    ask, countTokens, signal, log=async()=>{}, notify=()=>{}, fit=units=>fitFocusedInjection(units,config,countTokens)}) {
     // Use the same candidates and input batching as normal selection. A smaller
     // final injection never triggers more candidates, reviews or explanations.
     const plan=prepareReview(candidates,chunks,config.reviewTokens,questions?.length?questions:[latestUser]),{offered,batches,...reviewStats}=plan;
@@ -76,7 +76,7 @@ export async function generousRecall({candidates, chunks, config, latestUser, di
         selected.set(unit.id,{...(prior.priority>=unit.priority?prior:unit),requiredContext:[...context.values()]});
     }
     const ordered=orderFocusedUnits([...selected.values()].sort((a,b)=>b.priority-a.priority),config.selectionFocus);
-    const fitted=await fitFocusedInjection(ordered,config,countTokens);
+    const fitted=await fit(ordered);
     signal.throwIfAborted();
     await log('injection.budget',{policy:'generous-related-v2',limit:config.injectionTokens,tokens:fitted.tokens,
         kept:fitted.units,dropped:ordered.filter(u=>!fitted.units.some(k=>k.id===u.id))});

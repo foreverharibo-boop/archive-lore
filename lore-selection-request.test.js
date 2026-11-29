@@ -67,3 +67,39 @@ test('request accounting survives diagnostic hops without copying arbitrary text
     assert.deepEqual(twice,{selectionInput:{batch:1,units:3,entries:2,context:'questions-only',total:{chars:100,estimatedTokens:40}}});
     assert(!JSON.stringify(twice).includes('secret'));
 });
+
+for(const selectionFormat of ['ranked','generous'])test(`ordinal task presents early behavioral evidence before a later labeled match: ${selectionFormat}`,()=>{
+    const units=[
+        {id:'u6',entryId:'later',title:'2027-08-09 Summary',index:1,text:'A small fight brews when calls are missed.'},
+        {id:'u21',entryId:'unknown',title:'Relationship turning points',index:0,text:'The disagreement was later remembered.'},
+        {id:'u125',entryId:'early',title:'2026-05-03 Summary',index:1,text:'One week into dating, a false rumor makes Morgan doubt Lee and refuse calls.'},
+        {id:'u140',entryId:'early',title:'2026-05-03 Summary',index:16,text:'Lee explains the misunderstanding; Morgan believes Lee and they reconcile.'},
+        {id:'u40',entryId:'same-day',title:'2026-05-03 Summary',index:1,text:'An unrelated errand on the same date.'},
+        {id:'u50',entryId:'invalid-date',title:'2025-02-30 Summary',index:0,text:'A date that must not be repaired or guessed.'},
+    ];
+    const data={questions:['When was their first argument?', 'When did they marry?'],selectionFormat,memories:selectorMemories(units)};
+    const before=structuredClone(data),wire=compactSelectionData(data);
+    assert.deepEqual(wire.memories.map(e=>e.entryId),['e2','e3','e0','e1','e4']);
+    assert.deepEqual(data,before);
+    assert.deepEqual(unpack(wire).sort((a,b)=>a.id.localeCompare(b.id)),[...data.memories].sort((a,b)=>a.id.localeCompare(b.id)));
+    assert.deepEqual(selectionOutputSchema(wire),selectionOutputSchema(data));
+    assert.match(wire.memoryFormat,/Return id unchanged.*no entry prefix/);
+    assert.match(wire.memoryFormat,/title date only; verify event dates in text/);
+    // A supplied later recollection keeps its title/date; the sorter does not
+    // infer an event date from prose or choose the oldest entry as the answer.
+    assert.equal(wire.memories.find(e=>e.entryId==='e1').units[0][2],units[1].text);
+    assert.throws(()=>selectedUnits(JSON.stringify({selections:[{id:'u125',priority:3,reason:'conflict',contextIds:['e0:u140']}]}),units),/id-not-in-batch/);
+});
+
+test('latest ordering, mixed directions and non-ordinal questions preserve source fidelity',()=>{
+    const memories=selectorMemories([
+        {id:'u1',entryId:'early',title:'2020-01-01',index:1,text:'Original early event.'},
+        {id:'u2',entryId:'unknown',title:'Undated',index:0,text:'Undated event.'},
+        {id:'u3',entryId:'late',title:'2022-01-01–2022-02-01',index:0,text:'Later recollection of an earlier event.'},
+    ]);
+    const ids=questions=>compactSelectionData({selectionFormat:'ranked',memories,questions}).memories.map(e=>e.entryId);
+    for(const q of ['What was their latest argument?','When did they last argue?','마지막으로 다툰 날은?'])assert.deepEqual(ids([q]),['e2','e0','e1']);
+    assert.deepEqual(ids(['When was the first argument and the most recent reconciliation?']),['e0','e2','e1']);
+    for(const q of ['What is their first name?','Who provided first aid?','What happened last week?','What caused the argument?'])assert.deepEqual(ids([q]),['e0','e1','e2']);
+    assert.deepEqual(ids([]),['e0','e1','e2']);
+});

@@ -461,7 +461,7 @@ for(const generousRecall of [false,true])test(`cross-category context survives r
     f.book={entries:{0:{uid:0,comment:'Agreements',content:'Lee agreed to meet Morgan on Saturday.'},1:{uid:1,comment:'Plans',content:'Morgan plans to wait at the station.'}}};
     await f.controller.index();let calls=0;
     f.host.ask=async(_p,system,data)=>{
-        calls++;assert.match(system,/linked context in other entries when supported/);
+        calls++;assert.match(system,/Cross-entry links need source support/);
         const a=data.memories.find(u=>u.text.includes('agreed')),b=data.memories.find(u=>u.text.includes('plans'));
         return JSON.stringify({selections:[{id:a.id,priority:2,reason:'Meeting plan',contextIds:[b.id]}]});
     };

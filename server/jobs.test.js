@@ -718,3 +718,24 @@ for(const generousRecall of [false,true])test(`server sends compact question-onl
     assert.equal(result.status,'completed',result.message);assert.equal(f.calls.length,2);assert(result.result.text.includes('hospital'));
     const logs=JSON.stringify(await readLogs(f.service,f.user,'test-key'));assert.match(logs,/선별 요청 크기/);assert.match(logs,/최근 대화 재전송 없음/);
 });
+
+for(const generousRecall of [false,true])test(`server ordinal selection sorts dated evidence and validates bare IDs: generous=${generousRecall}`,async t=>{
+    const f=fixture(t);atomic(f.book,{entries:{
+        0:{uid:0,comment:'2027-08-09',content:'A small fight begins after missed calls.'},
+        1:{uid:1,comment:'2026-05-03',content:'Morgan distrusts Lee after a false rumor and refuses calls. Lee explains; Morgan believes Lee and they reconcile.'},
+    }});
+    const input=f.input();Object.assign(input.settings,{mode:'questions',generousRecall,reviewTokens:5000});
+    let job=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,job.id)).status,'completed');
+    f.replies.push(JSON.stringify({questions:['When was their first argument?']}));
+    f.replies.push(payload=>{
+        const data=JSON.parse(payload.messages[1].content);
+        assert.deepEqual(data.memories.map(e=>e.title),['2026-05-03','2027-08-09']);
+        assert(!data.latestUser&&!data.dialogue);assert.match(data.memoryFormat,/no entry prefix/);
+        assert.match(payload.messages[0].content,/compare ALL plausible matches/);
+        const [first,...context]=data.memories[0].units;
+        return JSON.stringify({selections:[{id:first[0],priority:3,reason:'Earlier conflict and reconciliation',contextIds:context.map(u=>u[0]),outcomeIds:[]}]});
+    });
+    job=await f.service.submit(f.user,'recall',input,randomUUID());const result=await done(f.service,f.user,job.id);
+    assert.equal(result.status,'completed',result.message);assert.equal(f.calls.length,2);
+    assert(result.result.text.includes('2026-05-03'));assert(result.result.text.includes('reconcile'));
+});

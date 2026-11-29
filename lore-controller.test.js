@@ -844,3 +844,25 @@ test('one-shot search report uses exact recall vectors with no extra provider ca
     assert(data.chunks.every(c=>c.vector.length===2));
     assert.equal(data.chunks.filter(c=>c.offered).length,1);
 });
+
+test('question spelling expansion reuses stored documents and records alternate query embeddings',async()=>{
+    const f=fixture(),diagnostics=createDiagnostics();f.host.diagnostics=diagnostics;
+    f.config={mode:'questions',candidateCount:2};
+    f.book={entries:{0:{uid:0,comment:'Earlier',content:'Min-a visited an observatory with Robin.'},
+        1:{uid:1,comment:'Later',content:'Mina returned home with Robin.'}}};
+    const queries=[];f.host.embed=async(_s,text,query)=>{
+        f.calls.push(query?'query':'document');if(query)queries.push(text);
+        return text.includes('Min-a')?[0,1]:[1,0];
+    };
+    let aiCalls=0;
+    f.host.ask=async(_p,_s,data)=>{aiCalls++;return data.memories?JSON.stringify({selections:[{id:data.memories[0].id,priority:2,reason:'A prior visit'}]}):'{"questions":["Where did Mina go with Robin?"]}';};
+    await f.controller.index();f.calls.length=0;diagnostics.armSearch('chat-a');await f.controller.recall();
+    assert.equal(f.calls.filter(x=>x==='document').length,0);assert.equal(aiCalls,2);
+    assert(queries.includes('\nWhere did Mina go with Robin?'));assert(queries.includes('\nWhere did Min-a go with Robin?'));
+    assert.equal(new Set(queries).size,queries.length);
+    const report=JSON.parse(diagnostics.exportSearch('chat-a'));
+    assert.equal(report.questions.length,1);assert.equal(report.questionGroups.length,1);
+    assert.equal(report.questionVariantGroups[0].length,2);assert.equal(report.candidates.length,2);
+    assert.equal(report.policy,'question-spelling-balanced-v2');
+    assert.match(await diagnostics.preview(),/1번 보조: Where did Min-a go with Robin\?/);
+});

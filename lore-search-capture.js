@@ -30,11 +30,12 @@ export function createSearchCapture({maxBytes=64*1024*1024}={}) {
     };
 }
 
-export function searchReport({config,policy,questions,queryTexts,lanes,groups,chunks,missing,ranked,candidates}) {
+export function searchReport({config,policy,questions,queryTexts,lanes,groups,variantGroups=[],variantTexts=[],chunks,missing,ranked,candidates}) {
     const identity=c=>JSON.stringify([c.id,c.index]);
     const chosen=new Set(candidates.map(identity));
     const scores=new Map(ranked.map((c,i)=>[identity(c),{
         rank:i+1,score:c.score,questionRanks:c.questionRanks,questionScores:c.questionScores,
+        questionVariantRanks:c.questionVariantRanks,questionVariantScores:c.questionVariantScores,earliestQuestions:c.earliestQuestions,
         focusRank:c.focusRank,focusScore:c.focusScore,contextRank:c.contextRank,contextScore:c.contextScore,
         questionsRank:c.questionsRank,questionsScore:c.questionsScore,emphasisRank:c.emphasisRank,
         emphasisScore:c.emphasisScore,anchorRank:c.anchorRank,anchorScore:c.anchorScore,
@@ -43,6 +44,7 @@ export function searchReport({config,policy,questions,queryTexts,lanes,groups,ch
         settings:{mode:config.mode,provider:config.embeddingProvider,model:config.embeddingModel,
             candidateCount:config.candidateCount,reviewTokens:config.reviewTokens,injectionTokens:config.injectionTokens},
         policy,questions,queryTexts,queryVectors:lanes,questionGroups:groups.questions||[],
+        questionVariantGroups:variantGroups,questionVariantTexts:variantTexts,
         candidates:candidates.map(c=>({id:c.id,index:c.index})),
         chunks:chunks.map(c=>({id:c.id,index:c.index,title:c.title,text:c.text,vector:c.vector,
             dimensions:c.vector.length,offered:chosen.has(identity(c)),...(scores.get(identity(c))||{rank:null})})),

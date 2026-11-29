@@ -23,7 +23,8 @@ export function createRecallAudit(sanitize=value=>value){
         capture(stage,data={}){
             switch(stage){
                 case 'search.queries':
-                    detail('queries','[검색 질문·질의 전체]\n'+(data.queries||[]).map((q,i)=>`${i+1}. ${q}`).join('\n'));
+                    detail('queries','[검색 질문·질의 전체]\n'+(data.queries||[]).map((q,i)=>`${i+1}. ${q}`).join('\n')+
+                        ((data.spellingQueries||[]).some(list=>list.length>1)?'\n\n[같은 질문의 이름 표기 보조 검색]\n'+data.spellingQueries.flatMap((list,i)=>list.slice(1).map(q=>`${i+1}번 보조: ${q}`)).join('\n'):''));
                     set('검색 질문·질의',`방식: ${data.mode} · 정책: ${data.policy}\n`+sample(data.queries||[],1700,q=>clip(sanitize(q),350)),1900);break;
                 case 'retrieval.cache':{
                     const chunks=data.chunks||[];

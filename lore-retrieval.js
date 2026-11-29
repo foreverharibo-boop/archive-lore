@@ -42,7 +42,7 @@ export function rankAnchors(chunks, queries) {
 }
 
 // Reciprocal ranks combine separate searches without letting any one long older message win by max similarity.
-export function rankFocusedChunks(chunks, { focus = [], context = [], questions = [], emphasis = [] }, queryTexts = [], {questionGroups=[]} = {}) {
+export function rankFocusedChunks(chunks, { focus = [], context = [], questions = [], emphasis = [] }, queryTexts = [], {questionGroups=[],questionVariants=[]} = {}) {
     const questionFirst=questionGroups.some(group=>group.length);
     const lanes = (questionFirst
         ? (emphasis.length ? [['focus',focus,.2],['questions',questions,.65],['context',context,.05],['emphasis',emphasis,.1]] : [['focus',focus,.2],['questions',questions,.7],['context',context,.1]])
@@ -76,6 +76,25 @@ export function rankFocusedChunks(chunks, { focus = [], context = [], questions 
             row.questionRanks[q]=index+1;row.questionScores[q]=chunk.score;
         });
     });
+    // Spellings share ONE question allocation. Interleave variant hits within
+    // that question rather than letting one spelling's score scale suppress the
+    // other or treating each spelling as another independent question.
+    if(questionFirst)questionVariants.forEach((variants,q)=>{
+        if(variants.length<2||!questionGroups[q]?.length)return;
+        const lists=variants.map(vectors=>rankChunks(chunks,vectors,chunks.length));
+        lists.forEach((list,v)=>list.forEach((chunk,index)=>{
+            const row=rows.get(chunkKey(chunk));if(!row)return;
+            row.questionVariantRanks ||= Array.from({length:questionGroups.length},()=>[]);
+            row.questionVariantScores ||= Array.from({length:questionGroups.length},()=>[]);
+            row.questionVariantRanks[q][v]=index+1;row.questionVariantScores[q][v]=chunk.score;
+            row.earliestQuestions ||= Array(questionGroups.length).fill(false);
+            row.earliestQuestions[q]=/\b(?:first(?!\s+name)|earliest|oldest|initial)\b|처음|최초|가장\s*(?:먼저|이른)/iu.test(queryTexts[q]||'');
+        }));
+        roundRobinCandidates(lists).forEach((chunk,index)=>{
+            const row=rows.get(chunkKey(chunk));if(!row)return;
+            row.questionRanks[q]=index+1;
+        });
+    });
     return [...rows.values()].sort((a,b)=>b.score-a.score);
 }
 
@@ -107,6 +126,19 @@ export function chooseCandidates(ranked, limit, mode = 'dialogue') {
         const add=row=>{if(selected.length<limit&&!seen.has(chunkKey(row))){selected.push(row);seen.add(chunkKey(row));}};
         const fair=roundRobinCandidates(questionLists);
         for(const row of fair.slice(0,Math.ceil(limit*.75)))add(row);
+        // A first-event query can match a later aftermath much more strongly.
+        // For spelling-expanded questions only, use a bounded supplementary lane
+        // for early dated entries ALREADY near the top of a variant's search.
+        // Dates reserve review opportunities, never establish a first-event fact.
+        const date=row=>String(row.title||'').match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1];
+        const earlier=questionLists.map((_list,q)=>{
+            const used=new Set(selected.map(row=>row.id));
+            return ranked.filter(row=>row.earliestQuestions?.[q]&&date(row)&&
+                row.questionVariantRanks?.[q]?.some(rank=>Number.isFinite(rank)&&rank<=limit))
+                .sort((a,b)=>date(a).localeCompare(date(b))||a.questionRanks[q]-b.questionRanks[q])
+                .filter(row=>{if(used.has(row.id))return false;used.add(row.id);return true;});
+        });
+        for(const row of roundRobinCandidates(earlier).slice(0,Math.max(1,Math.floor(limit/8))))add(row);
         // Lexical/aspect rescues supplement the question pool rather than
         // displacing its first candidates. Remaining slots follow fused scores.
         for(const field of ['anchorRank','emphasisRank']){

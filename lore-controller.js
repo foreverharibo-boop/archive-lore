@@ -16,6 +16,7 @@ import { fitFocusedInjection } from './lore-focus-injection.js';
 import { withAbort } from './lore-cancellation.js';
 import { mapOrdered } from './lore-parallel.js';
 import { searchReport } from './lore-search-capture.js';
+import { questionSpellings } from './lore-query-spellings.js';
 import { queryVectors } from './lore-query-vectors.js';
 import { generousRecall } from './lore-generous-recall.js';
 import { errorInfo, observer } from './lore-telemetry.js';
@@ -315,21 +316,23 @@ export function createLoreController(host) {
                 (questions.length>1 ? questions.slice(1) : questions.length ? [focusSearchQuery(config.selectionFocus,boundedText(questions[0],600))] : []) :
                 [focusSearchQuery(config.selectionFocus,boundedText(focus.latestUser+'\n'+focus.context,600))].filter(Boolean);
             const directQuestions=config.mode==='questions'?[...new Set(questions)]:questions;
-            const retrievalPolicy=config.mode==='questions'?'question-first-balanced-v1':emphasisQueries.length?'focus-aspects-v1':config.mode==='embedding'?'cosine-similarity':'latest-user-reserved-v1';
-            await log('search.queries',{mode:config.mode,emphasisQueries,selectionFocus:config.selectionFocus,queries:config.mode==='questions'?questions:config.mode==='embedding'?[recent.text]:[focus.latestUser,focus.context],latestUser:focus.latestUser,context:focus.context,policy:retrievalPolicy});
+            const spellingQueries=config.mode==='questions'?questionSpellings(directQuestions,chunks):[];
+            const hasSpellings=spellingQueries.some(list=>list.length>1);
+            const retrievalPolicy=config.mode==='questions'?(hasSpellings?'question-spelling-balanced-v2':'question-first-balanced-v1'):emphasisQueries.length?'focus-aspects-v1':config.mode==='embedding'?'cosine-similarity':'latest-user-reserved-v1';
+            await log('search.queries',{mode:config.mode,spellingQueries,emphasisQueries,selectionFocus:config.selectionFocus,queries:config.mode==='questions'?questions:config.mode==='embedding'?[recent.text]:[focus.latestUser,focus.context],latestUser:focus.latestUser,context:focus.context,policy:retrievalPolicy});
             let fitted = { text: '', units: [], tokens: 0 }, candidateTotal = 0;
             if (chunks.length && focus.latestUser) {
                 const plain=config.mode==='embedding';
                 const queryStarted=Date.now();
-                const {lanes,groups,dimensions,texts:queryTexts}=await queryVectors(plain?{context:[recent.text]}:
+                const {lanes,groups,dimensions,texts:queryTexts,variantGroups,variantTexts}=await queryVectors(plain?{context:[recent.text]}:
                     {focus:[focus.latestUser],questions:directQuestions,context:[focus.context],emphasis:emphasisQueries},
-                    (text,querySignal)=>embedTracked(config,text,true,querySignal),config.selectionConcurrency,signal);
+                    (text,querySignal)=>embedTracked(config,text,true,querySignal),config.selectionConcurrency,signal,{questionVariants:spellingQueries});
                 timings.embeddingRequestMs=timings.embeddingMs;
                 timings.embeddingMs=Date.now()-queryStarted;
                 const ranked=plain ? rankChunks(chunks,lanes.context,chunks.length) : rankFocusedChunks(chunks,lanes,directQuestions.length ? directQuestions : [focus.latestUser],
-                    {questionGroups:config.mode==='questions'?groups.questions:[]});
+                    {questionGroups:config.mode==='questions'?groups.questions:[],questionVariants:variantGroups});
                 const candidates=plain ? ranked.slice(0,config.candidateCount) : chooseCandidates(ranked,config.candidateCount,config.mode); candidateTotal = candidates.length;
-                trace?.captureSearch?.(()=>searchReport({config,policy:retrievalPolicy,questions,queryTexts,lanes,groups,chunks,
+                trace?.captureSearch?.(()=>searchReport({config,policy:retrievalPolicy,questions,queryTexts,lanes,groups,variantGroups,variantTexts,chunks,
                     missing:cacheStatus.filter(c=>!c.hit),ranked,candidates}));
                 const candidateKeys=new Set(candidates.map(c=>JSON.stringify([c.id,c.index])));
                 await log('search.ranking',{indexedChunks:chunks.length,missingChunks:pending,queryDimensions:dimensions,policy:retrievalPolicy,ranked:ranked.map(({vector,cacheKey,...item},index)=>({...item,rank:index+1,offered:candidateKeys.has(JSON.stringify([item.id,item.index]))})),notRanked:chunks.filter(c=>!ranked.some(r=>r.id===c.id&&r.index===c.index)).map(c=>({entryId:c.id,chunk:c.index,reason:'non-positive similarity or incompatible vector dimensions'}))});

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import {atomic,inside,json} from './storage.js';
 import {legacyEmbeddingBooks,reusableVectorStore} from './vector-store.js';
+import {diskFileVectorStore} from './file-vectors.js';
 
 export const EMBEDDING_FOLDER='archive-lore-embeddings';
 // Copy, never move: an interrupted migration can be retried and old installs
@@ -27,7 +28,21 @@ export function sharedEmbeddings(owner,legacyRoot,worlds) {
         }
         atomic(marker,{version:1,books});
     }
-    return reusableVectorStore(root,{legacyBooks:()=>[...new Set([
+    const legacy=reusableVectorStore(root,{legacyBooks:()=>[...new Set([
         ...(json(marker).books || []),...legacyEmbeddingBooks(legacyRoot,worlds),
     ])]});
+    const files=diskFileVectorStore(owner,root);
+    return {
+        async get(key){
+            const saved=await files.get(key);if(saved)return saved;
+            const old=await legacy.get(key);if(old)await files.put(key,old);return old;
+        },
+        async getMany(keys,{signal}={}){const values=[];for(const key of keys){signal?.throwIfAborted();values.push(await this.get(key));}return values;},
+        async hasMany(keys){
+            const found=await files.hasMany(keys),missing=keys.filter((_key,i)=>!found[i]);
+            const old=await legacy.hasMany(missing);let next=0;
+            return found.map(value=>value||old[next++]);
+        },
+        put:(key,vector)=>files.put(key,vector),
+    };
 }

@@ -25,6 +25,8 @@ import { createInjectionRecorder } from './lore-injection-view.js';
 import { proxies } from '../../../openai.js';
 import { createServerClient,createServerController,profileTemplate,serverChatSnapshot } from './lore-server.js';
 import { sharedVectorStore } from './lore-shared-embeddings.js';
+import { fileVectorStore } from './lore-file-vectors.js';
+import { sha256 } from '../../../../lib.js';
 import { matchesRange } from './lore-core.js';
 import { createLoreUI } from './lore-ui.js';
 import { syncServerBooks } from './lore-automation.js';
@@ -133,6 +135,7 @@ const diagnostics = createDiagnostics({
 let pendingGeneration = null, generationEpoch = 0, generationStopped = false;
 const serverCall=createServerClient({headers:getRequestHeaders});
 const vectorStore=sharedVectorStore({local:createVectorStore(),call:serverCall,
+    files:fileVectorStore({headers:getRequestHeaders,hash:sha256}),
     required:()=>!!(settings()?.serverEnabled||settings()?.sharedEmbeddingStorage),
     onShared:()=>{if(!settings()?.sharedEmbeddingStorage)saveSettings({sharedEmbeddingStorage:true});},
 });

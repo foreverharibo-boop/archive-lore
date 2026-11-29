@@ -11,7 +11,7 @@ import { createBackgroundRecall } from '../lore-background.js';
 import { reserveReplySlots } from '../lore-reply-slots.js';
 import { applyNativePolicy, normalizeSettings } from '../lore-core.js';
 import { invokeBackend } from './backend.js';
-import { atomic,json,inside } from './storage.js';
+import { atomic,json,inside,hash } from './storage.js';
 import {serverChatSnapshot} from '../lore-chat-snapshot.js';
 const sanitize=s=>s.replace(/[<>:"/\\|?*\x00-\x1f]/g,'');
 function fixture(t){
@@ -322,7 +322,7 @@ test('accepted collection survives without polling; saves book, vector, hide fla
     await new Promise(r=>setTimeout(r,50));const result=await done(f.service,f.user,job.id);assert.equal(result.status,'completed',result.message);
     assert.equal(Object.keys(json(f.book).entries).length,1);assert.equal(json(f.book).archiveLore.receipts.length,1);
     assert.equal(jsonLines(f.file)[1].is_system,true);assert(!jsonLines(f.file)[2].is_system);
-    assert.equal(fs.readdirSync(path.join(f.root,'archive-lore-embeddings','vectors')).length,1);
+    assert.equal(fs.readdirSync(path.join(f.root,'user','files')).filter(name=>name.startsWith('Archive-Lore-Embeddings-')).length,1);
     const logs=await readLogs(f.service,f.user,'test-key');assert(logs.some(r=>r.events.some(e=>e.stage==='collection.saved')));
     assert(!JSON.stringify(result).includes('private-embedding-key'));assert(!JSON.stringify(logs).includes('private-embedding-key'));
     assert(fs.readdirSync(path.join(f.root,'archive-lore-server','backups',job.id)).length>=2);
@@ -473,7 +473,12 @@ test('renamed book recovers a pre-update server embedding and recalls without re
     atomic(f.book,{entries:{0:{uid:0,comment:'Bracelet',content:'He wore a bracelet in Busan.',key:[],disable:false}}});
     let input=f.input();input.settings.mode='embedding';
     let job=await service.submit(f.user,'index',input,randomUUID());assert.equal((await done(service,f.user,job.id)).status,'completed');assert.equal(documentEmbeds,1);
-    // Emulate old installs, which kept vectors and jobs but no content aliases.
+    // Emulate old installs, which kept only hashed vectors and job book names.
+    const nativeDir=path.join(f.root,'user','files'),nativeName=fs.readdirSync(nativeDir).find(name=>name.startsWith('Archive-Lore-Embeddings-input-'));
+    const native=json(path.join(nativeDir,nativeName)),identity=JSON.parse(native.identity);
+    const oldKey='embedding-v2:'+JSON.stringify([...identity.slice(0,4),JSON.stringify(['Book','0']),identity[4]]);
+    atomic(path.join(f.root,'archive-lore-embeddings','vectors',hash(oldKey)+'.json'),native.vector);
+    fs.unlinkSync(path.join(nativeDir,nativeName));
     fs.rmSync(path.join(f.root,'archive-lore-embeddings','vector-aliases'),{recursive:true,force:true});
     fs.renameSync(f.book,path.join(f.user.directories.worlds,'Renamed.json'));
     const restarted=createJobService(dependencies);input={...input,books:['Renamed'],target:'Renamed'};documentEmbeds=0;

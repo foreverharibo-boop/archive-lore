@@ -37,7 +37,7 @@ test('balanced review reserves intact sources for each question before spending 
     assert.deepEqual(plan.reviewOrder.slice(0,3).map(c=>c.entryId),['camera','audio','filming']);
     assert.deepEqual(plan.reviewOrder.slice(0,3).map(c=>c.question),[1,2,3]);
     assert(plan.offered.some(u=>u.entryId==='large-camera'),'unused shares must be reusable by an oversized intact window');
-    assert.equal(plan.reviewOrderPolicy,'question-balanced-compact-first-v3');
+    assert.equal(plan.reviewOrderPolicy,'question-balanced-connected-v4');
     assert.equal(plan.reviewSourceTokens,reviewSourceTokens(plan.batches));assert(plan.reviewSourceTokens<=3000);
     assert.equal(new Set(plan.offered.map(u=>u.entryId+':'+u.index)).size,plan.offered.length);
     for(const u of plan.offered)assert.equal(u.text,rows.find(c=>c.id===u.entryId).units[0].text);

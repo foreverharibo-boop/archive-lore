@@ -1,6 +1,22 @@
 // Archive Lore — AGPL-3.0-only
-// Lexical evidence only narrows a retrieved chunk; vector retrieval still decides
-// which candidates are eligible. No extra model calls or embedding-key changes.
+// Source window helpers; vector retrieval still decides eligible candidates.
+// No extra model calls or embedding-key changes.
+import { estimateTokens } from './lore-core.js';
+
+// Whole consecutive source sentences, never a summary or a claim that the span
+// is a complete event. Stop at missing indices and new section/date headings.
+export function connectedReviewPacket(units, start = 0, maxTokens = 900) {
+    const packet=[];let cost=0;
+    for(const unit of units.slice(start)){
+        if(packet.length && (unit.entryId!==packet[0].entryId || unit.index!==packet.at(-1).index+1 ||
+            /^\s*(?:#{1,6}\s|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:\s|$))/u.test(unit.text)))break;
+        const size=estimateTokens(unit.text);
+        if(cost+size>maxTokens || packet.length>=32)break;
+        packet.push(unit);cost+=size;
+    }
+    return packet;
+}
+
 const STOP = new Set(('a an the and or of to in on at for from with by as is was were are be been being do did does have has had what which who when where how why that this these those it its they their them he his him she her we our us you your about would could should can will then there during into through ' +
     'past previous current latest recent history historical record records recorded remember recall find missing known unknown useful relevant related context information fact facts event events scene scenes situation happened happen happening before after now already specific explicitly established experience experiences reason reasons response reply roleplay set up give given use used say said tell told ask asked person people character characters').split(' '));
 const normalizeTerm = word => {

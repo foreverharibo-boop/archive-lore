@@ -824,5 +824,5 @@ for(const generousRecall of [false,true])for(const selectionFocus of [[],['affec
     }
     assert.equal(questionCalls,1);assert.equal(selectionCalls,1);assert.equal(queryInputs.length,new Set(queryInputs).size);
     assert.equal(f.controller.state().lastRecall.questions.length,3);assert.deepEqual(f.book,before);
-    const report=await diagnostics.preview();assert.match(report,/question-balanced-v1/);assert.match(report,/질문 3 우선 배분/);
+    const report=await diagnostics.preview();assert.match(report,/question-balanced-entry-first-v2/);assert.match(report,/질문 3 우선 배분/);
 });

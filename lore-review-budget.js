@@ -44,7 +44,7 @@ export function prepareReview(candidates, chunks, tokenLimit, queries = []) {
     }
     // Prioritize retrieved chunks, each with up to two source units either side.
     // Only the immediately adjacent chunks are eligible for context expansion.
-    const windows=new Map(),included=new Set();
+    const windows=new Map(),included=new Set(),includedEntries=new Set();
     const candidateKey=c=>JSON.stringify([c.id,c.index]);
     function sourceWindow(candidate){
         const id=candidateKey(candidate);if(windows.has(id))return windows.get(id);
@@ -61,7 +61,7 @@ export function prepareReview(candidates, chunks, tokenLimit, queries = []) {
     function attempt(candidate,allowance,question,final){
         const id=candidateKey(candidate);if(included.has(id))return true;
         const {neighborhood,window,focused}=sourceWindow(candidate),ok=window&&admit(window,allowance);
-        if(ok){included.add(id);accepted.push({candidate,neighborhood});if(focused)focusedCandidates++;}
+        if(ok){included.add(id);includedEntries.add(candidate.id);accepted.push({candidate,neighborhood});if(focused)focusedCandidates++;}
         if(ok||final){
             reviewOrder.push({entryId:candidate.id,index:candidate.index,title:candidate.title,score:candidate.score,
                 questionRanks:candidate.questionRanks,questionScores:candidate.questionScores,question,
@@ -80,6 +80,16 @@ export function prepareReview(candidates, chunks, tokenLimit, queries = []) {
         });
     }
     const queue=balanced?[...new Map([...roundRobinCandidates(questionLists),...ranked].map(c=>[candidateKey(c),c])).values()]:ranked;
+    if(balanced){
+        // Keep the per-question reservations above, then offer unrepresented
+        // entries an intact window before revisiting entries already admitted.
+        // Entry identity includes the book; titles/dates are not identities.
+        // A failed window does not reserve its entry: a later smaller window
+        // may still fit. Deferred candidates get their final status below.
+        for(const candidate of queue){
+            if(!includedEntries.has(candidate.id))attempt(candidate,limit,null,false);
+        }
+    }
     for(const candidate of queue)attempt(candidate,limit,null,true);
     // Spend remaining space on nearby context only after ranked hits have had a chance.
     for(const {candidate,neighborhood} of accepted){
@@ -92,5 +102,5 @@ export function prepareReview(candidates, chunks, tokenLimit, queries = []) {
     return {offered:[...selected.values()],batches,reviewTokenLimit:limit,reviewSourceTokens:sourceTokens,
         skippedCandidates,reviewedCandidates:accepted.length,expandedContexts,focusedCandidates,
         reviewScope:focusedCandidates?'query-focused-outcomes-v2':'retrieved-nearby-v1',
-        reviewOrderPolicy:balanced?'question-balanced-v1':'fused-score-first-v1',reviewOrder};
+        reviewOrderPolicy:balanced?'question-balanced-entry-first-v2':'fused-score-first-v1',reviewOrder};
 }

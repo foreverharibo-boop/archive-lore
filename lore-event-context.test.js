@@ -42,7 +42,7 @@ for(const generousRecall of [false,true])test(`controller excludes distant unind
     const host={settings:()=>config,context:()=>({key:'test',messages}),books:()=>['book'],target:()=>'',loadBook:async()=>structuredClone(book),
         store:{get:async key=>cache.get(key),put:async(key,v)=>cache.set(key,v)},
         embed:async(_c,_text,query)=>{if(!query)documents++;return [1,0];},countTokens:t=>Math.ceil(t.length/4),
-        ask:async(_p,system,data)=>{requests++;assert(system.includes('CONTEXT-COMPLETE EVENT SELECTION'));assert(system.includes('BOUNDED SOURCE REVIEW'));assert(!JSON.stringify(data).includes('PRIVATE_SCENE'));
+        ask:async(_p,system,data)=>{requests++;assert(system.includes('EVENT OUTCOME CONTINUITY'));assert(system.includes('BOUNDED SOURCE REVIEW'));assert(!JSON.stringify(data).includes('PRIVATE_SCENE'));
             const ending=data.memories.find(m=>m.text.includes('accepted the hanger'));
             const start=data.memories.find(m=>m.text.includes('borrowed'));
             return JSON.stringify({selections:ending?[{id:ending.id,priority:2,reason:'The received coat explains current status',contextIds:start?[start.id]:[]}]:[]});},changed:()=>{}};

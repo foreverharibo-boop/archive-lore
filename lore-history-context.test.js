@@ -19,7 +19,7 @@ test('revision 12 migrates both shipped prompts independently and preserves cust
         assert.equal(next.prompts.collect,saved.prompts.collect);
         for(const key of ['mode','reviewTokens','injectionTokens','candidateCount','selectionConcurrency'])
             assert.equal(next[key],saved[key]);
-        assert.equal(next.promptRevision,14);
+        assert.equal(next.promptRevision,15);
         assert.deepEqual(normalizeSettings(next),next);
     }
     const exported=JSON.parse(fs.readFileSync(new URL('./prompts/archive-lore-defaults.json',import.meta.url)));
@@ -36,7 +36,7 @@ test('revision 13 upgrades only the shipped question prompt and preserves select
         for(const field of ['select','collect'])assert.equal(next.prompts[field],saved.prompts[field]);
         for(const field of ['mode','reviewTokens','injectionTokens','candidateCount','selectionConcurrency'])assert.equal(next[field],saved[field]);
         assert.deepEqual(next.selectionFocus,saved.selectionFocus);
-        assert.equal(next.promptRevision,14);assert.deepEqual(normalizeSettings(next),next);
+        assert.equal(next.promptRevision,15);assert.deepEqual(normalizeSettings(next),next);
     }
 });
 
@@ -50,7 +50,7 @@ test('revision 14 upgrades only the shipped question prompt and preserves select
         for(const field of ['select','collect'])assert.equal(next.prompts[field],saved.prompts[field]);
         for(const field of ['mode','reviewTokens','injectionTokens','candidateCount','selectionConcurrency'])assert.equal(next[field],saved[field]);
         assert.deepEqual(next.selectionFocus,saved.selectionFocus);
-        assert.equal(next.promptRevision,14);assert.deepEqual(normalizeSettings(next),next);
+        assert.equal(next.promptRevision,15);assert.deepEqual(normalizeSettings(next),next);
     }
 });
 

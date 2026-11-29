@@ -1,5 +1,6 @@
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
+import { compactSelectionData, selectionInputStats } from './lore-selection-request.js';
 import { embeddingIdentity } from './lore-vector-identity.js';
 import { getSelectedConnectionProfile, prepareConnectionProfileRequest } from './connectionProfileRequest.js';
 import { observer, errorInfo } from './lore-telemetry.js';
@@ -53,8 +54,9 @@ export async function ask(context, profileId, system, data, signal, maxTokens = 
         await log('profile.requested',{requestedProfile:profileId || 'current',currentProfile:context.extensionSettings?.connectionManager?.selectedProfile});
         const connection = resolveConnection(context,profileId);
         await log('profile.resolved',connectionInfo(context,profileId,connection));
+        const inputStats=selectionInputStats(system,data);if(inputStats)await log('selection.request-size',{selectionInput:inputStats});
         const body = { model: connection.profile.model, temperature: .2, max_tokens: maxTokens, stream: false,
-            messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(data) }] };
+            messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(compactSelectionData(data)) }] };
         const timeout = AbortSignal.timeout(180000);
         combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
         let unsupported=unsupportedSelectionRoutes.get(connection.service);

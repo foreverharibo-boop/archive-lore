@@ -1,4 +1,5 @@
 // Archive Lore server © 2026 foreverharibo-boop — AGPL-3.0-only
+import { compactSelectionData, selectionInputStats } from '../lore-selection-request.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID, webcrypto } from 'node:crypto';
@@ -105,7 +106,8 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
             newEntry:data=>{const uid=Math.max(-1,...Object.keys(data.entries).map(Number))+1;return data.entries[uid]={...input.entryTemplate,uid,key:[],keysecondary:[],comment:'',content:'',constant:false,vectorized:false,disable:false};},
             store:s.vectors,embed:(config,text,query,signal,observe)=>embedRequest(config,text,query,signal,undefined,observe),
             ask:async(profile,system,data,signal,tokens,observe)=>{const template=profile===config.searchProfile&&config.searchProfile?input.templates.search:input.templates.collection;
-                const log=observer(observe,secrets),payload=normalizeCompletionRequest({...template,stream:false,temperature:.2,max_tokens:tokens,max_completion_tokens:undefined,max_output_tokens:undefined,max_new_tokens:undefined,json_schema:undefined,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(data)}]});
+                const log=observer(observe,secrets);const inputStats=selectionInputStats(system,data);if(inputStats)await log('selection.request-size',{selectionInput:inputStats});
+                const payload=normalizeCompletionRequest({...template,stream:false,temperature:.2,max_tokens:tokens,max_completion_tokens:undefined,max_output_tokens:undefined,max_new_tokens:undefined,json_schema:undefined,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(compactSelectionData(data))}]});
                 await log('profile.resolved',{requestedProfile:profile||'current',transport:'server',model:template.model,source:template.chat_completion_source,template});
                 return requestSelectionOutput({data,signal,source:template.chat_completion_source,log,unsupported:unsupportedSelectionRoutes,route:profile||'current',request:async schema=>{
                     const requestPayload={...payload,json_schema:schema};

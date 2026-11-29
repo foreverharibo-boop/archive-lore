@@ -100,7 +100,7 @@ for(const mode of ['dialogue','questions','embedding'])test(`generous recall inc
     f.host.ask=async(_p,system,data)=>{
         assert(!JSON.stringify(data).includes('PRIVATE'));
         if(system.includes('"questions":'))return '{"questions":["What helped at the hospital?"]}';
-        selectors++;assert.match(system,/GENEROUS RELATED MEMORY MODE/);
+        selectors++;assert.match(system,/Select distinct useful related context generously/);
         return JSON.stringify({selections:data.memories.map(m=>({id:m.id,priority:2,contextIds:[],focusMatches:['meaning']}))});
     };
     await f.controller.index();const before=structuredClone(f.book),result=await f.controller.recall();
@@ -202,7 +202,8 @@ test('both recall modes focus the new request, select original facts, and reuse 
         let documents=0,queries=0,questionCalls=0,reviews=0;
         f.host.embed=async(_s,text,query)=>{if(query)queries++;else documents++;return text.length<300&&/ski|Snow/.test(text)?[1,.01]:[.01,1];};
         f.host.ask=async(_p,system,data)=>{
-            assert.equal(data.latestUser,'Remember the ski resort?');
+            if(mode==='dialogue'||!data.memories)assert.equal(data.latestUser,'Remember the ski resort?');
+            else assert.equal(Object.hasOwn(data,'latestUser'),false);
             if(system.includes('"questions":')){questionCalls++;return '{"questions":["What happened at the ski resort?"]}';}
             reviews++;assert.equal(data.maxSelections,48);assert.equal(data.injectionBudgetTokens,3000);
             const found=data.memories.find(u=>u.text.includes('exchanged rings'));
@@ -444,7 +445,7 @@ for(const generousRecall of [false,true])test(`selection repair identifies the b
             first=JSON.stringify({selections:[{id:start.id,priority:3,reason:'Coat status',contextIds:[context.id,'unoffered-id']} ]});
             return first;
         }
-        assert.equal(calls,2);assert.match(system,/CORRECT THE REJECTED SELECTION/);
+        assert.equal(calls,2);assert.match(system,/Correct the complete selection/);
         assert.deepEqual(data.memories,memories);assert.equal(data.selectionRepair.previousResponse,first);
         assert.equal(data.selectionRepair.details.anchorId,start.id);
         assert.deepEqual(data.selectionRepair.details.problems,[{code:'id-not-in-batch',id:'unoffered-id'}]);
@@ -460,7 +461,7 @@ for(const generousRecall of [false,true])test(`cross-category context survives r
     f.book={entries:{0:{uid:0,comment:'Agreements',content:'Lee agreed to meet Morgan on Saturday.'},1:{uid:1,comment:'Plans',content:'Morgan plans to wait at the station.'}}};
     await f.controller.index();let calls=0;
     f.host.ask=async(_p,system,data)=>{
-        calls++;assert.match(system,/different entryId is not a format error/);
+        calls++;assert.match(system,/linked context in other entries when supported/);
         const a=data.memories.find(u=>u.text.includes('agreed')),b=data.memories.find(u=>u.text.includes('plans'));
         return JSON.stringify({selections:[{id:a.id,priority:2,reason:'Meeting plan',contextIds:[b.id]}]});
     };
@@ -753,8 +754,8 @@ for(const generousRecall of [false,true])for(const correct of [false,true])test(
     await f.controller.index();let calls=0,originalMemories;
     f.host.ask=async(_p,system,data)=>{
         calls++;
-        assert.match(system,/HARD OUTPUT LIMITS/);
-        assert.match(system,/Count each array BEFORE returning JSON/);
+        assert.match(system,/At most 48 anchors, 32 contextIds and 8 outcomeIds/);
+        assert.match(system,/Limits are ceilings, not quotas/);
         assert.deepEqual(data.selectionLimits,{contextIds:32,outcomeIds:8});
         assert(data.memories.length>=36);
         if(calls===1){assert(!data.selectionRepair);originalMemories=structuredClone(data.memories);}
@@ -865,4 +866,23 @@ test('question spelling expansion reuses stored documents and records alternate 
     assert.equal(report.questionVariantGroups[0].length,2);assert.equal(report.candidates.length,2);
     assert.equal(report.policy,'question-spelling-balanced-v2');
     assert.match(await diagnostics.preview(),/1번 보조: Where did Min-a go with Robin\?/);
+});
+
+for(const generousRecall of [false,true])test(`question-only selection preserves planner context and adds no requests: generous=${generousRecall}`,async()=>{
+    const f=fixture();f.config={mode:'questions',recentCount:2,generousRecall,reviewTokens:5000,injectionTokens:3000};
+    f.messages.splice(0,f.messages.length,{name:'A',is_user:true,mes:'OLD-NOT-SELECTED'},
+        {name:'B',mes:'RECENT-CONTEXT: We discussed the hospital.'},
+        {name:'A',is_user:true,mes:'LATEST-INPUT: Remember the first hospital visit, excluding simulations?'});
+    f.book={entries:{0:{uid:0,comment:'2021-05-03',content:'They visited the hospital together. Lee thanked Morgan for staying.'}}};
+    const questions=['When was the first hospital visit and what happened, excluding simulations?'];
+    let planners=0,selectors=0;
+    f.host.ask=async(_p,system,data)=>{
+        if(!data.memories){planners++;assert(data.dialogue.includes('RECENT-CONTEXT'));assert(data.dialogue.includes('LATEST-INPUT'));assert(!data.dialogue.includes('OLD-NOT-SELECTED'));assert.match(system,/preserve explicit exclusions/);return JSON.stringify({questions});}
+        selectors++;assert.deepEqual(data.questions,questions);assert(!Object.hasOwn(data,'latestUser'));assert(!Object.hasOwn(data,'dialogue'));
+        assert(!JSON.stringify(data).includes('RECENT-CONTEXT'));assert(!JSON.stringify(data).includes('LATEST-INPUT'));assert(system.length<2300);
+        return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Recorded hospital visit'}]});
+    };
+    await f.controller.index();f.calls.length=0;const result=await f.controller.recall();
+    assert.equal(planners,1);assert.equal(selectors,1);assert(result.text.includes('hospital'));
+    assert(!f.calls.includes('embed'));assert(result.tokens<=3000);
 });

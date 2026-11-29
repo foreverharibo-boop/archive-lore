@@ -27,6 +27,13 @@ function fixture(t){
     const input=()=>({context:{key:'test-key',name:'Test',messages:jsonLines(file).slice(1)},chat:{id:'chat',avatar:'char.png',group:false},books:['Book'],target:'Book',initialStart:0,settings:{diagnosticsDetailed:true,embeddingProvider:'gemini',embeddingKeys:{gemini:'private-embedding-key'},keepMessages:1,cacheNamespace:'server-test'},templates:{collection:{chat_completion_source:'custom',model:'test'},search:{chat_completion_source:'custom',model:'test'}},options:{}});
     return {root,user,file,book,messages,writeChat,replies,calls,embeddingCalls,service,input,dependencies};
 }
+// Existing semantic-response fixtures read the compact wire format back into
+// source units. Wire-shape/no-chat assertions are tested separately below.
+function decodeRequest(text){
+    const data=JSON.parse(text);
+    if(data.memoryFormat)data.memories=data.memories.flatMap(e=>e.units.map(([id,index,text])=>({id,index,text,entryId:e.entryId,title:e.title})));
+    return data;
+}
 const jsonLines=file=>fs.readFileSync(file,'utf8').trim().split('\n').map(l=>JSON.parse(l));
 async function readLogs(service,user,key){let text='';for await(const chunk of await service.logStream(user,key))text+=chunk;return JSON.parse(text);}
 const memory=()=>JSON.stringify({entries:[{title:'Hospital',content:'They agreed to visit and arrived at the hospital.',keywords:['hospital']}],sideChanges:[]});
@@ -39,7 +46,7 @@ for(const keywordActivation of [false,true])test(`background recall preserves na
     const indexed=await service.submit(f.user,'index',input,randomUUID());assert.equal((await done(service,f.user,indexed.id)).status,'completed');
     const bridge=createReplyBridge({service,countMessages:async(_u,_m,messages)=>Math.ceil(JSON.stringify(messages).length/3)});t.after(()=>bridge.close());
     let enter,release;const entered=new Promise(r=>enter=r),hold=new Promise(r=>release=r);t.after(()=>release());
-    f.replies.push(async payload=>{enter();await hold;const data=JSON.parse(payload.messages.find(m=>m.role==='user').content);
+    f.replies.push(async payload=>{enter();await hold;const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
         return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Hospital agreement'}]});});
     const background=createBackgroundRecall({settings:()=>input.settings,context:()=>input.context,
         supported:()=>true,relay:()=>({supports:async()=>true,enabled:()=>true}),tokenizer:async()=> 'fixture',countTokens:async text=>Math.ceil(text.length/3),
@@ -140,7 +147,7 @@ for(const generousRecall of [false,true])test(`first server selection constrains
     const before=structuredClone(input.templates);
     const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     f.replies.push(payload=>{
-        const data=JSON.parse(payload.messages[1].content),schema=payload.json_schema;
+        const data=decodeRequest(payload.messages[1].content),schema=payload.json_schema;
         assert.equal(data.selectionFormat,generousRecall?'generous':'ranked');assert.equal(schema.strict,true);
         const rows=schema.value.properties.selections;assert.equal(rows.maxItems,48);
         assert.deepEqual(rows.items.properties.priority,{type:'integer',minimum:2,maximum:3});
@@ -160,10 +167,10 @@ for(const generousRecall of [false,true])test(`Vertex server selection clears in
     const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     f.replies.push((payload,signal)=>invokeBackend({handle(req,res){
         for(const field of ['json_schema','responseSchema','responseMimeType'])assert.equal(req.body[field],null);
-        const data=JSON.parse(req.body.messages[1].content);
+        const data=decodeRequest(req.body.messages[1].content);
         assert.equal(data.selectionFormat,generousRecall?'generous':'ranked');
         assert.deepEqual(data.selectionLimits,{contextIds:32,outcomeIds:8});
-        assert.match(req.body.messages[0].content,/HARD OUTPUT LIMITS/);
+        assert.match(req.body.messages[0].content,/At most 48 anchors, 32 contextIds and 8 outcomeIds/);
         res.json({choices:[{message:{content:JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Hospital visit',contextIds:[],outcomeIds:[]}]})},finish_reason:'stop'}]});
     }},f.user,payload,signal));
     const job=await f.service.submit(f.user,'recall',input,randomUUID()),result=await done(f.service,f.user,job.id);
@@ -176,7 +183,7 @@ for(const genericGoogle of [false,true])test(`server compares schema failure and
     const input=f.input();if(genericGoogle)input.templates.collection.chat_completion_source='makersuite';
     const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     f.replies.push(payload=>{assert(payload.json_schema);throw Object.assign(Error(genericGoogle?'Request contains an invalid argument.':'json_schema response_format not supported'),{status:400});},payload=>{
-        assert.equal(payload.json_schema,undefined);const data=JSON.parse(payload.messages[1].content);
+        assert.equal(payload.json_schema,undefined);const data=decodeRequest(payload.messages[1].content);
         return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Hospital visit'}]});
     });
     const job=await f.service.submit(f.user,'recall',input,randomUUID()),result=await done(f.service,f.user,job.id);
@@ -189,7 +196,7 @@ for(const comparisonSucceeds of [true,false])test(`server recall handles the rea
     const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     const backend=(payload,signal)=>invokeBackend({handle(req,res){
         if(req.body.json_schema||!comparisonSucceeds)return res.status(500).json({error:{code:400,status:'INVALID_ARGUMENT',message:'Request contains an invalid argument.'}});
-        const data=JSON.parse(req.body.messages[1].content);
+        const data=decodeRequest(req.body.messages[1].content);
         res.json({choices:[{message:{content:JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Hospital visit'}]})},finish_reason:'stop'}]});
     }},f.user,payload,signal);
     f.replies.push(backend,backend);
@@ -205,8 +212,8 @@ test('server recall preserves selection emphasis in persisted jobs, AI requests 
     const input=f.input();input.settings.selectionFocus=['meaning','affection','unknown'];
     let job=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,job.id)).status,'completed');
     f.replies.push(payload=>{
-        const messages=payload.messages,system=messages.find(x=>x.role==='system').content,data=JSON.parse(messages.find(x=>x.role==='user').content);
-        assert.match(system,/MEMORY SELECTION EMPHASIS/);assert.deepEqual(data.selectionFocus,['affection','meaning']);
+        const messages=payload.messages,system=messages.find(x=>x.role==='system').content,data=decodeRequest(messages.find(x=>x.role==='user').content);
+        assert.match(system,/Emphasize relevant/);assert.deepEqual(data.selectionFocus,['affection','meaning']);
         const unit=data.memories.find(x=>x.text.includes('grateful'));
         return JSON.stringify({selections:[{id:unit.id,priority:3,reason:'Recorded gratitude'}]});
     });
@@ -233,7 +240,7 @@ test('server recall persists cross-entry completion dependencies for client budg
     assert.equal((await done(f.service,f.user,job.id)).status,'completed');
     f.replies.push(payload=>{
         const system=payload.messages.find(m=>m.role==='system').content;
-        const data=JSON.parse(payload.messages.find(m=>m.role==='user').content);
+        const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
         assert.match(system,/EVENT OUTCOME CONTINUITY/);
         const cost=data.memories.find(u=>u.text.includes('paid')),outcome=data.memories.find(u=>u.text.includes('received'));
         return JSON.stringify({selections:[{id:cost.id,priority:3,reason:'Expense',outcomeIds:[outcome.id]}]});
@@ -257,12 +264,12 @@ for(const generousRecall of [false,true])test(`server recall repairs rejected re
     assert.equal((await done(f.service,f.user,job.id)).status,'completed');
     let rejected,offered;
     f.replies.push(payload=>{
-        const data=JSON.parse(payload.messages.find(m=>m.role==='user').content);offered=data.memories;
+        const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);offered=data.memories;
         const cost=offered.find(u=>u.text.includes('paid')),outcome=offered.find(u=>u.text.includes('received'));
         rejected=JSON.stringify({selections:[{id:cost.id,priority:3,reason:'Expense and return',contextIds:['missing-id']}]});
         return rejected;
     },payload=>{
-        const data=JSON.parse(payload.messages.find(m=>m.role==='user').content);
+        const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
         assert.deepEqual(data.memories,offered);assert.equal(data.selectionRepair.previousResponse,rejected);
         assert.equal(data.selectionRepair.details.problems[0].code,'id-not-in-batch');
         const cost=offered.find(u=>u.text.includes('paid')),outcome=offered.find(u=>u.text.includes('received'));
@@ -285,7 +292,7 @@ for(const generousRecall of [false,true])test(`Relay preparation survives trunca
     input.options={generationType:'normal',replyTokenizer:'fixture'};
     const index=await service.submit(f.user,'index',input,randomUUID());assert.equal((await done(service,f.user,index.id)).status,'completed');
     f.replies.push({choices:[{finish_reason:'length',message:{content:'{"selections":['}}]},payload=>{
-        const data=JSON.parse(payload.messages.find(m=>m.role==='user').content);
+        const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
         const a=data.memories.find(u=>u.text.includes('agreed')),b=data.memories.find(u=>u.text.includes('plans'));
         return JSON.stringify({selections:[{id:a.id,priority:3,reason:'Meeting arrangements',contextIds:[b.id]}]});
     });
@@ -304,8 +311,8 @@ test('server generous recall persists its option and finishes underfilled withou
     const input=f.input();input.settings.generousRecall=true;input.settings.candidateCount=1;
     let job=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,job.id)).status,'completed');
     f.replies.push(payload=>{
-        const system=payload.messages.find(x=>x.role==='system').content,data=JSON.parse(payload.messages.find(x=>x.role==='user').content);
-        assert.match(system,/GENEROUS RELATED MEMORY MODE/);
+        const system=payload.messages.find(x=>x.role==='system').content,data=decodeRequest(payload.messages.find(x=>x.role==='user').content);
+        assert.match(system,/Select distinct useful related context generously/);
         return JSON.stringify({selections:data.memories.map(m=>({id:m.id,priority:2,contextIds:[]}))});
     });
     job=await f.service.submit(f.user,'recall',input,randomUUID());const result=await done(f.service,f.user,job.id);
@@ -503,7 +510,7 @@ test('server retries an empty plan and selects cached evidence without reembeddi
     atomic(f.book,{entries:{0:{uid:0,content:'They visited the hospital together.',key:[],disable:false}}});
     const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     f.replies.push('{"questions":[]}','{"questions":["What happened during their hospital visit?"]}',payload=>{
-        const data=JSON.parse(payload.messages.at(-1).content);
+        const data=decodeRequest(payload.messages.at(-1).content);
         return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Their recorded shared visit.'}]});
     });
     const job=await f.service.submit(f.user,'recall',input,randomUUID()),result=await done(f.service,f.user,job.id);
@@ -564,7 +571,7 @@ for(const generousRecall of [false,true])for(const correct of [false,true])test(
     input.options={generationType:'normal',replyTokenizer:'fixture'};
     const index=await service.submit(f.user,'index',input,randomUUID());assert.equal((await done(service,f.user,index.id)).status,'completed');
     const overflow=payload=>{
-        const data=JSON.parse(payload.messages.find(m=>m.role==='user').content);
+        const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
         assert.equal(data.memories.length,36);
         assert.deepEqual(data.selectionLimits,{contextIds:32,outcomeIds:8});
         if(f.calls.length===2)assert.equal(data.selectionRepair.details.problems[0].code,'too-many-references');
@@ -612,7 +619,7 @@ test('large hidden chat is not uploaded; server recall still uses only configure
     assert(Buffer.byteLength(JSON.stringify(input))<10000);
     let job=await service.submit(f.user,'index',input,randomUUID());assert.equal((await done(service,f.user,job.id)).status,'completed');
     bridge.prepareInput(f.user,{ticket,input});assert.equal(f.calls.length,0);
-    f.replies.push(payload=>{const data=JSON.parse(payload.messages.find(m=>m.role==='user').content);
+    f.replies.push(payload=>{const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
         assert(data.dialogue.includes('RECENT-ONE'));assert(data.dialogue.includes('RECENT-TWO'));
         assert(!JSON.stringify(data).includes('HIDDEN-PRIVATE'));assert(!data.dialogue.includes('OLD-VISIBLE-MARKER'));
         return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'hospital'}]});});
@@ -644,7 +651,7 @@ for(const generousRecall of [false,true])test(`server applies the caller's revie
     const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     let tokens=0;
     for(let i=0;i<10;i++)f.replies.push(payload=>{
-        const data=JSON.parse(payload.messages.find(m=>m.role==='user').content);
+        const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
         assert.match(payload.messages.find(m=>m.role==='system').content,/BOUNDED SOURCE REVIEW/);
         tokens+=data.memories.reduce((sum,u)=>sum+estimateTokens(u.text),0);
         return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Hospital context',contextIds:[]}]});
@@ -664,7 +671,7 @@ for (const generousRecall of [false,true]) test(`focused review reaches server s
     assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     const embedded=f.embeddingCalls.filter(c=>!c.query).length;
     f.replies.push('{"questions":["What happened to the borrowed telescope?"]}',payload=>{
-        const data=JSON.parse(payload.messages.at(-1).content);
+        const data=decodeRequest(payload.messages.at(-1).content);
         const anchor=data.memories.find(u=>u.text===setup),ending=data.memories.find(u=>u.text===outcome);
         assert(anchor);assert(ending);
         return JSON.stringify({selections:[{id:anchor.id,priority:3,reason:'Borrowing and return',outcomeIds:[ending.id]}]});
@@ -692,4 +699,22 @@ test('one-shot search export follows server recall and remains isolated per sign
     await assert.rejects(f.service.exportSearch(other.user,input.context.key),/진단이 없어/);
     const restarted=createJobService(f.dependencies);
     await assert.rejects(restarted.exportSearch(f.user,input.context.key),/진단이 없어/);
+});
+
+for(const generousRecall of [false,true])test(`server sends compact question-only evidence without repeating chat: generous=${generousRecall}`,async t=>{
+    const f=fixture(t);atomic(f.book,{entries:{0:{uid:0,comment:'2021-05-03',content:'They visited the hospital. Lee thanked Morgan.'}}});
+    const input=f.input();Object.assign(input.settings,{mode:'questions',generousRecall,recentCount:2,reviewTokens:5000});
+    let job=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,job.id)).status,'completed');
+    const questions=['When did they visit the hospital?'];
+    f.replies.push(payload=>{const data=JSON.parse(payload.messages[1].content);assert(data.dialogue);assert(data.latestUser);return JSON.stringify({questions});});
+    f.replies.push(payload=>{
+        const data=JSON.parse(payload.messages[1].content);assert.deepEqual(data.questions,questions);
+        assert(!Object.hasOwn(data,'latestUser'));assert(!Object.hasOwn(data,'dialogue'));assert(data.memoryFormat);
+        assert.equal(data.memories.length,1);assert.equal(data.memories[0].title,'2021-05-03');
+        const [id,index,text]=data.memories[0].units[0];assert.equal(index,0);assert(text.includes('hospital'));
+        return JSON.stringify({selections:[{id,priority:3,reason:'Original hospital visit'}]});
+    });
+    job=await f.service.submit(f.user,'recall',input,randomUUID());const result=await done(f.service,f.user,job.id);
+    assert.equal(result.status,'completed',result.message);assert.equal(f.calls.length,2);assert(result.result.text.includes('hospital'));
+    const logs=JSON.stringify(await readLogs(f.service,f.user,'test-key'));assert.match(logs,/선별 요청 크기/);assert.match(logs,/최근 대화 재전송 없음/);
 });

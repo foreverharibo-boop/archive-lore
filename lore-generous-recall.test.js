@@ -68,7 +68,7 @@ test('unused budget never expands candidates or runs a second pass',async()=>{
     assert.equal(f.calls.length,1);assert.equal(result.candidateTotal,1);assert.equal(result.units.length,1);
     assert(result.tokens<2700);assert.equal(result.fill,undefined);
     assert.deepEqual(f.calls[0].data.memories.map(m=>m.text),[f.chunks[0].units[0].text]);
-    assert.match(f.calls[0].system,/Select related source units generously from the FIRST review/);
+    assert.match(f.calls[0].system,/Select distinct useful related context generously/);
     assert.match(f.calls[0].system,/Do NOT output inclusion\/exclusion reasons/);
     const validated=f.events.find(e=>e.stage==='selection.validated').data;
     assert(!('reviews' in validated));assert(!('rejectedOrUnselected' in validated));

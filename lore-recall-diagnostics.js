@@ -53,6 +53,15 @@ export function createRecallAudit(sanitize=value=>value){
                     detail(`selection-schema-${data.batch??'?'}`,`[선별 출력 제한]\n${text}`);
                     add('선별 출력 제한',text+'\n',2000);break;
                 }
+                case 'selection.request-size':{
+                    data=data.selectionInput||{};
+                    const size=v=>`${v?.chars??0}자 / 추정 ${v?.estimatedTokens??0}토큰`;
+                    const text=`묶음 ${data.batch??'?'} · ${data.context==='questions-only'?'질문만 전달 (최근 대화 재전송 없음)':'대화 기반'} · ${data.units}문장 / ${data.entries}항목\n`+
+                        `기억 원문: ${size(data.source)}\n항목별 포장 포함: ${size(data.memoryPayload)}\n선별 지시문: ${size(data.instructions)}\n질문·대화: ${size(data.task)}\n확장 구성 요청: ${size(data.total)}\n`+
+                        '원문은 포장 포함 수치에 포함됩니다. 제공자 형식·프로필에서 추가하는 내용은 별도입니다. 추정값은 제공자의 실제 입력 토큰·과금과 다릅니다.';
+                    detail(`request-size-${data.batch??'?'}`,`[선별 요청 크기]\n${text}`);
+                    add('선별 요청 크기',text+'\n',2600);break;
+                }
                 case 'selection.invalid':{
                     const batch=data.batch??'?',attempt=data.attempt??'?';
                     const response=String(data.response??'');

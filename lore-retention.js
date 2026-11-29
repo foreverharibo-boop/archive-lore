@@ -24,6 +24,17 @@ export function diagnosticSummary(data, _depth=0, sanitize=value=>value) {
     // Explicitly requested recall originals must survive every browser/server hop
     // intact. This is not a whitelist for arbitrary API responses or vectors.
     if(typeof data?.recallDetails==='string')result.recallDetails=String(sanitize(data.recallDetails));
+    // Fixed-size numeric selector accounting, never request text or vectors.
+    if(data?.selectionInput && typeof data.selectionInput==='object'){
+        const input=data.selectionInput,stats={};
+        for(const key of ['batch','units','entries'])if(Number.isFinite(input[key]))stats[key]=input[key];
+        if(['questions-only','dialogue'].includes(input.context))stats.context=input.context;
+        for(const key of ['source','memoryPayload','flatMemoryPayload','instructions','task','total']){
+            const value=input[key];
+            if(Number.isFinite(value?.chars)&&Number.isFinite(value?.estimatedTokens))stats[key]={chars:value.chars,estimatedTokens:value.estimatedTokens};
+        }
+        result.selectionInput=stats;
+    }
     const names=new Set(['totalMs','cacheMs','questionMs','embeddingMs','embeddingRequestMs','selectionMs','selectionRequestMs','otherMs','injectionMs','clientTotalMs','message','reason','mode','status','httpStatus','statusText','kind','stage','id','model','source','category','name','code','requestId','phase','resolvedProfile','requestedProfile','currentProfile','transport','endpoint','url','route','method','runtime','preset','finish_reason','finishReason','blockReason','error_description','type','elapsedMs','timeoutMs','aborted','formatValid','connected','query','dimensions','max_tokens','max_completion_tokens','totalTokenCount','promptTokenCount','candidatesTokenCount','total_tokens','prompt_tokens','completion_tokens','x-request-id','x-goog-request-id','retry-after','profile','searchProfile','serverObservedAt','eventId','responseType','custom_url','reverse_proxy','api-url','vertexai_region','stack']);
     const containers=new Set(['error','details','cause','abortReason','profile','body','payload','template','overrides','headers','response','usageMetadata','usage','data']);
     const put=(key,value)=>{

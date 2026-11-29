@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { compactSelectionData } from './lore-selection-request.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { selectionOutputSchema, requestSelectionOutput } from './lore-selection-output.js';
@@ -107,6 +108,8 @@ for(const source of ['makersuite'])test(`browser ${source} recovers the reported
     assert.deepEqual(calls[1][1],calls[0][1]);assert.equal(calls[1][3].signal,calls[0][3].signal);
     assert.equal(selectedUnits(result,data().memories)[0].text,'A recorded event.');
     assert(events.some(e=>e.stage==='selection.output-schema'&&e.status==='unsupported'));
+    const accounting=events.find(e=>e.stage==='selection.request-size')?.selectionInput;
+    assert.equal(accounting.units,1);assert(accounting.total.estimatedTokens>0);
     await ask(context,'p','select',data(),undefined,6000);
     assert.equal(calls.length,3);assert.equal(calls[2][4].json_schema,null);
     assert.deepEqual(profile,{id:'p',model:'gemini-test',preset:'saved-preset'});
@@ -163,7 +166,7 @@ for(const mode of ['ranked','generous'])test(`Vertex ${mode} skips schema on the
     assert.equal(id,'vertex');assert.equal(tokens,6000);assert.equal(options.includePreset,true);
     assert.equal(overrides.model,profile.model);
     for(const field of ['json_schema','responseSchema','responseMimeType'])assert.equal(overrides[field],null);
-    assert.deepEqual(messages,[{role:'system',content:'Keep selection instructions.'},{role:'user',content:JSON.stringify(input)}]);
+    assert.deepEqual(messages,[{role:'system',content:'Keep selection instructions.'},{role:'user',content:JSON.stringify(compactSelectionData(input))}]);
     assert.deepEqual(input,before);assert.deepEqual(profile,{id:'vertex',model:'chosen-model',preset:'saved-preset'});
     assert(events.some(e=>e.status==='disabled-vertex'));assert(!events.some(e=>e.status==='probe'));
     // Provider changes do not inherit a Vertex-only schema bypass.

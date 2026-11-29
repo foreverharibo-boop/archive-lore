@@ -9,9 +9,9 @@ import { enabledSides, sideInstructions } from './lore-side-config.js';
 import { automaticReady, collectedHideRanges } from './lore-automation.js';
 import { consolidationView, maintenanceRequest, maintenanceResult } from './lore-maintenance.js';
 import { digest, embeddingKey, makeId } from './lore-api.js';
-import { prepareReview, BOUNDED_REVIEW_PROMPT } from './lore-review-budget.js';
+import { prepareReview } from './lore-review-budget.js';
 import { retrievalFocus, rankFocusedChunks, chooseCandidates, recallMessages, selectorMemories } from './lore-retrieval.js';
-import { selectionFocusPrompt, focusQuestionPrompt, focusSearchQuery, orderFocusedUnits, EVENT_CONTEXT_SELECTION_PROMPT, MAX_EVENT_SELECTIONS } from './lore-selection-focus.js';
+import { focusQuestionPrompt, focusSearchQuery, orderFocusedUnits, MAX_EVENT_SELECTIONS } from './lore-selection-focus.js';
 import { fitFocusedInjection } from './lore-focus-injection.js';
 import { withAbort } from './lore-cancellation.js';
 import { mapOrdered } from './lore-parallel.js';
@@ -20,11 +20,12 @@ import { questionSpellings } from './lore-query-spellings.js';
 import { queryVectors } from './lore-query-vectors.js';
 import { generousRecall } from './lore-generous-recall.js';
 import { errorInfo, observer } from './lore-telemetry.js';
-import { OUTCOME_QUESTION_PROMPT, OUTCOME_SELECTION_PROMPT } from './lore-outcome-context.js';
-import { SELECTION_REFERENCE_RULES, SELECTION_REFERENCE_LIMITS, SELECTION_REPAIR_PROMPT, selectionRepairFeedback, validateSelectionAttempt } from './lore-selection-repair.js';
+import { OUTCOME_QUESTION_PROMPT } from './lore-outcome-context.js';
+import { SELECTION_REFERENCE_LIMITS, selectionRepairFeedback, validateSelectionAttempt } from './lore-selection-repair.js';
+import { selectionTask, selectionRequestPrompt } from './lore-selection-request.js';
 import { recallOutput } from './lore-recall-output.js';
 
-const QUESTION_SCHEMA = '\nReturn ONLY JSON: {"questions":["question"]}. Require one to six nonblank strings, at most 2000 characters each; no empty or missing questions array.';
+const QUESTION_SCHEMA = '\nQuestions are the selector’s only task context: preserve explicit exclusions, dates, order qualifiers and the people and circumstances needed to resolve references. Return ONLY JSON: {"questions":["question"]}. Require one to six nonblank strings, at most 2000 characters each; no empty or missing questions array.';
 
 const COLLECTION_SCHEMA = `Return ONLY JSON:
 {"entries":[{"title":"short English title","date":"story date/range or empty","time":"story time or empty","location":"place or empty","content":"English narrative paragraphs only, no title/metadata headings","keywords":["English keyword"],"supersedes":null}],
@@ -364,8 +365,8 @@ export function createLoreController(host) {
                         let response, accepted, repair, acceptedAttempt, contextOverflowRecovered;
                         for (let attempt=0;attempt<2;attempt++) {
                             response = await askRecall(config.searchProfile || config.profile,
-                                config.prompts.select + '\nReturn ONLY JSON: {"selections":[{"id":"u0","priority":3,"reason":"concrete relevance to this scene","contextIds":[],"outcomeIds":[]}]}. Use priority 3 for direct answers and continuity constraints, 2 for useful connected background. Return at most 48 main event anchors in usefulness order; connected context IDs are separate. For no useful related context return {"selections":[]}.' + selectionFocusPrompt(config.selectionFocus) + OUTCOME_SELECTION_PROMPT + EVENT_CONTEXT_SELECTION_PROMPT + SELECTION_REFERENCE_RULES + BOUNDED_REVIEW_PROMPT + (repair ? SELECTION_REPAIR_PROMPT : ''),
-                                { latestUser:focus.latestUser, dialogue: recent.text, questions, selectionFormat:'ranked', selectionLimits:SELECTION_REFERENCE_LIMITS, memories: selectorMemories(batch),
+                                selectionRequestPrompt(config,!!repair),
+                                { ...selectionTask(config,focus.latestUser,recent.text,questions), selectionFormat:'ranked', selectionLimits:SELECTION_REFERENCE_LIMITS, memories: selectorMemories(batch),
                                     batch:index+1,batchCount:batches.length,maxSelections:MAX_EVENT_SELECTIONS,injectionBudgetTokens:config.injectionTokens,
                                     ...(repair?{selectionRepair:repair}:{}),
                                     ...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{}) }, signal, 6000);

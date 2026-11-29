@@ -1,12 +1,14 @@
 // Archive Lore — AGPL-3.0-only
 import { parseJson } from './lore-core.js';
 import { selectorMemories } from './lore-retrieval.js';
-import { prepareReview, BOUNDED_REVIEW_PROMPT } from './lore-review-budget.js';
+import { prepareReview } from './lore-review-budget.js';
 import { fitFocusedInjection } from './lore-focus-injection.js';
-import { normalizeSelectionFocus, orderFocusedUnits, selectionFocusPrompt, EVENT_CONTEXT_SELECTION_PROMPT, MAX_EVENT_CONTEXT } from './lore-selection-focus.js';
+import { normalizeSelectionFocus, orderFocusedUnits, MAX_EVENT_CONTEXT } from './lore-selection-focus.js';
 import { mapOrdered } from './lore-parallel.js';
-import { OUTCOME_SELECTION_PROMPT, outcomeContext } from './lore-outcome-context.js';
-import { linkedSelectionUnits, SELECTION_REFERENCE_RULES, SELECTION_REFERENCE_LIMITS, SELECTION_REPAIR_PROMPT, selectionRepairFeedback, validateSelectionAttempt } from './lore-selection-repair.js';
+import { outcomeContext } from './lore-outcome-context.js';
+import { linkedSelectionUnits, SELECTION_REFERENCE_LIMITS, selectionRepairFeedback, validateSelectionAttempt } from './lore-selection-repair.js';
+
+import { selectionTask, selectionRequestPrompt } from './lore-selection-request.js';
 
 const unitKey = u => JSON.stringify([u.entryId, u.index]);
 
@@ -49,9 +51,8 @@ export async function generousRecall({candidates, chunks, config, latestUser, di
         let repair;
         for(let attempt=0;attempt<2;attempt++){
             signal.throwIfAborted();
-            const response=await ask(config.prompts.select+selectionFocusPrompt(config.selectionFocus)+GENEROUS_SELECTION_PROMPT+OUTCOME_SELECTION_PROMPT+EVENT_CONTEXT_SELECTION_PROMPT+SELECTION_REFERENCE_RULES+BOUNDED_REVIEW_PROMPT
-                +(repair?SELECTION_REPAIR_PROMPT:''),
-                {latestUser,dialogue,questions,selectionFormat:'generous',selectionLimits:SELECTION_REFERENCE_LIMITS,memories:selectorMemories(batch),batch:index+1,batchCount:batches.length,
+            const response=await ask(selectionRequestPrompt(config,!!repair),
+                {...selectionTask(config,latestUser,dialogue,questions),selectionFormat:'generous',selectionLimits:SELECTION_REFERENCE_LIMITS,memories:selectorMemories(batch),batch:index+1,batchCount:batches.length,
                     ...(repair?{selectionRepair:repair}:{}),
                     injectionBudgetTokens:config.injectionTokens,...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{})},signal,6000);
             try {

@@ -735,7 +735,7 @@
   "STMemoryBooks_Constant": "🔵 Constante",
   "STMemoryBooks_Normal": "🟢 Normal",
   "STMemoryBooks_InsertionPosition": "Posición de Inserción:",
-  "STMemoryBooks_InsertionPositionDesc": "↑Char es recomendado. Aiko recomienda que las memorias nunca vayan por debajo de ↑AN.",
+  "STMemoryBooks_InsertionPositionDesc": "Predeterminado: ↓Char (World Info after). Puedes elegir otra posición.",
   "STMemoryBooks_ConsolidateArcs_InsertionPositionDesc": "↑Char es recomendado. Aiko recomienda que las memorias nunca vayan por debajo de ↑AN.",
   "STMemoryBooks_CharUp": "↑Char",
   "STMemoryBooks_CharDown": "↓Char",

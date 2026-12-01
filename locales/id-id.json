@@ -734,7 +734,7 @@
   "STMemoryBooks_Constant": "🔵 Konstan",
   "STMemoryBooks_Normal": "🟢 Normal",
   "STMemoryBooks_InsertionPosition": "Posisi Penyisipan:",
-  "STMemoryBooks_InsertionPositionDesc": "↑Char direkomendasikan. Aiko merekomendasikan memori tidak pernah lebih rendah dari ↑AN.",
+  "STMemoryBooks_InsertionPositionDesc": "Default: ↓Char (World Info after). Anda dapat memilih posisi lain.",
   "STMemoryBooks_ConsolidateArcs_InsertionPositionDesc": "↑Char direkomendasikan. Aiko merekomendasikan memori tidak pernah lebih rendah dari ↑AN.",
   "STMemoryBooks_CharUp": "↑Char",
   "STMemoryBooks_CharDown": "↓Char",

@@ -155,7 +155,7 @@ const localController = createLoreController({
         if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 숨기기를 멈췄어.');
         if(chatContext().messages.slice(range.start,range.end+1).some(m=>!m.is_system))throw Error('기억은 저장했지만 자동 숨기기에 실패했어. 수집 버튼으로 재시도해 줘.');
     },
-    newEntry:data=>{const entry=createWorldInfoEntry('',data);if(!entry)throw new Error('새 기억 항목을 만들 수 없어.');return entry;},
+    newEntry:data=>{const entry=createWorldInfoEntry('',data);if(!entry)throw new Error('새 기억 항목을 만들 수 없어.');entry.position=1;return entry;},
     store:vectorStore, embed:(config,text,query,signal,observe)=>config.serverEnabled?serverCall('/embedding',{settings:config,text,query},{signal}).then(r=>r.vector):embed(config,text,query,signal,undefined,observe),
     ask:(profile,system,data,signal,tokens,observe)=>ask(getContext(),profile,system,data,signal,tokens,observe),
     countTokens:text=>getContext().getTokenCountAsync(text,0),
@@ -176,6 +176,7 @@ const serverInput=async(kind,options,report=async()=>{})=>{
         }
         if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 접수하지 않았어.');
         const data={entries:{}},entryTemplate=createWorldInfoEntry('',data);
+        if(entryTemplate)entryTemplate.position=1;
         const context=await step('snapshot',()=>serverChatSnapshot(chatContext()));
         return {context,chat:{group:!!c.groupId,id:c.getCurrentChatId?.()||c.chatId,avatar:c.characters?.[c.characterId]?.avatar},settings:config,templates,books:books(),target:target(),initialStart:chatSettings().initialStart||0,options,entryTemplate};
 };

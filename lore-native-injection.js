@@ -20,7 +20,7 @@ const formats={
 
 function scanEntry(row,content) {
     return {...structuredClone(row.entry),world:row.book,content,
-        position:row.entry.position ?? 0,order:row.entry.order ?? 100,
+        position:row.entry.position ?? 1,order:row.entry.order ?? 100,
         // Recall already chose this entry. Do not roll a second selection or
         // inherit native sticky/cooldown effects into a later turn.
         disable:false,constant:true,vectorized:false,key:[],keysecondary:[],

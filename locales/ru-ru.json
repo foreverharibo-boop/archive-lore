@@ -743,7 +743,7 @@
   "STMemoryBooks_Constant": "🔵 Постоянный",
   "STMemoryBooks_Normal": "🟢 Обычный",
   "STMemoryBooks_InsertionPosition": "Позиция вставки:",
-  "STMemoryBooks_InsertionPositionDesc": "↑Char рекомендуется. Aiko рекомендует, чтобы памяти никогда не опускались ниже ↑AN.",
+  "STMemoryBooks_InsertionPositionDesc": "По умолчанию: ↓Char (World Info after). Можно выбрать другую позицию.",
   "STMemoryBooks_ConsolidateArcs_InsertionPositionDesc": "↑Char рекомендуется. Aiko рекомендует, чтобы памяти никогда не опускались ниже ↑AN.",
   "STMemoryBooks_CharUp": "↑Char",
   "STMemoryBooks_CharDown": "↓Char",

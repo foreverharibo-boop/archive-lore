@@ -865,7 +865,7 @@
   "STMemoryBooks_Constant": "🔵 Constante",
   "STMemoryBooks_Normal": "🟢 Normal",
   "STMemoryBooks_InsertionPosition": "Posição de Inserção:",
-  "STMemoryBooks_InsertionPositionDesc": "↑Char é recomendado. Aiko recomenda que as memórias nunca sejam inseridas abaixo de ↑AN.",
+  "STMemoryBooks_InsertionPositionDesc": "Padrão: ↓Char (World Info after). Você pode escolher outra posição.",
   "STMemoryBooks_ConsolidateArcs_InsertionPositionDesc": "Escolha onde os resumos consolidados serão inseridos no lorebook.",
   "STMemoryBooks_CharUp": "↑Char",
   "STMemoryBooks_CharDown": "↓Char",

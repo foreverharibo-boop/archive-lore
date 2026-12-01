@@ -735,7 +735,7 @@
   "STMemoryBooks_Constant": "🔵 定数",
   "STMemoryBooks_Normal": "🟢 通常",
   "STMemoryBooks_InsertionPosition": "挿入位置:",
-  "STMemoryBooks_InsertionPositionDesc": "↑Charを推奨します。Aikoはメモリが↑ANより低くならないことを推奨します。",
+  "STMemoryBooks_InsertionPositionDesc": "既定値：↓Char（World Info after）。別の挿入位置も選べます。",
   "STMemoryBooks_ConsolidateArcs_InsertionPositionDesc": "↑Charを推奨します。Aikoはメモリが↑ANより低くならないことを推奨します。",
   "STMemoryBooks_CharUp": "↑Char",
   "STMemoryBooks_CharDown": "↓Char",

@@ -739,7 +739,7 @@
   "STMemoryBooks_Constant": "🔵 常量",
   "STMemoryBooks_Normal": "🟢 普通",
   "STMemoryBooks_InsertionPosition": "插入位置:",
-  "STMemoryBooks_InsertionPositionDesc": "↑Char 推荐。Aiko 建议记忆永远不要低于 ↑AN。",
+  "STMemoryBooks_InsertionPositionDesc": "默认：↓Char（World Info after）。你可以选择其他插入位置。",
   "STMemoryBooks_ConsolidateArcs_InsertionPositionDesc": "↑Char 推荐。Aiko 建议记忆永远不要低于 ↑AN。",
   "STMemoryBooks_CharUp": "角色定义之前（↑Char）",
   "STMemoryBooks_CharDown": "角色定义之后（↓Char）",

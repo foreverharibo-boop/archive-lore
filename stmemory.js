@@ -1409,7 +1409,7 @@ export async function createMemory(compiledScene, profile, options = {}) {
                 selective: true,
                 constant: false,
                 order: 100,
-                position: 'before_char',
+                position: 'after_char',
                 disable: false,
                 addMemo: true,
                 excludeRecursion: false,

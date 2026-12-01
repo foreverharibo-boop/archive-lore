@@ -283,7 +283,7 @@ const VALID_LOREBOOK_POSITIONS = new Set([0, 1, 2, 3, 5, 6, 7]);
 
 export const DEFAULT_LOREBOOK_ENTRY_SETTINGS = Object.freeze({
     constVectMode: 'link',
-    position: 0,
+    position: 1,
     outletName: '',
     orderMode: 'auto',
     orderValue: 100,
@@ -373,7 +373,7 @@ function clampLorebookReverseStart(value, fallback = 9999) {
     return Math.min(9999, Math.max(100, Math.trunc(num)));
 }
 
-function normalizeLorebookPosition(value, fallback = 0) {
+function normalizeLorebookPosition(value, fallback = 1) {
     const num = Number(value);
     const pos = Number.isFinite(num) ? Math.trunc(num) : fallback;
     return VALID_LOREBOOK_POSITIONS.has(pos) ? pos : fallback;
@@ -491,7 +491,7 @@ export function normalizeLorebookEntrySettings(settings = {}, defaults = DEFAULT
 
     return {
         constVectMode,
-        position: normalizeLorebookPosition(settings?.position, normalizeLorebookPosition(base.position, 0)),
+        position: normalizeLorebookPosition(settings?.position, normalizeLorebookPosition(base.position, 1)),
         outletName: String(settings?.outletName !== undefined ? settings.outletName : base.outletName || '').trim(),
         orderMode,
         orderValue: clampLorebookOrderValue(settings?.orderValue, fallbackOrderValue),
@@ -592,7 +592,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
 
         const lorebookSettings = memoryResult.lorebookSettings || {
             constVectMode: 'link',
-            position: 0,
+            position: 1,
             orderMode: 'auto',
             orderValue: 100,
             reverseStart: 9999,
@@ -1455,7 +1455,7 @@ export async function upsertLorebookEntryByTitle(lorebookName, lorebookData, tit
             vectorized: true,
             selective: true,
             order: 100,
-            position: 0,
+            position: 1,
         },
         metadataUpdates = {},
         refreshEditor = true,

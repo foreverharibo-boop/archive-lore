@@ -1433,7 +1433,7 @@ export function formatPresetDisplayName(presetName) {
  * @param {string} [data.preset=''] - The selected preset.
  * @param {string} [data.titleFormat=''] - The title format for lorebook entries.
  * @param {string} [data.constVectMode='link'] - The constant/vectorized mode.
- * @param {number} [data.position=0] - The lorebook entry position.
+ * @param {number} [data.position=1] - The lorebook entry position (World Info after).
  * @param {string} [data.orderMode='auto'] - The ordering mode.
  * @param {number} [data.orderValue=100] - The manual order value.
  * @param {number} [data.reverseStart=9999] - Reverse ordering start (100-9999).
@@ -1469,7 +1469,7 @@ export function createProfileObject(data = {}) {
         groupPreset: String(data.groupPreset || 'group').trim() || 'group',
         characterPreset: String(data.characterPreset || data.charPreset || 'char').trim() || 'char',
         constVectMode: data.constVectMode || 'link',
-        position: data.position !== undefined ? Number(data.position) : 0,
+        position: data.position !== undefined ? Number(data.position) : 1,
         orderMode: data.orderMode || 'auto',
         orderValue: data.orderValue !== undefined ? Number(data.orderValue) : 100,
         reverseStart: (() => {

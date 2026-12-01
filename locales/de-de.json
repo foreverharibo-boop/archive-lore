@@ -735,7 +735,7 @@
   "STMemoryBooks_Constant": "🔵 Konstant",
   "STMemoryBooks_Normal": "🟢 Normal",
   "STMemoryBooks_InsertionPosition": "Einfügeposition:",
-  "STMemoryBooks_InsertionPositionDesc": "↑Char wird empfohlen. Erinnerungen sollten nie tiefer als ↑AN liegen.",
+  "STMemoryBooks_InsertionPositionDesc": "Standard: ↓Char (World Info after). Eine andere Position kann ausgewählt werden.",
   "STMemoryBooks_ConsolidateArcs_InsertionPositionDesc": "↑Char wird empfohlen. Erinnerungen sollten nie tiefer als ↑AN liegen.",
   "STMemoryBooks_CharUp": "↑Char",
   "STMemoryBooks_CharDown": "↓Char",

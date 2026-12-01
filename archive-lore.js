@@ -31,10 +31,12 @@ import { matchesRange } from './lore-core.js';
 import { createLoreUI } from './lore-ui.js';
 import { syncServerBooks } from './lore-automation.js';
 import { createBackgroundRecall } from './lore-background.js';
+import { prepareNativeInjection, installNativeInjection, activateNativeInjection } from './lore-native-injection.js';
 import { translate } from '../../../i18n.js';
 
 const PROMPT = 'archive-lore-recalled', CORE_PROMPT = 'archive-lore-core', GUIDANCE_PROMPT = 'archive-lore-guidance';
 let ui, recalled = new Set(), activeBooks = [], writing = false, generationInFlight=false, autoTimer=null, autoAttempt='', autoPending=false;
+let nativeInjection=null;
 // Use the native manager's cache (including edits/imports), not a second module instance.
 await globalThis.archiveLoreMemoryBooks?.sideTemplates?.();
 const settings = () => ({...extension_settings[NS], excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []});
@@ -120,7 +122,7 @@ function clearPrompts() {
     getContext().setExtensionPrompt(PROMPT,'',extension_prompt_types.IN_CHAT,1,false);
     getContext().setExtensionPrompt(CORE_PROMPT,'',extension_prompt_types.IN_CHAT,1,false);
     getContext().setExtensionPrompt(GUIDANCE_PROMPT,'',extension_prompt_types.IN_CHAT,1,false);
-    recalled=new Set(); activeBooks=[];
+    recalled=new Set(); activeBooks=[];nativeInjection=null;
 }
 function error(error) {
     if(error?.name === 'AbortError') return;
@@ -331,6 +333,7 @@ async function intercept(_chat,_contextSize,abort,type) {
     clearPrompts();
     generationInFlight=true;
     const context=chatContext(),searchChoice=JSON.stringify([settings().mode,settings().selectionFocus,settings().generousRecall]);
+    const injectionSettings=JSON.stringify(normalizeSettings(settings()));
     const trace=diagnostics.begin({kind:'generation',chatKey:context.key,chatName:context.name,mode:settings().mode,generationType:type,messageCount:context.messages.length});
     if(!settings().enabled || !context.key || !books().length || ['quiet','impersonate'].includes(type)) {
         if(!['quiet','impersonate'].includes(type))injectionRecorder.stage({},null);
@@ -340,15 +343,28 @@ async function intercept(_chat,_contextSize,abort,type) {
     pendingGeneration=null;
     try {
         if(writing)throw new Error('기억 저장이 끝난 뒤 다시 전송해 줘.');
-        const result=await backgroundRecall.prepare(type,trace) || await controller.recall({kind:'generation',generationType:type,trace});
+        let result=await backgroundRecall.prepare(type,trace) || await controller.recall({kind:'generation',generationType:type,trace});
+        if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되어 검색 결과를 주입하지 않았어.','AbortError');
+        // Relay fills its reserved slots after WI scanning; retain that private
+        // path. Ordinary browser and server recalls use native WI entries.
+        const native=result.deferred?null:await prepareNativeInjection(result,controller.state().lastRecall,normalizeSettings(settings()),text=>getContext().getTokenCountAsync(text,0));
+        if(native)result=native.result;
         if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되어 검색 결과를 주입하지 않았어.','AbortError');
         if(searchChoice!==JSON.stringify([settings().mode,settings().selectionFocus,settings().generousRecall]))throw Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
+        if(injectionSettings!==JSON.stringify(normalizeSettings(settings())))throw Error('검색 중 주입 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
         activeBooks=result.books;recalled=result.selected;
-        getContext().setExtensionPrompt(PROMPT,result.text,extension_prompt_types.IN_CHAT,1,false);
-        getContext().setExtensionPrompt(CORE_PROMPT,result.core,extension_prompt_types.IN_CHAT,1,false);
-        getContext().setExtensionPrompt(GUIDANCE_PROMPT,result.guidance||'',extension_prompt_types.IN_CHAT,1,false);
-        if(!result.deferred)controller.markInjected(Date.now()-started);
-        await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,slots:[{name:PROMPT,text:result.text,position:'IN_CHAT',depth:1},{name:CORE_PROMPT,text:result.core,position:'IN_CHAT',depth:1},{name:GUIDANCE_PROMPT,text:result.guidance||'',position:'IN_CHAT',depth:1}],selected:[...result.selected]});
+        nativeInjection=native?.entries || null;
+        let slots;
+        if(native){
+            controller.markInjected(Date.now()-started,result);
+            slots=native.entries.map(e=>({name:`${e.world}:${e.uid}`,text:e.content,position:e.position,depth:e.depth,role:e.role}));
+        }else{
+            getContext().setExtensionPrompt(PROMPT,result.text,extension_prompt_types.IN_CHAT,1,false);
+            getContext().setExtensionPrompt(CORE_PROMPT,result.core,extension_prompt_types.IN_CHAT,1,false);
+            getContext().setExtensionPrompt(GUIDANCE_PROMPT,result.guidance||'',extension_prompt_types.IN_CHAT,1,false);
+            slots=[{name:PROMPT,text:result.text,position:'IN_CHAT',depth:1},{name:CORE_PROMPT,text:result.core,position:'IN_CHAT',depth:1},{name:GUIDANCE_PROMPT,text:result.guidance||'',position:'IN_CHAT',depth:1}];
+        }
+        await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,route:native?'world-info':'relay-slots',slots,selected:[...result.selected]});
         if(epoch===generationEpoch && !generationStopped){
             pendingGeneration={trace,key:context.key,messageCount:context.messages.length};
             if(!result.deferred)injectionRecorder.stage(result,controller.state().lastRecall);
@@ -366,7 +382,7 @@ function nativePolicy(lists) {
     // Modify transient WI scan copies only. Stored keys and entry enabled state are untouched.
     for(const list of Object.values(lists))if(Array.isArray(list))for(let i=0;i<list.length;i++){
         if(!selectedBooks.includes(list[i].world))continue;
-        list[i]=materializeEntry(list[i],messages);
+        list[i]={...materializeEntry(list[i],messages)};
     }
     for(const list of Object.values(lists))if(Array.isArray(list))for(const book of selectedBooks){
         const mapped=new Map(consolidationView(list.filter(e=>e.world===book),messages).map(e=>[String(e.uid),e]));
@@ -374,6 +390,7 @@ function nativePolicy(lists) {
     }
     for(const list of Object.values(lists))if(Array.isArray(list))for(const entry of list)if(activeBooks.includes(entry.world)&&isCore(entry)&&entrySearchAllowed(entry,settings().excludedSidePromptKeys))entry.disable=true;
     applyNativePolicy(lists,{enabled:true,keywordActivation:settings().keywordActivation,books:selectedBooks,messages,selected:recalled});
+    if(nativeInjection)installNativeInjection(lists,nativeInjection,{books:selectedBooks,excluded,defer:!!event_types.WORLDINFO_SCAN_DONE,generation:generationEpoch});
     if(pendingGeneration?.key===chatContext().key)void pendingGeneration.trace.event('native-world-info.policy',{keywordActivation:settings().keywordActivation,entries:Object.values(lists).filter(Array.isArray).flat().filter(e=>selectedBooks.includes(e.world)).map(e=>({book:e.world,uid:e.uid,disabled:e.disable,core:isCore(e)}))});
 }
 function init() {
@@ -408,6 +425,9 @@ function init() {
     if(event_types.GENERATE_AFTER_DATA)eventSource.on(event_types.GENERATE_AFTER_DATA,(data,dryRun)=>{backgroundRecall.capture(data,dryRun);void injectionRecorder.commit(dryRun);});
     if(event_types.CHAT_COMPLETION_SETTINGS_READY)backgroundRecall.bindSettings(eventSource,event_types.CHAT_COMPLETION_SETTINGS_READY);
     eventSource.on(event_types.WORLDINFO_ENTRIES_LOADED,nativePolicy);
+    if(event_types.WORLDINFO_SCAN_DONE)eventSource.on(event_types.WORLDINFO_SCAN_DONE,scan=>{
+        if(settings().enabled && nativeInjection)activateNativeInjection(scan,nativeInjection,generationEpoch);
+    });
     eventSource.on(event_types.WORLDINFO_UPDATED,()=>controller.invalidateEmbeddingCounts());
     for(const event of [event_types.CHAT_CHANGED,event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED,event_types.MESSAGE_RECEIVED])if(event)eventSource.on(event,()=>controller.invalidateEmbeddingCounts());
     eventSource.on(event_types.CHAT_CHANGED,()=>{injectionRecorder.invalidate();backgroundRecall.detach();clearTimeout(autoTimer);autoPending=false;autoAttempt='';generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});

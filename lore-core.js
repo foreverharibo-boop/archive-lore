@@ -295,7 +295,7 @@ export function formatInjection(units) {
         return `${title}${label}\n${group.sort((a, b) => a.index - b.index).map(u => u.text).join('\n')}`;
     }).join('\n\n') + '\n[/Archive Lore]';
 }
-export async function fitInjection(units, budget, countTokens = estimateTokens) {
+export async function fitInjection(units, budget, countTokens = estimateTokens, format = formatInjection) {
     let chosen = [];
     const key = u => JSON.stringify([u.entryId,u.index]);
     const dependencies=new Map();
@@ -321,9 +321,9 @@ export async function fitInjection(units, budget, countTokens = estimateTokens) 
             if (!old || (old.contextOnly && !item.contextOnly)) next.set(key(item),item);
         }
         const proposed=[...next.values()];
-        if (await countTokens(formatInjection(proposed)) <= budget) chosen = proposed;
+        if (await countTokens(format(proposed)) <= budget) chosen = proposed;
     }
-    const text = formatInjection(chosen);
+    const text = format(chosen);
     return { text, units: chosen, tokens: text ? await countTokens(text) : 0 };
 }
 export function applyNativePolicy(lists, { enabled, keywordActivation, books, messages, selected = new Set() }) {

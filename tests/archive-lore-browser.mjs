@@ -112,8 +112,10 @@ await page.evaluate(async entries=>{
 await page.locator('[data-action="refresh"]').click();
 await page.waitForFunction(()=>document.querySelector('[data-records]')?.textContent.includes('로어북 매니저 번역'));
 await page.evaluate(async()=>{await window.archiveLoreInterceptor([],30000,()=>{throw Error('generation aborted')},'normal');});
-const prompts=await page.evaluate(()=>window.prompts);assert(prompts['archive-lore-core'].includes('오래된 친구'));assert(prompts['archive-lore-recalled']);
-const scan=await page.evaluate(async()=>{const lists={characterLore:[{world:'Example',uid:0,content:'core',constant:true},{world:'Example',uid:1,content:'memory'}]};for(const cb of events.entries)await cb(lists);return lists;});assert(scan.characterLore.every(e=>e.disable));
+const prompts=await page.evaluate(()=>window.prompts);assert.equal(prompts['archive-lore-core'],'');assert.equal(prompts['archive-lore-recalled'],'');
+const scan=await page.evaluate(async()=>{const lists={characterLore:[{world:'Example',uid:0,content:'core',constant:true},{world:'Example',uid:1,content:'memory'}]};for(const cb of events.entries)await cb(lists);return Object.values(lists).flat();});
+assert(scan.some(e=>e._archiveLoreNative&&e.content.includes('오래된 친구')));assert(scan.some(e=>e._archiveLoreNative&&e.content.includes('Archive Lore')));
+assert(scan.filter(e=>e._archiveLoreNative).every(e=>e.disable===false));
 await page.waitForFunction(()=>document.querySelector('[data-recall-translations]')?.textContent.includes('전체 번역'));
 await page.locator('[data-view-tab="recall"]').click();
 await page.locator('[data-recall]').waitFor({state:'visible'});
@@ -256,7 +258,8 @@ await page.evaluate(async()=>{
     ctx.chat.push({name:'User',mes:'Remember our hospital visit?',is_user:true},{name:'Character',mes:'REPLACED_ANSWER_SENTINEL',is_user:false});
     await archiveLoreInterceptor([],30000,()=>{throw Error('embedding recall aborted');},'swipe');
 });
-assert((await page.evaluate(()=>prompts['archive-lore-recalled'])).includes('Archive Lore'));
+assert.equal(await page.evaluate(()=>prompts['archive-lore-recalled']),'');
+assert(await page.evaluate(async()=>{const lists={chatLore:[]};for(const cb of events.entries)await cb(lists);return lists.chatLore.some(e=>e._archiveLoreNative&&e.content.includes('Archive Lore'));}));
 await page.locator('#archive-lore-menu').click();
 await page.locator('[data-view-tab="recall"]').click();
 await page.waitForFunction(()=>document.querySelector('[data-recall]').textContent.includes('선별 0.0초'));

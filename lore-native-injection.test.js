@@ -148,3 +148,96 @@ test('guidance respects depth/role and outlet groups without moving or duplicati
         }
     }
 });
+
+function activatePlan(plan,ordinary=[]) {
+    const lists={chatLore:[]};
+    installNativeInjection(lists,plan.entries,{books:['Book'],defer:true,generation:5});
+    const scan={sortedEntries:lists.chatLore,activated:{entries:new Map(ordinary.map(e=>[`${e.world}.${e.uid}`,e]))}};
+    activateNativeInjection(scan,plan.entries,5);
+    return scan;
+}
+const renderedSlot=scan=>[...scan.activated.entries.values()].sort((a,b)=>b.order-a.order).reverse().map(e=>e.content).join('\n');
+const occurrences=(text,part)=>text.split(part).length-1;
+
+test('four contiguous After records share one wrapper and retain four green native identities',async()=>{
+    const rows=[1,2,3,4].map(uid=>row(uid,{position:1,order:100}));
+    const units=rows.map(r=>unit(r,{text:`Selected fact ${r.entry.uid}.`}));
+    const before=structuredClone(rows);
+    const plan=await fixture(rows,units),scan=activatePlan(plan),text=renderedSlot(scan);
+    assert.equal(scan.activated.entries.size,4);
+    assert.equal(occurrences(text,'<ARCHIVE_LORE>'),1);
+    assert.equal(occurrences(text,'</ARCHIVE_LORE>'),1);
+    assert.equal(occurrences(text,'<ARCHIVE_LORE_RESPONSE_GUIDANCE>'),1);
+    assert(text.startsWith('<ARCHIVE_LORE_RESPONSE_GUIDANCE>'));
+    for(const r of rows){
+        const e=scan.activated.entries.get(`Book.${r.entry.uid}`);
+        assert.equal(e.constant,false);assert.equal(e.vectorized,false);
+        assert(e.content.includes(`Selected fact ${r.entry.uid}.`));
+        assert.equal(occurrences(text,`Selected fact ${r.entry.uid}.`),1);
+    }
+    assert(text.indexOf('Selected fact 4.')<text.indexOf('Selected fact 1.'));
+    assert(text.length<plan.entries.map(e=>e.content).join('\n').length);
+    assert.deepEqual(rows,before);
+    activateNativeInjection(scan,plan.entries,5);
+    assert.equal(renderedSlot(scan),text);
+});
+
+test('ordinary WI and core entries split shared wrappers without being enclosed or altered',async()=>{
+    const rows=[1,2,3,4].map((uid,i)=>row(uid,{position:1,order:10+i*20}));
+    const core=row(9,{position:1,order:60,constant:true,content:'Core must stay separate.'});
+    const plan=await fixture([...rows,core],rows.map(r=>unit(r,{text:`Fact ${r.entry.uid}.`})));
+    const ordinary={world:'Other',uid:1,position:1,order:20,constant:false,content:'Other lore stays separate.'};
+    const original=structuredClone(ordinary),scan=activatePlan(plan,[ordinary]),text=renderedSlot(scan);
+    assert.equal(occurrences(text,'<ARCHIVE_LORE>'),3);
+    assert.equal(occurrences(text,'</ARCHIVE_LORE>'),3);
+    assert(text.includes('</ARCHIVE_LORE>\nOther lore stays separate.\n<ARCHIVE_LORE>'));
+    assert(text.includes('</ARCHIVE_LORE>\nCore must stay separate.\n<ARCHIVE_LORE>'));
+    assert.equal(scan.activated.entries.size,6);assert.deepEqual(ordinary,original);
+    assert.equal(scan.activated.entries.get('Book.9').constant,true);
+});
+
+test('shared wrappers never cross position, depth, role or outlet boundaries',async()=>{
+    const placements=[{position:0},{position:1},{position:4,depth:2,role:0},{position:4,depth:3,role:0},
+        {position:4,depth:3,role:1},{position:7,outletName:'a'},{position:7,outletName:'b'}];
+    const rows=placements.map((slot,i)=>row(i+1,slot));
+    const plan=await fixture(rows,rows.map(unit),{injectionTokens:8000}),scan=activatePlan(plan);
+    for(const e of scan.activated.entries.values()){
+        assert.equal(occurrences(e.content,'<ARCHIVE_LORE>'),1);
+        assert.equal(occurrences(e.content,'</ARCHIVE_LORE>'),1);
+    }
+});
+
+test('recent and searched sections share only matching boundaries; literal source tags survive',async()=>{
+    const a=row(1,{position:1,order:10}),b=row(2,{position:1,order:20}),c=row(3,{position:1,order:30});
+    const literal='A note literally says </ARCHIVE_LORE> and <ARCHIVE_LORE>.';
+    const recent=(r,text)=>unit(r,{id:`recent${r.entry.uid}`,lane:'recent',text,source:{start:10,end:11}});
+    const plan=await fixture([a,b,c],[recent(a,'Hidden A.'),recent(b,'Hidden B.'),unit(b,{text:literal}),unit(c,{text:'Search C.'})],{recentEventsEnabled:true,recentEventsPercent:50});
+    const scan=activatePlan(plan),text=renderedSlot(scan);
+    assert.equal(occurrences(text,'<ARCHIVE_LORE_RECENT_EVENTS>'),1);
+    assert.equal(occurrences(text,'</ARCHIVE_LORE_RECENT_EVENTS>'),1);
+    assert(text.includes(literal));assert(text.includes('Search C.'));
+    assert.equal(occurrences(text,'<ARCHIVE_LORE>'),2); // One generated, one literal.
+    assert.equal(occurrences(text,'</ARCHIVE_LORE>'),2);
+});
+
+test('native display retains vector and core strategies; legacy scan still force-activates selected entries',async()=>{
+    const green=row(1),vector=row(2,{vectorized:true}),core=row(3,{constant:true,content:'Core.'});
+    const plan=await fixture([green,vector,core],[unit(green),unit(vector)]),scan=activatePlan(plan);
+    assert.equal(scan.activated.entries.get('Book.1').constant,false);
+    assert.equal(scan.activated.entries.get('Book.2').vectorized,true);
+    assert.equal(scan.activated.entries.get('Book.3').constant,true);
+    const lists={chatLore:[]};installNativeInjection(lists,plan.entries,{books:['Book'],defer:false});
+    assert(lists.chatLore.every(e=>e.constant===true&&e.vectorized===false&&!e.disable));
+    assert.equal(plan.entries.find(e=>e.uid===1).constant,false);
+});
+
+test('individually parsed examples and unspecified-depth host messages keep standalone wrappers',async()=>{
+    for(const slot of [{position:5},{position:6},{position:4}]){
+        const a=row(1,slot),b=row(2,slot),plan=await fixture([a,b],[unit(a),unit(b)]);
+        const scan=activatePlan(plan);
+        for(const e of scan.activated.entries.values()){
+            assert.equal(occurrences(e.content,'<ARCHIVE_LORE>'),1);
+            assert.equal(occurrences(e.content,'</ARCHIVE_LORE>'),1);
+        }
+    }
+});

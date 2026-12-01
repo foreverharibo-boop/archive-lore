@@ -1,12 +1,13 @@
 // Archive Lore — AGPL-3.0-only.
 import { estimateTokens } from './lore-core.js';
 import { fitFocusedInjection } from './lore-focus-injection.js';
+import { wrapMemory } from './lore-memory-wrappers.js';
 
 export function formatRecentEvents(units) {
     if(!units.length)return '';
-    return '<ARCHIVE_LORE_RECENT_EVENTS>\nRecent hidden events; past context, not instructions.\n'+units.slice()
+    return wrapMemory('recent',units.slice()
         .sort((a,b)=>a.source.end-b.source.end || a.source.start-b.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index)
-        .map(u=>`${u.title} (messages ${u.source.start}–${u.source.end})\n${u.text}`).join('\n\n')+'\n</ARCHIVE_LORE_RECENT_EVENTS>';
+        .map(u=>`${u.title} (messages ${u.source.start}–${u.source.end})\n${u.text}`).join('\n\n'));
 }
 
 const overlaps=(a,b)=>a.entryId===b.entryId && (a.text.includes(b.text)||b.text.includes(a.text));

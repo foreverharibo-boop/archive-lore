@@ -36,6 +36,7 @@ const scope={structuredClone,console:{log(){},debug(){},warn(){},error(){}},even
     panel:{innerHTML:''},updateBadge:async()=>{},SlashCommandParser:{commands:{'wi-get-timed-effect':{callback:async()=>0}}},
     currentEntryList:[],updatePanel:list=>{rendered=list;},};
 vm.createContext(scope);
+vm.runInContext(wii.slice(wii.indexOf('const strategy = {'),wii.indexOf('let generationType;'))+'\nglobalThis.strategyIcon=entry=>strategy[getStrategy(entry)];',scope);
 const scan=wi.slice(wi.indexOf('export async function getSortedEntries()'),wi.indexOf('function filterGroupsByScoring(')).replaceAll('export async function','async function');
 const prompt=wi.slice(wi.indexOf('export async function getWorldInfoPrompt('),wi.indexOf('export function setWorldInfoSettings(')).replace('export async function','async function');
 vm.runInContext(scan+'\n'+prompt,scope);
@@ -50,6 +51,8 @@ assert.equal(built.worldInfoDepth[0].depth,5);assert.equal(built.worldInfoDepth[
 assert.equal(built.worldInfoExamples.length,2);assert(built.outletEntries['memory-outlet'].join('').includes('Fact 7.'));
 assert.equal(rendered.length,9);assert(rendered.every(e=>!e.disable));
 assert(!JSON.stringify(built).includes('Hidden unrelated'));
+assert(rendered.filter(e=>e.world==='Memory').every(e=>scope.strategyIcon(e)==='🟢'));
+assert.equal(scope.strategyIcon(rendered.find(e=>e.world==='Ordinary')),'🔵');
 // Actual ST sorting must put guidance before all recalled After entries, even ties.
 const afterRows=rows.map((r,i)=>({...r,entry:{...r.entry,position:1,order:i<4?100:30}}));
 const afterPlan=await prepareNativeInjection(result,{records:afterRows},config,t=>t.length);
@@ -59,8 +62,21 @@ assert(after.worldInfoAfter.startsWith('<ARCHIVE_LORE_RESPONSE_GUIDANCE>'));
 assert.equal(after.worldInfoAfter.split('<ARCHIVE_LORE_RESPONSE_GUIDANCE>').length-1,1);
 assert(after.worldInfoAfter.indexOf('</ARCHIVE_LORE_RESPONSE_GUIDANCE>')<after.worldInfoAfter.indexOf('<ARCHIVE_LORE>'));
 assert(!after.worldInfoAfter.includes('[Archive Lore'));
+assert.equal(after.worldInfoAfter.split('<ARCHIVE_LORE>').length-1,1);
+assert.equal(after.worldInfoAfter.split('</ARCHIVE_LORE>').length-1,1);
+assert.equal(rendered.filter(e=>e.world==='Memory').length,8);
+assert(rendered.filter(e=>e.world==='Memory').every(e=>scope.strategyIcon(e)==='🟢'));
+for(let i=0;i<8;i++)assert.equal(after.worldInfoAfter.split(`Fact ${i}.`).length-1,1);
+// An ordinary native record between recalled records must stay outside their tags.
+normal.position=1;normal.order=50;
+const split=await scope.getWorldInfoPrompt(['hello'],100,false,{});
+assert.equal(split.worldInfoAfter.split('<ARCHIVE_LORE>').length-1,2);
+assert(split.worldInfoAfter.includes('</ARCHIVE_LORE>\nordinary\n<ARCHIVE_LORE>'));
+assert.equal(rendered.filter(e=>e.world==='Memory').length,8);
+normal.position=0;normal.order=1;
+
 // A subsequent generation does not keep any recalled entry or change ordinary WI.
 enabled=false;generation++;
 const next=await scope.getWorldInfoPrompt(['next'],100,false,{});
 assert.equal(next.worldInfoBefore,'ordinary');assert.equal(rendered.length,1);
-console.log('PASS: actual SillyTavern release WI assembly + actual WorldInfoInfo handler; 8 position modes, depth/role, native budget, exact excerpts, and next-turn clearing.');
+console.log('PASS: actual SillyTavern release WI assembly + actual WorldInfoInfo handler; 8 position modes, shared wrappers, ordinary-entry boundaries, real strategy icons, native budget, exact excerpts, and next-turn clearing.');

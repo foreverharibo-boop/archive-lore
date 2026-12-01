@@ -13,8 +13,9 @@ const overlaps=(a,b)=>a.entryId===b.entryId && (a.text.includes(b.text)||b.text.
 
 // Whole recent bundles have a soft reservation inside the existing HARD cap.
 // Unspent recent capacity belongs to search. No extra inference or truncation.
-export async function fitRecentInjection(searchUnits,recentUnits,config,countTokens=estimateTokens) {
-    if(!config.recentEventsEnabled)return fitFocusedInjection(searchUnits,config,countTokens);
+export async function fitRecentInjection(searchUnits,recentUnits,config,countTokens=estimateTokens,formats={}) {
+    const formatRecent=formats.recent || formatRecentEvents;
+    if(!config.recentEventsEnabled)return fitFocusedInjection(searchUnits,config,countTokens,formats.search);
     const count=async text=>{
         if(!text)return 0;
         const n=await countTokens(text);
@@ -25,17 +26,17 @@ export async function fitRecentInjection(searchUnits,recentUnits,config,countTok
     const recentLimit=Math.floor(config.injectionTokens*config.recentEventsPercent/100),kept=[],skipped=[];
     for(const unit of recentUnits) {
         if(kept.some(old=>old.text===unit.text)){skipped.push(excluded(unit,'duplicate'));continue;}
-        const proposed=formatRecentEvents([...kept,unit]);
+        const proposed=formatRecent([...kept,unit]);
         if(await count(proposed)<=recentLimit)kept.push(unit);
-        else skipped.push(excluded(unit,'budget',{requiredTokens:await count(formatRecentEvents([unit]))}));
+        else skipped.push(excluded(unit,'budget',{requiredTokens:await count(formatRecent([unit]))}));
     }
-    const recentText=formatRecentEvents(kept),recentTokens=await count(recentText);
+    const recentText=formatRecent(kept),recentTokens=await count(recentText);
     // Never remove just the outcome/dependency of an indivisible search group.
     // If any part overlaps, omit that group; the recent event supplies its context.
     const deduped=searchUnits.filter(unit=>![unit,...(unit.requiredContext||[])].some(part=>kept.some(recent=>overlaps(recent,part))));
     let allowance=Math.max(0,config.injectionTokens-recentTokens),fitted;
     for(;;) {
-        fitted=await fitFocusedInjection(deduped,{...config,injectionTokens:allowance},count);
+        fitted=await fitFocusedInjection(deduped,{...config,injectionTokens:allowance},count,formats.search);
         const text=[recentText,fitted.text].filter(Boolean).join('\n\n');
         const memoryTokens=await count(text),guidanceTokens=await count(fitted.guidance);
         const tokens=Math.max(memoryTokens+guidanceTokens,await count([text,fitted.guidance].filter(Boolean).join('\n\n')));

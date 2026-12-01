@@ -256,7 +256,7 @@ export function createServerController({local,enabled,settings,context,input,cal
     }
     return {
         acceptBackgroundRecall(job){if(job.chatKey===context().key && job.status==='completed' && job.result?.lastRecall){lastRecall=job.result.lastRecall;applied.add(job.id);changed?.();}},
-        markInjected:elapsedMs=>{if(!enabled())return local.markInjected(elapsedMs);if(lastRecall){lastRecall.timings={...lastRecall.timings,injectionMs:elapsedMs};changed?.();}},
+        markInjected:(elapsedMs,fitted)=>{if(!enabled())return local.markInjected(elapsedMs,fitted);if(lastRecall){if(fitted)lastRecall={...lastRecall,...fitted,records:lastRecall.records.filter(r=>r.entry.constant||fitted.selected.has(r.id))};lastRecall.timings={...lastRecall.timings,injectionMs:elapsedMs};changed?.();}},
         collect:options=>run('collect',options),index:force=>run('index',{force:!!force}),
         recall:options=>enabled()?run('recall',{generationType:options?.generationType},options?.trace):local.recall(options),
         prepareMaintenance:options=>run('prepareMaintenance',options),

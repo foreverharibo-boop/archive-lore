@@ -432,7 +432,7 @@ export function createLoreController(host) {
     return {
         prepareMaintenance, applyMaintenance, discardDraft:()=>{draft=null;},
         exportDraft:()=>structuredClone(draft), restoreDraft:value=>{if(active)throw Error('작업 중에는 초안을 복원할 수 없어.');draft=structuredClone(value);},
-        markInjected:elapsedMs=>{if(lastRecall){lastRecall.timings={...lastRecall.timings,injectionMs:elapsedMs};host.changed?.();}},
+        markInjected:(elapsedMs,fitted)=>{if(lastRecall){if(fitted)lastRecall={...lastRecall,...fitted,records:lastRecall.records.filter(r=>isCore(r.entry)||fitted.selected.has(r.id))};lastRecall.timings={...lastRecall.timings,injectionMs:elapsedMs};host.changed?.();}},
         collect, recall, cancel: () => active?.abort(), clearRecall: () => { lastRecall = null; },
         index: (force = false) => job('임베딩 확인 중', async signal => {
             const snapshot=structuredClone(host.context()),config=settings();

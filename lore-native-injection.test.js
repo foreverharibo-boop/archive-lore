@@ -107,8 +107,8 @@ test('recent hidden events and searched facts from one source share one native e
     const a=row(1),recent=unit(a,{id:'recent',lane:'recent',text:'Recent hidden event.',source:{start:10,end:11}});
     const plan=await fixture([a],[recent,unit(a,{index:1,text:'Older searched fact.'})],{recentEventsEnabled:true,recentEventsPercent:50});
     assert.equal(plan.entries.length,1);
-    assert(plan.entries[0].content.includes('recent hidden events'));
-    assert(plan.entries[0].content.includes('recalled records'));
+    assert(plan.entries[0].content.includes('<ARCHIVE_LORE_RECENT_EVENTS>'));
+    assert(plan.entries[0].content.includes('<ARCHIVE_LORE>'));
     assert.equal(plan.entries[0].content.split('Recent hidden event.').length,2);
     assert(plan.result.recentTokens<=plan.config.injectionTokens/2);
 });
@@ -118,4 +118,33 @@ test('empty recall yields no phantom entry; absent source and invalid tokenizer 
     const a=row(1),result={text:'Text',core:'',units:[unit(a)]};
     await assert.rejects(prepareNativeInjection(result,{records:[]},normalizeSettings({}),count),/원본/);
     await assert.rejects(prepareNativeInjection(result,{records:[a]},normalizeSettings({}),()=>NaN),/토큰/);
+});
+
+test('guidance precedes the first rendered After memory, including equal-order reversal, exactly once',async()=>{
+    const a=row(1,{position:1,order:100}),b=row(2,{position:1,order:30}),c=row(3,{position:1,order:30});
+    const original=structuredClone([a,b,c]);
+    const plan=await fixture([a,b,c],[unit(a),unit(b),unit(c)]);
+    const rendered=plan.entries.slice().sort((a,b)=>b.order-a.order).reverse();
+    assert.equal(rendered[0].uid,3);
+    assert(rendered[0].content.startsWith('<ARCHIVE_LORE_RESPONSE_GUIDANCE>'));
+    const text=rendered.map(e=>e.content).join('\n');
+    assert.equal(text.split('<ARCHIVE_LORE_RESPONSE_GUIDANCE>').length-1,1);
+    assert(text.indexOf('</ARCHIVE_LORE_RESPONSE_GUIDANCE>')<text.indexOf('<ARCHIVE_LORE>'));
+    assert(!text.includes('[Archive Lore'));assert(!text.includes('[/Archive Lore'));
+    assert.deepEqual([a,b,c],original);
+    assert(plan.result.tokens<=plan.config.injectionTokens);
+});
+
+test('guidance respects depth/role and outlet groups without moving or duplicating memories',async()=>{
+    for(const slot of [{position:4,depth:3,role:0},{position:7,outletName:'archive'}]){
+        const a=row(1,{...slot,order:100}),b=row(2,{...slot,order:30});
+        const other=row(3,{...slot,order:1,...(slot.position===4?{role:1}:{outletName:'other'})});
+        const plan=await fixture([a,b,other],[unit(a),unit(b),unit(other)]);
+        const guided=plan.entries.filter(e=>e.content.startsWith('<ARCHIVE_LORE_RESPONSE_GUIDANCE>'));
+        assert.equal(guided.length,1);assert.equal(guided[0].uid,slot.position===7?1:2);
+        for(const r of [a,b,other]){
+            const e=plan.entries.find(e=>e.uid===r.entry.uid);
+            for(const k of ['position','depth','role','outletName','order'])assert.equal(e[k],r.entry[k]);
+        }
+    }
 });

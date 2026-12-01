@@ -62,7 +62,18 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
             formatRecentEvents(units.filter(u=>u.lane==='recent')),
             formatInjection(units.filter(u=>u.lane!=='recent')),
         ].filter(Boolean).join('\n\n')));
-        if(entries.length && fitted.guidance)entries[0].content+='\n\n'+fitted.guidance;
+        if(entries.length && fitted.guidance){
+            // Keep one guidance block in the first selected placement group.
+            // ST sorts order descending, then unshifts (reversing ties too).
+            // Outlets use push instead. Other preset slots retain their placement.
+            const anchor=entries[0];
+            const sameSlot=entry=>entry.position===anchor.position &&
+                (entry.position!==4 || ((entry.depth??4)===(anchor.depth??4) && (entry.role??0)===(anchor.role??0))) &&
+                (entry.position!==7 || entry.outletName===anchor.outletName);
+            const ordered=entries.filter(sameSlot).sort((a,b)=>b.order-a.order);
+            const first=anchor.position===7?ordered[0]:ordered[ordered.length-1];
+            first.content=fitted.guidance+'\n\n'+first.content;
+        }
         // Different depth/role slots can have different tokenizer boundaries.
         // Preserve the hard cap for both combined and separately placed text.
         const separate=(await Promise.all(entries.map(e=>count(e.content)))).reduce((a,b)=>a+b,0);

@@ -66,7 +66,7 @@ for(const keywordActivation of [false,true])test(`background recall preserves na
     const pending=bridge.prepare({user:f.user,ticket,jobId:'relay',payload,signal});
     await entered;background.detach();release();const prepared=await pending;
     assert.equal(bridge.get(f.user,ticket).state,'completed');assert.equal(f.calls.length,1);
-    const memory=prepared.messages.find(m=>m.content.startsWith('[Archive Lore — recalled records;'));
+    const memory=prepared.messages.find(m=>m.content.startsWith('<ARCHIVE_LORE>'));
     assert(memory?.content.includes(source));assert(!JSON.stringify(prepared).includes('AL_memory_'));
     assert.deepEqual(prepared.messages.filter(m=>m.content.startsWith('Native lore:')),native);
     assert.equal(prepared.model,'RP model');assert.equal(prepared.temperature,.7);
@@ -221,7 +221,7 @@ test('server recall preserves selection emphasis in persisted jobs, AI requests 
     assert.equal(result.status,'completed',result.message);assert(result.result.text.includes('grateful'));assert.equal(f.calls.length,1);
     const saved=json(path.join(f.root,'archive-lore-server','jobs',job.id+'.json'));
     assert.deepEqual(saved.input.settings.selectionFocus,['affection','meaning']);
-    assert.match(result.result.guidance,/response guidance, not past facts/);
+    assert.match(result.result.guidance,/Response guidance, not past facts/);
     assert.equal(saved.result.guidance,result.result.guidance);
     assert.equal(saved.result.lastRecall.guidance,result.result.guidance);
     assert(result.result.tokens<=3000);

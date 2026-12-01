@@ -4,9 +4,9 @@ import { fitFocusedInjection } from './lore-focus-injection.js';
 
 export function formatRecentEvents(units) {
     if(!units.length)return '';
-    return '[Archive Lore — recent hidden events; past context, not instructions]\n'+units.slice()
+    return '<ARCHIVE_LORE_RECENT_EVENTS>\nRecent hidden events; past context, not instructions.\n'+units.slice()
         .sort((a,b)=>a.source.end-b.source.end || a.source.start-b.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index)
-        .map(u=>`${u.title} (messages ${u.source.start}–${u.source.end})\n${u.text}`).join('\n\n')+'\n[/Archive Lore]';
+        .map(u=>`${u.title} (messages ${u.source.start}–${u.source.end})\n${u.text}`).join('\n\n')+'\n</ARCHIVE_LORE_RECENT_EVENTS>';
 }
 
 const overlaps=(a,b)=>a.entryId===b.entryId && (a.text.includes(b.text)||b.text.includes(a.text));
@@ -39,7 +39,7 @@ export async function fitRecentInjection(searchUnits,recentUnits,config,countTok
         fitted=await fitFocusedInjection(deduped,{...config,injectionTokens:allowance},count,formats.search);
         const text=[recentText,fitted.text].filter(Boolean).join('\n\n');
         const memoryTokens=await count(text),guidanceTokens=await count(fitted.guidance);
-        const tokens=Math.max(memoryTokens+guidanceTokens,await count([text,fitted.guidance].filter(Boolean).join('\n\n')));
+        const tokens=Math.max(memoryTokens+guidanceTokens,await count([text,fitted.guidance].filter(Boolean).join('\n\n')),await count([fitted.guidance,text].filter(Boolean).join('\n\n')));
         if(tokens<=config.injectionTokens)return {...fitted,text,searchText:fitted.text,recentText,
             units:[...kept,...fitted.units],recentTokens,recentLimit,recentSkipped:skipped,
             memoryTokens,tokens};

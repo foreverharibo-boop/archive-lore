@@ -55,7 +55,7 @@ test('client refitting cannot leave supporting sentences without their omitted r
 });
 test('combined-slot boundary cost is counted and reduced within the cap',async()=>{
     const units=[fact,{...fact,id:'u2',index:0,entryId:'other',text:'Another relevant visit. '.repeat(10),requiredContext:[]}];
-    const tokenizer=text=>count(text)+(text.includes('[/Archive Lore]\n\n[')?45:0);
+    const tokenizer=text=>count(text)+(text.includes('</ARCHIVE_LORE>\n\n<ARCHIVE_LORE_RESPONSE_GUIDANCE>')?45:0);
     const fitted=await fitFocusedInjection(units,config(),tokenizer);
     assert(fitted.guidance);assert(fitted.tokens<=500);assert.equal(fitted.tokens,tokenizer(fitted.text+'\n\n'+fitted.guidance));
 });

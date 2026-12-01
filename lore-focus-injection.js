@@ -10,7 +10,7 @@ export async function fitFocusedInjection(units,config,countTokens=estimateToken
     // Count the combined text as well as the separate prompt slots. Some host
     // tokenizers charge differently around boundaries; never exceed the cap.
     while(fitted.units.length){
-        const total=Math.max(fitted.tokens+guidanceTokens,await countTokens(fitted.text+'\n\n'+guidance));
+        const total=Math.max(fitted.tokens+guidanceTokens,await countTokens(fitted.text+'\n\n'+guidance),await countTokens(guidance+'\n\n'+fitted.text));
         if(total<=budget)return {...fitted,guidance,guidanceTokens,memoryTokens:fitted.tokens,tokens:total};
         const reduced=await fitInjection(fitted.units,Math.max(0,fitted.tokens-(total-budget)-1),countTokens,format);
         if(reduced.units.length>=fitted.units.length)break;

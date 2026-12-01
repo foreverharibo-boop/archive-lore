@@ -50,6 +50,15 @@ assert.equal(built.worldInfoDepth[0].depth,5);assert.equal(built.worldInfoDepth[
 assert.equal(built.worldInfoExamples.length,2);assert(built.outletEntries['memory-outlet'].join('').includes('Fact 7.'));
 assert.equal(rendered.length,9);assert(rendered.every(e=>!e.disable));
 assert(!JSON.stringify(built).includes('Hidden unrelated'));
+// Actual ST sorting must put guidance before all recalled After entries, even ties.
+const afterRows=rows.map((r,i)=>({...r,entry:{...r.entry,position:1,order:i<4?100:30}}));
+const afterPlan=await prepareNativeInjection(result,{records:afterRows},config,t=>t.length);
+plan.entries.splice(0,plan.entries.length,...afterPlan.entries);
+const after=await scope.getWorldInfoPrompt(['hello'],100,false,{});
+assert(after.worldInfoAfter.startsWith('<ARCHIVE_LORE_RESPONSE_GUIDANCE>'));
+assert.equal(after.worldInfoAfter.split('<ARCHIVE_LORE_RESPONSE_GUIDANCE>').length-1,1);
+assert(after.worldInfoAfter.indexOf('</ARCHIVE_LORE_RESPONSE_GUIDANCE>')<after.worldInfoAfter.indexOf('<ARCHIVE_LORE>'));
+assert(!after.worldInfoAfter.includes('[Archive Lore'));
 // A subsequent generation does not keep any recalled entry or change ordinary WI.
 enabled=false;generation++;
 const next=await scope.getWorldInfoPrompt(['next'],100,false,{});

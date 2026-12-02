@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict';
+const {JSDOM}=await import(process.env.DOM_MODULE || 'jsdom');
+const dom=new JSDOM('<main></main>',{url:'https://settings.test/'});
+globalThis.document=dom.window.document;
+const {createLoreUI}=await import('../lore-ui.js');
+const {normalizeSettings}=await import('../lore-core.js');
+const {embeddingRequest}=await import('../lore-api.js');
+let settings=normalizeSettings({embeddingProvider:'gemini',embeddingKey:'google-key',embeddingUrl:'https://custom.example/v1'});
+const errors=[];
+let checked;
+const api={settings:()=>settings,saveSettings:patch=>{settings=normalizeSettings({...settings,...patch});},profiles:()=>[],context:()=>({key:'test'}),error:e=>errors.push(e),diagnostics:{preview:async()=>''},embeddingTest:async()=>{checked=embeddingRequest(settings,'test');return {dimensions:1536,model:settings.embeddingModel};}};
+function mount(){const old=document.querySelector('main'),main=document.createElement('main');old.replaceWith(main);createLoreUI(api).mountSettings(main);return main;}
+let main=mount();
+async function change(name,value){const el=main.querySelector(`[name="${name}"]`);el.value=value;el.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await Promise.resolve();await Promise.resolve();}
+assert(main.querySelector('[name="embeddingProvider"] option[value="nanogpt"]'));
+await change('embeddingProvider','nanogpt');
+assert.equal(settings.embeddingProvider,'nanogpt');assert.equal(settings.embeddingModel,'text-embedding-3-small');
+assert.equal(main.querySelector('[name="embeddingKey"]').value,'');
+assert(main.querySelector('[data-openai]').hidden);
+assert(main.querySelector('#al-nanogpt-models option[value="qwen/qwen3-embedding-8b"]'));
+await change('embeddingKey','nano-key');await change('embeddingModel','qwen/qwen3-embedding-8b');
+main.querySelector('[data-action="embedding-test"]').click();await new Promise(resolve=>setTimeout(resolve,0));
+assert.equal(checked.headers.Authorization,'Bearer nano-key');assert.equal(checked.body.model,'qwen/qwen3-embedding-8b');
+await change('embeddingProvider','vertex');await change('embeddingKey','vertex-key');
+await change('embeddingProvider','gemini');assert.equal(main.querySelector('[name="embeddingKey"]').value,'google-key');
+assert.equal(settings.embeddingModel,'gemini-embedding-001');
+await change('embeddingProvider','nanogpt');assert.equal(settings.embeddingModel,'qwen/qwen3-embedding-8b');
+assert.equal(main.querySelector('[name="embeddingKey"]').value,'nano-key');
+assert.equal(settings.embeddingUrl,'https://custom.example/v1');
+settings=normalizeSettings(JSON.parse(JSON.stringify(settings)));main=mount();
+assert.equal(main.querySelector('[name="embeddingModel"]').value,'qwen/qwen3-embedding-8b');
+assert.equal(main.querySelector('[name="embeddingKey"]').value,'nano-key');
+settings=normalizeSettings({embeddingProvider:'openai',embeddingModel:'my-embedding',embeddingKey:'custom-key',embeddingUrl:'https://custom.example/v1'});main=mount();
+await change('embeddingProvider','nanogpt');
+assert(main.querySelector('[name="embeddingProvider"] option[value="openai"]'));
+assert.equal(main.querySelector('[name="embeddingKey"]').value,'');
+await change('embeddingProvider','openai');
+assert.equal(settings.embeddingModel,'my-embedding');assert.equal(settings.embeddingKey,'custom-key');
+assert.equal(settings.embeddingUrl,'https://custom.example/v1');
+assert(!main.querySelector('[data-openai]').hidden);
+assert.deepEqual(errors,[]);dom.window.close();
+console.log('PASS: real settings UI selects NanoGPT, tests its request, preserves isolated keys/models and survives reopening.');

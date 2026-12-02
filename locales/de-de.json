@@ -1597,5 +1597,6 @@
     "ArchiveLore_RecentEvents": "Ausgeblendete aktuelle Ereignisse einfügen",
     "ArchiveLore_RecentEventsPercent": "Anteil aktueller Ereignisse (%)",
     "ArchiveLore_RecentEventsHelp": "Aktuelle Ereignisse erhalten zuerst Platz innerhalb des Gesamtlimits. Der Rest steht der relevanten Suche zur Verfügung. Zu große Ereignisse werden übersprungen, nicht gekürzt.",
-    "ArchiveLore_RecentEventsLegacy": "Gilt für nach der Aktivierung gesammelte Erinnerungen. Vorhandene Erinnerungen ohne Ereignisquellen bleiben in der bisherigen Suche verfügbar."
+    "ArchiveLore_RecentEventsLegacy": "Gilt für nach der Aktivierung gesammelte Erinnerungen. Vorhandene Erinnerungen ohne Ereignisquellen bleiben in der bisherigen Suche verfügbar.",
+    "ArchiveLore_NanoEmbeddingHelp": "Gib deinen NanoGPT-Schlüssel und die ID des Embedding-Modells ein. Die API-Adresse wird automatisch gesetzt. Bei einem anderen Anbieter oder Modell werden vorhandene Vektoren nicht wiederverwendet."
 }

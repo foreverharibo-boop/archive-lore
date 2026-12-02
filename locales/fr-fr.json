@@ -1597,5 +1597,6 @@
     "ArchiveLore_RecentEvents": "Inclure les événements récents masqués",
     "ArchiveLore_RecentEventsPercent": "Part des événements récents (%)",
     "ArchiveLore_RecentEventsHelp": "Réserve une place aux événements récents dans la limite totale. Le reste sert à la recherche pertinente. Les événements trop longs sont ignorés, jamais tronqués.",
-    "ArchiveLore_RecentEventsLegacy": "S’applique aux souvenirs collectés après activation. Les anciens souvenirs sans sources par événement restent disponibles dans la recherche habituelle."
+    "ArchiveLore_RecentEventsLegacy": "S’applique aux souvenirs collectés après activation. Les anciens souvenirs sans sources par événement restent disponibles dans la recherche habituelle.",
+    "ArchiveLore_NanoEmbeddingHelp": "Saisissez votre clé NanoGPT et l’identifiant du modèle d’embedding. L’adresse API est définie automatiquement. Changer de fournisseur ou de modèle empêche la réutilisation des vecteurs existants."
 }

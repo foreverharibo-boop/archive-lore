@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { normalizeSideSearchExclusions } from './lore-side-search.js';
 import { wrapMemory } from './lore-memory-wrappers.js';
+import { NANOGPT_DEFAULT_MODEL } from './lore-nanogpt.js';
 import { normalizeSides } from './lore-side-config.js';
 import { normalizeSelectionFocus, MAX_EVENT_CONTEXT, MAX_EVENT_SELECTIONS } from './lore-selection-focus.js';
 import { outcomeContext } from './lore-outcome-context.js';
@@ -85,10 +86,11 @@ export function normalizeSettings(value = {}) {
         autoMessages:integer(value.autoMessages ?? 20,20,1,1000),autoTokens:integer(value.autoTokens ?? 6000,6000,100,100000),
         keepMessages:integer(value.keepMessages ?? 10,10,0,1000),
         mode: ['questions','embedding'].includes(value.mode) ? value.mode : 'dialogue',
-        embeddingProvider: ['openai','vertex'].includes(value.embeddingProvider) ? value.embeddingProvider : 'gemini',
+        embeddingProvider: ['openai','vertex','nanogpt'].includes(value.embeddingProvider) ? value.embeddingProvider : 'gemini',
         embeddingVertexProjectId: String(value.embeddingVertexProjectId || '').trim(),
         embeddingVertexRegion: String(value.embeddingVertexRegion || 'global').trim() || 'global',
-        embeddingModel: value.embeddingProvider === 'openai' ? value.embeddingModel || 'text-embedding-3-small' : 'gemini-embedding-001',
+        embeddingModel: value.embeddingProvider === 'nanogpt' ? String(value.embeddingModel || NANOGPT_DEFAULT_MODEL).trim() || NANOGPT_DEFAULT_MODEL
+            : value.embeddingProvider === 'openai' ? value.embeddingModel || 'text-embedding-3-small' : 'gemini-embedding-001',
         embeddingKeys: { ...(value.embeddingKey ? { [value.embeddingProvider || 'gemini']: value.embeddingKey } : {}), ...value.embeddingKeys },
         recentCount: integer(value.recentCount ?? 10, 10, 1, 200),
         injectionTokens: integer(value.injectionTokens ?? 3000, 3000, 256, 32000),

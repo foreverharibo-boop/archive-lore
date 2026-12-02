@@ -1597,5 +1597,6 @@
     "ArchiveLore_RecentEvents": "同时注入已隐藏的近期事件",
     "ArchiveLore_RecentEventsPercent": "近期事件比例 (%)",
     "ArchiveLore_RecentEventsHelp": "在最终注入上限内优先保留近期事件，其余额度用于相关搜索。过大的事件会跳过，不会截断。",
-    "ArchiveLore_RecentEventsLegacy": "仅适用于启用后新收集的记忆。没有事件来源的已有记忆仍只用于原有搜索。"
+    "ArchiveLore_RecentEventsLegacy": "仅适用于启用后新收集的记忆。没有事件来源的已有记忆仍只用于原有搜索。",
+    "ArchiveLore_NanoEmbeddingHelp": "请输入 NanoGPT 密钥和嵌入模型 ID。API 地址会自动设置。更换提供商或模型后，不会复用现有向量。"
 }

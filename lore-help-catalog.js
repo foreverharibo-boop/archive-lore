@@ -133,7 +133,7 @@ add('stmb-jobs-dismiss-topinfobar-notice', '작업 알림의 표시를 닫는 �
 add('enabled', '아카이브 검색·주입을 사용할지 정합니다. 끄면 이 검색 경로를 사용하지 않으며, 저장된 로어북 기억 자체가 삭제되는 것은 아닙니다.');
 add('profile', '기본 검색 AI 연결 프로필입니다. 별도의 검색 프로필을 지정하지 않으면 이 연결로 질문 생성·기억 선별을 합니다. 기억 작성 AI는 홈의 수집 프로필에서 따로 선택합니다.');
 add('searchProfile', '질문 생성과 기억 선별에 사용할 AI 연결 프로필입니다. 일반 임베딩 모드는 질문 생성·선별 AI를 사용하지 않습니다. 기억을 작성하는 AI와 다른 연결을 지정할 수 있습니다.');
-add('embeddingProvider', '기억을 검색용 숫자 벡터로 바꿀 임베딩 API 제공자입니다. Google AI Studio와 Vertex AI Express는 각각 해당 키를 사용합니다. 기억을 요약하는 AI 연결과 별개입니다.');
+add('embeddingProvider', '기억을 검색용 숫자 벡터로 바꿀 임베딩 API 제공자입니다. Google AI Studio, Vertex AI Express, NanoGPT는 각각 해당 키를 사용합니다. NanoGPT는 임베딩 모델 ID를 직접 선택하거나 입력할 수 있습니다. 기억을 요약하는 AI 연결과 별개입니다.');
 add('embeddingKey', '선택한 제공자의 임베딩 API 키입니다. 기억 요약·질문 생성 모델을 선택하는 칸이 아닙니다. 키를 넣은 뒤 임베딩 연결 확인으로 연결을 점검할 수 있습니다.');
 add('embeddingModel', '임베딩 벡터를 생성할 모델입니다. 기존 벡터와 모델이 달라지면 같은 공간에서 비교할 수 없으므로 재임베딩이 필요할 수 있습니다.');
 add('embeddingUrl', 'OpenAI 호환 임베딩 API의 주소입니다. 일반 채팅 생성 주소와 임베딩 주소를 혼동하지 마세요. 기존 호환 API 설정에서 사용합니다.');

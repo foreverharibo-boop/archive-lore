@@ -1597,5 +1597,6 @@
     "ArchiveLore_RecentEvents": "非表示の最近の出来事も挿入",
     "ArchiveLore_RecentEventsPercent": "最近の出来事の割合 (%)",
     "ArchiveLore_RecentEventsHelp": "最終挿入上限内で最近の出来事を優先します。残りは関連検索に使い、大きすぎる出来事は切り取らずにスキップします。",
-    "ArchiveLore_RecentEventsLegacy": "有効化後に収集した記憶に適用されます。出来事の出典がない既存の記憶は従来の検索でのみ使用します。"
+    "ArchiveLore_RecentEventsLegacy": "有効化後に収集した記憶に適用されます。出来事の出典がない既存の記憶は従来の検索でのみ使用します。",
+    "ArchiveLore_NanoEmbeddingHelp": "NanoGPTのキーと埋め込みモデルIDを入力してください。APIアドレスは自動設定されます。プロバイダーやモデルを変更すると、既存のベクトルは再利用されません。"
 }

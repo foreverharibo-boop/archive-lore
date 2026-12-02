@@ -1597,5 +1597,6 @@
     "ArchiveLore_RecentEvents": "Sertakan peristiwa terbaru yang disembunyikan",
     "ArchiveLore_RecentEventsPercent": "Porsi peristiwa terbaru (%)",
     "ArchiveLore_RecentEventsHelp": "Utamakan peristiwa terbaru dalam batas total penyisipan. Sisanya digunakan untuk pencarian terkait. Peristiwa terlalu besar dilewati tanpa dipotong.",
-    "ArchiveLore_RecentEventsLegacy": "Berlaku untuk ingatan yang dikumpulkan setelah diaktifkan. Ingatan lama tanpa sumber peristiwa tetap tersedia melalui pencarian biasa."
+    "ArchiveLore_RecentEventsLegacy": "Berlaku untuk ingatan yang dikumpulkan setelah diaktifkan. Ingatan lama tanpa sumber peristiwa tetap tersedia melalui pencarian biasa.",
+    "ArchiveLore_NanoEmbeddingHelp": "Masukkan kunci NanoGPT dan ID model embedding. Alamat API diatur otomatis. Vektor lama tidak digunakan kembali jika penyedia atau model berubah."
 }

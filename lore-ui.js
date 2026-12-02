@@ -10,6 +10,7 @@ import { tierLabel } from './lore-maintenance.js';
 import { loreIcon } from './lore-icons.js';
 import { makeId } from './lore-api.js';
 import { SELECTION_FOCUS, normalizeSelectionFocus } from './lore-selection-focus.js';
+import { NANOGPT_DEFAULT_MODEL, NANOGPT_MODEL_SUGGESTIONS } from './lore-nanogpt.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const button = (action, label, extra = '') => `<button type="button" class="al-button" data-action="${action}" ${extra}>${label}</button>`;
@@ -52,11 +53,13 @@ export function createLoreUI(api) {
             ${field('검색·선별 프로필',select('searchProfile', [['','기억 작성 AI와 동일'],...profiles.slice(1)], s.searchProfile))}
             </div><div class="al-actions">${button('profiles','프로필 새로고침')}${button('connection-test','연결 확인')}</div><div data-connection-status role="status"></div><p class="al-muted al-optional-help">검색·선별에 사용할 연결로 짧은 AI 요청을 1회 전송합니다. 임베딩 연결은 아래에서 따로 확인합니다.</p></details>
             <details open data-embedding-settings><summary>임베딩 연결</summary><div class="al-fields">
-            ${field('임베딩 제공자',select('embeddingProvider',[['gemini','Google AI Studio'],['vertex','Vertex AI Express'],...(s.embeddingProvider==='openai'?[['openai','OpenAI 호환 API (기존 설정)']]:[])],s.embeddingProvider))}
-            ${s.embeddingProvider==='openai'?field('임베딩 모델',input('embeddingModel',s.embeddingModel)):''}
+            ${field('임베딩 제공자',select('embeddingProvider',[['gemini','Google AI Studio'],['vertex','Vertex AI Express'],['nanogpt','NanoGPT'],...((s.embeddingProvider==='openai'||s.embeddingModels?.openai)?[['openai','OpenAI 호환 API (기존 설정)']]:[])],s.embeddingProvider))}
+            ${['openai','nanogpt'].includes(s.embeddingProvider)?field('임베딩 모델',input('embeddingModel',s.embeddingModel,'text',s.embeddingProvider==='nanogpt'?'list="al-nanogpt-models" spellcheck="false"':'')):''}
+            ${s.embeddingProvider==='nanogpt'?`<datalist id="al-nanogpt-models">${NANOGPT_MODEL_SUGGESTIONS.map(model=>`<option value="${escape(model)}"></option>`).join('')}</datalist>`:''}
             ${field(s.embeddingProvider==='vertex'?'Vertex AI Express API 키':s.embeddingProvider==='gemini'?'Google AI Studio API 키':'임베딩 API 키',input('embeddingKey',s.embeddingKeys?.[s.embeddingProvider] || '', 'password','autocomplete="off" spellcheck="false"'))}
             ${s.embeddingProvider==='vertex'?field('Google Cloud 프로젝트 ID',input('embeddingVertexProjectId',s.embeddingVertexProjectId,'text','spellcheck="false"'))+field('리전',input('embeddingVertexRegion',s.embeddingVertexRegion,'text','placeholder="global" spellcheck="false"')):''}
             <div data-openai ${s.embeddingProvider === 'openai' ? '' : 'hidden'}>${field('임베딩 API 주소',input('embeddingUrl',s.embeddingUrl,'url'))}</div>
+            ${s.embeddingProvider==='nanogpt'?`<small>${escape(translate('NanoGPT 키와 임베딩 모델 ID를 입력하세요. API 주소는 자동으로 적용됩니다. 제공자·모델을 바꾸면 기존 벡터를 재사용하지 않습니다.','ArchiveLore_NanoEmbeddingHelp'))}</small>`:''}
             </div><div class="al-actions">${button('embedding-test','임베딩 연결 확인')}</div><div data-embedding-status role="status"></div></details>
             <section data-debug-settings><h3>디버그 기록</h3>${check('diagnosticsDetailed','디버그 모드 · 최근 10단계 기록',s.diagnosticsDetailed)}<p class="al-muted">검색 후보, AI 선택·미선택, 주입 한도 적용과 슬롯 등록 여부를 오류 정보와 함께 기록합니다. 선별에 제공한 원문 전체·선택 결과·제공된 선택 근거와 최종 주입 원문 전체를 표시하며 API 키는 가립니다.</p><p class="al-muted al-optional-help">작업·채팅을 합쳐 최근 10단계만 임시로 유지합니다. 한 번의 검색 과정은 요약 한 단계로 묶습니다. 선별 검토와 주입 원문은 화면·복사·TXT 저장에서 자르지 않습니다. 복사 또는 TXT 저장을 누르면 최신 기록을 불러옵니다. TXT 파일은 버튼을 누를 때만 다운로드합니다. 브라우저는 새로고침, 서버는 재시작하면 초기화됩니다.</p><p class="al-muted">검색 진단은 준비 버튼을 누른 뒤 같은 채팅의 검색 1회만 기록합니다. 후보 밖 기억의 원문·점수·임베딩도 포함하며 API 키는 제외합니다. 파일은 직접 저장해 주세요. 브라우저 새로고침 또는 서버 재시작 시 사라집니다.</p><textarea class="text_pole al-debug-log" data-debug-log readonly rows="10" aria-label="디버그 로그" spellcheck="false" placeholder="기록 불러오는 중…"></textarea><div class="al-actions">${button('debug-refresh','새로고침')}${button('debug-copy','복사','disabled')}${button('debug-download','TXT 저장','disabled')}${button('search-debug-arm','다음 검색 진단 준비')}${button('search-debug-download','검색 진단 JSON 저장')}<span data-debug-status role="status"></span></div></section>
             </section><section data-settings-pane="collection" hidden><details open><summary>수집·검색 설정</summary><div class="al-fields">
@@ -214,9 +217,11 @@ export function createLoreUI(api) {
                 if (element.type === 'number') value = Number(value);
                 if(element.name==='embeddingProvider') {
                     const current=api.settings(),keys={...current.embeddingKeys,[current.embeddingProvider]:current.embeddingKeys?.[current.embeddingProvider] ?? current.embeddingKey ?? ''};
-                    api.saveSettings({embeddingProvider:value,embeddingKeys:keys,embeddingKey:keys[value] || '',embeddingModel:value==='openai'?'text-embedding-3-small':'gemini-embedding-001'});
+                    const models={...current.embeddingModels,[current.embeddingProvider]:current.embeddingModel};
+                    api.saveSettings({embeddingProvider:value,embeddingKeys:keys,embeddingModels:models,embeddingKey:keys[value] || '',embeddingModel:models[value] || (value==='nanogpt'?NANOGPT_DEFAULT_MODEL:value==='openai'?'text-embedding-3-small':'gemini-embedding-001')});
                     paintSettings(container);
                 } else if(element.name==='embeddingKey') api.saveSettings({embeddingKey:value,embeddingKeys:{...api.settings().embeddingKeys,[api.settings().embeddingProvider]:value}});
+                else if(element.name==='embeddingModel')api.saveSettings({embeddingModel:value,embeddingModels:{...api.settings().embeddingModels,[api.settings().embeddingProvider]:value}});
                 else {
                     api.saveSettings({ [element.name]: value });
                     if(element.name==='recentEventsEnabled')container.querySelector('[data-recent-events-settings]').hidden=!value;

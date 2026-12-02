@@ -1594,5 +1594,6 @@
     "ArchiveLore_RecentEvents": "Incluir eventos recentes ocultos",
     "ArchiveLore_RecentEventsPercent": "Proporção de eventos recentes (%)",
     "ArchiveLore_RecentEventsHelp": "Reserva espaço para eventos recentes dentro do limite total. O restante é usado na busca relevante. Eventos grandes demais são ignorados, sem cortes.",
-    "ArchiveLore_RecentEventsLegacy": "Aplica-se às memórias coletadas após a ativação. Memórias antigas sem fontes por evento continuam disponíveis na busca habitual."
+    "ArchiveLore_RecentEventsLegacy": "Aplica-se às memórias coletadas após a ativação. Memórias antigas sem fontes por evento continuam disponíveis na busca habitual.",
+    "ArchiveLore_NanoEmbeddingHelp": "Insira sua chave NanoGPT e o ID do modelo de embeddings. O endereço da API é definido automaticamente. Ao trocar de provedor ou modelo, os vetores existentes não são reutilizados."
 }

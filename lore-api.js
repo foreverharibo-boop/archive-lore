@@ -5,6 +5,7 @@ import { embeddingIdentity } from './lore-vector-identity.js';
 import { getSelectedConnectionProfile, prepareConnectionProfileRequest } from './connectionProfileRequest.js';
 import { observer, errorInfo } from './lore-telemetry.js';
 import { requestSelectionOutput } from './lore-selection-output.js';
+import { NANOGPT_BASE, nanoInputType } from './lore-nanogpt.js';
 
 const unsupportedSelectionRoutes = new WeakMap();
 
@@ -97,13 +98,14 @@ export function embeddingRequest(settings, text, query = false) {
         body: { model: `models/${model}`, content: { parts: [{ text }] }, taskType: query ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT' },
     };
     let base;
-    try { base = new URL(settings.embeddingUrl); } catch { throw new Error('임베딩 API 주소를 확인해 줘.'); }
+    try { base = new URL(settings.embeddingProvider==='nanogpt'?NANOGPT_BASE:settings.embeddingUrl); } catch { throw new Error('임베딩 API 주소를 확인해 줘.'); }
     if (base.username || base.password || base.search || base.hash
         || (base.protocol !== 'https:' && !(base.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname))))
         throw new Error('임베딩 주소는 HTTPS 또는 로컬 서버 주소로 입력해 줘.');
+    const inputType=settings.embeddingProvider==='nanogpt'?nanoInputType(model,query):undefined;
     return { url: `${base.href.replace(/\/$/, '').replace(/\/embeddings$/, '')}/embeddings`,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: { model, input: text, encoding_format: 'float' } };
+        body: { model, input: text, encoding_format: 'float',...(inputType?{input_type:inputType}:{}) } };
 }
 export async function embed(settings, text, query, signal, request = fetch, observe) {
     const log=observer(observe,[settings.embeddingKey,...Object.values(settings.embeddingKeys||{})]),started=Date.now();let combined=signal,stage='embedding.configure';
@@ -148,7 +150,7 @@ export async function embed(settings, text, query, signal, request = fetch, obse
 }
 export async function embeddingKey(settings, id, chunk) {
     return 'embedding-v2:' + JSON.stringify([settings.cacheNamespace, settings.embeddingProvider,
-        settings.embeddingProvider === 'openai' ? settings.embeddingUrl : settings.embeddingProvider === 'vertex' ? JSON.stringify([String(settings.embeddingVertexProjectId || '').trim(), String(settings.embeddingVertexRegion || 'global').trim() || 'global', 768]) : '', settings.embeddingModel, id, chunk]);
+        settings.embeddingProvider === 'nanogpt' ? NANOGPT_BASE : settings.embeddingProvider === 'openai' ? settings.embeddingUrl : settings.embeddingProvider === 'vertex' ? JSON.stringify([String(settings.embeddingVertexProjectId || '').trim(), String(settings.embeddingVertexRegion || 'global').trim() || 'global', 768]) : '', settings.embeddingModel, id, chunk]);
 }
 export function createVectorStore(factory = indexedDB, keyRange = globalThis.IDBKeyRange) {
     let opening,identityIndex;

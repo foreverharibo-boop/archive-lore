@@ -1,6 +1,6 @@
 // Archive Lore — AGPL-3.0-only.
 import {nextCollectionRange} from './lore-native-progress.js';
-export function createHomeContext({settings,markers,length,book,books=[],changeBook,changeProfile,editProfile,newProfile,connection,collectionStatus}) {
+export function createHomeContext({settings,markers,length,book,books=[],changeBook,changeProfile,editProfile,newProfile,connection,collectionStatus,translate=text=>text}) {
     const box=document.createElement('section');box.className='al-home-context';
     const status=document.createElement('p');status.className='al-home-notice';status.setAttribute('role','status');
     const run=async(action,control)=>{control.disabled=true;try{await action();}catch(e){status.textContent=e.message;}finally{control.disabled=false;}};
@@ -10,7 +10,7 @@ export function createHomeContext({settings,markers,length,book,books=[],changeB
     label.textContent='저장할 로어북';name.textContent=book || '연결된 로어북 없음';title.append(label,name);
     bookRow.append(title,button(book?'변경':'연결',changeBook));box.append(bookRow);
     const others=books.filter(name=>name!==book);
-    if(others.length){const extra=document.createElement('small');extra.className='al-connected-books';extra.textContent='함께 연결됨 · '+others.join(', ');box.append(extra);}
+    if(others.length){const extra=document.createElement('small');extra.className='al-connected-books';extra.textContent=translate('함께 검색','ArchiveLore_SearchTogether')+' · '+others.join(', ');box.append(extra);}
     const row=document.createElement('div');row.className='al-context-profile';
     const profileLabel=document.createElement('label'),heading=document.createElement('span');heading.className='al-profile-heading';heading.textContent='수집 프로필';profileLabel.append(heading);
     const select=document.createElement('select');select.className='text_pole';select.id='al-quick-profile';

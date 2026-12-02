@@ -3,13 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {normalizeBookNames,resolveSearchBooks} from './lore-book-sources.js';
 const source=readFileSync(new URL('./archive-lore.js',import.meta.url),'utf8');
 function fn(name,end,scope){const start=source.indexOf('function '+name+'(');vm.runInNewContext(source.slice(start,source.indexOf(end,start)),scope);return scope[name];}
 
 test('fork discovers character-only books before migration and native chat books afterwards',()=>{
     const metadata={};let nativeBooks=[];
-    const scope={archiveLoreFork:true,archiveLoreMemoryBooks:{books:()=>nativeBooks},chatSettings:()=>metadata,target:()=> 'Character book',world_names:['Character book','Chat book','New book']};
-    const books=fn('books','async function saveChatSettings',scope);
+    const scope={normalizeBookNames,resolveSearchBooks,archiveLoreFork:true,archiveLoreMemoryBooks:{books:()=>nativeBooks},chatSettings:()=>metadata,target:()=> 'Character book',world_names:['Character book','Chat book','New book']};
+    fn('baseBooks','async function saveChatSettings',scope);
+    const books=scope.books;
     assert.deepEqual([...books()],['Character book']);
     nativeBooks=['Chat book'];assert.deepEqual([...books()],['Chat book']);
     metadata.target='Character book';metadata.books=['Character book'];assert.deepEqual([...books()],['Character book']);

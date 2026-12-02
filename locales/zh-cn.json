@@ -1598,5 +1598,13 @@
     "ArchiveLore_RecentEventsPercent": "近期事件比例 (%)",
     "ArchiveLore_RecentEventsHelp": "在最终注入上限内优先保留近期事件，其余额度用于相关搜索。过大的事件会跳过，不会截断。",
     "ArchiveLore_RecentEventsLegacy": "仅适用于启用后新收集的记忆。没有事件来源的已有记忆仍只用于原有搜索。",
-    "ArchiveLore_NanoEmbeddingHelp": "请输入 NanoGPT 密钥和嵌入模型 ID。API 地址会自动设置。更换提供商或模型后，不会复用现有向量。"
+    "ArchiveLore_NanoEmbeddingHelp": "请输入 NanoGPT 密钥和嵌入模型 ID。API 地址会自动设置。更换提供商或模型后，不会复用现有向量。",
+    "ArchiveLore_SearchBooks": "用于搜索的世界书",
+    "ArchiveLore_SearchBooksHelp": "默认包含保存目标和现有的关联世界书。额外勾选的世界书会在当前聊天中一起进行嵌入和搜索，但不会用于保存收集结果。",
+    "ArchiveLore_SearchBookDefault": "默认包含",
+    "ArchiveLore_SearchBookMissing": "未找到",
+    "ArchiveLore_SearchBookLimit": "搜索世界书最多100本，包括默认关联的世界书。",
+    "ArchiveLore_StorageBookConnection": "记忆保存目标的关联方式",
+    "ArchiveLore_StorageBook": "保存记忆的世界书",
+    "ArchiveLore_SearchTogether": "一起搜索"
 }

@@ -2,6 +2,7 @@
 // Forked from Memory Books, Copyright (C) 2024–2026 Aiko Hanasaki.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { entrySearchAllowed } from './lore-side-search.js';
+import { normalizeBookNames, resolveSearchBooks } from './lore-book-sources.js';
 import { loreIcon } from './lore-icons.js';
 import { getContext, extension_settings } from '../../../extensions.js';
 import { getRequestHeaders, eventSource, event_types, saveSettingsDebounced, extension_prompt_types } from '../../../../script.js';
@@ -59,7 +60,7 @@ function primaryBook() {
     return (globalThis.archiveLoreFork ? c.chatMetadata?.[METADATA_KEY] : '') || c.characters?.[c.characterId]?.data?.extensions?.world || c.chatMetadata?.[METADATA_KEY] || '';
 }
 function target() { const route=globalThis.archiveLoreMemoryBooks?.route?.(); if(route)return route.name; const s=chatSettings(); return Object.hasOwn(s,'target') ? s.target : primaryBook(); }
-function books() {
+function baseBooks() {
     const route=globalThis.archiveLoreMemoryBooks?.route?.();
     if(route)return [...(globalThis.archiveLoreMemoryBooks.books() || [])].filter(n=>world_names.includes(n));
     let selected = chatSettings().books;
@@ -71,6 +72,22 @@ function books() {
     }
     if(globalThis.archiveLoreFork && !selected?.length)selected=[target()].filter(Boolean);
     return [...new Set(Array.isArray(selected) ? selected : [target()].filter(Boolean))].filter(n => world_names.includes(n));
+}
+function additionalBooks() { return normalizeBookNames(chatSettings().additionalBooks); }
+function books() { return resolveSearchBooks(baseBooks(), additionalBooks(), world_names); }
+async function saveAdditionalBooks(names, expectedKey) {
+    const c=getContext(),key=chatContext().key;
+    if(!key || key!==expectedKey)throw Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
+    if(controller.state().busy || generationInFlight || writing || globalThis.archiveLoreMemoryBooks?.busy?.())throw Error('작업이 끝난 뒤 연결을 변경해 주세요.');
+    const selected=normalizeBookNames(names);
+    if(selected.some(name=>!world_names.includes(name)))throw Error('선택한 로어북을 찾을 수 없습니다. 다시 선택해 주세요.');
+    if(resolveSearchBooks(baseBooks(),selected,world_names).length>100)throw Error(translate('검색할 로어북은 기본 연결을 포함하여 최대 100개입니다.','ArchiveLore_SearchBookLimit'));
+    const previous=c.chatMetadata[NS],next={...previous,additionalBooks:selected};
+    c.chatMetadata[NS]=next;
+    try { await c.saveMetadata(); }
+    catch(error) { if(c.chatMetadata[NS]===next){if(previous===undefined)delete c.chatMetadata[NS];else c.chatMetadata[NS]=previous;}throw error; }
+    if(chatContext().key!==key)throw Error('원래 채팅에 저장했습니다. 현재 채팅의 연결 설정을 다시 열어 주세요.');
+    clearPrompts();controller.clearRecall();controller.invalidateEmbeddingCounts();notifySearchViews();
 }
 async function saveChatSettings(patch) {
     const c = getContext(); if (!chatContext().key) throw new Error('채팅방에서 설정해 줘.');
@@ -421,7 +438,7 @@ function init() {
     menu.addEventListener('click',()=>void ui.open().catch(error));menu.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();void ui.open().catch(error);}});
     document.querySelector('#extensionsMenu')?.append(menu);
     }
-    globalThis.archiveLoreSearch={subscribe:listener=>{searchViewListeners.add(listener);return ()=>searchViewListeners.delete(listener);},openSettings:()=>ui.openSettings(),controller,settings,saveSettings,books,target,loadBook,saveBook,store:vectorStore,diagnostics:diagnosticView,context:chatContext,clearPrompts,injectionRecorder};
+    globalThis.archiveLoreSearch={subscribe:listener=>{searchViewListeners.add(listener);return ()=>searchViewListeners.delete(listener);},openSettings:()=>ui.openSettings(),controller,settings,saveSettings,books,baseBooks,additionalBooks,saveAdditionalBooks,target,loadBook,saveBook,store:vectorStore,diagnostics:diagnosticView,context:chatContext,clearPrompts,injectionRecorder};
     globalThis.archiveLoreInterceptor=intercept;
     if(event_types.GENERATE_AFTER_DATA)eventSource.on(event_types.GENERATE_AFTER_DATA,(data,dryRun)=>{backgroundRecall.capture(data,dryRun);void injectionRecorder.commit(dryRun);});
     if(event_types.CHAT_COMPLETION_SETTINGS_READY)backgroundRecall.bindSettings(eventSource,event_types.CHAT_COMPLETION_SETTINGS_READY);

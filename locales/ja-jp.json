@@ -1598,5 +1598,13 @@
     "ArchiveLore_RecentEventsPercent": "最近の出来事の割合 (%)",
     "ArchiveLore_RecentEventsHelp": "最終挿入上限内で最近の出来事を優先します。残りは関連検索に使い、大きすぎる出来事は切り取らずにスキップします。",
     "ArchiveLore_RecentEventsLegacy": "有効化後に収集した記憶に適用されます。出来事の出典がない既存の記憶は従来の検索でのみ使用します。",
-    "ArchiveLore_NanoEmbeddingHelp": "NanoGPTのキーと埋め込みモデルIDを入力してください。APIアドレスは自動設定されます。プロバイダーやモデルを変更すると、既存のベクトルは再利用されません。"
+    "ArchiveLore_NanoEmbeddingHelp": "NanoGPTのキーと埋め込みモデルIDを入力してください。APIアドレスは自動設定されます。プロバイダーやモデルを変更すると、既存のベクトルは再利用されません。",
+    "ArchiveLore_SearchBooks": "検索するロアブック",
+    "ArchiveLore_SearchBooksHelp": "保存先と既存の連携ブックは自動的に含まれます。追加で選択したブックは現在のチャットで埋め込み・検索に使用されますが、収集結果の保存先にはなりません。",
+    "ArchiveLore_SearchBookDefault": "自動追加",
+    "ArchiveLore_SearchBookMissing": "見つかりません",
+    "ArchiveLore_SearchBookLimit": "検索対象は既存の連携を含めて最大100冊です。",
+    "ArchiveLore_StorageBookConnection": "記憶の保存先の連携方法",
+    "ArchiveLore_StorageBook": "記憶の保存先",
+    "ArchiveLore_SearchTogether": "一緒に検索"
 }

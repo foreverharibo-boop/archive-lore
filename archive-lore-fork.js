@@ -130,6 +130,7 @@ function setup(){
     search().openTools=openTools;
     search().openInjection=openInjection;search().refreshInjectionMenu=refreshInjectionMenu;refreshInjectionMenu();
     search().openRecords=openRecords;search().openRange=openRange;
+    search().sourcesChanged=()=>{indexPending=true;queueIndex();native.refreshHomeStatus?.();};
     let resultPanel=null;
     const completion=createCollectionCompletionNotifier({
         currentKey:()=>native.collectionKey(),readResult:()=>native.collectionResult(),busy:()=>native.busy(),onError:fail,

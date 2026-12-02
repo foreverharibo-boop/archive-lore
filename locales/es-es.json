@@ -1598,5 +1598,13 @@
     "ArchiveLore_RecentEventsPercent": "Proporción de eventos recientes (%)",
     "ArchiveLore_RecentEventsHelp": "Reserva espacio para eventos recientes dentro del límite total. El resto se usa para búsquedas relevantes. Los eventos demasiado largos se omiten sin recortarlos.",
     "ArchiveLore_RecentEventsLegacy": "Se aplica a recuerdos recopilados tras activarlo. Los recuerdos anteriores sin fuentes por evento siguen disponibles en la búsqueda habitual.",
-    "ArchiveLore_NanoEmbeddingHelp": "Introduce tu clave de NanoGPT y el ID del modelo de embeddings. La dirección de la API se configura automáticamente. Al cambiar de proveedor o modelo, no se reutilizan los vectores existentes."
+    "ArchiveLore_NanoEmbeddingHelp": "Introduce tu clave de NanoGPT y el ID del modelo de embeddings. La dirección de la API se configura automáticamente. Al cambiar de proveedor o modelo, no se reutilizan los vectores existentes.",
+    "ArchiveLore_SearchBooks": "Lorebooks para buscar",
+    "ArchiveLore_SearchBooksHelp": "Se incluyen el libro de destino y los ya vinculados. Los libros adicionales se indexan y consultan en este chat, pero no reciben los nuevos recuerdos recopilados.",
+    "ArchiveLore_SearchBookDefault": "Incluido por defecto",
+    "ArchiveLore_SearchBookMissing": "No encontrado",
+    "ArchiveLore_SearchBookLimit": "La búsqueda admite hasta 100 lorebooks, incluidos los vínculos existentes.",
+    "ArchiveLore_StorageBookConnection": "Vinculación del destino de los recuerdos",
+    "ArchiveLore_StorageBook": "Libro donde guardar los recuerdos",
+    "ArchiveLore_SearchTogether": "Buscar conjuntamente"
 }

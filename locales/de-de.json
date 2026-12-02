@@ -1598,5 +1598,13 @@
     "ArchiveLore_RecentEventsPercent": "Anteil aktueller Ereignisse (%)",
     "ArchiveLore_RecentEventsHelp": "Aktuelle Ereignisse erhalten zuerst Platz innerhalb des Gesamtlimits. Der Rest steht der relevanten Suche zur Verfügung. Zu große Ereignisse werden übersprungen, nicht gekürzt.",
     "ArchiveLore_RecentEventsLegacy": "Gilt für nach der Aktivierung gesammelte Erinnerungen. Vorhandene Erinnerungen ohne Ereignisquellen bleiben in der bisherigen Suche verfügbar.",
-    "ArchiveLore_NanoEmbeddingHelp": "Gib deinen NanoGPT-Schlüssel und die ID des Embedding-Modells ein. Die API-Adresse wird automatisch gesetzt. Bei einem anderen Anbieter oder Modell werden vorhandene Vektoren nicht wiederverwendet."
+    "ArchiveLore_NanoEmbeddingHelp": "Gib deinen NanoGPT-Schlüssel und die ID des Embedding-Modells ein. Die API-Adresse wird automatisch gesetzt. Bei einem anderen Anbieter oder Modell werden vorhandene Vektoren nicht wiederverwendet.",
+    "ArchiveLore_SearchBooks": "Lorebooks für die Suche",
+    "ArchiveLore_SearchBooksHelp": "Das Speicherziel und bereits verknüpfte Bücher sind immer enthalten. Zusätzlich ausgewählte Bücher werden in diesem Chat eingebettet und durchsucht, aber nicht zum Speichern neuer Erinnerungen verwendet.",
+    "ArchiveLore_SearchBookDefault": "Automatisch enthalten",
+    "ArchiveLore_SearchBookMissing": "Nicht gefunden",
+    "ArchiveLore_SearchBookLimit": "Es können höchstens 100 Lorebooks einschließlich der bestehenden Verknüpfungen durchsucht werden.",
+    "ArchiveLore_StorageBookConnection": "Verknüpfung des Speicherziels",
+    "ArchiveLore_StorageBook": "Buch zum Speichern von Erinnerungen",
+    "ArchiveLore_SearchTogether": "Gemeinsam durchsuchen"
 }

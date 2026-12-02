@@ -1595,5 +1595,13 @@
     "ArchiveLore_RecentEventsPercent": "Proporção de eventos recentes (%)",
     "ArchiveLore_RecentEventsHelp": "Reserva espaço para eventos recentes dentro do limite total. O restante é usado na busca relevante. Eventos grandes demais são ignorados, sem cortes.",
     "ArchiveLore_RecentEventsLegacy": "Aplica-se às memórias coletadas após a ativação. Memórias antigas sem fontes por evento continuam disponíveis na busca habitual.",
-    "ArchiveLore_NanoEmbeddingHelp": "Insira sua chave NanoGPT e o ID do modelo de embeddings. O endereço da API é definido automaticamente. Ao trocar de provedor ou modelo, os vetores existentes não são reutilizados."
+    "ArchiveLore_NanoEmbeddingHelp": "Insira sua chave NanoGPT e o ID do modelo de embeddings. O endereço da API é definido automaticamente. Ao trocar de provedor ou modelo, os vetores existentes não são reutilizados.",
+    "ArchiveLore_SearchBooks": "Lorebooks para pesquisa",
+    "ArchiveLore_SearchBooksHelp": "O livro de destino e os livros já vinculados são incluídos por padrão. Os livros adicionais são indexados e pesquisados neste chat, mas não recebem as novas memórias coletadas.",
+    "ArchiveLore_SearchBookDefault": "Incluído por padrão",
+    "ArchiveLore_SearchBookMissing": "Não encontrado",
+    "ArchiveLore_SearchBookLimit": "A pesquisa permite até 100 lorebooks, incluindo os vínculos existentes.",
+    "ArchiveLore_StorageBookConnection": "Vínculo do destino das memórias",
+    "ArchiveLore_StorageBook": "Livro para salvar memórias",
+    "ArchiveLore_SearchTogether": "Pesquisar em conjunto"
 }

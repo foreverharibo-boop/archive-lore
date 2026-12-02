@@ -37,6 +37,20 @@ function decodeRequest(text){
 const jsonLines=file=>fs.readFileSync(file,'utf8').trim().split('\n').map(l=>JSON.parse(l));
 async function readLogs(service,user,key){let text='';for await(const chunk of await service.logStream(user,key))text+=chunk;return JSON.parse(text);}
 const memory=()=>JSON.stringify({entries:[{title:'Hospital',content:'They agreed to visit and arrived at the hospital.',keywords:['hospital']}],sideChanges:[]});
+test('multiple search books share one recall budget without modifying either source book',async t=>{
+    const f=fixture(t),other=path.join(f.user.directories.worlds,'World.json');
+    atomic(f.book,{entries:{0:{uid:0,comment:'Hospital visit',content:'They visited the hospital together.',position:1}}});
+    atomic(other,{entries:{0:{uid:0,comment:'Hospital doctor',content:'The hospital doctor is named Lee.',position:0}}});
+    const before=[fs.readFileSync(f.book,'utf8'),fs.readFileSync(other,'utf8')];
+    const input=f.input();input.books=['Book','World'];input.settings=normalizeSettings({...input.settings,mode:'embedding',injectionTokens:3000});
+    const index=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,index.id)).status,'completed');
+    assert.equal(f.embeddingCalls.filter(c=>!c.query).length,2);
+    const recall=await f.service.submit(f.user,'recall',input,randomUUID()),result=await done(f.service,f.user,recall.id);
+    assert.equal(result.status,'completed');assert(result.result.tokens<=3000);
+    assert.deepEqual(new Set(result.result.lastRecall.records.map(r=>r.book)),new Set(['Book','World']));
+    assert(result.result.text.includes('doctor is named Lee'));assert(result.result.text.includes('visited the hospital together'));
+    assert.deepEqual([fs.readFileSync(f.book,'utf8'),fs.readFileSync(other,'utf8')],before);assert.equal(input.target,'Book');
+});
 for(const keywordActivation of [false,true])test(`background recall preserves native lore after client detaches: keywords=${keywordActivation}`,{timeout:5000},async t=>{
     const f=fixture(t),source='They agreed to visit the hospital together.';
     atomic(f.book,{entries:{0:{uid:0,key:['hospital'],content:source},1:{uid:1,constant:true,content:'Core relationship.'}}});

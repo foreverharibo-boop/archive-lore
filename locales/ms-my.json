@@ -1598,5 +1598,13 @@
     "ArchiveLore_RecentEventsPercent": "Bahagian peristiwa terkini (%)",
     "ArchiveLore_RecentEventsHelp": "Utamakan peristiwa terkini dalam had keseluruhan penyisipan. Bakinya digunakan untuk carian berkaitan. Peristiwa terlalu besar dilangkau tanpa dipotong.",
     "ArchiveLore_RecentEventsLegacy": "Terpakai pada ingatan yang dikumpulkan selepas diaktifkan. Ingatan lama tanpa sumber peristiwa kekal tersedia melalui carian biasa.",
-    "ArchiveLore_NanoEmbeddingHelp": "Masukkan kunci NanoGPT dan ID model pembenaman. Alamat API ditetapkan secara automatik. Vektor sedia ada tidak digunakan semula apabila penyedia atau model berubah."
+    "ArchiveLore_NanoEmbeddingHelp": "Masukkan kunci NanoGPT dan ID model pembenaman. Alamat API ditetapkan secara automatik. Vektor sedia ada tidak digunakan semula apabila penyedia atau model berubah.",
+    "ArchiveLore_SearchBooks": "Lorebook untuk carian",
+    "ArchiveLore_SearchBooksHelp": "Buku destinasi simpanan dan buku yang sudah dipautkan disertakan secara automatik. Buku tambahan diindeks dan dicari dalam sembang ini, tetapi tidak digunakan untuk menyimpan ingatan baharu.",
+    "ArchiveLore_SearchBookDefault": "Disertakan secara automatik",
+    "ArchiveLore_SearchBookMissing": "Tidak ditemui",
+    "ArchiveLore_SearchBookLimit": "Carian menyokong sehingga 100 lorebook, termasuk buku yang sudah dipautkan.",
+    "ArchiveLore_StorageBookConnection": "Pautan destinasi simpanan ingatan",
+    "ArchiveLore_StorageBook": "Buku untuk menyimpan ingatan",
+    "ArchiveLore_SearchTogether": "Cari bersama"
 }

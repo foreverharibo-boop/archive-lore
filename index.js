@@ -4,7 +4,8 @@ import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
 import { mountInjectionPreference } from './lore-injection-view.js';
 import { applyAutoHideRanges } from './lore-auto-hide.js';
 import { captureIntervalScene } from './lore-side-after-memory.js';
-import { nativePreferences, createNativePreferences, appendOriginalTools, mountSceneButtonPreference, BOOK_MODES } from './lore-native-preferences.js';
+import { nativePreferences, resolveBookPreference, createNativePreferences, appendOriginalTools, mountSceneButtonPreference, BOOK_MODES } from './lore-native-preferences.js';
+import { resolveSearchBooks } from './lore-book-sources.js';
 import { scenePreview, mountLazyDetails } from './lore-native-lazy.js';
 import { getArchiveLoreBookRoute } from './utils.js';
 import { captureSettingsForm, acknowledgeSettingsControl, changedSettingsForm } from './lore-native-settings.js';
@@ -4625,13 +4626,12 @@ async function showRegenerationVisibilityGuidance(start, end, entryKind = "memor
   }
 }
 
-function getCurrentChatLorebookNames(settings) {
+function getCurrentChatLorebookNames(settings, route = getArchiveLoreBookRoute()) {
   const names = new Set();
   const add = value => {
     const name = String(value || "").trim();
     if (name) names.add(name);
   };
-  const route=getArchiveLoreBookRoute();
   add(route ? route.name : chat_metadata?.[METADATA_KEY]);
   const markers = getSceneMarkers() || {};
   if (settings?.moduleSettings?.manualModeEnabled) {
@@ -8352,7 +8352,7 @@ function populateInlineButtons() {
       settings, markers:getSceneMarkers(), length:chat.length,
       collectionStatus:collectionStatusPanel?.status,
       book:getCurrentCanonicalLorebookName(),
-      books:[...getCurrentChatLorebookNames(settings)],
+      books:globalThis.archiveLoreSearch?.books() || [...getCurrentChatLorebookNames(settings)],translate,
       changeBook:async()=>{
         if(getArchiveLoreBookRoute())return showArchiveLorePreferences();
         if(isMemoryProcessing())throw new Error('수집이 끝난 뒤 로어북을 변경해 주세요.');
@@ -11443,6 +11443,9 @@ function mountArchiveLoreLazyDetails(popup) {
 
 async function showArchiveLorePreferences() {
   const settings=initializeSettings(),main=currentPopupInstance;let popup;
+  const search=globalThis.archiveLoreSearch,sourceKey=search?.context().key;
+  const sourceContext=search?.additionalBooks?{chatBook:chat_metadata?.[METADATA_KEY] || '',characterBook:characters?.[this_chid]?.data?.extensions?.world || '',isGroup:!!getContext().groupId}:null;
+  const sourceBooks=patch=>[...getCurrentChatLorebookNames(settings,resolveBookPreference({moduleSettings:{...settings.moduleSettings,...patch}},sourceContext))];
   const reopenHome=async()=>{
     await popup.complete(POPUP_RESULT.CANCELLED);
     // A late callback must not close a different home opened in the meantime.
@@ -11450,23 +11453,30 @@ async function showArchiveLorePreferences() {
     await main.complete(POPUP_RESULT.CANCELLED);
     if(!currentPopupInstance)void showSettingsPopup();
   };
-  const panel=createNativePreferences({settings,books:[...world_names],activeBook:getCurrentCanonicalLorebookName(),switchLayout:async layout=>{
+  const panel=createNativePreferences({settings,books:[...world_names],activeBook:getCurrentCanonicalLorebookName(),translate,
+    searchSources:search?.additionalBooks?{selected:search.additionalBooks(),baseBooks:sourceBooks}:null,switchLayout:async layout=>{
     settings.moduleSettings.archiveLoreLayout=layout;
     saveSettingsDebounced();
     await reopenHome();
-  },save:async patch=>{
+  },save:async (patch,additional)=>{
+    if(search && search.context().key!==sourceKey)throw new Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
     const before=nativePreferences(settings);
     const routeChanged=patch.archiveLoreBookMode!==before.mode || (patch.archiveLoreBookMode==='fixed' && patch.archiveLoreBook!==before.book);
-    if(routeChanged && (isMemoryProcessing() || globalThis.archiveLoreSearch?.controller.state().busy))throw new Error('작업이 끝난 뒤 연결을 변경해 주세요.');
+    const sourcesChanged=additional!==undefined && JSON.stringify(additional)!==JSON.stringify(search.additionalBooks());
+    if((routeChanged || sourcesChanged) && (isMemoryProcessing() || search?.controller.state().busy || (streamingProcessor && !streamingProcessor.isFinished)))throw new Error('작업이 끝난 뒤 연결을 변경해 주세요.');
     if(patch.archiveLoreBookMode==='fixed' && !world_names.includes(patch.archiveLoreBook))throw new Error('선택한 로어북을 찾을 수 없습니다. 다시 선택해 주세요.');
     const locked=getCharacterMemoryBookLock(settings.characterMemoryBookLocks,characters?.[this_chid]?.avatar);
     if(routeChanged && patch.archiveLoreBookMode!=='legacy' && settings.moduleSettings.manualModeEnabled && locked)throw new Error('캐릭터 로어북 잠금을 해제한 뒤 연결 방식을 변경해 주세요.');
+    if(additional!==undefined && resolveSearchBooks(sourceBooks(patch),additional,world_names).length>100)throw new Error(translate('검색할 로어북은 기본 연결을 포함하여 최대 100개입니다.','ArchiveLore_SearchBookLimit'));
+    if(sourcesChanged)await search.saveAdditionalBooks(additional,sourceKey);
     Object.assign(settings.moduleSettings,patch);saveSettingsDebounced();
     if(routeChanged){
       globalThis.archiveLoreSearch?.clearPrompts();
+      globalThis.archiveLoreSearch?.controller.clearRecall();
       globalThis.archiveLoreSearch?.controller.invalidateEmbeddingCounts();
       void refreshMemoryTierMacroCache();
     }
+    if(routeChanged || sourcesChanged)search?.sourcesChanged?.();
     await reopenHome();
   }});
   popup=markStmbPopup(new Popup(panel,POPUP_TYPE.TEXT,'',{wide:true,allowVerticalScrolling:true,okButton:false,cancelButton:translate('Close','STMemoryBooks_Close')}));
@@ -13153,7 +13163,7 @@ async function undoLastArchiveCollection() {
     if(search.controller.state().busy)throw Error('서버 작업이 아직 진행 중이야. 완료하거나 중지한 뒤 되돌려 줘.');
     const settings=initializeSettings(),markers=getSceneMarkers();
     const manager=await import('./sidePromptsManager.js');
-    const names=new Set([...getCurrentChatLorebookNames(settings),...search.books()]);
+    const names=new Set([...getCurrentChatLorebookNames(settings),...(search.baseBooks?.() || search.books())]);
     for(const name of Object.values(markers.sidePromptLorebookOverrides || {}))if(name && name!=='__memory__' && world_names.includes(name))names.add(name);
     for(const tpl of await manager.listTemplates()) {
       const name=tpl.settings?.lorebook?.targetLorebookName;if(name && world_names.includes(name))names.add(name);

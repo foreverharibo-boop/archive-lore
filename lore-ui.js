@@ -77,7 +77,7 @@ export function createLoreUI(api) {
             <small>${escape(translate('최종 주입 한도 안에서 최근 사건을 먼저 확보합니다. 남은 토큰은 관련 검색에 사용하며, 큰 사건은 자르지 않고 건너뜁니다.','ArchiveLore_RecentEventsHelp'))}</small>
             <p class="al-muted">${escape(translate('켠 뒤 새로 수집한 기억부터 적용됩니다. 사건 출처가 없는 기존 기억은 기존 검색으로만 사용합니다.','ArchiveLore_RecentEventsLegacy'))}</p>
             </div>
-            ${check('keywordActivation','기존 키워드 발동도 허용',s.keywordActivation)}
+            ${check('keywordActivation','아카이브 검색 대상 책의 기존 키워드 주입 허용',s.keywordActivation)}
             ${check('sideEnabled','사이드 기록 변화 자동 반영',s.sideEnabled !== false)}</details>
             <details data-selection-focus><summary>기억 선별 중점</summary>
             <fieldset class="al-selection-focus" aria-label="기억 선별 중점" ${s.mode==='embedding'?'disabled':''}>

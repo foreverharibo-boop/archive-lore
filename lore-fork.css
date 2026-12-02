@@ -12,8 +12,8 @@
     color:var(--SmartThemeBodyColor,inherit);opacity:.78;cursor:text;
 }
 .al-help-switch {margin:8px 0 18px;padding:12px 0;border-bottom:1px solid var(--SmartThemeBorderColor);text-align:left;font-size:.9em;}
-.al-help-switch>label {display:flex;align-items:center;gap:8px;cursor:pointer;}
-.al-help-switch input {width:auto!important;flex:0 0 auto;}
+.al-help-switch>label {display:flex;flex-direction:row;align-items:center;gap:9px;cursor:pointer;}
+.al-help-switch input[type=checkbox] {box-sizing:border-box;flex:0 0 15px!important;width:15px!important;height:15px!important;min-width:15px!important;max-width:15px!important;min-height:15px!important;max-height:15px!important;margin:0!important;padding:0!important;accent-color:var(--al-fg,var(--SmartThemeBodyColor));}
 .al-help-switch>small {display:block;font-size:.85em;line-height:1.5;opacity:.7;margin-top:6px;}
 .al-detailed-help-off :is(.al-setting-help,.al-optional-help) {display:none!important;}
 .al-help-replaced {display:none!important;}

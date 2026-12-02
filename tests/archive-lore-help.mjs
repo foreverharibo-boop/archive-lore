@@ -16,6 +16,7 @@ const fixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" conten
 <style>:root{--SmartThemeBlurTintColor:#f8f9fb;--SmartThemeBodyColor:#303740;--SmartThemeBorderColor:#d5dbe3;--mainFontSize:16px}body{background:#edf0f4;color:#303740;font:14px 'Noto Sans KR',Arial;margin:12px}#panel{background:#f8f9fb;padding:16px;max-width:700px;margin:auto;border-radius:12px}.checkbox_label{display:flex;align-items:center;gap:7px}.world_entry_form_control{margin:12px 0}input:not([type=checkbox]):not([type=radio]),select,textarea{max-width:100%;box-sizing:border-box}.displayNone,[hidden]{display:none!important}</style>
 <div id="chat"></div><div id="panel" class="al-fork-surface"><section class="al-home-pane" data-home-pane="settings"></section><main></main><p role="status">진행 중 · 3/10</p><div class="warning">삭제하면 복원할 수 없습니다.</div></div>
 <div class="al-fork-settings"><div class="inline-drawer-content"></div></div>
+<div class="al-root al-settings" id="search-settings"></div>
 <script src="/handlebars.js"></script><script type="module">
 import {generalSettingsTemplate,automaticMemoriesSettingsTemplate} from '/templates.js';
 import {installSettingsHelp} from '/lore-help.js';
@@ -47,7 +48,10 @@ const page=await browser.newPage();const errors=[];page.on('pageerror',e=>{error
 for(const width of [320,390,1000]){
  await page.setViewportSize({width,height:900});await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
  const toggle=page.locator('[data-al-help-toggle]').first();await toggle.check();
- assert.equal(await page.locator('[data-al-help-toggle]').count(),2);
+ assert.equal(await page.locator('[data-al-help-toggle]').count(),1);
+ assert.equal(await page.locator('.al-home-pane[data-home-pane="settings"] [data-al-help-toggle]').count(),1);
+ assert.equal(await page.locator('.al-settings [data-al-help-toggle],.al-fork-settings [data-al-help-toggle]').count(),0);
+ const box=await toggle.boundingBox();assert.equal(box.width,15);assert.equal(box.height,15);
  assert.equal(await page.locator('main input:not([type=file]),main select,main textarea').evaluateAll(items=>items.filter(e=>!e.hasAttribute('aria-describedby')).map(e=>e.id||e.outerHTML)).then(x=>x.length),0);
  await page.locator('#stmb-max-tokens').fill('4096');
  await page.locator('#stmb-unhide-before-memory').check();
@@ -94,12 +98,14 @@ for(const width of [320,390,1000]){
  // Dynamic search settings have names, not native IDs. Server/error notices remain visible.
  await page.evaluate(()=>{const d=document.createElement('dialog');d.className='al-settings-dialog';d.id='search-test';d.innerHTML='<div data-settings-body><div class="al-settings"><label>검색 방식<select name="mode"><option>질문으로 검색</option></select></label><label>자동 임베딩<input name="autoEmbed" type="checkbox"></label><div role="alert">연결 오류</div></div></div>';document.body.append(d);d.show();});
  await page.waitForFunction(()=>document.querySelector('[name=autoEmbed]')?.hasAttribute('aria-describedby'));
- assert.equal(await page.locator('[data-al-help-toggle]').count(),3);
- await page.locator('#search-test [data-al-help-toggle]').uncheck();assert(await page.getByRole('alert').isVisible());
- await page.locator('#search-test [data-al-help-toggle]').check();
+ assert.equal(await page.locator('[data-al-help-toggle]').count(),1);
+ assert.equal(await page.locator('#search-test [data-al-help-toggle]').count(),0);
+ await toggle.uncheck();assert(await page.getByRole('alert').isVisible());
+ assert.equal(await page.locator('#search-test [data-al-help]:visible').count(),0);
+ await toggle.check();
  await page.evaluate(()=>{document.querySelector('#search-test [data-settings-body]').innerHTML='<div class="al-settings"><label>검색 방식<select name="mode"><option>대화로 검색</option></select></label></div>';});
- await page.locator('#search-test [data-al-help-toggle]').waitFor();
- assert.equal(await page.locator('[data-al-help-toggle]').count(),3);
+ await page.waitForFunction(()=>document.querySelector('#search-test [name=mode]')?.hasAttribute('aria-describedby'));
+ assert.equal(await page.locator('[data-al-help-toggle]').count(),1);
  await page.locator('#search-test').evaluate(e=>e.remove());
  // Chat mutations must not be decorated; repeated refresh must not duplicate descriptions.
  await page.evaluate(()=>{for(let i=0;i<100;i++){const span=document.createElement('span');span.textContent='stream ';document.querySelector('#chat').append(span);}for(let i=0;i<20;i++)help.refresh(document.querySelector('#panel'));});

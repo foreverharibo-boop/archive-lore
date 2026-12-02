@@ -19,17 +19,18 @@ export function installSettingsHelp({document:doc=globalThis.document,read,write
         if(!host || host.querySelector(':scope > .al-help-switch'))return;
         const box=doc.createElement('div');box.className='al-help-switch';
         const label=doc.createElement('label'),input=doc.createElement('input'),text=doc.createElement('span');
+        label.className='checkbox_label al-check';
         input.type='checkbox';input.dataset.alHelpToggle='';input.checked=enabled;
         text.textContent='자세한 설명 표시';label.append(input,text);
-        const note=doc.createElement('small');note.textContent='각 설정의 역할과 차이를 표시합니다. 꺼도 오류·진행 상태·삭제 경고는 유지됩니다.';
+        const note=doc.createElement('small');note.textContent='모든 아카이브 로어 설정 화면에 함께 적용됩니다. 각 설정의 설명을 숨겨도 오류·진행 상태·삭제 경고는 유지됩니다.';
         input.addEventListener('change',event=>{event.stopPropagation();enabled=input.checked;write(enabled);sync();});
         box.append(label,note);host.prepend(box);
     }
     function annotate(root) {
         if(!root.isConnected || stopped || root.closest('.al-original-memorybooks'))return;
-        for(const host of root.querySelectorAll('.al-home-pane[data-home-pane="settings"],.al-fork-settings .inline-drawer-content,.al-settings'))toggleAt(host);
-        if(root.matches('.al-settings'))toggleAt(root);
-        if(root.matches('.al-fork-settings'))toggleAt(root.querySelector('.inline-drawer-content'));
+        // One settings location controls guidance on every Archive Lore surface.
+        for(const host of root.querySelectorAll('.al-home-pane[data-home-pane="settings"]'))toggleAt(host);
+        if(root.matches('.al-home-pane[data-home-pane="settings"]'))toggleAt(root);
         for(const control of root.querySelectorAll(CONTROL)) {
             if(control.closest(OWN))continue;
             const text=helpFor(control);if(!text)continue;

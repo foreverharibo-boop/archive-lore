@@ -749,6 +749,22 @@ for(const generousRecall of [false,true])test(`server sends compact question-onl
     const logs=JSON.stringify(await readLogs(f.service,f.user,'test-key'));assert.match(logs,/선별 요청 크기/);assert.match(logs,/최근 대화 재전송 없음/);
 });
 
+for(const generousRecall of [false,true])test(`server accepts wrapped recall JSON without additional requests: generous=${generousRecall}`,async t=>{
+    const f=fixture(t),source='They visited the hospital. The treatment is finished.';
+    atomic(f.book,{entries:{0:{uid:0,content:source}}});
+    const before=fs.readFileSync(f.book,'utf8'),input=f.input();Object.assign(input.settings,{mode:'questions',generousRecall});
+    let job=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,job.id)).status,'completed');
+    f.replies.push('Here is the question:\n```json\n{"questions":["Did the hospital treatment finish?"]}\n```\nDone.');
+    f.replies.push(payload=>{
+        const data=decodeRequest(payload.messages[1].content);
+        return '선택 결과야:\n'+JSON.stringify({selections:[{id:data.memories[0].id,priority:3,contextIds:data.memories.slice(1).map(u=>u.id)}]})+'\n완료!';
+    });
+    job=await f.service.submit(f.user,'recall',input,randomUUID());const result=await done(f.service,f.user,job.id);
+    assert.equal(result.status,'completed',result.message);assert.equal(f.calls.length,2);
+    assert(result.result.text.includes('They visited the hospital.'));assert(result.result.text.includes('The treatment is finished.'));
+    assert(!result.result.text.includes('선택 결과야'));assert.equal(fs.readFileSync(f.book,'utf8'),before);
+});
+
 for(const generousRecall of [false,true])test(`server ordinal selection sorts dated evidence and validates bare IDs: generous=${generousRecall}`,async t=>{
     const f=fixture(t);atomic(f.book,{entries:{
         0:{uid:0,comment:'2027-08-09',content:'A small fight begins after missed calls.'},

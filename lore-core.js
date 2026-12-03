@@ -266,7 +266,7 @@ export function reviewUnits(candidates) {
     return units;
 }
 export function selectedUnits(response, offered, selectionFocus = []) {
-    const data = parseJson(response);
+    const data = parseJson(response,{allowSurroundingText:true});
     const allowed = new Map(offered.map(u => [u.id, u]));
     if (!data || (!Array.isArray(data.selections) && !Array.isArray(data.ids))) throw new Error('기억 선별 응답 형식이 올바르지 않아.');
     const ranked = Array.isArray(data.selections);

@@ -19,7 +19,7 @@ A different date/location alone does not disprove a concrete connection. Omit un
 Return ONLY JSON: {"selections":[{"id":"u0","priority":2,"contextIds":[],"outcomeIds":[]}]} with focusMatches when selectionFocus is supplied. Do NOT output inclusion/exclusion reasons, explanations, rejected IDs or a review of every unit; this overrides earlier reason requirements. For no related material return {"selections":[]}. There is no minimum fill quota or second review to fill unused space.`;
 
 export function parseGenerousSelections(response, offered, selectionFocus = []) {
-    const rows = parseJson(response)?.selections;
+    const rows = parseJson(response,{allowSurroundingText:true})?.selections;
     const allowed = new Map(offered.map(u => [u.id, u])), seen = new Set();
     if (!Array.isArray(rows)) throw Error('넉넉한 주입 선별 형식이 올바르지 않아.');
     for (const row of rows) {

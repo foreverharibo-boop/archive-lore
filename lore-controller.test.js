@@ -429,6 +429,19 @@ test('malformed selector responses get one retry; valid empty selection does not
     }
 });
 
+for(const generousRecall of [false,true])test(`wrapped question and selection results inject originals without a retry: generous=${generousRecall}`,async()=>{
+    const f=fixture();f.config={mode:'questions',generousRecall};
+    const source='They visited the hospital together. The treatment is finished.';
+    f.book={entries:{0:{uid:0,content:source}}};await f.controller.index();f.calls.length=0;
+    f.replies.push('검색 질문이야:\n```json\n{"questions":["Did the hospital treatment finish?"]}\n```\n완료!');
+    f.replies.push(data=>'Selected memories:\n'+JSON.stringify({selections:[{id:data.memories[0].id,priority:3,contextIds:data.memories.slice(1).map(u=>u.id)}]})+'\nDone.');
+    const result=await f.controller.recall();
+    assert.equal(f.calls.filter(x=>typeof x==='object').length,2);
+    assert(result.text.includes('They visited the hospital together.'));
+    assert(result.text.includes('The treatment is finished.'));
+    assert(!result.text.includes('Selected memories'));assert(!f.calls.includes('save'));
+});
+
 for(const generousRecall of [false,true])test(`selection repair identifies the bad link and preserves the full corrected event, generous=${generousRecall}`,async()=>{
     const f=fixture(),d=createDiagnostics();f.host.diagnostics=d;
     f.config={generousRecall,injectionTokens:3000};

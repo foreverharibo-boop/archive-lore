@@ -327,7 +327,7 @@ export function createLoreController(host) {
                         system+(attempt?'\nInvalid previous format. Return the required JSON with one to six nonblank, context-grounded questions; do not invent events.':''),
                         data,signal,1200,'questionMs');
                     try{
-                        const raw=parseJson(response);
+                        const raw=parseJson(response,{allowSurroundingText:true});
                         if(!Array.isArray(raw?.questions) || raw.questions.length<1 || raw.questions.length>6 || raw.questions.some(q=>typeof q!=='string' || !q.trim() || q.length>2000))
                             throw Error('검색 질문 형식이 올바르지 않아.');
                         questions=[...new Set(raw.questions.map(q=>q.trim()))];break;

@@ -1,5 +1,6 @@
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
+import { parseResponseJson as parseJson } from './lore-response.js';
 import { normalizeSideSearchExclusions } from './lore-side-search.js';
 import { wrapMemory } from './lore-memory-wrappers.js';
 import { NANOGPT_DEFAULT_MODEL } from './lore-nanogpt.js';
@@ -129,11 +130,7 @@ export function recentDialogue(messages, count, budget = 9000) {
     return { text: selected.join('\n\n'), requested: recent.length, included: selected.length,
         shortened: selected.length !== recent.length || recent.some((m, i) => !selected[i]?.includes(m.mes)) };
 }
-export function parseJson(text) {
-    if (typeof text !== 'string') throw new Error('AI 응답이 비어 있어.');
-    const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-    try { return JSON.parse(cleaned); } catch { throw new Error('AI 응답 형식이 맞지 않아. 저장하지 않았어. 다시 시도해 줘.'); }
-}
+export { parseJson };
 export function parseCollection(text, existing = []) {
     const parsed = parseJson(text);
     if (!Array.isArray(parsed.entries) || parsed.entries.length > 40) throw new Error('기억 목록 형식이 올바르지 않아.');

@@ -60,6 +60,22 @@ test('preserves completion-token limits, schema and streaming', async () => {
     assert.deepEqual(overrides.json_schema, { name: 'memory' });
 });
 
+test('explicit empty stops override inherited RP stops without changing the saved preset or other callers', async () => {
+    const { context, body, calls } = fixture('vertexai');
+    const preset = { stop: ['END', 'u2'], reasoning_effort: 'high', max_tokens: 24000 };
+    const before = structuredClone(preset);
+    body.stop = [];
+    await prepareConnectionProfileRequest(getSelectedConnectionProfile(context), body, null)();
+    const payload = { ...preset, ...Object.fromEntries(Object.entries(calls[0][4]).filter(([, value]) => value !== undefined)) };
+    assert.deepEqual(payload.stop, []);
+    assert.equal(payload.reasoning_effort, 'high');
+    assert.equal(payload.max_tokens, 1200);
+    assert.deepEqual(preset, before);
+    delete body.stop;
+    await prepareConnectionProfileRequest(getSelectedConnectionProfile(context), body, null)();
+    assert(!Object.hasOwn(calls[1][4], 'stop'));
+});
+
 for(const source of ['vertexai','makersuite'])test(`${source} schema override survives ST preset merging and native alias precedence`,async()=>{
     const {context,body,calls}=fixture(source);
     const stale={type:'integer',enum:[2,3]},schema={name:'archive_lore_selection',value:{type:'integer',minimum:2,maximum:3}};

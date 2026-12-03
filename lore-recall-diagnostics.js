@@ -62,10 +62,23 @@ export function createRecallAudit(sanitize=value=>value){
                     detail(`request-size-${data.batch??'?'}`,`[선별 요청 크기]\n${text}`);
                     add('선별 요청 크기',text+'\n',2600);break;
                 }
+                case 'ai.transport.response':{
+                    const known=data.finishReasonAvailable===true;
+                    detail('completion',`[최근 AI 응답 종료 정보]\n${known?'종료 사유: '+data.finishReason:'종료 사유가 전달되지 않았습니다. 출력 한도 도달 여부는 확인할 수 없습니다.'}`+
+                        ['promptTokenCount','candidatesTokenCount','thoughtsTokenCount','totalTokenCount'].filter(key=>Number.isFinite(data[key])).map(key=>`\n${key}: ${data[key]}`).join(''));
+                    // Keep the ordinary transport event too (including connection probes).
+                    return false;
+                }
+                case 'question.invalid':{
+                    const response=String(data.response??'');
+                    detail('question-error',`[검색 질문 형식 오류 · 시도 ${data.attempt??'?'}]\n${data.code||''} · ${data.message||''}\n`+
+                        `[마지막 실패 응답 · 미검증, 주입되지 않음]\n${response.slice(0,32000)}${response.length>32000?'\n… 실패 응답 표시 32,000자 한도':''}`);
+                    add('질문 오류·재시도',`시도 ${data.attempt??'?'}: ${data.message||'형식 검사 실패'}\n`,1400);break;
+                }
                 case 'selection.invalid':{
                     const batch=data.batch??'?',attempt=data.attempt??'?';
                     const response=String(data.response??'');
-                    detail(`selection-error:${batch}`,`[선별 형식 오류 · 묶음 ${batch}/${data.batchCount??'?'} · 시도 ${attempt}]\n${data.message||''}\n`+
+                    detail(`selection-error:${batch}`,`[선별 형식 오류 · 묶음 ${batch}/${data.batchCount??'?'} · 시도 ${attempt}]\n${data.code?data.code+' · ':''}${data.message||''}\n`+
                         `[검사 상세]\n${JSON.stringify(data.details||{},null,2)}\n`+
                         `[해당 묶음의 허용 ID · 항목별]\n`+(data.offered||[]).map(u=>`${u.id} · ${u.entryId}`).join('\n')+
                         `\n[마지막 실패 응답 · 미검증, 주입되지 않음]\n${response.slice(0,32000)}${response.length>32000?'\n… 실패 응답 표시 32,000자 한도':''}`);

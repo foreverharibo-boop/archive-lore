@@ -18,7 +18,7 @@ export async function captureTransport(work,{detailed=false,secrets=[]}={}) {
 async function sanitizedError(error,secrets) { let result;await observer((_stage,data)=>{result=data;},secrets)('error',errorInfo(error));return result; }
 export function probePayload(template) {
     if(!template || typeof template.chat_completion_source!=='string' || !template.chat_completion_source)throw Object.assign(Error('검색 AI 연결 프로필을 확인해 줘.'),{category:'profile'});
-    return normalizeCompletionRequest({...template,stream:false,temperature:.2,max_tokens:CONNECTION_TEST_TOKENS,
+    return normalizeCompletionRequest({...template,stream:false,stop:[],temperature:.2,max_tokens:CONNECTION_TEST_TOKENS,
         max_completion_tokens:undefined,max_output_tokens:undefined,max_new_tokens:undefined,json_schema:undefined,
         messages:[{role:'system',content:CONNECTION_TEST_SYSTEM},{role:'user',content:JSON.stringify(CONNECTION_TEST_DATA)}]});
 }

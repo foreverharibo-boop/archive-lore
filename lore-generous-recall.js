@@ -61,7 +61,7 @@ export async function generousRecall({candidates, chunks, config, latestUser, di
                 return accepted;
             } catch(error) {
                 signal.throwIfAborted();
-                await log('selection.invalid',{policy:'generous-related-v2',batch:index+1,batchCount:batches.length,attempt:attempt+1,message:error.message,details:error.details,response,offered:batch});
+                await log('selection.invalid',{policy:'generous-related-v2',batch:index+1,batchCount:batches.length,attempt:attempt+1,code:error.code,message:error.message,details:error.details,response,offered:batch});
                 if(attempt===1){error.category='response-format';error.stage='selection.validate';throw error;}
                 repair=selectionRepairFeedback(error,response);
             }

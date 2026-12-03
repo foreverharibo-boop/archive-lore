@@ -333,7 +333,8 @@ export function createLoreController(host) {
                         questions=[...new Set(raw.questions.map(q=>q.trim()))];break;
                     }catch(error){
                         signal.throwIfAborted();
-                        await log('question.invalid',{attempt:attempt+1,message:error.message,response});
+                        await log('question.invalid',{attempt:attempt+1,...errorInfo(error),response});
+                        if(attempt===1 && error.code==='INCOMPLETE_JSON'){error.stage='question.validate';throw error;}
                         if(attempt===1)throw Object.assign(Error('검색 AI가 유효한 질문을 1~6개 반환하지 않았어. 한 번 재시도했지만 실패했어. 검색 연결 프로필이나 질문 프롬프트를 확인해 줘.'),{category:'response-format',stage:'question.validate'});
                         notify('검색 질문 형식 오류 · 한 번 다시 생성하는 중');
                     }
@@ -399,7 +400,7 @@ export function createLoreController(host) {
                             try { ({accepted,contextOverflowRecovered}=validateSelectionAttempt(selectedUnits,response,batch,config.selectionFocus));acceptedAttempt=attempt+1;break; }
                             catch(error) {
                                 signal.throwIfAborted();
-                                await log('selection.invalid',{batch:index+1,batchCount:batches.length,attempt:attempt+1,message:error.message,details:error.details,response,offered:batch});
+                                await log('selection.invalid',{batch:index+1,batchCount:batches.length,attempt:attempt+1,code:error.code,message:error.message,details:error.details,response,offered:batch});
                                 if(attempt===1){error.category='response-format';error.stage='selection.validate';throw error;}
                                 repair=selectionRepairFeedback(error,response);
                                 notify('선별 응답 형식 다시 확인 중');

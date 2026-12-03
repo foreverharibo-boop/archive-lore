@@ -320,6 +320,22 @@ for(const generousRecall of [false,true])test(`Relay preparation survives trunca
     const job=service.get(f.user,bridge.get(f.user,ticket).jobId);
     assert.equal(job.status,'completed');assert.equal(job.backgroundReply,true);assert.equal(job.result.selected.length,2);
 });
+test('server recall clears stale template stops and retains safe failure metadata',async t=>{
+    const f=fixture(t);atomic(f.book,{entries:{0:{uid:0,content:'They visited the hospital.'}}});
+    const input=f.input();input.settings.mode='questions';
+    input.templates.collection.stop=['END','u2'];
+    const original=structuredClone(input.templates);
+    const index=await f.service.submit(f.user,'index',input,randomUUID());await done(f.service,f.user,index.id);
+    f.replies.push('{"questions":["Where?', '{"questions":["Where?');
+    const job=await f.service.submit(f.user,'recall',input,randomUUID());
+    const result=await done(f.service,f.user,job.id);
+    assert.equal(result.status,'error');
+    assert.deepEqual(f.calls.map(c=>c.stop),[[],[]]);
+    assert.deepEqual(f.calls.map(c=>c.max_tokens),[1200,1200]);
+    assert.deepEqual(input.templates,original);
+    const log=JSON.stringify(await readLogs(f.service,f.user,input.context.key));
+    assert.match(log,/INCOMPLETE_JSON/);assert.match(log,/종료 사유가 전달되지/);
+});
 test('server generous recall persists its option and finishes underfilled without another review',async t=>{
     const f=fixture(t);atomic(f.book,{entries:{0:{uid:0,content:'The hospital visit reassured her.'},1:{uid:1,content:'She liked having him beside her at the hospital.'}}});
     const input=f.input();input.settings.generousRecall=true;input.settings.candidateCount=1;

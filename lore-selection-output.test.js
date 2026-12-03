@@ -72,9 +72,9 @@ test('browser connection overrides a saved schema on the first request and prese
     }};
     assert.equal(await ask(context,'p','select',data(),undefined,6000),'{"selections":[]}');
     assert.equal(calls.length,1);assert.equal(calls[0][0],'p');assert.equal(calls[0][2],6000);assert.equal(calls[0][3].includePreset,true);
-    assert.equal(calls[0][4].model,'chosen-model');assert.equal(calls[0][4].json_schema.value.properties.selections.items.properties.contextIds.maxItems,32);
+    assert.deepEqual(calls[0][4].stop,[]);assert.equal(calls[0][4].model,'chosen-model');assert.equal(calls[0][4].json_schema.value.properties.selections.items.properties.contextIds.maxItems,32);
     assert.deepEqual(profile,{id:'p',model:'chosen-model',preset:'chosen-preset'});
-    await ask(context,'p','questions',{questions:[]},undefined,1200);assert.equal(calls[1][4].json_schema,null);
+    await ask(context,'p','questions',{questions:[]},undefined,1200);assert.equal(calls[1][4].json_schema,null);assert.deepEqual(calls[1][4].stop,[]);
 });
 test('a provider ignoring the schema still cannot inject 33 references or silently truncate them',async()=>{
     const offered=Array.from({length:34},(_,i)=>({id:`u${i}`,entryId:'event',index:i,text:`Fact ${i}.`}));
@@ -102,7 +102,7 @@ for(const source of ['makersuite'])test(`browser ${source} recovers the reported
     const result=await ask(context,'p','select',data(),undefined,6000,async(stage,event)=>events.push({stage,...event}));
     assert.equal(result,reply);assert.equal(calls.length,2);
     assert.deepEqual(calls[0][4].json_schema.value.properties.selections.items.properties.priority,{type:'integer',minimum:2,maximum:3});
-    assert.equal(Object.hasOwn(calls[1][4],'json_schema'),true);assert.equal(calls[1][4].json_schema,null);
+    assert.equal(Object.hasOwn(calls[1][4],'json_schema'),true);assert.equal(calls[1][4].json_schema,null);assert.deepEqual(calls[1][4].stop,[]);
     for(const call of calls){assert.equal(call[4].responseSchema,null);assert.equal(call[4].responseMimeType,null);}
     for(const call of calls){assert.equal(call[0],'p');assert.equal(call[2],6000);assert.equal(call[3].includePreset,true);assert.equal(call[4].model,profile.model);}
     assert.deepEqual(calls[1][1],calls[0][1]);assert.equal(calls[1][3].signal,calls[0][3].signal);
@@ -235,7 +235,7 @@ for(const source of ['makersuite'])test(`browser ${source} compares the reported
     }};
     assert.equal(await ask(context,'p','select',data('generous'),undefined,6000,async(stage,event)=>events.push({stage,...event})),'{"selections":[]}');
     assert.equal(calls.length,2);
-    assert(calls[0][4].json_schema);assert.equal(calls[1][4].json_schema,null);
+    assert(calls[0][4].json_schema);assert.equal(calls[1][4].json_schema,null);assert.deepEqual(calls[1][4].stop,[]);
     assert.deepEqual(calls[1].slice(0,4),calls[0].slice(0,4));
     assert.deepEqual(calls[1][4],{...calls[0][4],json_schema:null});
     assert.equal(calls[1][4].responseSchema,null);assert.equal(calls[1][4].responseMimeType,null);

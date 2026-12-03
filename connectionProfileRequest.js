@@ -27,6 +27,9 @@ export function prepareConnectionProfileRequest(connection, body, signal, onPrep
         model: body.model,
         temperature: body.temperature,
     };
+    // Archive's structured tasks explicitly opt out of RP stop strings. Keep
+    // other Memory Books callers' existing preset behavior unchanged.
+    if (Object.hasOwn(body, 'stop')) overrides.stop = body.stop;
     // Keep STMB's token limit and structured-output choice authoritative over
     // the connection preset, including the absence of a JSON schema.
     for (const field of ['max_tokens', 'max_completion_tokens', 'max_output_tokens', 'max_new_tokens', 'json_schema']) {

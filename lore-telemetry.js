@@ -36,7 +36,7 @@ export function errorInfo(error, signal) {
         : error?.category || (error?.name === 'AbortError' ? 'canceled' : error?.name === 'TimeoutError' || error?.code === 'SERVER_TIMEOUT' ? 'timeout'
             : [401,403].includes(error?.status) ? 'authentication' : error?.status === 429 ? 'rate-limit' : error?.status >= 400 ? 'http' : 'unknown');
     return { category, name:error?.name, message:error?.message || String(error), code:error?.code, status:error?.status,
-        stage:error?.stage, details:error?.details, stack:error?.stack, cause:error?.cause,
+        stage:error?.stage, finishReason:error?.finishReason, details:error?.details, stack:error?.stack, cause:error?.cause,
         aborted:!!signal?.aborted, abortReason:signal?.reason };
 }
 export function observer(sink, secrets = []) {

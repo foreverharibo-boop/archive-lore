@@ -911,3 +911,14 @@ test('simulation override is rejected when disabled and normal recall still uses
     const queries=[];f.host.embed=async(_c,text,query)=>{if(query)queries.push(text);return [1,0];};
     await f.controller.recall({generationType:'normal'});assert(queries.some(q=>q.includes('같이 병원')));
 });
+
+for(const mode of ['questions','dialogue'])test(`incomplete ${mode} output keeps a distinct failure after one format retry`,async()=>{
+    const f=fixture(),diagnostics=createDiagnostics();f.host.diagnostics=diagnostics;f.config={mode};
+    f.book={entries:{0:{uid:0,content:'They visited the hospital.'}}};await f.controller.index();
+    const before=structuredClone(f.book),limits=[];
+    f.host.ask=async(_p,_system,_data,_signal,tokens)=>{limits.push(tokens);return mode==='questions'?'{"questions":["Where?':'{ "selections":[{"id":"u2';};
+    await assert.rejects(f.controller.recall(),e=>e.code==='INCOMPLETE_JSON'&&e.stage===(mode==='questions'?'question.validate':'selection.validate'));
+    assert.deepEqual(limits,mode==='questions'?[1200,1200]:[6000,6000]);
+    assert.deepEqual(f.book,before);assert.equal(f.controller.state().lastRecall,null);
+    assert.match(await diagnostics.preview(),/INCOMPLETE_JSON/);
+});

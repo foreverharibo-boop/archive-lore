@@ -6,6 +6,7 @@ import { getSelectedConnectionProfile, prepareConnectionProfileRequest } from '.
 import { observer, errorInfo } from './lore-telemetry.js';
 import { requestSelectionOutput } from './lore-selection-output.js';
 import { NANOGPT_BASE, nanoInputType } from './lore-nanogpt.js';
+import { completionMetadata } from './lore-response.js';
 
 const unsupportedSelectionRoutes = new WeakMap();
 
@@ -22,8 +23,8 @@ export async function digest(value) {
     return [...new Uint8Array(bytes)].map(n => n.toString(16).padStart(2, '0')).join('');
 }
 export function completionText(result) {
-    const finish = result?.choices?.[0]?.finish_reason || result?.candidates?.[0]?.finishReason;
-    if (['length', 'MAX_TOKENS'].includes(finish)) throw Object.assign(new Error('AI 응답이 출력 한도에서 잘렸어. 출력 토큰 한도를 늘려 다시 시도해 줘.'),{code:'OUTPUT_TRUNCATED',finishReason:finish});
+    const metadata = completionMetadata(result), finish = metadata.finishReason;
+    if (['length', 'MAX_TOKENS'].includes(finish)) throw Object.assign(new Error('AI 응답이 출력 한도에서 잘렸어. 출력 토큰 한도를 늘려 다시 시도해 줘.'),{code:'OUTPUT_TRUNCATED',finishReason:finish,details:metadata});
     if (typeof result === 'string') return result;
     const text = result?.choices?.[0]?.message?.content ?? result?.content ?? result?.text
         ?? result?.candidates?.[0]?.content?.parts?.filter(x => !x.thought).map(x => x.text || '').join('');
@@ -56,7 +57,7 @@ export async function ask(context, profileId, system, data, signal, maxTokens = 
         const connection = resolveConnection(context,profileId);
         await log('profile.resolved',connectionInfo(context,profileId,connection));
         const inputStats=selectionInputStats(system,data);if(inputStats)await log('selection.request-size',{selectionInput:inputStats});
-        const body = { model: connection.profile.model, temperature: .2, max_tokens: maxTokens, stream: false,
+        const body = { model: connection.profile.model, temperature: .2, max_tokens: maxTokens, stream: false, stop: [],
             messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(compactSelectionData(data)) }] };
         const timeout = AbortSignal.timeout(180000);
         combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -68,7 +69,7 @@ export async function ask(context, profileId, system, data, signal, maxTokens = 
             stage='ai.transport';combined.throwIfAborted();
             await log('ai.transport.request',{body:payload,timeoutMs:180000});
             const result=await prepareConnectionProfileRequest(connection, payload, combined,prepared=>log('ai.transport.prepared',prepared))();
-            await log('ai.transport.response',{response:result,elapsedMs:Date.now()-started});
+            await log('ai.transport.response',{...completionMetadata(result),response:result,elapsedMs:Date.now()-started});
             stage='ai.extract';combined.throwIfAborted();
             try { return completionText(result); }
             catch(error) { error.category='response-format';error.stage=stage;throw error; }

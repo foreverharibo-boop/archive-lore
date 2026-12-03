@@ -12,6 +12,7 @@ import { formatDiagnosticPreview } from '../lore-diagnostic-preview.js';
 import { createDiagnostics } from '../lore-diagnostics.js';
 import { normalizeSettings,NS,sourceRange,estimateTokens,materializeEntry,entryAvailable,isCore } from '../lore-core.js';
 import { embed,completionText } from '../lore-api.js';
+import { completionMetadata } from '../lore-response.js';
 import { consolidationView } from '../lore-maintenance.js';
 import { normalizeCompletionRequest } from '../completionCompatibility.js';
 import { observer } from '../lore-telemetry.js';
@@ -108,7 +109,7 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
             store:s.vectors,embed:(config,text,query,signal,observe)=>embedRequest(config,text,query,signal,undefined,observe),
             ask:async(profile,system,data,signal,tokens,observe)=>{const template=profile===config.searchProfile&&config.searchProfile?input.templates.search:input.templates.collection;
                 const log=observer(observe,secrets);const inputStats=selectionInputStats(system,data);if(inputStats)await log('selection.request-size',{selectionInput:inputStats});
-                const payload=normalizeCompletionRequest({...template,stream:false,temperature:.2,max_tokens:tokens,max_completion_tokens:undefined,max_output_tokens:undefined,max_new_tokens:undefined,json_schema:undefined,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(compactSelectionData(data))}]});
+                const payload=normalizeCompletionRequest({...template,stream:false,stop:[],temperature:.2,max_tokens:tokens,max_completion_tokens:undefined,max_output_tokens:undefined,max_new_tokens:undefined,json_schema:undefined,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(compactSelectionData(data))}]});
                 await log('profile.resolved',{requestedProfile:profile||'current',transport:'server',model:template.model,source:template.chat_completion_source,template});
                 return requestSelectionOutput({data,signal,source:template.chat_completion_source,log,unsupported:unsupportedSelectionRoutes,route:profile||'current',request:async schema=>{
                     const requestPayload={...payload,json_schema:schema};
@@ -116,7 +117,7 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
                     // Vertex must not restore the constraint from its template.
                     if(template.chat_completion_source==='vertexai')Object.assign(requestPayload,{json_schema:null,responseSchema:null,responseMimeType:null});
                     await log('ai.transport.prepared',{payload:requestPayload});const response=await ask(s.user,requestPayload,signal,log);
-                    await log('ai.transport.response',{response});
+                    await log('ai.transport.response',{...completionMetadata(response),response});
                     try{return completionText(response);}catch(error){error.category='response-format';error.stage='ai.extract';throw error;}
                 }});},
             countTokens:async text=>{if(input.options?.replyTokenizer){if(!countTokens)throw Error('서버 토크나이저 연결이 없어.');return countTokens(s.user,input.options.replyTokenizer,text);}return estimateTokens(text);},diagnostics,profileInfo:()=>Object.entries(input.templates||{}).map(([role,p])=>({role,model:p.model,source:p.chat_completion_source})),

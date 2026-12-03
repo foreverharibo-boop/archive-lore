@@ -889,6 +889,7 @@ function renderStmbJobsUi() {
                 ${action ? `<div class="stmb-jobs-row-actions">${action}</div>` : ''}
             </div>`;
     }).join('');
+    protectJobsButtonLayout(jobsPanel);
 
     const currentStore = jobStores.get(getStmbChatKey());
     const reviewJob = getRunningJobs(currentStore).find(job => job.state === 'needs_review') || null;
@@ -987,6 +988,25 @@ function handlePanelKeydown(event) {
     row.click();
 }
 
+// Some themes enforce tiny button widths with high-specificity !important rules.
+// Protect only the job drawer's text controls; preserve theme colors and fonts.
+function protectJobsButtonLayout(root) {
+    if (!root) return;
+    const layout = {
+        display: 'inline-flex', flex: '0 0 auto',
+        width: 'max-content', 'min-width': 'max-content', 'max-width': 'none',
+        height: 'auto', 'max-height': 'none',
+        'writing-mode': 'horizontal-tb', 'white-space': 'nowrap',
+        'word-break': 'keep-all', 'overflow-wrap': 'normal',
+        'line-height': '1.4',
+    };
+    for (const button of root.querySelectorAll('.menu_button')) {
+        for (const [property, value] of Object.entries(layout)) {
+            button.style.setProperty(property, value, 'important');
+        }
+    }
+}
+
 function ensureJobsUiElements() {
     const topBar = document.getElementById(TOP_INFO_BAR_ID);
     if (!topBar) return false;
@@ -1042,6 +1062,7 @@ function ensureJobsUiElements() {
     }
     updateJobsSortButtons();
     jobsActions = drawer.querySelector('#stmb-jobs-actions');
+    protectJobsButtonLayout(drawer);
     return Boolean(topBarButton && topBarBadge && jobsPanel && jobsSummary && jobsRows && jobsActions);
 }
 

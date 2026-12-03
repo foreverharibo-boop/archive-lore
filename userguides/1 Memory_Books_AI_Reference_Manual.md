@@ -4069,3 +4069,5 @@ Browser mode awaits recall directly. Server mode sends a separate, validated `si
 ### Chat Top Bar job drawer layout
 
 The job drawer is mounted next to Chat Top Bar, outside the regular Archive Lore popup roots. Its buttons now receive the same intrinsic-width protection as the other Archive Lore controls, including sort and retry actions. Job cards wrap their action group below the details when space is limited; long lorebook names and errors wrap within the card. This is a stylesheet-only change: job execution, retry payloads and token warning thresholds are unchanged. Update the browser extension and reload; no server restart is required for this layout fix.
+
+The drawer also applies scoped inline `!important` sizing/flow properties when creating or refreshing its buttons. This protects sort, dismiss, cancel and retry labels against theme rules that force tiny widths with higher selector specificity. Colors, fonts, labels and actions are preserved. The renderer change is shipped in `index.build.js`; rebuild with `npm run build:fork` before distribution.

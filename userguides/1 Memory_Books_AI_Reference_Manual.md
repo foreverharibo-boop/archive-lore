@@ -3716,8 +3716,9 @@ stage evicts the oldest stage across operations and chats, including its evidenc
 a completed operation has no separate retained event history. Recall milestones
 are coalesced into one `recall.review` stage per operation. Its bounded `recallReview`
 overview accompanies an unabridged `recallDetails` string containing full queries,
-candidate identities, all source units offered to the selector, selection statuses,
-provided reasons and linked context, budget omissions, and injection originals.
+candidate identities, selected source units and linked context, budget omission
+counts, and injection originals. Selection reasons and unselected-unit lists are
+not displayed; rejected originals are not repeated in the budget section.
 Plain embedding search also records candidate text because it has no AI selector.
 Disabling stops browser stage capture, including active operations. Logging never
 adds AI calls or changes model routing or selection.
@@ -3730,8 +3731,8 @@ characters with section limits and explicit display-omission markers. Full evide
 is not clipped by those limits, the screen, Copy, export or server/browser transfer.
 The ten-stage limit bounds event count, not total text size; large lorebooks produce
 large diagnostic records. Secrets are masked before retention and display.
-Context dependencies are marked as selected, not rejected. Unselected units have
-no invented rejection reasons. Budget omissions are reported separately.
+Context dependencies are marked as selected. Budget omissions are reported as
+counts only. Failed response evidence remains available for troubleshooting.
 
 Prepared output, deferred server reservation and installed prompt slots are
 explicitly distinct. The full injection block is displayed first: preparation
@@ -4071,3 +4072,9 @@ Browser mode awaits recall directly. Server mode sends a separate, validated `si
 The job drawer is mounted next to Chat Top Bar, outside the regular Archive Lore popup roots. Its buttons now receive the same intrinsic-width protection as the other Archive Lore controls, including sort and retry actions. Job cards wrap their action group below the details when space is limited; long lorebook names and errors wrap within the card. This is a stylesheet-only change: job execution, retry payloads and token warning thresholds are unchanged. Update the browser extension and reload; no server restart is required for this layout fix.
 
 The drawer also applies scoped inline `!important` sizing/flow properties when creating or refreshing its buttons. This protects sort, dismiss, cancel and retry labels against theme rules that force tiny widths with higher selector specificity. Colors, fonts, labels and actions are preserved. The renderer change is shipped in `index.build.js`; rebuild with `npm run build:fork` before distribution.
+
+### Selection output without explanations
+
+Both normal and generous AI selection return only source IDs, priorities, context/outcome IDs, and focus matches when enabled. The shared request instruction and structured-output schema do not request reasons or rejected-unit lists. Normal selection accepts valid rows without a `reason`; legacy responses containing one are accepted but that explanation is not retained as selected evidence. Exact source-ID, priority, reference-limit, context and outcome checks remain in force.
+
+The ordinary debug screen, Copy and TXT export omit selection reasons and unselected-unit lists. Selected anchors, linked original context and actual injection text remain available. This reduces requested output and displayed diagnostic detail; it does not guarantee a particular reduction in model thinking or latency. It does not change candidate ranking, source review budgets, injection limits or retry counts. No re-embedding is needed. Update/reload the extension; server-execution users also update the server plugin checkout and restart SillyTavern.

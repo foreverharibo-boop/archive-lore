@@ -25,16 +25,15 @@ test('review-budget audit exposes actual priority and deterministic skips separa
     for(const row of rows)for(const event of row.events)event.data=diagnosticSummary(event.data);
     assert.equal(formatDiagnosticPreview(rows),text);
 });
-test('audit separates selection dependencies, unselected units and budget losses without inventing reasons',()=>{
+test('audit shows selected/context originals without reasons, unselected lists or dropped originals',()=>{
     const a=createRecallAudit(),before=JSON.stringify(units);
     a.capture('selection.validated',{batch:1,offered:units,accepted:[{...units[0],reason:'Location continuity',requiredContext:[units[1]]}]});
-    a.capture('injection.budget',{limit:30,tokens:0,kept:[],dropped:[units[0]]});
-    const text=a.text();assert.match(text,/검토 3 · 선택 중심 문장 1 · 연결 문장 1 · 미선택 1/);
-    const rejected=text.split('[AI 미선택]')[1].split('[주입 한도 적용]')[0];
-    assert.match(rejected,/Unrelated dinner/);assert(!rejected.includes('Repairs complete'));
-    assert.doesNotMatch(text+a.details(),/미선택 사유|개별 탈락 이유|알 수 없음/);
-    assert.match(a.details(),/\[미선택\] u2.*\nThey had dinner\./);
-    assert.match(text,/빠진 중심 문장 1개/);assert.match(text,/Location continuity/);assert.equal(JSON.stringify(units),before);
+    a.capture('injection.budget',{limit:30,tokens:0,kept:[],dropped:[units[2]]});
+    const text=a.text()+a.details();assert.match(text,/검토 3 · 선택 중심 문장 1 · 연결 문장 1/);
+    assert(text.includes(units[0].text));assert(text.includes(units[1].text));
+    assert(!text.includes(units[2].text));assert(!text.includes(units[2].title));
+    assert.doesNotMatch(text,/AI 미선택|\[미선택\]|선택 근거|Location continuity/);
+    assert.match(text,/빠진 중심 문장 1개/);assert.equal(JSON.stringify(units),before);
 });
 test('a completed long recall retains early candidates and selection in one stage, and distinguishes prepared from installed',async()=>{
     const d=createDiagnostics({secrets:()=>['private-fixture-secret']}),t=d.begin({chatKey:'test',kind:'generation'});
@@ -45,7 +44,7 @@ test('a completed long recall retains early candidates and selection in one stag
     await t.event('injection.prepared',{candidateTotal:3,selected:units.slice(0,2),tokens:40,core:'core body must stay absent'});
     await t.finish('success');
     let text=await d.preview();assert.match(text,/Where does the team train/);assert.match(text,/Repairs complete/);assert.match(text,/등록 확인 전/);
-    assert(!text.includes('등록 완료'));assert(!text.includes('private-fixture-secret'));assert(!text.includes('raw body must'));assert(text.includes('core body must'));assert.match(text,/REDACTED/);
+    assert(!text.includes('등록 완료'));assert(!text.includes('private-fixture-secret'));assert(!text.includes('raw body must'));assert(text.includes('core body must'));assert(!text.includes('선택 근거'));
     await t.event('injection.installed',{slots:[{name:'archive-lore-recalled',text:'body must stay absent',position:'IN_CHAT',depth:1}],selected:['book:1','book:2']});
     await t.event('rp.response',{text:'RP must stay absent'});await t.finish('success');
     const rows=await d.list(),events=rows.flatMap(r=>r.events);assert.equal(events.length,10);assert.equal(events.filter(e=>e.stage==='recall.review').length,1);
@@ -83,14 +82,14 @@ test('errors keep the partial search audit and original diagnostic error, withou
     await t.finish('error',{message:'selector failed',status:429});
     const text=await d.preview();assert.match(text,/original query/);assert.match(text,/selector failed/);assert.match(text,/429/);assert(!text.includes('주입 슬롯 등록 완료'));
 });
-test('full selected and rejected source units and exact final slots survive preview, copy/export and server round trips',async()=>{
+test('full selected/context source units and exact final slots survive preview, copy/export and server round trips',async()=>{
     const secret='private-completion-key',d=createDiagnostics({secrets:()=>[secret]}),t=d.begin({chatKey:'full',kind:'generation'});
     const offered=Array.from({length:60},(_,i)=>({id:'unit-'+i,entryId:'book:'+i,index:0,title:'Source '+i,text:`START ${i}\n`+'full source words '.repeat(80)+`\nEND ${i}`}));
     const selected={...offered[58],priority:3,reason:'Complete reason '+secret,requiredContext:[offered[59]]};
     await t.event('selection.validated',{batch:2,offered,accepted:[selected]});
     const prepared='PREPARED-ONLY\n'+'original memory '.repeat(3000)+'\nPREPARED END';
     await t.event('injection.prepared',{recalled:prepared,core:'Original core',guidance:'Original guidance',selected:[selected,offered[59]],tokens:5000});
-    let text=await d.preview();assert(text.includes(prepared));assert(text.includes(offered[0].text));assert(text.includes(offered[58].text));assert(text.includes(offered[59].text));
+    let text=await d.preview();assert(text.includes(prepared));assert(!text.includes(offered[0].text));assert(text.includes(offered[58].text));assert(text.includes(offered[59].text));
     const installed='REGISTERED\n'+offered[58].text+'\n'+offered[59].text+'\nREGISTERED END';
     await t.event('injection.installed',{slots:[{name:'archive-lore-recalled',text:installed},{name:'archive-lore-core',text:'Core '+secret},{name:'archive-lore-guidance',text:'Guidance\nEND'}],selected:['book:58','book:59']});
     offered[58].text='MUTATED AFTER CAPTURE';await t.finish('success');
@@ -99,7 +98,7 @@ test('full selected and rejected source units and exact final slots survive prev
     const transported=JSON.parse(JSON.stringify(await d.list()));
     for(const run of transported)for(const event of run.events)event.data=diagnosticSummary(diagnosticSummary(event.data));
     assert.equal(formatDiagnosticPreview(transported),text);
-    assert(text.length>24000);assert(text.includes('END 59'));
+    assert(text.includes(offered[59].text));assert(text.includes('END 59'));
 });
 test('selection failure evidence survives the ten-event ring and server summary round trips with secrets redacted',async()=>{
     const secret='private-selector-key',d=createDiagnostics({secrets:()=>[secret]}),t=d.begin();

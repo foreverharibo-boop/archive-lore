@@ -270,7 +270,7 @@ export function selectedUnits(response, offered, selectionFocus = []) {
     const allowed = new Map(offered.map(u => [u.id, u]));
     if (!data || (!Array.isArray(data.selections) && !Array.isArray(data.ids))) throw new Error('기억 선별 응답 형식이 올바르지 않아.');
     const ranked = Array.isArray(data.selections);
-    const rows = ranked ? data.selections : data.ids.map(id=>({id,priority:2,reason:'legacy ordered selection'}));
+    const rows = ranked ? data.selections : data.ids.map(id=>({id,priority:2}));
     for (const row of rows) {
         outcomeContext(row, allowed);
         linkedSelectionUnits(row, allowed, {field:'contextIds',limit:MAX_EVENT_CONTEXT});
@@ -278,9 +278,9 @@ export function selectedUnits(response, offered, selectionFocus = []) {
     const seen = new Set();
     return rows.filter(row=>{
         if (!row || !allowed.has(row.id) || seen.has(row.id)
-            || ![2,3].includes(row.priority) || typeof row.reason !== 'string' || !row.reason.trim()) return false;
+            || ![2,3].includes(row.priority)) return false;
         seen.add(row.id); return true;
-    }).map(row=>({...allowed.get(row.id),priority:row.priority,reason:row.reason.trim().slice(0,240),selectionFormat:ranked?'ranked':'legacy',...(selectionFocus.length?{focusMatches:normalizeSelectionFocus(row.focusMatches).filter(id=>selectionFocus.includes(id))}:{}),requiredContext:[...new Map([
+    }).map(row=>({...allowed.get(row.id),priority:row.priority,selectionFormat:ranked?'ranked':'legacy',...(selectionFocus.length?{focusMatches:normalizeSelectionFocus(row.focusMatches).filter(id=>selectionFocus.includes(id))}:{}),requiredContext:[...new Map([
         ...[...new Set(row.contextIds || [])].filter(id=>id!==row.id).map(id=>allowed.get(id)),
         ...outcomeContext(row, allowed),
     ].map(unit=>[unit.id,unit])).values()]}))

@@ -406,7 +406,7 @@ export function createLoreController(host) {
                                 notify('선별 응답 형식 다시 확인 중');
                             }
                         }
-                        await log('selection.validated',{batch:index+1,batchCount:batches.length,attempt:acceptedAttempt,contextOverflowRecovered,maxSelections:MAX_EVENT_SELECTIONS,offered:batch,rawResponse:response,accepted,rejectedOrUnselected:batch.filter(u=>!accepted.some(a=>a.id===u.id))});
+                        await log('selection.validated',{batch:index+1,batchCount:batches.length,attempt:acceptedAttempt,contextOverflowRecovered,maxSelections:MAX_EVENT_SELECTIONS,offered:batch,accepted});
                         return accepted;
                     },signal);
                     // API durations overlap in parallel mode. Report wall time separately.

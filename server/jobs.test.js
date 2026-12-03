@@ -166,7 +166,7 @@ for(const generousRecall of [false,true])test(`first server selection constrains
         const rows=schema.value.properties.selections;assert.equal(rows.maxItems,48);
         assert.deepEqual(rows.items.properties.priority,{type:'integer',minimum:2,maximum:3});
         assert.equal(rows.items.properties.contextIds.maxItems,32);assert.equal(rows.items.properties.outcomeIds.maxItems,8);
-        assert.equal(Object.hasOwn(rows.items.properties,'reason'),!generousRecall);
+        assert.equal(Object.hasOwn(rows.items.properties,'reason'),false);
         return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Hospital visit',contextIds:[],outcomeIds:[]}]});
     });
     const job=await f.service.submit(f.user,'recall',input,randomUUID()),result=await done(f.service,f.user,job.id);
@@ -401,7 +401,7 @@ test('server drafts survive service recreation; applying preserves history and c
 test('both server retrieval modes use stored vectors and persist the full selection trace',async t=>{
     const f=fixture(t);f.replies.push(memory());let job=await f.service.submit(f.user,'collect',f.input(),randomUUID());await done(f.service,f.user,job.id);
     for(const mode of ['dialogue','questions']){const input=f.input();input.settings.mode=mode;if(mode==='questions')f.replies.push('{"questions":["Which hospital visit?"]}');f.replies.push('{"selections":[{"id":"u0","priority":3,"reason":"supplies the requested visit fact"}]}');job=await f.service.submit(f.user,'recall',input,randomUUID());const result=await done(f.service,f.user,job.id);assert.equal(result.status,'completed',result.message);assert(result.result.text.includes('hospital'));assert.equal(result.result.selected.length,1);assert.equal(result.result.lastRecall.units[0].priority,3);
-        const preview=await f.service.logPreview(f.user);assert.equal(preview.recallDiagnostics,true);assert.equal(preview.fullRecallDiagnostics,true);assert.match(preview.text,/주입 준비 완료/);assert(preview.text.includes(result.result.text));assert.match(preview.text,/supplies the requested visit fact/);assert(!preview.text.includes('private-embedding-key'));assert(!preview.text.includes('주입 슬롯 등록 완료'));
+        const preview=await f.service.logPreview(f.user);assert.equal(preview.recallDiagnostics,true);assert.equal(preview.fullRecallDiagnostics,true);assert.match(preview.text,/주입 준비 완료/);assert(preview.text.includes(result.result.text));assert(!preview.text.includes('supplies the requested visit fact'));assert(!preview.text.includes('[AI 미선택]'));assert(!preview.text.includes('private-embedding-key'));assert(!preview.text.includes('주입 슬롯 등록 완료'));
     }
     assert((await readLogs(f.service,f.user,'test-key')).some(r=>r.events.some(e=>e.stage==='recall.review'&&e.data.recallReview.includes('선별'))));
 });
@@ -742,7 +742,7 @@ for(const generousRecall of [false,true])test(`server sends compact question-onl
         assert(!Object.hasOwn(data,'latestUser'));assert(!Object.hasOwn(data,'dialogue'));assert(data.memoryFormat);
         assert.equal(data.memories.length,1);assert.equal(data.memories[0].title,'2021-05-03');
         const [id,index,text]=data.memories[0].units[0];assert.equal(index,0);assert(text.includes('hospital'));
-        return JSON.stringify({selections:[{id,priority:3,reason:'Original hospital visit'}]});
+        return JSON.stringify({selections:[{id,priority:3}]});
     });
     job=await f.service.submit(f.user,'recall',input,randomUUID());const result=await done(f.service,f.user,job.id);
     assert.equal(result.status,'completed',result.message);assert.equal(f.calls.length,2);assert(result.result.text.includes('hospital'));

@@ -20,7 +20,7 @@ for (const mode of ['ranked','generous']) test(`first ${mode} request carries st
     assert.equal(selections.maxItems,48);assert.equal(row.properties.contextIds.maxItems,32);assert.equal(row.properties.outcomeIds.maxItems,8);
     assert.deepEqual(row.properties.priority,{type:'integer',minimum:2,maximum:3});assert.equal(row.additionalProperties,false);
     assert.deepEqual(new Set(row.required),new Set(Object.keys(row.properties)));
-    assert.equal(Object.hasOwn(row.properties,'reason'),mode==='ranked');assert.deepEqual(row.properties.focusMatches.items.enum,['meaning']);
+    assert.equal(Object.hasOwn(row.properties,'reason'),false);assert.deepEqual(row.properties.focusMatches.items.enum,['meaning']);
 });
 for (const mode of ['ranked','generous']) test(`${mode} schema uses Google-compatible enums and accepts only numeric priorities 2/3`,()=>{
     const schema=selectionOutputSchema(data(mode));

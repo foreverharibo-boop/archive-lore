@@ -70,7 +70,7 @@ test('existing embedding text stays byte-identical while review repairs sentence
     assert.equal(new Set(review.map(u=>u.index)).size,review.length);
 });
 
-test('ranked selection rejects invented IDs and vague relevance; budget retains direct facts first',async()=>{
+test('ranked selection rejects invented IDs and invalid priorities without requiring reasons; budget retains direct facts first',async()=>{
     const offered=[{id:'u0',entryId:'old',title:'Old',text:'Supporting detail '.repeat(30),index:0},
         {id:'u1',entryId:'ski',title:'Trip',text:'They exchanged rings on the slope.',index:0}];
     const response=JSON.stringify({selections:[{id:'u0',priority:2,reason:'context'},
@@ -80,7 +80,7 @@ test('ranked selection rejects invented IDs and vague relevance; budget retains 
     assert.deepEqual(selected.map(u=>u.id),['u1','u0']);
     const fitted=await fitInjection(selected,180,t=>t.length);
     assert(fitted.text.includes('exchanged rings'));assert(!fitted.text.includes('Supporting detail'));
-    assert.equal(selectedUnits(JSON.stringify({selections:[{id:'u0',priority:1,reason:'same mood'},{id:'u1',priority:3,reason:''}]}),offered).length,0);
+    assert.deepEqual(selectedUnits(JSON.stringify({selections:[{id:'u0',priority:1,reason:'same mood'},{id:'u1',priority:3,reason:''}]}),offered).map(u=>u.id),['u1']);
     assert.deepEqual(selectedUnits('{"selections":[]}',offered),[]);
     const contextOnly=selectedUnits('{"selections":[{"id":"u0","priority":2,"reason":"background only"}]}',offered);
     assert((await fitInjection(contextOnly,3000)).text.includes('Supporting detail'));

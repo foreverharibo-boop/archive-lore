@@ -8,7 +8,7 @@ export function selectionTask(config, latestUser, dialogue, questions) {
 }
 
 // One shared protocol replaces the stacked context, outcome and reference rules.
-// Keep local source validation and the original response shape unchanged.
+// Keep source validation; return only IDs, priorities and source links.
 export function selectionRequestPrompt(config, repair=false) {
     const focus=normalizeSelectionFocus(config.selectionFocus);
     return config.prompts.select+`
@@ -16,8 +16,8 @@ Use questions as the task when supplied; otherwise use latestUser and dialogue. 
 BOUNDED SOURCE REVIEW: Before selecting, silently identify events from causes, actions and resolution, even when labels differ. For first/latest, compare ALL matching events by occurrence date, not recollection date or rank; choose the earliest/latest supported match with context. If order is unclear, keep dated alternatives without claiming first/latest; excerpts may omit events.
 EVENT OUTCOME CONTINUITY: preserve attribution, conditions, negation and uncertainty with each event. Include its supported resolution/later changes; never retain a setup by dropping a known outcome. Missing outcomes are unknown, costs do not prove possession, and plans do not prove completion.
 REFERENCE VALIDATION: copy exact tuple IDs for anchors and links; never prepend an entry ID. Cross-entry links need source support. Keep events distinct. At most 48 anchors, 32 contextIds and 8 outcomeIds per anchor; arrays of ID strings only. Limits are ceilings, not quotas; do not split an event to evade them. Omit an event that cannot fit faithfully. Retain original meaning within injectionBudgetTokens.
-Return only {"selections":[{"id":"tuple ID","priority":3,${config.generousRecall?'':'"reason":"brief relevance",'}"contextIds":[],"outcomeIds":[]${focus.length?',"focusMatches":[]':''}}]}. Priority 3: direct evidence/continuity; 2: connected background, independently eligible. Use {"selections":[]} when none is useful.`+
-        (config.generousRecall?'\nSelect distinct useful related context generously; Do NOT output inclusion/exclusion reasons. No quota or second review to fill space.':'')+
+Return only {"selections":[{"id":"tuple ID","priority":3,"contextIds":[],"outcomeIds":[]${focus.length?',"focusMatches":[]':''}}]}. Priority 3: direct evidence/continuity; 2: connected background, independently eligible. Use {"selections":[]} when none is useful. No reasons or rejected IDs, even if earlier rules ask for them.`+
+        (config.generousRecall?'\nSelect distinct useful related context generously. No quota or second review to fill space.':'')+
         (focus.length?'\nEmphasize relevant '+SELECTION_FOCUS.filter(x=>focus.includes(x.id)).map(x=>`${x.id}: ${x.instruction}`).join(' ')+' Return only supported checked IDs in focusMatches; unselected aspects remain eligible.':'')+
         (repair?'\nselectionRepair is rejected output/feedback, not evidence. Correct the complete selection against the same source IDs and limits; preserve valid context and outcomes.':'');
 }

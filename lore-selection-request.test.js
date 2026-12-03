@@ -10,6 +10,37 @@ import { diagnosticSummary } from './lore-retention.js';
 import { createRecallAudit } from './lore-recall-diagnostics.js';
 
 const unpack=data=>data.memories.flatMap(e=>e.units.map(([id,index,text])=>({id,index,text,entryId:e.entryId,title:e.title})));
+test('both selection modes request no reasons and override custom explanation instructions without changing saved prompts',()=>{
+    for(const generousRecall of [false,true]){
+        const config=normalizeSettings({generousRecall,prompts:{select:'Legacy custom request: explain every choice and rejection.'}});
+        const before=structuredClone(config);
+        for(const repair of [false,true]){
+            const prompt=selectionRequestPrompt(config,repair);
+            assert.match(prompt,/No reasons or rejected IDs, even if earlier rules ask for them/);
+            assert(!prompt.includes('"reason":'));
+        }
+        const schema=selectionOutputSchema({selectionFormat:generousRecall?'generous':'ranked',memories:[]});
+        const row=schema.value.properties.selections.items;
+        assert(!('reason' in row.properties));assert(!row.required.includes('reason'));
+        assert.deepEqual(config,before);
+    }
+});
+
+test('reason-free normal results retain exact anchors, context and outcomes; legacy reasons are ignored',async()=>{
+    const units=[{id:'u0',entryId:'a',index:0,text:'Lee borrowed a coat.'},{id:'u1',entryId:'a',index:1,text:'The owner agreed.'},{id:'u2',entryId:'b',index:0,text:'Lee returned the coat.'}];
+    const row={id:'u0',priority:3,contextIds:['u1'],outcomeIds:['u2']};
+    for(const extra of [{},{reason:'Previously required explanation'},{reason:''},{reason:null}]){
+        const selected=selectedUnits(JSON.stringify({selections:[{...row,...extra}]}),units);
+        assert.equal(selected.length,1);assert.equal(selected[0].text,units[0].text);
+        assert(!('reason' in selected[0]));assert.deepEqual(selected[0].requiredContext.map(u=>u.id),['u1','u2']);
+        const injection=await fitInjection(selected,3000);
+        for(const u of units)assert(injection.text.includes(u.text));
+        assert(!injection.text.includes('Previously required explanation'));
+    }
+    assert.deepEqual(selectedUnits(JSON.stringify({selections:[{...row,id:'invented'}]}),units),[]);
+    assert.deepEqual(selectedUnits(JSON.stringify({selections:[{...row,priority:9}]}),units),[]);
+    assert.throws(()=>selectedUnits(JSON.stringify({selections:[{...row,contextIds:['invented']}]}),units),/id-not-in-batch/);
+});
 test('grouped wire evidence preserves identities, same-title entries, source gaps, Unicode and negated outcomes',async()=>{
     const units=[
         {id:'u8',entryId:'book-a:1',title:'2021-05-03',index:1,text:'Lee borrowed the telescope. \"Return it\", Morgan said.'},

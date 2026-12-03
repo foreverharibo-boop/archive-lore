@@ -3,7 +3,7 @@
 export const RECALL_REVIEW_CHARS = 24000;
 const clip=(value,size)=>{const text=String(value??'').replace(/\s+/g,' ').trim();return text.length>size?text.slice(0,size)+'…':text;};
 const key=u=>JSON.stringify([u.entryId??u.id,u.index]);
-const describe=u=>`${clip(u.id,100)} [${clip(u.entryId??u.id,100)} #${u.index??'?'}] ${clip(u.title,90)}${Number.isFinite(u.score)?` · 검색 점수 ${u.score.toFixed(4)}`:''}\n  ${clip(u.text,140)}${u.reason?` · 선택 근거: ${clip(u.reason,140)}`:''}`;
+const describe=u=>`${clip(u.id,100)} [${clip(u.entryId??u.id,100)} #${u.index??'?'}] ${clip(u.title,90)}${Number.isFinite(u.score)?` · 검색 점수 ${u.score.toFixed(4)}`:''}\n  ${clip(u.text,140)}`;
 function sample(rows,limit,render=describe){
     let text='',shown=0;
     for(const row of rows){const line=render(row)+'\n';if(text.length+line.length>limit)break;text+=line;shown++;}
@@ -17,7 +17,7 @@ export function createRecallAudit(sanitize=value=>value){
     const set=(name,text,limit)=>parts.set(name,clipBlock(sanitize(text),limit));
     const add=(name,text,limit)=>set(name,(parts.get(name)||'')+text,limit);
     const cleanUnit=u=>({id:clip(sanitize(u.id),100),entryId:clip(sanitize(u.entryId??u.id),100),index:u.index,
-        title:clip(sanitize(u.title),90),text:sanitize(String(u.text??'')).slice(0,140),reason:sanitize(String(u.reason??'')).slice(0,140),score:u.score});
+        title:clip(sanitize(u.title),90),text:sanitize(String(u.text??'')).slice(0,140),score:u.score});
     const sampled=(rows,limit)=>sample(rows,limit,u=>describe(cleanUnit(u)));
     return {
         capture(stage,data={}){
@@ -90,21 +90,20 @@ export function createRecallAudit(sanitize=value=>value){
                     const accepted=data.accepted||[],offered=data.offered||[];
                     const covered=new Set(accepted.flatMap(u=>[u,...(u.requiredContext||[])]).map(key));
                     const contexts=new Map(accepted.flatMap(u=>u.requiredContext||[]).filter(u=>!accepted.some(a=>key(a)===key(u))).map(u=>[key(u),u]));
-                    const unselected=offered.filter(u=>!covered.has(key(u)));
                     const anchors=new Map(accepted.map(u=>[key(u),u]));
-                    detail(`selection:${data.batch??1}`,`[선별 검토 원문 전체 · 묶음 ${data.batch??1} · ${offered.length}단위]\n`+offered.map(u=>{
+                    detail(`selection:${data.batch??1}`,`[선택·연결 원문 전체 · 묶음 ${data.batch??1}]\n`+offered.filter(u=>covered.has(key(u))).map(u=>{
                         const anchor=anchors.get(key(u)),parents=accepted.filter(a=>(a.requiredContext||[]).some(c=>key(c)===key(u)));
-                        const state=anchor?'선택 중심 문장':covered.has(key(u))?'연결 맥락으로 선택':'미선택';
-                        return `[${state}] ${fullUnit(u)}\n`+(anchor?`선택 근거: ${anchor.reason||'모델이 반환하지 않음'}\n우선순위: ${anchor.priority??'없음'}\n연결 ID: ${(anchor.requiredContext||[]).map(c=>c.id).join(', ')||'없음'}\n`:parents.length?`연결된 중심 문장: ${parents.map(a=>a.id).join(', ')}\n`:'');
+                        const state=anchor?'선택 중심 문장':'연결 맥락으로 선택';
+                        return `[${state}] ${fullUnit(u)}\n`+(anchor?`우선순위: ${anchor.priority??'없음'}\n연결 ID: ${(anchor.requiredContext||[]).map(c=>c.id).join(', ')||'없음'}\n`:parents.length?`연결된 중심 문장: ${parents.map(a=>a.id).join(', ')}\n`:'');
                     }).join('\n'));
-                    add('묶음별 선별 집계',`묶음 ${data.batch??1}: 검토 ${offered.length} · 선택 중심 문장 ${accepted.length} · 연결 문장 ${contexts.size} · 미선택 ${unselected.length}\n`,1400);
+                    add('묶음별 선별 집계',`묶음 ${data.batch??1}: 검토 ${offered.length} · 선택 중심 문장 ${accepted.length} · 연결 문장 ${contexts.size}\n`,1400);
                     add('AI 선택·연결 문장',`[묶음 ${data.batch??1}]\n`+sampled([...accepted,...contexts.values()],4200),4600);
-                    add('AI 미선택',`[묶음 ${data.batch??1}]\n`+sampled(unselected,3400),3800);break;
+                    break;
                 }
                 case 'injection.budget':{
                     const kept=data.kept||[],dropped=data.dropped||[];
-                    detail('budget','[주입 한도 적용 후 빠진 중심 문장 전체]\n'+(dropped.length?dropped.map(fullUnit).join('\n\n'):'없음'));
-                    set('주입 한도 적용',`상한 ${data.limit}토큰 · 사용 ${data.tokens}토큰 · 유지 ${kept.length}원문 단위 · 빠진 중심 문장 ${dropped.length}개\n빠진 항목 (예산·중복 정리 등; 개별 원인은 반환되지 않음):\n`+sampled(dropped,2100),2500);break;
+                    detail('budget',`[주입 한도 적용]\n빠진 중심 문장 ${dropped.length}개`);
+                    set('주입 한도 적용',`상한 ${data.limit}토큰 · 사용 ${data.tokens}토큰 · 유지 ${kept.length}원문 단위 · 빠진 중심 문장 ${dropped.length}개`,2500);break;
                 }
                 case 'injection.prepared':
                     injection('주입 준비 원문 전체 · 아직 프롬프트 등록 확인 전',[{name:'검색 기억',text:data.recalled},{name:'코어',text:data.core},{name:'답변 안내',text:data.guidance}]);

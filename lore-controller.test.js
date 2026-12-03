@@ -57,7 +57,7 @@ for(const mode of ['dialogue','questions','embedding'])for(const generousRecall 
     await f.controller.index();diagnostics.clear();
     const result=await f.controller.recall();assert.match(result.text,/treatment is finished/);
     const text=await diagnostics.preview();assert.match(text,/Hospital followup/);assert.match(text,/주입 준비 완료/);assert.match(text,/주입 한도 적용/);assert(!text.includes('주입 슬롯 등록 완료'));
-    if(mode!=='embedding'){assert.match(text,/미선택 0/);assert.match(text,/연결 문장 1/);}
+    if(mode!=='embedding'){assert(!text.includes('[AI 미선택]'));assert.match(text,/연결 문장 1/);}
     else assert(!text.includes('[AI 미선택]'));
     if(mode==='questions')assert.match(text,/Did the treatment finish/);
     assert.equal(requests,mode==='questions'?2:mode==='embedding'?0:1);
@@ -216,7 +216,7 @@ test('both recall modes focus the new request, select original facts, and reuse 
         assert(result.text.includes('exchanged rings'));assert(result.text.includes('9 a.m.'));
         assert(!result.text.includes('unrelated restaurant'));assert.equal(documents,indexed);
         assert.equal(questionCalls,mode==='questions'?1:0);assert.equal(reviews,1);assert(queries>0);
-        assert.equal(result.units[0].priority,3);assert.equal(result.units[0].reason,'answers the requested ski event');
+        assert.equal(result.units[0].priority,3);assert(!Object.hasOwn(result.units[0],'reason'));
     }
 });
 test('collect saves receipts and memories before embeddings; next click never recollects',async()=>{
@@ -880,7 +880,7 @@ for(const generousRecall of [false,true])test(`question-only selection preserves
         if(!data.memories){planners++;assert(data.dialogue.includes('RECENT-CONTEXT'));assert(data.dialogue.includes('LATEST-INPUT'));assert(!data.dialogue.includes('OLD-NOT-SELECTED'));assert.match(system,/preserve explicit exclusions/);assert.match(system,/Broaden event labels/);assert.match(system,/alternatives, never assumed facts/);return JSON.stringify({questions});}
         selectors++;assert.deepEqual(data.questions,questions);assert(!Object.hasOwn(data,'latestUser'));assert(!Object.hasOwn(data,'dialogue'));
         assert(!JSON.stringify(data).includes('RECENT-CONTEXT'));assert(!JSON.stringify(data).includes('LATEST-INPUT'));assert(system.length<2300);
-        return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Recorded hospital visit'}]});
+        return JSON.stringify({selections:[{id:data.memories[0].id,priority:3}]});
     };
     await f.controller.index();f.calls.length=0;const result=await f.controller.recall();
     assert.equal(planners,1);assert.equal(selectors,1);assert(result.text.includes('hospital'));

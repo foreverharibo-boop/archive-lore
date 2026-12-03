@@ -73,6 +73,7 @@ export function normalizeSettings(value = {}) {
     return { ...DEFAULTS, ...value, promptRevision: 16,
         excludedSidePromptKeys: normalizeSideSearchExclusions(value.excludedSidePromptKeys),
         enabled: value.enabled === true,
+        simulationEnabled: value.simulationEnabled === true,
         autoEmbed: value.autoEmbed !== false,
         generousRecall: value.generousRecall === true,
         recentEventsEnabled: value.recentEventsEnabled === true,

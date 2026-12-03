@@ -1606,5 +1606,7 @@
     "ArchiveLore_SearchBookLimit": "La recherche est limitée à 100 lorebooks, liens existants compris.",
     "ArchiveLore_StorageBookConnection": "Liaison du livre de destination",
     "ArchiveLore_StorageBook": "Livre où enregistrer les souvenirs",
-    "ArchiveLore_SearchTogether": "Rechercher ensemble"
+    "ArchiveLore_SearchTogether": "Rechercher ensemble",
+    "ArchiveLore_SimulationEnabled": "Utiliser aussi les souvenirs dans Simulation Manager",
+    "ArchiveLore_SimulationHelp": "Le premier envoi et sa régénération utilisent uniquement la demande ; la continuation, la dernière réponse ; OOC et RP de simulation, la dernière réponse et la saisie actuelle. Le nombre de messages de référence du chat principal reste inchangé."
 }

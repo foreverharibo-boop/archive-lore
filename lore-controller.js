@@ -2,6 +2,7 @@ import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEvent
 import { fitRecentInjection } from './lore-recent-injection.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
+import { validateSimulationContext, SIMULATION_SEARCH_RULE } from './lore-simulation.js';
 import { NS, normalizeSettings, sourceRange, matchesRange, validReceipts, nextStart,
     entryAvailable, isCore, entryId, embeddingChunks, estimateTokens, boundedText, recentDialogue, parseJson, rankChunks,
     parseCollection, reviewUnits, selectedUnits, materializeEntry,
@@ -272,18 +273,22 @@ export function createLoreController(host) {
     async function recall(options = {}) {
         return job('필요한 기억 찾는 중', async signal => {
             const askRecall=(profile,system,data,requestSignal,tokens,phase='selectionMs')=>recallOutput(
-                limit=>askTracked(profile,system,data,requestSignal,limit,phase),tokens,requestSignal,log,phase);
+                limit=>askTracked(profile,system+(options.simulationContext?SIMULATION_SEARCH_RULE:''),data,requestSignal,limit,phase),tokens,requestSignal,log,phase);
             lastRecall=null;
             const started=Date.now();timings={questionMs:0,embeddingMs:0,selectionMs:0,cacheMs:0};
             const snapshot = structuredClone(host.context()), config = settings();
             const rows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
             const core = rows.filter(r => isCore(r.entry)).map(r => r.entry.content).join('\n\n');
-            const messages=recallMessages(snapshot.messages,options.generationType);
-            const recentEvents=config.recentEventsEnabled ? recentEventCandidates(rows,{...snapshot,messages}) : {units:[],skipped:[]};
+            const simulation = options.simulationContext;
+            if (simulation && (!config.enabled || !config.simulationEnabled || options.generationType !== 'quiet')) throw Error('시뮬 기억 검색 옵션이 꺼져 있거나 요청 형식이 달라졌어.');
+            const history = recallMessages(snapshot.messages,options.generationType);
+            const messages = simulation ? validateSimulationContext(simulation) : history;
+            const referenceCount = simulation ? messages.length : config.recentCount;
+            const recentEvents=config.recentEventsEnabled ? recentEventCandidates(rows,{...snapshot,messages:history}) : {units:[],skipped:[]};
             const fit=units=>fitRecentInjection(units,recentEvents.units,config,host.countTokens);
-            const recent = recentDialogue(messages, config.recentCount);
-            const focus = retrievalFocus(messages, config.recentCount);
-            await log('dialogue.context', {requested:config.recentCount,generationType:options.generationType,excludedTail:snapshot.messages.length-messages.length, recent, sourceMessages:messages.map((m,index)=>({index,name:m.name,is_user:m.is_user,is_system:m.is_system,text:m.mes})).filter(m=>!m.is_system&&String(m.text||'').trim()).slice(-config.recentCount)});
+            const recent = recentDialogue(messages, referenceCount);
+            const focus = retrievalFocus(messages, referenceCount);
+            await log('dialogue.context', {requested:referenceCount,source:simulation?'simulation':'chat',simulationKind:simulation?.kind,generationType:options.generationType,excludedTail:simulation?0:snapshot.messages.length-messages.length, recent, sourceMessages:messages.map((m,index)=>({index,name:m.name,is_user:m.is_user,is_system:m.is_system,text:m.mes})).filter(m=>!m.is_system&&String(m.text||'').trim()).slice(-referenceCount)});
             await log('core.records',{records:rows.filter(r=>isCore(r.entry)),text:core});
             if (!recent.text) {
                 const fitted=await fit([]);

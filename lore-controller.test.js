@@ -886,3 +886,28 @@ for(const generousRecall of [false,true])test(`question-only selection preserves
     assert.equal(planners,1);assert.equal(selectors,1);assert(result.text.includes('hospital'));
     assert(!f.calls.includes('embed'));assert(result.tokens<=3000);
 });
+
+for(const mode of ['questions','dialogue','embedding'])for(const kind of ['initial','continue','ooc','rp'])test(`simulation ${kind}/${mode} excludes main chat and old simulation turns from every query`,async()=>{
+    const f=fixture(),observed=[];
+    f.config={enabled:true,simulationEnabled:true,mode,recentCount:100};
+    f.book={entries:{0:{uid:0,content:'Their first meeting was in a cafe.'}}};
+    f.messages.splice(0,f.messages.length,{name:'A',is_user:true,mes:'MAIN_CHAT_PRIVATE'}, {name:'B',mes:'MAIN_CHAT_ANSWER'});
+    const messages=kind==='initial'?[{is_user:true,mes:'SIM_REQUEST'}]:[{is_user:false,mes:'LAST_SIM_REPLY'},...(['ooc','rp'].includes(kind)?[{is_user:true,mes:'NEW_SIM_INPUT'}]:[])];
+    const before=structuredClone(f.messages);
+    f.host.embed=async(_c,text,query)=>{if(query)observed.push(text);return [1,0];};
+    f.host.ask=async(_p,system,data)=>{assert(system.includes('SIMULATION RECALL'));observed.push(JSON.stringify(data));return data.memories?JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'Relevant memory'}]}):JSON.stringify({questions:['What happened at the first meeting?']});};
+    await f.controller.index();const result=await f.controller.recall({generationType:'quiet',simulationContext:{version:1,kind,messages}});
+    assert(result.text.includes('first meeting'));assert(observed.length);assert(!observed.join('\n').includes('MAIN_CHAT'));
+    if(mode!=='questions')for(const m of messages)assert(observed.join('\n').includes(m.mes));
+    assert.deepEqual(f.messages,before);assert.equal(f.host.settings().recentCount,100);
+    assert.equal(f.calls.filter(x=>x==='save').length,0);
+});
+test('simulation override is rejected when disabled and normal recall still uses its usual history',async()=>{
+    const f=fixture();f.config={mode:'embedding'};f.book={entries:{0:{uid:0,content:'Hospital memory.'}}};await f.controller.index();
+    const simulationContext={version:1,kind:'initial',messages:[{is_user:true,mes:'SIM'}]};
+    await assert.rejects(f.controller.recall({generationType:'quiet',simulationContext}),/옵션/);
+    f.config={enabled:true,simulationEnabled:true};
+    await assert.rejects(f.controller.recall({generationType:'normal',simulationContext}),/옵션/);
+    const queries=[];f.host.embed=async(_c,text,query)=>{if(query)queries.push(text);return [1,0];};
+    await f.controller.recall({generationType:'normal'});assert(queries.some(q=>q.includes('같이 병원')));
+});

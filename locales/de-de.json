@@ -1606,5 +1606,7 @@
     "ArchiveLore_SearchBookLimit": "Es können höchstens 100 Lorebooks einschließlich der bestehenden Verknüpfungen durchsucht werden.",
     "ArchiveLore_StorageBookConnection": "Verknüpfung des Speicherziels",
     "ArchiveLore_StorageBook": "Buch zum Speichern von Erinnerungen",
-    "ArchiveLore_SearchTogether": "Gemeinsam durchsuchen"
+    "ArchiveLore_SearchTogether": "Gemeinsam durchsuchen",
+    "ArchiveLore_SimulationEnabled": "Erinnerungen auch im Simulation Manager verwenden",
+    "ArchiveLore_SimulationHelp": "Erster Aufruf und Neugenerierung: nur die Anfrage. Fortsetzung: nur die letzte Antwort. OOC und Simulations-RP: letzte Antwort und aktuelle Eingabe. Die Anzahl der berücksichtigten Hauptchat-Nachrichten bleibt unverändert."
 }

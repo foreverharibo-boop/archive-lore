@@ -65,6 +65,7 @@ export function createLoreUI(api) {
             </section><section data-settings-pane="collection" hidden><details open><summary>수집·검색 설정</summary><div class="al-fields">
             ${field('검색 방식',select('mode',[['dialogue','대화로 검색'],['questions','질문으로 검색'],['embedding','일반 임베딩']],s.mode))}
             ${field('최근 대화 참고 개수',input('recentCount',s.recentCount,'number','min="1" max="200"'))}
+            <div>${check('simulationEnabled',translate('시뮬레이션 매니저에서도 기억 사용','ArchiveLore_SimulationEnabled'),s.simulationEnabled)}<small class="al-optional-help">${escape(translate('첫 전송·재생성은 요청 1개, 이어쓰기는 직전 답변 1개, OOC·시뮬 RP는 직전 답변과 이번 입력만 참고합니다. 본채팅 참고 개수는 유지됩니다.','ArchiveLore_SimulationHelp'))}</small></div>
             ${field('기억 원문 검토 상한 (추정 토큰)',input('reviewTokens',s.reviewTokens,'number',`min="1000" max="64000" step="1000" ${s.mode==='embedding'?'disabled':''}`))}
             ${field('최종 주입 토큰 상한',input('injectionTokens',s.injectionTokens,'number','min="256" max="32000"'))}
             ${field('한 번에 수집할 메시지',input('batchSize',s.batchSize,'number','min="1" max="100"'))}

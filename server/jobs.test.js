@@ -753,3 +753,19 @@ for(const generousRecall of [false,true])test(`server ordinal selection sorts da
     assert.equal(result.status,'completed',result.message);assert.equal(f.calls.length,2);
     assert(result.result.text.includes('2026-05-03'));assert(result.result.text.includes('reconcile'));
 });
+
+for(const mode of ['questions','dialogue','embedding'])test(`server simulation recall uses explicit context, preserves chat/book and does not persist request: ${mode}`,async t=>{
+    const f=fixture(t);atomic(f.book,{entries:{0:{uid:0,content:'They first met in a cafe.',position:1}}});
+    const before=fs.readFileSync(f.file,'utf8'),bookBefore=fs.readFileSync(f.book,'utf8');
+    const input=f.input();input.settings=normalizeSettings({...input.settings,enabled:true,simulationEnabled:true,mode,recentCount:100});
+    let index=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,index.id)).status,'completed');
+    input.options={generationType:'quiet',simulationContext:{version:1,kind:'rp',messages:[{is_user:false,mes:'SIM_LAST_REPLY'},{is_user:true,mes:'SIM_NEW_TURN'}]}};
+    if(mode==='questions')f.replies.push(payload=>{const data=decodeRequest(payload.messages[1].content);assert(!JSON.stringify(data).includes('hospital'));assert(data.dialogue.includes('SIM_LAST_REPLY'));assert(data.latestUser.includes('SIM_NEW_TURN'));return JSON.stringify({questions:['Where did they first meet?']});});
+    if(mode!=='embedding')f.replies.push(payload=>{const data=decodeRequest(payload.messages[1].content);assert(!JSON.stringify(data).includes('hospital'));assert(payload.messages[0].content.includes('SIMULATION RECALL'));return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,reason:'The first meeting'}]});});
+    const job=await f.service.submit(f.user,'recall',input,randomUUID()),result=await done(f.service,f.user,job.id);
+    assert.equal(result.status,'completed',result.message);assert(result.result.text.includes('cafe'));
+    assert(f.embeddingCalls.filter(c=>c.query).every(c=>!c.text.includes('hospital')));
+    assert.equal(fs.readFileSync(f.file,'utf8'),before);assert.equal(fs.readFileSync(f.book,'utf8'),bookBefore);
+    const stored=JSON.parse(fs.readFileSync(path.join(f.root,'archive-lore-server/jobs',job.id+'.json'),'utf8'));
+    assert(!stored.input.options.simulationContext);assert.equal(input.settings.recentCount,100);
+});

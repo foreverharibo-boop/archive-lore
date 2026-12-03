@@ -64,6 +64,7 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
         // Keep review settings and draft/result data, not whole chat/preset payloads.
         const stored=structuredClone({...job,input:{context:{key:job.input.context.key},books:job.input.books,
             chat:job.input.chat,settings:job.input.settings,options:job.input.options,target:job.input.target}});
+        if(stored.input.options)delete stored.input.options.simulationContext;
         if(stored.input.settings){delete stored.input.settings.embeddingKey;delete stored.input.settings.embeddingKeys;}
         atomic(inside(s.jobsDir,job.id+'.json'),stored);
         if(!['queued','running'].includes(job.status))s.jobs.set(job.id,archived(job));

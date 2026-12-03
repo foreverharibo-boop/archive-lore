@@ -304,3 +304,20 @@ for(const change of ['none','edit','append'])test(`compact normal server recall 
     if(change==='none')assert.equal((await controller.recall()).text,'');
     else await assert.rejects(controller.recall(),/검색 중 대화가 바뀌/);
 });
+
+test('server controller forwards simulation context separately from unchanged chat snapshot',async()=>{
+    const messages=[{is_user:true,mes:'MAIN CHAT'}],simulationContext={version:1,kind:'initial',messages:[{is_user:true,mes:'SIM REQUEST'}]};
+    let submitted;
+    const config={enabled:true,simulationEnabled:true};
+    const controller=createServerController({local:{cancel(){}},enabled:()=>true,settings:()=>config,context:()=>({key:'chat',messages}),
+        input:async(_kind,options)=>({context:{key:'chat',messages},settings:config,options}),sync:async()=>{},countTokens:async()=>0,
+        call:async(route,body)=>{
+            if(route==='/jobs/list')return [];
+            if(route==='/jobs'){submitted=body;return {id:'sim',status:'queued'};}
+            if(route==='/jobs/get')return {id:'sim',status:'completed',result:{core:'',lastRecall:{units:[],records:[]}}};
+            throw Error(route);
+        }});
+    await controller.recall({generationType:'quiet',simulationContext});
+    assert.deepEqual(submitted.input.options.simulationContext,simulationContext);assert.deepEqual(submitted.input.context.messages,messages);
+    controller.detach();
+});

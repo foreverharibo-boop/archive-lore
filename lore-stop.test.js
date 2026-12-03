@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import { errorInfo } from './lore-telemetry.js';
 import { createInjectionRecorder } from './lore-injection-view.js';
+import { createSimulationCapture } from './lore-simulation.js';
 import { normalizeSettings } from './lore-core.js';
 const prepareNativeInjection=async result=>({result,entries:[{world:'book',uid:0,content:[result.text,result.guidance].filter(Boolean).join('\n'),position:0}]});
 const recorder=()=>createInjectionRecorder({enabled:()=>true,key:()=> 'chat',read:()=>null,write:()=>{},settings:()=>({}),countTokens:s=>s.length});
@@ -14,7 +15,7 @@ test('real RP stop listener cancels before recall finishes, blocks stale injecti
     const gate=new Promise(r=>resolve=r),started=new Promise(r=>entered=r);
     const trace={finish:async()=>{},event:async()=>{}};
     const result={books:['book'],selected:new Set(['e']),text:'Fact',core:''};
-    const scope={errorInfo,normalizeSettings,prepareNativeInjection,nativeInjection:null,injectionRecorder:recorder(),backgroundRecall:{prepare:async()=>null,cancel(){},completed:async()=>{}},Date,DOMException,Set,pendingGeneration:null,generationEpoch:0,generationStopped:false,
+    const scope={simulationCapture:createSimulationCapture(),errorInfo,normalizeSettings,prepareNativeInjection,nativeInjection:null,injectionRecorder:recorder(),backgroundRecall:{prepare:async()=>null,cancel(){},completed:async()=>{}},Date,DOMException,Set,pendingGeneration:null,generationEpoch:0,generationStopped:false,
         generationInFlight:false,autoTimer:null,autoPending:true,writing:false,
         settings:()=>({enabled:true,mode:'questions'}),books:()=>['book'],chatContext:()=>({key:'chat',messages:[]}),
         diagnostics:{begin:()=>trace},getContext:()=>({setExtensionPrompt:(_key,text)=>injections.push(text)}),
@@ -40,7 +41,7 @@ test('real RP stop listener cancels before recall finishes, blocks stale injecti
 
 test('real prompt hook installs native entries, clears stale slots and blocks midflight setting changes',async()=>{
     const slots=new Map(),events=[],errors=[];let current={enabled:true,mode:'questions',selectionFocus:['affection']},result={books:['book'],selected:new Set(['e']),text:'Past fact',core:'Core',guidance:'Response direction'};
-    const scope={errorInfo,normalizeSettings,prepareNativeInjection,nativeInjection:null,injectionRecorder:recorder(),backgroundRecall:{prepare:async()=>null,cancel(){},completed:async()=>{}},Date,DOMException,Set,Error,pendingGeneration:null,generationEpoch:0,generationStopped:false,writing:false,
+    const scope={simulationCapture:createSimulationCapture(),errorInfo,normalizeSettings,prepareNativeInjection,nativeInjection:null,injectionRecorder:recorder(),backgroundRecall:{prepare:async()=>null,cancel(){},completed:async()=>{}},Date,DOMException,Set,Error,pendingGeneration:null,generationEpoch:0,generationStopped:false,writing:false,
         settings:()=>current,books:()=>['book'],chatContext:()=>({key:'chat',messages:[]}),
         diagnostics:{begin:()=>({finish:async()=>{},event:async(stage,data)=>events.push({stage,data})})},
         getContext:()=>({setExtensionPrompt:(key,text)=>slots.set(key,text)}),extension_prompt_types:{IN_CHAT:1},

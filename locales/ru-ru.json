@@ -1606,5 +1606,7 @@
     "ArchiveLore_SearchBookLimit": "Можно искать максимум в 100 лорбуках, включая уже подключённые.",
     "ArchiveLore_StorageBookConnection": "Привязка книги для сохранения",
     "ArchiveLore_StorageBook": "Книга для сохранения воспоминаний",
-    "ArchiveLore_SearchTogether": "Искать вместе"
+    "ArchiveLore_SearchTogether": "Искать вместе",
+    "ArchiveLore_SimulationEnabled": "Использовать воспоминания и в Simulation Manager",
+    "ArchiveLore_SimulationHelp": "Первый запрос и его повторная генерация учитывают только запрос; продолжение — последний ответ; OOC и RP симуляции — последний ответ и текущий ввод. Число учитываемых сообщений основного чата не меняется."
 }

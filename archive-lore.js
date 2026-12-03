@@ -1,6 +1,7 @@
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // Forked from Memory Books, Copyright (C) 2024–2026 Aiko Hanasaki.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { createSimulationCapture, simulationSearchContext, readActiveSimulation } from './lore-simulation.js';
 import { entrySearchAllowed } from './lore-side-search.js';
 import { normalizeBookNames, resolveSearchBooks } from './lore-book-sources.js';
 import { loreIcon } from './lore-icons.js';
@@ -38,6 +39,7 @@ import { translate } from '../../../i18n.js';
 const PROMPT = 'archive-lore-recalled', CORE_PROMPT = 'archive-lore-core', GUIDANCE_PROMPT = 'archive-lore-guidance';
 let ui, recalled = new Set(), activeBooks = [], writing = false, generationInFlight=false, autoTimer=null, autoAttempt='', autoPending=false;
 let nativeInjection=null;
+const simulationCapture=createSimulationCapture();
 // Use the native manager's cache (including edits/imports), not a second module instance.
 await globalThis.archiveLoreMemoryBooks?.sideTemplates?.();
 const settings = () => ({...extension_settings[NS], excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []});
@@ -182,6 +184,10 @@ const serverInput=async(kind,options,report=async()=>{})=>{
         const step=async(name,work)=>{const start=Date.now();try{return await work();}finally{await report(name,Date.now()-start);}};
         await step('embedding-storage',()=>vectorStore.ready());
         if(globalThis.archiveLoreUndoing)throw Error('직전 수집 되돌리기가 끝난 뒤 실행해 줘.');
+        if(options?.simulationContext){
+            const status=await step('simulation-capability',()=>serverCall('/status'));
+            if(!status.capabilities?.includes('simulationRecallV1'))throw Error('시뮬 기억 검색을 사용하려면 아카이브 로어 서버 플러그인도 업데이트하고 실리를 재시작해 줘.');
+        }
         const key=chatContext().key;if(!key)throw Error('채팅방에서 실행해 줘.');
         if(kind==='collect')await ensureBook();
         const c=getContext();if(typeof c.saveChat!=='function')throw Error('실리태번 대화 저장 기능을 찾을 수 없어.');await step('save-chat',()=>c.saveChat());
@@ -346,6 +352,8 @@ async function saveRecord(id, changes) {
 }
 async function intercept(_chat,_contextSize,abort,type) {
     const started=Date.now();
+    const detectedSimulation=simulationCapture.take(type);
+    const simulation=settings().simulationEnabled===true?detectedSimulation:null;
     const epoch=++generationEpoch;
     injectionRecorder.invalidate();
     clearPrompts();
@@ -353,7 +361,7 @@ async function intercept(_chat,_contextSize,abort,type) {
     const context=chatContext(),searchChoice=JSON.stringify([settings().mode,settings().selectionFocus,settings().generousRecall]);
     const injectionSettings=JSON.stringify(normalizeSettings(settings()));
     const trace=diagnostics.begin({kind:'generation',chatKey:context.key,chatName:context.name,mode:settings().mode,generationType:type,messageCount:context.messages.length});
-    if(!settings().enabled || !context.key || !books().length || ['quiet','impersonate'].includes(type)) {
+    if(!settings().enabled || !context.key || !books().length || type==='impersonate' || (type==='quiet' && !simulation)) {
         if(!['quiet','impersonate'].includes(type))injectionRecorder.stage({},null);
         await trace.finish('skipped',{enabled:settings().enabled,chat:!!context.key,books:books(),type});return;
     }
@@ -361,7 +369,9 @@ async function intercept(_chat,_contextSize,abort,type) {
     pendingGeneration=null;
     try {
         if(writing)throw new Error('기억 저장이 끝난 뒤 다시 전송해 줘.');
-        let result=await backgroundRecall.prepare(type,trace) || await controller.recall({kind:'generation',generationType:type,trace});
+        const simulationContext=simulation?simulationSearchContext(simulation,simulation.kind==='initial'?null:await readActiveSimulation(),{userName:getContext().name1,characterName:getContext().name2}):null;
+        if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되었어.','AbortError');
+        let result=(!simulation && await backgroundRecall.prepare(type,trace)) || await controller.recall({kind:'generation',generationType:type,trace,...(simulationContext?{simulationContext}:{})});
         if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되어 검색 결과를 주입하지 않았어.','AbortError');
         // Relay fills its reserved slots after WI scanning; retain that private
         // path. Ordinary browser and server recalls use native WI entries.
@@ -384,8 +394,8 @@ async function intercept(_chat,_contextSize,abort,type) {
         }
         await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,route:native?'world-info':'relay-slots',slots,selected:[...result.selected]});
         if(epoch===generationEpoch && !generationStopped){
-            pendingGeneration={trace,key:context.key,messageCount:context.messages.length};
-            if(!result.deferred)injectionRecorder.stage(result,controller.state().lastRecall);
+            pendingGeneration={trace,key:context.key,messageCount:context.messages.length,simulation:!!simulation};
+            if(!result.deferred && !simulation)injectionRecorder.stage(result,controller.state().lastRecall);
         }
     } catch(e){if(epoch===generationEpoch)backgroundRecall.cancel();await trace.finish(e.name==='AbortError'?'stopped':'error',errorInfo(e));if(epoch===generationEpoch && chatContext().key===context.key){generationInFlight=false;clearPrompts();abort(true);error(e);}}
 }
@@ -448,9 +458,9 @@ function init() {
     });
     eventSource.on(event_types.WORLDINFO_UPDATED,()=>controller.invalidateEmbeddingCounts());
     for(const event of [event_types.CHAT_CHANGED,event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED,event_types.MESSAGE_RECEIVED])if(event)eventSource.on(event,()=>controller.invalidateEmbeddingCounts());
-    eventSource.on(event_types.CHAT_CHANGED,()=>{injectionRecorder.invalidate();backgroundRecall.detach();clearTimeout(autoTimer);autoPending=false;autoAttempt='';generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
+    eventSource.on(event_types.CHAT_CHANGED,()=>{simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();clearTimeout(autoTimer);autoPending=false;autoAttempt='';generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
     for(const event of [event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED])if(event)eventSource.on(event,()=>{injectionRecorder.invalidate();backgroundRecall.cancel();controller.cancel();clearPrompts();});
-    if(event_types.GENERATION_STARTED)eventSource.on(event_types.GENERATION_STARTED,(_type,_options,dryRun)=>{if(dryRun)return;generationStopped=false;generationInFlight=true;clearTimeout(autoTimer);});
+    if(event_types.GENERATION_STARTED)eventSource.on(event_types.GENERATION_STARTED,(_type,_options,dryRun)=>{simulationCapture.capture({type:_type,options:_options,dryRun,prompts:getContext().extensionPrompts,chat:getContext().chat});if(dryRun)return;generationStopped=false;generationInFlight=true;clearTimeout(autoTimer);});
     if(event_types.MESSAGE_RECEIVED)eventSource.on(event_types.MESSAGE_RECEIVED,async index=>{
         scheduleAutomatic();
         const run=pendingGeneration,context=chatContext();if(!run || context.key!==run.key)return;
@@ -458,7 +468,8 @@ function init() {
         if(message && !message.is_user)await run.trace.event('rp.response',{index:Number(index),name:message.name,text:message.mes,swipeId:message.swipe_id});
     });
     for(const name of ['GENERATION_ENDED','GENERATION_STOPPED'])if(event_types[name])eventSource.on(event_types[name],async()=>{
-        generationInFlight=false;
+        generationInFlight=false;simulationCapture.clear();
+        if(pendingGeneration?.simulation)clearPrompts();
         if(name==='GENERATION_STOPPED'){
             injectionRecorder.invalidate();backgroundRecall.cancel();generationStopped=true;generationEpoch++;clearTimeout(autoTimer);autoPending=false;
             controller.cancel();controller.clearRecall();clearPrompts();

@@ -1606,5 +1606,7 @@
     "ArchiveLore_SearchBookLimit": "検索対象は既存の連携を含めて最大100冊です。",
     "ArchiveLore_StorageBookConnection": "記憶の保存先の連携方法",
     "ArchiveLore_StorageBook": "記憶の保存先",
-    "ArchiveLore_SearchTogether": "一緒に検索"
+    "ArchiveLore_SearchTogether": "一緒に検索",
+    "ArchiveLore_SimulationEnabled": "シミュレーションマネージャーでも記憶を使用",
+    "ArchiveLore_SimulationHelp": "初回送信・再生成は依頼1件、続きは直前の回答1件、OOC・シミュレーションRPは直前の回答と今回の入力のみを参照します。メインチャットの参照件数は変わりません。"
 }

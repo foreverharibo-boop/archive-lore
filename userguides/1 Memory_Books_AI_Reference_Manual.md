@@ -4044,3 +4044,23 @@ This extends the existing multi-book browser/server request format; no new serve
 The keyword toggle is labeled **아카이브 검색 대상 책의 기존 키워드 주입 허용**. Its scope is only the resolved Archive Lore search books. Turning it off suppresses ordinary keyword activation for non-constant entries in those books; books outside that scope retain their native keyword rules. This is not a switch for disabling constant entries. No activation behavior changed with the label clarification.
 
 The **자세한 설명 표시** control is available in the Archive Lore home settings tab only; duplicate controls in search/embedding settings and the extension drawer are removed. Its existing `archiveLoreDetailedHelp` preference still controls explanatory text across all Archive Lore settings; status, error and deletion warnings remain visible. The note states this shared scope explicitly. The help switch uses the same checkbox classes and 15-pixel square size as search settings, with bounded dimensions to prevent theme styles from stretching or compressing it.
+
+
+### Simulation Manager recall integration (Archive Lore)
+
+The opt-in “시뮬레이션 매니저에서도 기억 사용” checkbox is below the recent-message count in Search / Embedding settings. It defaults to off and also requires Archive Lore search/injection to be enabled. It supports the original SillyTavern-SimulationManager and SillyTavern-SimulationManager-Haribo without changing either extension.
+
+| Action | Retrieval query context |
+|---|---|
+| Initial send or initial-answer regeneration | Original simulation request only |
+| Continue | Most recent complete simulation reply only |
+| Directed/OOC continuation | Most recent reply and the new direction |
+| In-simulation RP | Most recent reply and the current user input |
+
+These limits override only the retrieval input for the detected request. The normal recent-message count, main chat, preset, and simulation generation history remain unchanged. The existing query/token limits still apply to the selected text. All three search modes (question, dialogue, embedding) use this same context. Existing core/recent-event memory selection and native World Info placement/budgets remain in effect. Hypothetical simulation events are not collected as main-story facts by this integration.
+
+`GENERATION_STARTED` captures the manager’s dedicated directive before the awaited generation interceptor. Depth placements use `sim_manager_directive` plus `sim_manager_ooc`; temporary-user placement uses the marked ghost message; bottom placement uses the dedicated directive in `quiet_prompt`. Haribo’s output-language suffix is removed from the retrieval query. Generic quiet generations, impersonation, and revision/part-edit directives do not opt in. Signals are consumed once and cleared on end, stop, or chat change.
+
+For follow-ups, Archive Lore reads the active manager’s already-loaded `state.js` and `store.js` using its standard extension folder name. It matches the request scene suffix against saved response parts, including the previous part during continuation regeneration. It never splits a reply by paragraphs or falls back to the whole scene/main chat. An unresolvable follow-up stops with a visible error. Renaming the manager’s extension folder is not supported by this adapter.
+
+Browser mode awaits recall directly. Server mode sends a separate, validated `simulationContext` alongside the unchanged source snapshot and requires server capability `simulationRecallV1` (plugin 0.3.25+). Update the server plugin and restart SillyTavern when using server execution. An old server is rejected before job submission. The raw override is omitted from persisted server job input. Selected memories are prepared before the final answer request and use the existing native World Info injection path. Simulation runs do not overwrite the main-chat per-turn injection snapshot.

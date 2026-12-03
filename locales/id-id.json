@@ -1606,5 +1606,7 @@
     "ArchiveLore_SearchBookLimit": "Pencarian mendukung maksimal 100 lorebook, termasuk buku yang sudah terhubung.",
     "ArchiveLore_StorageBookConnection": "Koneksi tujuan penyimpanan ingatan",
     "ArchiveLore_StorageBook": "Buku untuk menyimpan ingatan",
-    "ArchiveLore_SearchTogether": "Cari bersama"
+    "ArchiveLore_SearchTogether": "Cari bersama",
+    "ArchiveLore_SimulationEnabled": "Gunakan ingatan juga di Simulation Manager",
+    "ArchiveLore_SimulationHelp": "Pengiriman awal dan regenerasinya hanya merujuk permintaan; kelanjutan hanya jawaban terakhir; OOC dan RP simulasi merujuk jawaban terakhir serta masukan saat ini. Jumlah pesan rujukan obrolan utama tetap sama."
 }

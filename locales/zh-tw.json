@@ -1606,5 +1606,7 @@
     "ArchiveLore_SearchBookLimit": "搜尋世界書最多100本，包括預設關聯的世界書。",
     "ArchiveLore_StorageBookConnection": "記憶儲存目標的關聯方式",
     "ArchiveLore_StorageBook": "儲存記憶的世界書",
-    "ArchiveLore_SearchTogether": "一起搜尋"
+    "ArchiveLore_SearchTogether": "一起搜尋",
+    "ArchiveLore_SimulationEnabled": "在模擬管理器中也使用記憶",
+    "ArchiveLore_SimulationHelp": "首次傳送及重新生成僅參考本次請求，續寫僅參考上一則回覆，OOC及模擬RP僅參考上一則回覆和本次輸入。主聊天的參考訊息數量保持不變。"
 }

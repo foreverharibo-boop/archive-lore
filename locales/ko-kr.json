@@ -1606,5 +1606,7 @@
     "ArchiveLore_SearchBookLimit": "검색할 로어북은 기본 연결을 포함하여 최대 100개입니다.",
     "ArchiveLore_StorageBookConnection": "기억을 저장할 로어북 연결",
     "ArchiveLore_StorageBook": "기억을 저장할 책",
-    "ArchiveLore_SearchTogether": "함께 검색"
+    "ArchiveLore_SearchTogether": "함께 검색",
+    "ArchiveLore_SimulationEnabled": "시뮬레이션 매니저에서도 기억 사용",
+    "ArchiveLore_SimulationHelp": "첫 전송·재생성은 요청 1개, 이어쓰기는 직전 답변 1개, OOC·시뮬 RP는 직전 답변과 이번 입력만 참고합니다. 본채팅 참고 개수는 유지됩니다."
 }

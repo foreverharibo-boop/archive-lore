@@ -1603,5 +1603,7 @@
     "ArchiveLore_SearchBookLimit": "A pesquisa permite até 100 lorebooks, incluindo os vínculos existentes.",
     "ArchiveLore_StorageBookConnection": "Vínculo do destino das memórias",
     "ArchiveLore_StorageBook": "Livro para salvar memórias",
-    "ArchiveLore_SearchTogether": "Pesquisar em conjunto"
+    "ArchiveLore_SearchTogether": "Pesquisar em conjunto",
+    "ArchiveLore_SimulationEnabled": "Usar memórias também no Simulation Manager",
+    "ArchiveLore_SimulationHelp": "O envio inicial e sua regeneração usam apenas o pedido; a continuação, apenas a última resposta; OOC e RP da simulação, a última resposta e a entrada atual. A quantidade de mensagens de referência do chat principal não muda."
 }

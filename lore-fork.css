@@ -19,7 +19,8 @@
 .al-help-replaced {display:none!important;}
 :is(input,select,textarea):is(.displayNone,[hidden],[style*="display: none"],[style*="display:none"]) + .al-setting-help {display:none!important;}
 /* Host themes may size .menu_button to min-content. Keep action labels horizontal. */
-:is(.al-fork-surface,.al-search-tools,.al-fork-settings,.al-feature-home) .menu_button {
+:is(.al-fork-surface,.al-search-tools,.al-fork-settings,.al-feature-home) .menu_button,
+#top_chat_stmb_jobs .menu_button {
     display:inline-flex;align-items:center;justify-content:center;gap:6px;
     box-sizing:border-box;flex:0 0 auto!important;width:max-content!important;
     min-width:min-content!important;max-width:100%;
@@ -27,6 +28,15 @@
     word-break:keep-all!important;overflow-wrap:normal!important;
     font-size:inherit;
 }
+/* Jobs live beside Chat Top Bar, outside the normal Archive Lore popup roots. */
+#top_chat_stmb_jobs {box-sizing:border-box;min-width:0;max-width:100%;}
+#top_chat_stmb_jobs .stmb-jobs-rows {min-width:0;}
+#top_chat_stmb_jobs .stmb-jobs-row {box-sizing:border-box;min-width:0;flex-wrap:wrap;align-items:flex-start;}
+#top_chat_stmb_jobs .stmb-jobs-row-main {flex:1 1 20rem;min-width:0;max-width:100%;overflow-wrap:anywhere;}
+#top_chat_stmb_jobs .stmb-jobs-row-header {flex-wrap:wrap;}
+#top_chat_stmb_jobs .stmb-jobs-row-icon {flex:0 0 10px;}
+#top_chat_stmb_jobs .stmb-jobs-row-actions {flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;}
+#top_chat_stmb_jobs .menu_button {min-width:0!important;white-space:normal!important;word-break:keep-all!important;overflow-wrap:anywhere!important;line-height:1.4;}
 .al-tool-buttons,.al-range-actions,.al-extension-actions {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;}
 .al-fork-settings .inline-drawer-content>p {margin:8px 0;}
 .al-search-tools>label {display:block;margin:10px 0;}

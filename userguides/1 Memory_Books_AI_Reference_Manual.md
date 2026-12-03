@@ -4064,3 +4064,8 @@ These limits override only the retrieval input for the detected request. The nor
 For follow-ups, Archive Lore reads the active manager’s already-loaded `state.js` and `store.js` using its standard extension folder name. It matches the request scene suffix against saved response parts, including the previous part during continuation regeneration. It never splits a reply by paragraphs or falls back to the whole scene/main chat. An unresolvable follow-up stops with a visible error. Renaming the manager’s extension folder is not supported by this adapter.
 
 Browser mode awaits recall directly. Server mode sends a separate, validated `simulationContext` alongside the unchanged source snapshot and requires server capability `simulationRecallV1` (plugin 0.3.25+). Update the server plugin and restart SillyTavern when using server execution. An old server is rejected before job submission. The raw override is omitted from persisted server job input. Selected memories are prepared before the final answer request and use the existing native World Info injection path. Simulation runs do not overwrite the main-chat per-turn injection snapshot.
+
+
+### Chat Top Bar job drawer layout
+
+The job drawer is mounted next to Chat Top Bar, outside the regular Archive Lore popup roots. Its buttons now receive the same intrinsic-width protection as the other Archive Lore controls, including sort and retry actions. Job cards wrap their action group below the details when space is limited; long lorebook names and errors wrap within the card. This is a stylesheet-only change: job execution, retry payloads and token warning thresholds are unchanged. Update the browser extension and reload; no server restart is required for this layout fix.

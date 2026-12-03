@@ -56,10 +56,11 @@ test('real summary/arc default factories produce English while localized UI fall
 });
 test('changing destination book binds current chat without moving memories; chat switch is rejected',async()=>{
     const source=fs.readFileSync(new URL('./utils.js',import.meta.url),'utf8');const start=source.indexOf('export async function showLorebookSelectionPopup('),end=source.indexOf('\n}\n',start)+2;
-    let metadata={},switchChat=false,saves=0;const markers={};
+    let metadata={},switchChat=false,saves=0,themed=0;const markers={};
     const scope={archiveLoreFork:true,getContext:()=>({chatMetadata:metadata}),chat_metadata:metadata,getSceneMarkers:()=>markers,isCharacterAwarenessDisabled:()=>false,getCurrentMemoryBooksContext:()=>({}),getCurrentGroupLorebookMembers:()=>[],extension_settings:{},world_names:['new book'],escapeHtml:x=>x,translate:x=>x,METADATA_KEY:'world_info',POPUP_TYPE:{TEXT:1},POPUP_RESULT:{AFFIRMATIVE:1},MEMORY_TIER_CACHE_REFRESH_EVENT:'refresh',eventSource:{emit:async()=>{}},saveMetadataForCurrentContext:()=>saves++,toastr:{success(){},error(){}},Popup:class{dlg={querySelector:()=>({value:'new book'})};async show(){if(switchChat)metadata={};return 1;}}};
+    scope.markStmbPopup=popup=>{themed++;return popup;};
     vm.runInNewContext(source.slice(start,end).replace('export ',''),scope);
     assert.equal(await scope.showLorebookSelectionPopup(null,{binding:'chat'}),'new book');
-    assert.equal(metadata.world_info,'new book');assert.equal(markers.manualLorebook,undefined);assert.equal(saves,1);
+    assert.equal(metadata.world_info,'new book');assert.equal(markers.manualLorebook,undefined);assert.equal(saves,1);assert.equal(themed,1);
     switchChat=true;await assert.rejects(scope.showLorebookSelectionPopup(null,{binding:'chat'}),/채팅이 변경/);assert.equal(saves,1);
 });

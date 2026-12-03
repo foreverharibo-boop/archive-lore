@@ -1,4 +1,4 @@
-// Archive Lore — AGPL-3.0-only. Preferences never modify SillyTavern bindings.
+// Archive Lore — AGPL-3.0-only. Legacy binding changes use the native lorebook picker.
 import { createBookSourcePicker } from './lore-book-sources.js';
 export const BOOK_MODES = [
     ['legacy','기존 메모리북 연결 방식'], ['chat','채팅 로어북 따라가기'],
@@ -57,7 +57,7 @@ export function mountSceneButtonPreference(root, {settings,save}) {
         applySceneButtonVisibility(settings,doc.documentElement);save();
     };
 }
-export function createNativePreferences({settings,books=[],activeBook='',save,switchLayout,searchSources,translate=text=>text}) {
+export function createNativePreferences({settings,books=[],activeBook='',save,switchLayout,changeLegacyBook,searchSources,translate=text=>text}) {
     const p=nativePreferences(settings), box=document.createElement('section');box.className='al-native-preferences';
     const heading=document.createElement('h4');heading.textContent='로어북 연결·테마';box.append(heading);
     const field=(label,id,items,value)=>{
@@ -70,6 +70,8 @@ export function createNativePreferences({settings,books=[],activeBook='',save,sw
     if(p.book && !books.includes(p.book))choices.push([p.book,p.book+' · 찾을 수 없음']);
     const book=field(translate('기억을 저장할 책','ArchiveLore_StorageBook'),'al-fixed-book',choices,p.book);
     const status=document.createElement('small');status.textContent='현재 대상 · '+(activeBook || '연결된 로어북 없음');box.append(status);
+    const legacyButton=document.createElement('button');legacyButton.type='button';legacyButton.className='menu_button';legacyButton.id='al-legacy-book';
+    legacyButton.textContent=translate('Select Lorebook','STMemoryBooks_Button_SelectLorebook');box.append(legacyButton);
     const help=document.createElement('small');help.textContent='지정한 책은 모든 새 채팅에서도 유지됩니다. 캐릭터 모드는 해당 캐릭터에 연결된 월드 로어북을 따릅니다. 수집 위치는 채팅별로 따로 저장됩니다. 그룹 채팅은 채팅 연결이나 지정한 책을 선택해 주세요.';box.append(help);
     const sources=searchSources?createBookSourcePicker({books,selected:searchSources.selected,translate}):null;
     if(sources)box.append(sources.node);
@@ -79,12 +81,19 @@ export function createNativePreferences({settings,books=[],activeBook='',save,sw
     const message=document.createElement('p');message.setAttribute('role','status');box.append(message);
     const sync=()=>{
         book.parentElement.hidden=mode.value!=='fixed';palette.parentElement.hidden=layout.value==='original';
+        legacyButton.hidden=!changeLegacyBook || p.mode!=='legacy' || mode.value!=='legacy';
         sources?.updateBase(searchSources.baseBooks({archiveLoreBookMode:mode.value,archiveLoreBook:book.value}));
     };sync();
     // One explicit save keeps a partially chosen destination from becoming active.
-    const button=document.createElement('button');button.type='button';button.className='menu_button';button.textContent='적용';box.append(button);
+    const button=document.createElement('button');button.type='button';button.className='menu_button';button.id='al-preferences-apply';button.textContent='적용';box.append(button);
     mode.onchange=sync;
     book.onchange=sync;
+    legacyButton.onclick=async()=>{
+        legacyButton.disabled=true;button.disabled=true;mode.disabled=true;layout.disabled=true;
+        try{const name=await changeLegacyBook();status.textContent='현재 대상 · '+(name || '연결된 로어북 없음');sync();}
+        catch(e){message.textContent=e.message;}
+        finally{legacyButton.disabled=false;button.disabled=false;mode.disabled=false;layout.disabled=false;}
+    };
     layout.onchange=async()=>{
         sync();
         if(!switchLayout)return;

@@ -525,6 +525,7 @@ export async function showLorebookSelectionPopup(currentLorebook = null, options
     `;
 
     const popup = new Popup(popupContent, POPUP_TYPE.TEXT, '', { okButton: globalThis.archiveLoreFork?'선택':'Select', cancelButton: globalThis.archiveLoreFork?'취소':'Cancel' });
+    if (globalThis.archiveLoreFork) markStmbPopup(popup);
     const result = await popup.show();
 
     if (result === POPUP_RESULT.AFFIRMATIVE) {

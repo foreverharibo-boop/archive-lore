@@ -194,7 +194,7 @@ try{
             document.querySelector('#content').append(footer);
             const sample=document.createElement('div');sample.innerHTML='<div class="al-feature-home"><button class="menu_button al-feature-button" id="al-native-collect">지금 수집</button><button class="menu_button al-feature-button" id="test-text-action">설정</button></div><input class="text_pole" value="입력한 텍스트"><textarea class="text_pole">입력한 본문</textarea><span class="select2-selection"><span class="select2-selection__rendered">선택한 프로필</span></span>';document.querySelector('#content').append(sample);
         },{host,palette});
-        for(const selector of ['.al-native-preferences button','#test-close','#al-native-collect','#al-layout','input.text_pole','textarea','.select2-selection']){
+        for(const selector of ['#al-preferences-apply','#test-close','#al-native-collect','#al-layout','input.text_pole','textarea','.select2-selection']){
             const style=await page.locator(selector).evaluate(el=>{const s=getComputedStyle(el);return {bg:s.backgroundColor,fg:s.color,fill:s.webkitTextFillColor,shadow:s.textShadow};});
             assert(contrast(style.bg,style.fg)>=4.5,host+' '+palette+' '+selector+' must remain readable');
             assert.equal(style.fg,style.fill);assert.equal(style.shadow,'none');

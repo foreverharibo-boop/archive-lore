@@ -17,7 +17,7 @@ import {FEATURE_GROUPS,organizeMemoryBooks} from '/lore-fork-layout.js';
 globalThis.archiveLoreFork=true;
 window.testSettings={moduleSettings:{archiveLoreBookMode:'fixed',archiveLoreBook:'Shared',archiveLorePalette:'rose'},profiles:[{name:'Native profile'}],defaultProfile:0};
 window.calls=[];window.saves=0;
-let currentPopupInstance=null;
+let currentPopupInstance=null,collectionStatusPanel=null;
 const initializeSettings=()=>testSettings,translate=x=>x,DOMPurify={sanitize:x=>x};
 const world_names=['Shared','Other'],POPUP_TYPE={TEXT:1},POPUP_RESULT={CANCELLED:null};
 const saveSettingsDebounced=()=>saves++;

@@ -8353,16 +8353,8 @@ function populateInlineButtons() {
       collectionStatus:collectionStatusPanel?.status,
       book:getCurrentCanonicalLorebookName(),
       books:globalThis.archiveLoreSearch?.books() || [...getCurrentChatLorebookNames(settings)],translate,
-      changeBook:async()=>{
-        if(getArchiveLoreBookRoute())return showArchiveLorePreferences();
-        if(isMemoryProcessing())throw new Error('수집이 끝난 뒤 로어북을 변경해 주세요.');
-        const manual=settings.moduleSettings.manualModeEnabled;
-        const character=characters?.[this_chid];
-        if(manual && getCharacterMemoryBookLock(settings.characterMemoryBookLocks,character?.avatar))throw new Error('고급 설정에서 캐릭터 로어북 잠금을 해제해 주세요.');
-        const before=manual?getCurrentManualLorebookResolution({settings,markers:getSceneMarkers()}).lorebookName:chat_metadata?.[METADATA_KEY];
-        const selected=await showLorebookSelectionPopup(before,{binding:manual?'manual':'chat'});
-        if(selected){await refreshMemoryTierMacroCache();await refreshPopupContent();}
-      },
+      // This home belongs to the Archive layout; storage routing must not pick its UI.
+      changeBook:()=>showArchiveLorePreferences(),
       changeProfile:async(index)=>{
         if(isMemoryProcessing())throw new Error('수집이 끝난 뒤 프로필을 변경해 주세요.');
         if(!settings.profiles[index])throw new Error('수집 프로필을 찾을 수 없습니다.');
@@ -11444,8 +11436,8 @@ function mountArchiveLoreLazyDetails(popup) {
 async function showArchiveLorePreferences() {
   const settings=initializeSettings(),main=currentPopupInstance;let popup;
   const search=globalThis.archiveLoreSearch,sourceKey=search?.context().key;
-  const sourceContext=search?.additionalBooks?{chatBook:chat_metadata?.[METADATA_KEY] || '',characterBook:characters?.[this_chid]?.data?.extensions?.world || '',isGroup:!!getContext().groupId}:null;
-  const sourceBooks=patch=>[...getCurrentChatLorebookNames(settings,resolveBookPreference({moduleSettings:{...settings.moduleSettings,...patch}},sourceContext))];
+  const sourceContext=()=>search?.additionalBooks?{chatBook:chat_metadata?.[METADATA_KEY] || '',characterBook:characters?.[this_chid]?.data?.extensions?.world || '',isGroup:!!getContext().groupId}:null;
+  const sourceBooks=patch=>[...getCurrentChatLorebookNames(settings,resolveBookPreference({moduleSettings:{...settings.moduleSettings,...patch}},sourceContext()))];
   const reopenHome=async()=>{
     await popup.complete(POPUP_RESULT.CANCELLED);
     // A late callback must not close a different home opened in the meantime.
@@ -11454,6 +11446,22 @@ async function showArchiveLorePreferences() {
     if(!currentPopupInstance)void showSettingsPopup();
   };
   const panel=createNativePreferences({settings,books:[...world_names],activeBook:getCurrentCanonicalLorebookName(),translate,
+    changeLegacyBook:async()=>{
+      if(search && search.context().key!==sourceKey)throw new Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
+      if(isMemoryProcessing() || search?.controller.state().busy || (streamingProcessor && !streamingProcessor.isFinished))throw new Error('작업이 끝난 뒤 연결을 변경해 주세요.');
+      const manual=settings.moduleSettings.manualModeEnabled;
+      const character=characters?.[this_chid];
+      if(manual && getCharacterMemoryBookLock(settings.characterMemoryBookLocks,character?.avatar))throw new Error('고급 설정에서 캐릭터 로어북 잠금을 해제해 주세요.');
+      const before=manual?getCurrentManualLorebookResolution({settings,markers:getSceneMarkers()}).lorebookName:chat_metadata?.[METADATA_KEY];
+      const selected=await showLorebookSelectionPopup(before,{binding:manual?'manual':'chat'});
+      if(search && search.context().key!==sourceKey)throw new Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
+      if(selected){
+        search?.clearPrompts();search?.controller.clearRecall();search?.controller.invalidateEmbeddingCounts();
+        await refreshMemoryTierMacroCache();search?.sourcesChanged?.();
+        await refreshPopupContent();
+      }
+      return getCurrentCanonicalLorebookName();
+    },
     searchSources:search?.additionalBooks?{selected:search.additionalBooks(),baseBooks:sourceBooks}:null,switchLayout:async layout=>{
     settings.moduleSettings.archiveLoreLayout=layout;
     saveSettingsDebounced();

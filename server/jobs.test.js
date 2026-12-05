@@ -846,6 +846,37 @@ for(const mode of ['questions','dialogue','embedding'])test(`server simulation r
     assert(!stored.input.options.simulationContext);assert.equal(input.settings.recentCount,100);
 });
 
+for(const mode of ['questions','dialogue','embedding'])test(`server named subjects link automatically and gate only on user input in ${mode}`,async t=>{
+    const f=fixture(t);
+    f.messages.at(-1).mes='Blaise visited the hospital.';f.writeChat(f.messages);
+    atomic(f.book,{entries:{0:{uid:0,comment:'Hospital',content:'Blaise kept the key. Lee visited the hospital.'}}});
+    const before=fs.readFileSync(f.book,'utf8'),input=f.input();input.settings.mode=mode;
+    const subject={id:'chat:b',aliases:['블레이즈','Blaise'],note:'블레이즈와는 현재 만나지 않는다.',mentionOnly:false,enabled:true,scope:'chat'};
+    input.settings.storySubjects=[subject];
+    const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
+    const documentCalls=f.embeddingCalls.filter(c=>!c.query).length;
+    for(const [restricted,mentioned] of [[false,false],[true,false],[true,true]]){
+        subject.mentionOnly=restricted;
+        if(mentioned){f.messages.push({name:'A',mes:'블레이즈는 열쇠를 왜 가지고 있어?',is_user:true});f.writeChat(f.messages);input.context=f.input().context;}
+        const allowed=!restricted || mentioned,oldCalls=f.calls.length;
+        const respond=payload=>{
+            const data=decodeRequest(payload.messages.at(-1).content);
+            assert.equal(!!data.storyContext,allowed);assert.equal(data.narrativeNotes,undefined);
+            if(allowed)assert.equal(data.storyContext[0].text,subject.note);
+            if(!data.memories)return '{"questions":["Who kept the key?"]}';
+            assert.equal(JSON.stringify(data.memories).includes('Blaise'),allowed);
+            return JSON.stringify({selections:data.memories.map(m=>({id:m.id,priority:3,contextIds:[],outcomeIds:[]}))});
+        };
+        if(mode==='questions')f.replies.push(respond);
+        if(mode!=='embedding')f.replies.push(respond);
+        const submitted=await f.service.submit(f.user,'recall',input,randomUUID()),job=await done(f.service,f.user,submitted.id);
+        assert.equal(job.status,'completed',job.message);assert.equal(job.result.text.includes(subject.note),allowed);
+        assert.equal(job.result.text.includes('Blaise kept'),allowed);
+        assert.equal(f.calls.length-oldCalls,mode==='questions'?2:mode==='dialogue'?1:0);
+        assert.equal(f.embeddingCalls.filter(c=>!c.query).length,documentCalls);assert.equal(fs.readFileSync(f.book,'utf8'),before);
+    }
+});
+
 for(const mode of ['questions','dialogue','embedding'])test(`server policy round-trip filters memories and keeps original note text in ${mode}`,async t=>{
     const f=fixture(t);f.messages.at(-1).mes='Minsu was at the hospital.';f.writeChat(f.messages);atomic(f.book,{entries:{0:{uid:0,comment:'Minsu and Lee',content:'MIN-SU visited the hospital. Lee kept the key.'},1:{uid:1,constant:true,content:'Minsu is a friend. Lee is a doctor.'}}});
     const before=fs.readFileSync(f.book,'utf8'),input=f.input();input.settings.mode=mode;

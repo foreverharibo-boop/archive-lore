@@ -9,8 +9,10 @@ import { selectionOutputSchema } from './lore-selection-output.js';
 import { recallMentionMessages } from './lore-mention-context.js';
 
 test('old exclusions migrate to optional direct mentions; explicit empty settings stay empty',()=>{
-    assert.deepEqual(normalizeSearchPolicy({excludedWords:['민수','MIN-SU','min su']}),{notes:[],mentionOnlyNames:['민수','MIN-SU']});
-    assert.deepEqual(normalizeSearchPolicy({excludedWords:['민수'],mentionOnlyNames:[]}).mentionOnlyNames,[]);
+    const migrated=normalizeSearchPolicy({excludedWords:['민수','MIN-SU','min su']});
+    assert.deepEqual(migrated.subjects.map(row=>row.aliases),[['민수'],['MIN-SU']]);assert(migrated.subjects.every(row=>row.mentionOnly));
+    assert.deepEqual(normalizeSearchPolicy(migrated),migrated);
+    assert.deepEqual(normalizeSearchPolicy({excludedWords:['민수'],mentionOnlyNames:[]}).subjects,[]);
     assert.deepEqual(normalizeMentionNames(['민수, Minsu','Lee, 이연','Min-su, 김민수']),['Lee, 이연','민수, Minsu, 김민수']);
 });
 test('one direct alias opens the entire group in both scopes, while other names remain blocked',()=>{
@@ -65,8 +67,8 @@ test('substring matching ignores case, spaces and Unicode hyphens without guessi
 test('scopes combine exclusions, preserve disabled notes, and only expose active filtered notes',()=>{
     const result=resolveSearchPolicy({notes:[{id:'1',text:'Shared note.'},{id:'2',text:'Disabled.',enabled:false}],excludedWords:['MIN-SU']},
         {notes:[{id:'1',text:'Local note.'},{id:'3',text:'Minsu is absent. Lee stayed.'}],excludedWords:['min su','Lee']});
-    assert.deepEqual(result.mentionOnlyMemoryNames,['MIN-SU','Lee']);
-    assert.deepEqual(result.narrativeNotes.map(note=>[note.id,note.scope,note.text]),[['character:1','character','Shared note.'],['chat:1','chat','Local note.'],['chat:3','chat','Minsu is absent. Lee stayed.']]);
+    assert.deepEqual(result.mentionOnlyMemoryNames,['min su','Lee']);
+    assert.deepEqual(result.narrativeNotes.map(note=>[note.id,note.scope,note.text]),[['character:legacy-note:1','character','Shared note.'],['chat:legacy-note:1','chat','Local note.'],['chat:legacy-note:3','chat','Minsu is absent. Lee stayed.']]);
     assert.deepEqual(availableNarrativeNotes(result,blockedMemoryWords(result)).map(n=>n.text),['Shared note.','Local note.']);
 });
 test('entire banned long sentence is excluded across frozen embedding chunks, keys and indices remain stable',()=>{
@@ -141,4 +143,47 @@ test('identical safe text in a different sentence is not removed with a blocked 
     const entry={comment:'Header',content:'[Header]\n\nMinsu said Lee stayed. Lee stayed.'};
     const clean=filterRecallChunks(embeddingChunks(entry),entry,['minsu'],textUnits);
     assert.deepEqual(clean.flatMap(chunk=>chunk.reviewUnits).map(unit=>unit.text),['Lee stayed.']);
+});
+
+test('grouped cards migrate old notes losslessly and chat cards override shared aliases and toggles',()=>{
+    const previous={notes:[{id:'n',text:'A literal <tag> note.',enabled:false}],mentionOnlyNames:['민수, Minsu']};
+    const migrated=normalizeSearchPolicy(previous);
+    assert.equal(migrated.subjects.length,2);assert.equal(migrated.subjects[1].note,previous.notes[0].text);assert.equal(migrated.subjects[1].enabled,false);assert(migrated.subjects[1].legacy);
+    assert.deepEqual(normalizeSearchPolicy({subjects:[],...previous}).subjects,[]);
+    const common={subjects:[{id:'c',aliases:['블레이즈','Blaise'],note:'They are estranged.',mentionOnly:true}]};
+    const local={subjects:[{id:'l',aliases:['BLAISE'],note:'They reconciled.',mentionOnly:false}]};
+    const config=resolveSearchPolicy(common,local);
+    assert.equal(config.storySubjects.length,1);assert.equal(config.storySubjects[0].note,'They reconciled.');
+    assert.deepEqual(config.storySubjects[0].aliases,['BLAISE','블레이즈']);assert.deepEqual(blockedMemoryWords(config,[]),[]);
+    local.subjects[0].enabled=false;assert.deepEqual(resolveSearchPolicy(common,local).storySubjects,[]);
+});
+test('named states attach by selected text without AI note IDs, including linked evidence and hard budgets',async()=>{
+    const {availableStorySubjects,attachStorySubjects}=await import('./lore-search-policy.js');
+    const config=resolveSearchPolicy({}, {subjects:[{id:'b',aliases:['블레이즈','Blaise'],note:'블레이즈와는 화해했다.',mentionOnly:false}]});
+    const subjects=availableStorySubjects({...config,mode:'embedding'});
+    const original=[{id:'a',entryId:'book:0',index:0,title:'Blaise and Lee',text:'Lee kept the key.',requiredContext:[]}];
+    assert.deepEqual(attachStorySubjects(original,subjects),original); // A title alone is not selected evidence.
+    original[0].requiredContext=[{id:'b',entryId:'book:0',index:1,title:'Blaise and Lee',text:'BLAISE returned.'}];
+    const units=attachStorySubjects(original,subjects);
+    assert.equal(units[0].narrativeNotes[0].text,'블레이즈와는 화해했다.');assert(!original[0].narrativeNotes);
+    const tooSmall=await fitInjection(units,formatInjection([original[0],...original[0].requiredContext]).length,t=>t.length);
+    assert.equal(tooSmall.units.length,0);
+    const fitted=await fitInjection(units,3000,t=>t.length);assert.equal(fitted.text.split('블레이즈와는 화해했다.').length-1,1);
+    const row={id:'book:0',book:'Book',entry:{uid:0,content:'Lee kept the key. BLAISE returned.',position:1}};
+    const native=await prepareNativeInjection({...fitted,core:''},{records:[row]},{injectionTokens:3000,mode:'embedding'},t=>t.length);
+    assert.equal(native.entries.map(e=>e.content).join('').split('블레이즈와는 화해했다.').length-1,1);
+});
+test('recent and searched memories share one named state within the existing budget',async()=>{
+    const {availableStorySubjects,attachStorySubjects}=await import('./lore-search-policy.js');
+    const {fitRecentInjection}=await import('./lore-recent-injection.js');
+    const config={...resolveSearchPolicy({}, {subjects:[{id:'b',aliases:['Blaise'],note:'Blaise is now a friend.'}]}),mode:'embedding',recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:3000};
+    const subjects=availableStorySubjects(config);
+    const search=attachStorySubjects([{id:'a',entryId:'a',index:0,title:'Past',text:'Blaise left.'}],subjects);
+    const recent=attachStorySubjects([{id:'b',entryId:'b',index:0,title:'Now',text:'Blaise returned.',lane:'recent',source:{start:0,end:0}}],subjects);
+    const fitted=await fitRecentInjection(search,recent,config,t=>t.length);
+    assert.equal(fitted.text.split('Blaise is now a friend.').length-1,1);assert(fitted.tokens<=config.injectionTokens);
+    const records=[{id:'a',book:'Book',entry:{uid:0,content:'Blaise left.',position:1}},{id:'b',book:'Book',entry:{uid:1,content:'Blaise returned.',position:4,depth:2}}];
+    const native=await prepareNativeInjection({...fitted,core:''},{records},config,t=>t.length);
+    assert.equal(native.entries.map(e=>e.content).join('').split('Blaise is now a friend.').length-1,1);
+    assert.equal(native.result.text.split('Blaise is now a friend.').length-1,1);
 });

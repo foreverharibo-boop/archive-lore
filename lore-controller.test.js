@@ -998,3 +998,26 @@ test('exclusion filtering preserves valid recent-event bookmarks and original so
     await f.controller.index();const before=structuredClone(f.book);const result=await f.controller.recall();
     assert(result.units.some(unit=>unit.lane==='recent'));assert.match(result.text,/Lee kept the key/);assert(!result.text.includes('Min-su'));assert.deepEqual(f.book,before);
 });
+
+for(const mode of ['questions','dialogue','embedding'])for(const generousRecall of [false,true])test(`grouped narrative state attaches deterministically and optional gate uses user input: ${mode}/${generousRecall}`,async()=>{
+    const f=fixture();const subject={id:'chat:b',scope:'chat',aliases:['블레이즈','Blaise'],note:'블레이즈와는 화해했다.',enabled:true,mentionOnly:false};
+    f.config={mode,generousRecall,selectionFocus:[],injectionTokens:3000,storySubjects:[subject]};
+    f.book={entries:{0:{uid:0,comment:'Hospital',content:'BLAISE visited the hospital. Lee kept the key.'}}};
+    await f.controller.index();const original=structuredClone(f.book),keys=[...f.cache.keys()];let allowed=true,calls=0;
+    f.host.ask=async(_p,system,data)=>{
+        calls++;
+        assert.equal(!!data.storyContext?.length,allowed);assert(!data.narrativeNotes?.length);
+        if(allowed){assert.equal(data.storyContext[0].text,subject.note);assert.match(system,/CURRENT NAMED STORY CONTEXT/);}
+        if(!data.memories)return '{"questions":["Who visited the hospital?"]}';
+        assert(!/"noteIds":/.test(system));
+        return JSON.stringify({selections:data.memories.map(m=>({id:m.id,priority:3}))});
+    };
+    let result=await f.controller.recall();assert.match(result.text,/BLAISE visited/);assert.match(result.text,/블레이즈와는 화해/);
+    assert.equal(calls,mode==='embedding'?0:mode==='questions'?2:1);
+    subject.mentionOnly=true;allowed=false;f.messages.at(-1).mes='Blaise went there.';
+    result=await f.controller.recall();assert(!result.text.includes('BLAISE'));assert(!result.text.includes(subject.note));
+    f.messages.push({mes:'블레이즈가 병원에 갔었지?',is_user:true});allowed=true;
+    result=await f.controller.recall();assert.match(result.text,/BLAISE visited/);assert.match(result.text,/블레이즈와는 화해/);
+    f.config={injectionTokens:256};f.host.countTokens=t=>t.length*10;result=await f.controller.recall();assert.equal(result.text,'');
+    assert.deepEqual(f.book,original);assert.deepEqual([...f.cache.keys()],keys);
+});

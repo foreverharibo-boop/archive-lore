@@ -234,9 +234,10 @@ const serverInput=async(kind,options,report=async()=>{})=>{
         const c=getContext();if(typeof c.saveChat!=='function')throw Error('실리태번 대화 저장 기능을 찾을 수 없어.');await step('save-chat',()=>c.saveChat());
         if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 접수하지 않았어.');
         const config=normalizeSettings(settings()),templates={};
-        if(kind==='recall' && (config.mentionOnlyMemoryNames.length || availableNarrativeNotes(config).length)){
+        if(kind==='recall' && (config.storySubjects.length || config.mentionOnlyMemoryNames.length || availableNarrativeNotes(config).length)){
             const status=await step('search-policy-capability',()=>serverCall('/status'));
             if(!status.capabilities?.includes('searchPolicyV1'))throw Error('서사 메모를 서버에서 적용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
+            if(config.storySubjects.length && !status.capabilities?.includes('storySubjectsV1'))throw Error('이름에 연결된 서사 메모를 사용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
             if(config.mentionOnlyMemoryNames.length && !status.capabilities?.includes('inputMentionMemoryV1'))throw Error('이번 입력에 직접 언급할 때만 검색하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
         }
         if(kind!=='index' && !(kind==='recall' && config.mode==='embedding')){

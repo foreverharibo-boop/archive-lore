@@ -1,5 +1,5 @@
 import { recallMentionMessages } from './lore-mention-context.js';
-import { blockedMemoryWords, searchPolicySignature, filterMemoryText, hasExcludedWord } from './lore-search-policy.js';
+import { blockedMemoryWords, availableStorySubjects, attachStorySubjects, searchPolicySignature, filterMemoryText, hasExcludedWord } from './lore-search-policy.js';
 // Archive Lore © 2026 foreverharibo-boop — AGPL-3.0-only
 import {fitRecentInjection} from './lore-recent-injection.js';
 import {recentEventCandidates} from './lore-recent-events.js';
@@ -227,7 +227,8 @@ export function createServerController({local,enabled,settings,context,input,cal
                         const recentHidden=context().messages.map(m=>m.is_system===true);
                         const recent=config.recentEventsEnabled ? recentEventCandidates(result.lastRecall.records,context()) : {units:[],skipped:[]};
                         if(blockedWords.length)recent.units=recent.units.map(unit=>({...unit,text:filterMemoryText(unit.text,blockedWords),title:hasExcludedWord(unit.title,blockedWords)?'Memory':unit.title})).filter(unit=>unit.text.trim());
-                        const fitted=await measured('fitMs',()=>fitRecentInjection(result.lastRecall.units.filter(u=>u.lane!=='recent'),recent.units,config,countTokens));
+                        const subjects=availableStorySubjects(config,blockedWords);
+                        const fitted=await measured('fitMs',()=>fitRecentInjection(result.lastRecall.units.filter(u=>u.lane!=='recent'),attachStorySubjects(recent.units,subjects),config,countTokens));
                         fitted.recentSkipped=[...(result.lastRecall.recentSkipped||[]),...recent.skipped,...(fitted.recentSkipped||[])];
                         check();
                         if(config.recentEventsEnabled && (JSON.stringify(recentHidden)!==JSON.stringify(context().messages.map(m=>m.is_system===true)) || !matchesChatSnapshot(payload.context,context().messages)))throw Error('최근 사건을 준비하는 중 대화 또는 하이드 상태가 바뀌었어. 다시 생성해 줘.');

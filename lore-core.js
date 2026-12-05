@@ -1,4 +1,4 @@
-import { normalizeNotes, normalizeMentionNames, blockedMemoryWords, formatNarrativeNotes, mergeUnitNotes, filterMemoryText } from './lore-search-policy.js';
+import { normalizeNotes, normalizeStorySubjects, normalizeMentionNames, blockedMemoryWords, formatNarrativeNotes, mergeUnitNotes, filterMemoryText } from './lore-search-policy.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
 import { parseResponseJson as parseJson } from './lore-response.js';
@@ -75,6 +75,7 @@ export function normalizeSettings(value = {}) {
     return { ...DEFAULTS, ...value, promptRevision: 16,
         excludedSidePromptKeys: normalizeSideSearchExclusions(value.excludedSidePromptKeys),
         narrativeNotes: normalizeNotes(value.narrativeNotes),
+        storySubjects: normalizeStorySubjects(value.storySubjects),
         mentionOnlyMemoryNames: normalizeMentionNames(value.mentionOnlyMemoryNames ?? value.excludedMemoryWords),
         enabled: value.enabled === true,
         simulationEnabled: value.simulationEnabled === true,

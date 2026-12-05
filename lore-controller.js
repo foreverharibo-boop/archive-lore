@@ -1,4 +1,4 @@
-import { blockedMemoryWords, availableNarrativeNotes, NARRATIVE_RULES, attachNarrativeNotes, filteredRecord, filterRecallChunks, filterMemoryText, hasExcludedWord, searchPolicySignature } from './lore-search-policy.js';
+import { blockedMemoryWords, availableNarrativeNotes, availableStorySubjects, storyContext, STORY_SUBJECT_RULES, attachStorySubjects, NARRATIVE_RULES, attachNarrativeNotes, filteredRecord, filterRecallChunks, filterMemoryText, hasExcludedWord, searchPolicySignature } from './lore-search-policy.js';
 import { recallMentionMessages } from './lore-mention-context.js';
 import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEventSources, bookmarkEvents, contentFingerprint } from './lore-recent-events.js';
 import { fitRecentInjection } from './lore-recent-injection.js';
@@ -288,11 +288,12 @@ export function createLoreController(host) {
             const sourceRows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
             const rows = sourceRows.map(row=>isCore(row.entry)?filteredRecord(row,blockedWords):row).filter(row=>row.entry.content.trim());
             const narrativeNotes=availableNarrativeNotes(config,blockedWords);
-            const selectionConfig={...config,narrativeNotes};
+            const subjects=availableStorySubjects(config,blockedWords);
+            const selectionConfig={...config,narrativeNotes,storySubjects:subjects};
             const core = rows.filter(r => isCore(r.entry)).map(r => r.entry.content).join('\n\n');
             const recentEvents=config.recentEventsEnabled ? recentEventCandidates(sourceRows,{...snapshot,messages:history}) : {units:[],skipped:[]};
             if(blockedWords.length)recentEvents.units=recentEvents.units.map(unit=>({...unit,text:filterMemoryText(unit.text,blockedWords),title:hasExcludedWord(unit.title,blockedWords)?'Memory':unit.title})).filter(unit=>unit.text.trim());
-            const fit=units=>fitRecentInjection(units,recentEvents.units,config,host.countTokens);
+            const fit=units=>fitRecentInjection(attachStorySubjects(units,subjects),attachStorySubjects(recentEvents.units,subjects),config,host.countTokens);
             const recent = recentDialogue(messages, referenceCount);
             const focus = retrievalFocus(messages, referenceCount);
             await log('dialogue.context', {requested:referenceCount,source:simulation?'simulation':'chat',simulationKind:simulation?.kind,generationType:options.generationType,excludedTail:simulation?0:snapshot.messages.length-messages.length, recent, sourceMessages:messages.map((m,index)=>({index,name:m.name,is_user:m.is_user,is_system:m.is_system,text:m.mes})).filter(m=>!m.is_system&&String(m.text||'').trim()).slice(-referenceCount)});
@@ -327,8 +328,8 @@ export function createLoreController(host) {
             let questions = [];
             if (chunks.length && config.mode === 'questions') {
                 notify('최근 대화에서 검색 질문 만드는 중');
-                const system=config.prompts.questions + focusQuestionPrompt(config.selectionFocus) + OUTCOME_QUESTION_PROMPT + (narrativeNotes.length?QUESTION_SCHEMA.replace('Questions are the selector’s only task context:', 'Questions guide the selector alongside current-story notes:'):QUESTION_SCHEMA) + (narrativeNotes.length?NARRATIVE_RULES:'');
-                const data={latestUser:focus.latestUser,dialogue:recent.text,...(narrativeNotes.length?{narrativeNotes}:{}),...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{})};
+                const system=config.prompts.questions + focusQuestionPrompt(config.selectionFocus) + OUTCOME_QUESTION_PROMPT + (narrativeNotes.length || subjects.length?QUESTION_SCHEMA.replace('Questions are the selector’s only task context:', 'Questions guide the selector alongside current-story notes:'):QUESTION_SCHEMA) + (narrativeNotes.length?NARRATIVE_RULES:'') + (subjects.length?STORY_SUBJECT_RULES:'');
+                const data={latestUser:focus.latestUser,dialogue:recent.text,...(narrativeNotes.length?{narrativeNotes}:{}),...(subjects.length?{storyContext:storyContext(subjects)}:{}),...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{})};
                 for(let attempt=0;attempt<2;attempt++){
                     assertCurrent(snapshot,signal);
                     // Only retry a received but malformed plan, never transport errors

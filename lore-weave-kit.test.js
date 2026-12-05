@@ -55,4 +55,8 @@ test('server requests include slots only for recall/index and explain missing se
     await assert.rejects(scope.input('recall',{}),/직접 언급할 때만 검색/);
     capabilities.push('inputMentionMemoryV1');
     assert.deepEqual([...(await scope.input('recall',{})).settings.mentionOnlyMemoryNames],['민수, Minsu']);
+    scope.settings=()=>({mode:'embedding',storySubjects:[{id:'chat:person',aliases:['블레이즈','Blaise'],note:'현재는 만나지 않는다.',mentionOnly:false}]});
+    await assert.rejects(scope.input('recall',{}),/이름에 연결된 서사 메모/);
+    capabilities.push('storySubjectsV1');
+    assert.equal((await scope.input('recall',{})).settings.storySubjects[0].note,'현재는 만나지 않는다.');
 });

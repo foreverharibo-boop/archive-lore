@@ -14,13 +14,12 @@ function groups(units) {
 
 // Reserve independent wrappers while fitting: unrelated WI can split a run.
 // Once activation order is known, adjacent sections can share their wrappers.
-function formatSearchGroups(units) {
-    const seen=new Set();
+function formatSearchGroups(units, seen=new Set()) {
     return [...groups(units).values()].map(group=>formatInjection(group,seen)).join('\n\n');
 }
 const formats={
     search:formatSearchGroups,
-    recent:units=>[...groups(units).values()].map(formatRecentEvents).join('\n\n'),
+    recent:units=>{const seen=new Set();return [...groups(units).values()].map(group=>formatRecentEvents(group,seen)).join('\n\n');},
 };
 
 function scanEntry(row,content) {
@@ -54,7 +53,9 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
     };
     let allowance=config.injectionTokens;
     const search=originalUnits.filter(u=>u.lane!=='recent'),recent=originalUnits.filter(u=>u.lane==='recent');
-    const searchText=formats.search(search),recentText=formats.recent(recent);
+    const recentText=formats.recent(recent);
+    const recentNoteIds=recent.flatMap(unit=>(unit.narrativeNotes || []).map(note=>note.id));
+    const searchText=formats.search(search,new Set(recentNoteIds));
     let fitted={...result,text:[recentText,searchText].filter(Boolean).join('\n\n'),searchText,recentText};
     const recentTokens=await count(recentText);
     if(config.recentEventsEnabled)fitted.recentTokens=recentTokens;
@@ -66,7 +67,7 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
         const seenNotes=new Set();
         const entries=[...groups(fitted.units)].map(([id,units])=>{
             const sections=[
-                {kind:'recent',text:formatRecentEvents(units.filter(u=>u.lane==='recent'))},
+                {kind:'recent',text:formatRecentEvents(units.filter(u=>u.lane==='recent'),seenNotes)},
                 {kind:'search',text:formatInjection(units.filter(u=>u.lane!=='recent'),seenNotes)},
             ].filter(section=>section.text);
             return {...scanEntry(byId.get(id),sections.map(s=>s.text).join('\n\n')),

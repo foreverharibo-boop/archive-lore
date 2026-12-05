@@ -1,4 +1,4 @@
-import { availableNarrativeNotes, NOTE_SELECTION_RULES } from './lore-search-policy.js';
+import { availableNarrativeNotes, availableStorySubjects, storyContext, STORY_SUBJECT_RULES, NOTE_SELECTION_RULES } from './lore-search-policy.js';
 // Archive Lore — AGPL-3.0-only
 import { estimateTokens } from './lore-core.js';
 import { dateDay } from './lore-relationship.js';
@@ -6,8 +6,9 @@ import { SELECTION_FOCUS, normalizeSelectionFocus } from './lore-selection-focus
 
 export function selectionTask(config, latestUser, dialogue, questions) {
     const task=config.mode==='questions' && questions?.length ? {questions} : {latestUser,dialogue};
-    const narrativeNotes=availableNarrativeNotes(config);
-    return narrativeNotes.length ? {...task,latestUser,dialogue,narrativeNotes} : task;
+    const narrativeNotes=availableNarrativeNotes(config),subjects=availableStorySubjects(config);
+    return narrativeNotes.length || subjects.length ? {...task,latestUser,dialogue,
+        ...(narrativeNotes.length?{narrativeNotes}:{}),...(subjects.length?{storyContext:storyContext(subjects)}:{})} : task;
 }
 
 // One shared protocol replaces the stacked context, outcome and reference rules.
@@ -23,6 +24,7 @@ Return only {"selections":[{"id":"tuple ID","priority":3,"contextIds":[],"outcom
         (config.generousRecall?'\nSelect distinct useful related context generously. No quota or second review to fill space.':'')+
         (focus.length?'\nEmphasize relevant '+SELECTION_FOCUS.filter(x=>focus.includes(x.id)).map(x=>`${x.id}: ${x.instruction}`).join(' ')+' Return only supported checked IDs in focusMatches; unselected aspects remain eligible.':'')+
         (notes.length?NOTE_SELECTION_RULES:'')+
+        (availableStorySubjects(config).length?STORY_SUBJECT_RULES:'')+
         (repair?'\nselectionRepair is rejected output/feedback, not evidence. Correct the complete selection against the same source IDs and limits; preserve valid context and outcomes.':'');
 }
 

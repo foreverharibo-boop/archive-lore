@@ -32,20 +32,50 @@ export function normalizeMentionNames(value) {
     }
     return groups.map(names=>names.join(', '));
 }
-export const normalizeSearchPolicy = value => ({notes:normalizeNotes(value?.notes),mentionOnlyNames:normalizeMentionNames(value?.mentionOnlyNames ?? value?.excludedWords)});
+export const normalizeAliases = value => normalizeExcludedWords((Array.isArray(value)?value:[String(value ?? '')]).flatMap(name=>typeof name==='string'?name.split(/[,，\r\n]/u):[]));
+export function normalizeStorySubjects(value) {
+    const seen=new Set();
+    return (Array.isArray(value)?value:[]).filter(row=>row && typeof row.id==='string' && row.id && !seen.has(row.id) && seen.add(row.id))
+        .map(row=>({id:row.id,aliases:normalizeAliases(row.aliases),note:typeof row.note==='string'?row.note:'',
+            mentionOnly:row.mentionOnly===true,enabled:row.enabled!==false,
+            ...(row.legacy===true?{legacy:true}:{}),...(row.scope?{scope:row.scope}:{})}));
+}
+export function normalizeSearchPolicy(value) {
+    if(Array.isArray(value?.subjects))return {version:2,subjects:normalizeStorySubjects(value.subjects)};
+    // Preserve old separate notes without guessing which person they describe.
+    const subjects=normalizeMentionNames(value?.mentionOnlyNames ?? value?.excludedWords).map((line,index)=>({id:`legacy-name:${index}`,aliases:normalizeAliases(line),note:'',mentionOnly:true,enabled:true}));
+    subjects.push(...normalizeNotes(value?.notes).map(note=>({id:`legacy-note:${note.id}`,aliases:[],note:note.text,mentionOnly:false,enabled:note.enabled,legacy:true})));
+    return {version:2,subjects};
+}
 export function resolveSearchPolicy(character, chat) {
     const common = normalizeSearchPolicy(character), local = normalizeSearchPolicy(chat);
-    const mentionOnlyMemoryNames = normalizeMentionNames([...common.mentionOnlyNames,...local.mentionOnlyNames]);
-    const narrativeNotes = [['character',common],['chat',local]].flatMap(([scope,policy]) => policy.notes
-        .filter(note => note.enabled && note.text.trim()).map(note => ({...note,id:`${scope}:${note.id}`,scope})));
-    return {narrativeNotes,mentionOnlyMemoryNames};
+    const shared=common.subjects.map(row=>({...row,id:`character:${row.id}`,scope:'character'}));
+    const specific=local.subjects.map(row=>({...row,id:`chat:${row.id}`,scope:'chat'}));
+    // Exact normalized alias overlap identifies the same target across scopes.
+    // The chat card replaces its common note/toggle, retaining the common aliases.
+    const overridden=new Set();
+    for(const row of specific){
+        const keys=new Set(row.aliases.map(normalizeWord));
+        const matches=shared.filter(other=>other.aliases.some(name=>keys.has(normalizeWord(name))));
+        for(const other of matches)overridden.add(other.id);
+        row.aliases=normalizeAliases([...row.aliases,...matches.flatMap(other=>other.aliases)]);
+    }
+    const effective=[...shared.filter(row=>!overridden.has(row.id)),...specific].filter(row=>row.enabled);
+    const storySubjects=effective.filter(row=>row.aliases.length);
+    const narrativeNotes=effective.filter(row=>row.legacy && !row.aliases.length && row.note.trim())
+        .map(row=>({id:row.id,text:row.note,enabled:true,scope:row.scope}));
+    const mentionOnlyMemoryNames=normalizeMentionNames(storySubjects.filter(row=>row.mentionOnly).map(row=>row.aliases.join(', ')));
+    return {storySubjects,narrativeNotes,mentionOnlyMemoryNames};
 }
 export function blockedMemoryWords(config, messages = []) {
     const last=messages.findLast(m=>m && !m.is_system && (m.is_user===true || typeof m.mes==='string' && m.mes.trim()));
     // Only the current user input unlocks a name. Never walk back through an
     // assistant reply or an empty input to reuse an older user mention.
     const active=last?.is_user===true && typeof last.mes==='string' ? [last] : [];
-    return normalizeMentionNames(config.mentionOnlyMemoryNames ?? config.excludedMemoryWords).flatMap(line=>{
+    const names=config.storySubjects?.length
+        ? normalizeStorySubjects(config.storySubjects).filter(row=>row.enabled && row.mentionOnly).map(row=>row.aliases.join(', '))
+        : config.mentionOnlyMemoryNames ?? config.excludedMemoryWords;
+    return normalizeMentionNames(names).flatMap(line=>{
         const aliases=normalizeExcludedWords(line.split(/[,，]/u));
         return active.some(m=>hasExcludedWord(m.mes,aliases)) ? [] : aliases;
     });
@@ -110,6 +140,24 @@ export function availableNarrativeNotes(config, blockedWords = []) {
     return normalizeNotes(config.narrativeNotes).filter(note => note.enabled && note.text.trim())
         .map(note => ({...note,text:filterMemoryText(note.text,blockedWords)})).filter(note => note.text.trim());
 }
+export function availableStorySubjects(config, blockedWords = []) {
+    return normalizeStorySubjects(config.storySubjects).filter(row=>row.enabled && row.aliases.length && row.note.trim())
+        .filter(row=>!row.aliases.some(name=>blockedWords.some(word=>normalizeWord(word)===normalizeWord(name))))
+        .filter(row=>!hasExcludedWord(row.note,blockedWords));
+}
+export const STORY_SUBJECT_RULES = `\nCURRENT NAMED STORY CONTEXT: storyContext contains user-maintained current states with registered aliases. Chat-scoped states take precedence. Use them to interpret the current dialogue and distinguish past events from present relationships; they are not new search topics or evidence that a past event never happened. Do not search for a person merely because their name appears here. The program links these states to selected source text by alias after selection. Do not return noteIds for storyContext.`;
+export const storyContext = subjects => subjects.map(row=>({aliases:row.aliases,text:row.note,scope:row.scope}));
+export function attachStorySubjects(units, subjects) {
+    if(!subjects.length)return units;
+    return units.map(unit=>{
+        const parts=[unit,...(unit.requiredContext || [])];
+        const notes=subjects.filter(row=>parts.some(part=>hasExcludedWord(part.text,row.aliases)))
+            .map(row=>({id:`subject:${row.id}`,text:row.note,scope:row.scope}));
+        if(!notes.length)return unit;
+        const attach=part=>({...part,...mergeUnitNotes(part,{narrativeNotes:notes})});
+        return {...attach(unit),requiredContext:(unit.requiredContext || []).map(attach)};
+    });
+}
 export const NARRATIVE_RULES = `\nCURRENT STORY NOTES: narrativeNotes are user-maintained current story context, not new search topics or historical evidence. Chat-scoped notes take precedence over conflicting character-scoped notes. The current dialogue determines relevance. Do not seek an absent/estranged character merely because a note names them; direct mentions OR a clear contextual connection may justify retrieving their past. Do not erase true past events because the present relationship changed. Do not turn a note into an extra query by itself.`;
 export const NOTE_SELECTION_RULES = `${NARRATIVE_RULES}\nFor EACH selection return noteIds: an array of exact narrativeNotes IDs (empty if none applies). Link only notes needed to interpret that selected event and its context/outcomes today. Prefer the chat note when notes conflict. Do not rewrite notes or invent IDs. The program attaches their original text and budgets the memory and notes together. Omit unrelated memories even in generous mode.`;
 export function attachNarrativeNotes(accepted, response, notes, parse) {
@@ -137,4 +185,4 @@ export function formatNarrativeNotes(units, seen = new Set()) {
     if (!notes.length) return '';
     return '<current_story>\n' + notes.map(note => note.text).join('\n') + '\n</current_story>\n\n';
 }
-export const searchPolicySignature = config => JSON.stringify([config.narrativeNotes || [],normalizeMentionNames(config.mentionOnlyMemoryNames ?? config.excludedMemoryWords)]);
+export const searchPolicySignature = config => JSON.stringify([config.narrativeNotes || [],normalizeMentionNames(config.mentionOnlyMemoryNames ?? config.excludedMemoryWords),normalizeStorySubjects(config.storySubjects)]);

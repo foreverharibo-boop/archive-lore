@@ -21,6 +21,8 @@ export function createSearchPolicyStore(host) {
             throw Error('다른 창에서 이 설정이 바뀌었어. 창을 다시 열어 최신 내용을 확인해 줘.');
         if (host.busy()) throw Error('검색이나 답변 생성이 끝난 뒤 저장해 줘.');
         const policy=normalizeSearchPolicy(value);
+        if(policy.subjects.some(row=>row.enabled && !row.legacy && !row.aliases.length && (row.note.trim() || row.mentionOnly)))
+            throw Error('메모를 연결할 이름·별칭을 입력해 줘.');
         if (scope==='chat') await host.saveMetadata(policy);
         else await host.saveCharacter(current.characterKey,policy);
         host.invalidate();

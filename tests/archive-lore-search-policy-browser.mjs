@@ -26,7 +26,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:844}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto('http://127.0.0.1:'+server.address().port+'/?palette='+palette);
   await page.locator('[data-settings-tab="collection"]').click();await page.locator('[data-action="search-policy"]').click();
-  const dialog=page.getByRole('dialog',{name:'서사 메모 · 기억 제외 단어'});
+  const dialog=page.getByRole('dialog',{name:'서사 메모 · 직접 언급 검색'});
   assert.equal(await dialog.getAttribute('data-al-palette'),palette);
   assert(await dialog.locator('.al-brand .al-icon').count());
   assert(await dialog.locator('[data-policy-words]').evaluate(node=>node.clientWidth>node.parentElement.clientWidth*.95));
@@ -34,9 +34,13 @@ try{
   if(process.env.POLICY_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.POLICY_SCREENSHOT_DIR,`archive-policy-empty-${palette}-${width}.png`)});
   await dialog.getByRole('button',{name:'메모 추가',exact:true}).click();
   await dialog.getByLabel('서사 메모',{exact:true}).fill('민수와는 크게 싸운 뒤 관계를 끊었으며 현재는 만나지 않는다. 현재 대화에 관련된 이야기가 나올 때만 과거를 참고한다.');
-  await dialog.locator('[data-policy-words]').fill('Min-su\n지나간 NPC');
+  await dialog.locator('[data-policy-words]').fill('민수, Min-su, Minsu\n지나간 NPC');
   await dialog.getByRole('button',{name:'걸러질 문장 미리보기'}).click();await dialog.locator('pre:not([hidden])').waitFor();
   assert((await dialog.locator('pre').innerText()).includes('Min-su met'));assert(!(await dialog.locator('pre').innerText()).includes('Hongjin'));
+  await page.evaluate(()=>context.messages=[{mes:'민수씨 얘기해 줘.',is_user:true}]);
+  await dialog.getByRole('button',{name:'걸러질 문장 미리보기'}).click();
+  assert(!(await dialog.locator('pre').innerText()).includes('Min-su met'));
+  await page.evaluate(()=>context.messages=[]);
   await dialog.getByRole('button',{name:'현재 범위 저장'}).click();await dialog.getByRole('status').filter({hasText:'저장했습니다'}).waitFor();
   assert.equal(await page.evaluate(()=>metadata.searchPolicy.notes.length),1);
   assert(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth+1));

@@ -1,3 +1,4 @@
+import { recallMentionMessages } from './lore-mention-context.js';
 import { createSearchPolicyStore } from './lore-search-policy-store.js';
 import { availableNarrativeNotes } from './lore-search-policy.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
@@ -233,9 +234,10 @@ const serverInput=async(kind,options,report=async()=>{})=>{
         const c=getContext();if(typeof c.saveChat!=='function')throw Error('실리태번 대화 저장 기능을 찾을 수 없어.');await step('save-chat',()=>c.saveChat());
         if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 접수하지 않았어.');
         const config=normalizeSettings(settings()),templates={};
-        if(kind==='recall' && (config.excludedMemoryWords.length || availableNarrativeNotes(config).length)){
+        if(kind==='recall' && (config.mentionOnlyMemoryNames.length || availableNarrativeNotes(config).length)){
             const status=await step('search-policy-capability',()=>serverCall('/status'));
-            if(!status.capabilities?.includes('searchPolicyV1'))throw Error('서사 메모·기억 제외 단어를 서버에서 적용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
+            if(!status.capabilities?.includes('searchPolicyV1'))throw Error('서사 메모를 서버에서 적용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
+            if(config.mentionOnlyMemoryNames.length && !status.capabilities?.includes('mentionOnlyMemoryV1'))throw Error('직접 언급할 때만 검색을 사용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
         }
         if(kind!=='index' && !(kind==='recall' && config.mode==='embedding')){
             templates.collection=await step('collection-profile',()=>profileTemplate(c,config.profile,proxies));
@@ -444,7 +446,7 @@ async function intercept(_chat,_contextSize,abort,type) {
         }
         await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,route:native?'world-info':'relay-slots',slots,selected:[...result.selected]});
         if(epoch===generationEpoch && !generationStopped){
-            pendingGeneration={trace,key:context.key,messageCount:context.messages.length,simulation:!!simulation};
+            pendingGeneration={trace,key:context.key,messageCount:context.messages.length,simulation:!!simulation,mentionMessages:recallMentionMessages(context.messages,{generationType:type,simulationContext})};
             if(!result.deferred && !simulation)injectionRecorder.stage(result,controller.state().lastRecall);
         }
     } catch(e){if(epoch===generationEpoch)backgroundRecall.cancel();await trace.finish(e.name==='AbortError'?'stopped':'error',errorInfo(e));if(epoch===generationEpoch && chatContext().key===context.key){generationInFlight=false;clearPrompts();abort(true);if(kitSnapshot!=="null" && e.name!=="AbortError" && globalThis.weaveKitArchiveError)globalThis.weaveKitArchiveError(e);else error(e);}}
@@ -467,7 +469,7 @@ function nativePolicy(lists) {
         for(let i=0;i<list.length;i++)if(list[i].world===book)list[i]=mapped.get(String(list[i].uid)) || list[i];
     }
     for(const list of Object.values(lists))if(Array.isArray(list))for(const entry of list)if(activeBooks.includes(entry.world)&&isCore(entry)&&entrySearchAllowed(entry,settings().excludedSidePromptKeys))entry.disable=true;
-    applyNativePolicy(lists,{enabled:true,excludedMemoryWords:settings().excludedMemoryWords,keywordActivation:settings().keywordActivation,books:selectedBooks,messages,selected:recalled});
+    applyNativePolicy(lists,{enabled:true,mentionOnlyMemoryNames:settings().mentionOnlyMemoryNames,mentionMessages:pendingGeneration?.key===chatContext().key?pendingGeneration.mentionMessages:messages,keywordActivation:settings().keywordActivation,books:selectedBooks,messages,selected:recalled});
     if(nativeInjection)installNativeInjection(lists,nativeInjection,{books:selectedBooks,excluded,defer:!!event_types.WORLDINFO_SCAN_DONE,generation:generationEpoch});
     if(pendingGeneration?.key===chatContext().key)void pendingGeneration.trace.event('native-world-info.policy',{keywordActivation:settings().keywordActivation,entries:Object.values(lists).filter(Array.isArray).flat().filter(e=>selectedBooks.includes(e.world)).map(e=>({book:e.world,uid:e.uid,disabled:e.disable,core:isCore(e)}))});
 }

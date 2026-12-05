@@ -1,4 +1,4 @@
-import { availableNarrativeNotes, NARRATIVE_RULES, attachNarrativeNotes, filteredRecord, filterRecallChunks, filterMemoryText, hasExcludedWord, searchPolicySignature } from './lore-search-policy.js';
+import { blockedMemoryWords, availableNarrativeNotes, NARRATIVE_RULES, attachNarrativeNotes, filteredRecord, filterRecallChunks, filterMemoryText, hasExcludedWord, searchPolicySignature } from './lore-search-policy.js';
 import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEventSources, bookmarkEvents, contentFingerprint } from './lore-recent-events.js';
 import { fitRecentInjection } from './lore-recent-injection.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
@@ -278,17 +278,19 @@ export function createLoreController(host) {
             lastRecall=null;
             const started=Date.now();timings={questionMs:0,embeddingMs:0,selectionMs:0,cacheMs:0};
             const snapshot = structuredClone(host.context()), config = settings();
-            const sourceRows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
-            const rows = sourceRows.map(row=>isCore(row.entry)?filteredRecord(row,config.excludedMemoryWords):row).filter(row=>row.entry.content.trim());
-            const narrativeNotes=availableNarrativeNotes(config);
-            const core = rows.filter(r => isCore(r.entry)).map(r => r.entry.content).join('\n\n');
             const simulation = options.simulationContext;
             if (simulation && (!config.enabled || !config.simulationEnabled || options.generationType !== 'quiet')) throw Error('시뮬 기억 검색 옵션이 꺼져 있거나 요청 형식이 달라졌어.');
             const history = recallMessages(snapshot.messages,options.generationType);
             const messages = simulation ? validateSimulationContext(simulation) : history;
             const referenceCount = simulation ? messages.length : config.recentCount;
+            const blockedWords=blockedMemoryWords(config,messages);
+            const sourceRows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
+            const rows = sourceRows.map(row=>isCore(row.entry)?filteredRecord(row,blockedWords):row).filter(row=>row.entry.content.trim());
+            const narrativeNotes=availableNarrativeNotes(config,blockedWords);
+            const selectionConfig={...config,narrativeNotes};
+            const core = rows.filter(r => isCore(r.entry)).map(r => r.entry.content).join('\n\n');
             const recentEvents=config.recentEventsEnabled ? recentEventCandidates(sourceRows,{...snapshot,messages:history}) : {units:[],skipped:[]};
-            if(config.excludedMemoryWords.length)recentEvents.units=recentEvents.units.map(unit=>({...unit,text:filterMemoryText(unit.text,config.excludedMemoryWords),title:hasExcludedWord(unit.title,config.excludedMemoryWords)?'Memory':unit.title})).filter(unit=>unit.text.trim());
+            if(blockedWords.length)recentEvents.units=recentEvents.units.map(unit=>({...unit,text:filterMemoryText(unit.text,blockedWords),title:hasExcludedWord(unit.title,blockedWords)?'Memory':unit.title})).filter(unit=>unit.text.trim());
             const fit=units=>fitRecentInjection(units,recentEvents.units,config,host.countTokens);
             const recent = recentDialogue(messages, referenceCount);
             const focus = retrievalFocus(messages, referenceCount);
@@ -307,7 +309,7 @@ export function createLoreController(host) {
             const cacheStarted=Date.now();
             for (const row of sourceRows.filter(r => !isCore(r.entry))) {
                 const original=await chunksFor(row,config);
-                reviewChunks.push(...filterRecallChunks(original,row.entry,config.excludedMemoryWords,textUnits));
+                reviewChunks.push(...filterRecallChunks(original,row.entry,blockedWords,textUnits));
             }
             const keys=reviewChunks.map(chunk=>chunk.cacheKey);
             const cached=host.store.getMany?await host.store.getMany(keys,{signal}):await mapOrdered(keys,1,key=>host.store.get(key),signal);
@@ -382,7 +384,7 @@ export function createLoreController(host) {
                 } else if (config.generousRecall) {
                     const selectionStarted=Date.now();
                     const result=await generousRecall({candidates,
-                        chunks:reviewChunks,config,latestUser:focus.latestUser,dialogue:recent.text,questions,
+                        chunks:reviewChunks,config:selectionConfig,latestUser:focus.latestUser,dialogue:recent.text,questions,
                         ask:(system,data,signal,maxTokens)=>askRecall(config.searchProfile || config.profile,system,data,signal,maxTokens),
                         countTokens:host.countTokens,signal,log,notify,fit});
                     fitted=result;candidateTotal=result.candidateTotal;
@@ -399,8 +401,8 @@ export function createLoreController(host) {
                         let response, accepted, repair, acceptedAttempt, contextOverflowRecovered;
                         for (let attempt=0;attempt<2;attempt++) {
                             response = await askRecall(config.searchProfile || config.profile,
-                                selectionRequestPrompt(config,!!repair),
-                                { ...selectionTask(config,focus.latestUser,recent.text,questions), selectionFormat:'ranked', selectionLimits:SELECTION_REFERENCE_LIMITS, memories: selectorMemories(batch),
+                                selectionRequestPrompt(selectionConfig,!!repair),
+                                { ...selectionTask(selectionConfig,focus.latestUser,recent.text,questions), selectionFormat:'ranked', selectionLimits:SELECTION_REFERENCE_LIMITS, memories: selectorMemories(batch),
                                     batch:index+1,batchCount:batches.length,maxSelections:MAX_EVENT_SELECTIONS,injectionBudgetTokens:config.injectionTokens,
                                     ...(repair?{selectionRepair:repair}:{}),
                                     ...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{}) }, signal, 6000);

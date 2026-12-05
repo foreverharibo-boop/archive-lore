@@ -18,7 +18,7 @@ assert.equal(dialog.querySelector('[data-policy-scope]').value,'chat');
 await click('메모 추가');let note=dialog.querySelector('[aria-label="서사 메모"]');note.value='<img src=x onerror=alert(1)> 민수와 절교했다.';note.dispatchEvent(new dom.window.Event('input'));
 let words=dialog.querySelector('[data-policy-words]');words.value='minsu';words.dispatchEvent(new dom.window.Event('input'));
 await click('걸러질 문장 미리보기');assert.match(dialog.querySelector('pre').textContent,/MIN-SU left/);assert(!dialog.querySelector('pre').textContent.includes('Lee stayed'));
-await click('현재 범위 저장');assert.equal(metadata.searchPolicy.notes.length,1);assert.deepEqual(metadata.searchPolicy.excludedWords,['minsu']);assert(!dialog.querySelector('img'));
+await click('현재 범위 저장');assert.equal(metadata.searchPolicy.notes.length,1);assert.deepEqual(metadata.searchPolicy.mentionOnlyNames,['minsu']);assert(!dialog.querySelector('img'));
 let scope=dialog.querySelector('[data-policy-scope]');scope.value='character';scope.dispatchEvent(new dom.window.Event('change'));
 await click('메모 추가');note=dialog.querySelector('[aria-label="서사 메모"]');note.value='Common note.';note.dispatchEvent(new dom.window.Event('input'));await click('현재 범위 저장');
 assert.equal(store.effective().narrativeNotes.length,2);

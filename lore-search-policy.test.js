@@ -1,11 +1,41 @@
 // Archive Lore — AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveSearchPolicy, filterMemoryText, hasExcludedWord, filterRecallChunks, attachNarrativeNotes } from './lore-search-policy.js';
+import { normalizeSearchPolicy, normalizeMentionNames, blockedMemoryWords, availableNarrativeNotes, resolveSearchPolicy, filterMemoryText, hasExcludedWord, filterRecallChunks, attachNarrativeNotes } from './lore-search-policy.js';
 import { createSearchPolicyStore } from './lore-search-policy-store.js';
 import { embeddingChunks, textUnits, formatInjection, fitInjection, parseJson, applyNativePolicy, entryId } from './lore-core.js';
 import { prepareNativeInjection, installNativeInjection, activateNativeInjection } from './lore-native-injection.js';
 import { selectionOutputSchema } from './lore-selection-output.js';
+import { recallMentionMessages } from './lore-mention-context.js';
+
+test('old exclusions migrate to optional direct mentions; explicit empty settings stay empty',()=>{
+    assert.deepEqual(normalizeSearchPolicy({excludedWords:['민수','MIN-SU','min su']}),{notes:[],mentionOnlyNames:['민수','MIN-SU']});
+    assert.deepEqual(normalizeSearchPolicy({excludedWords:['민수'],mentionOnlyNames:[]}).mentionOnlyNames,[]);
+    assert.deepEqual(normalizeMentionNames(['민수, Minsu','Lee, 이연','Min-su, 김민수']),['Lee, 이연','민수, Minsu, 김민수']);
+});
+test('one direct alias opens the entire group in both scopes, while other names remain blocked',()=>{
+    const config=resolveSearchPolicy({mentionOnlyNames:['민수, Minsu']},{mentionOnlyNames:['Min-su, 김민수','Lee']});
+    const message=mes=>[{mes,is_user:true}];
+    assert.deepEqual(blockedMemoryWords(config,message('MIN–SU씨는 어떻게 됐지?')),['Lee']);
+    assert.deepEqual(blockedMemoryWords(config,message('김민수를 만나자.')),['Lee']);
+    assert(blockedMemoryWords(config,message('Minsoo를 만나자.')).includes('민수'));
+    const lists={entries:[{world:'Book',uid:0,content:'Minsu left. Lee stayed.',key:['Minsu']}]};
+    applyNativePolicy(lists,{enabled:true,keywordActivation:true,books:['Book'],messages:message('민수는?'),...config});
+    assert.equal(lists.entries[0].content,'Minsu left.');assert(!lists.entries[0].disable);
+});
+test('old, hidden and speaker-name mentions do not open memories; current dialogue does',()=>{
+    const config={mentionOnlyMemoryNames:['민수, Minsu']};
+    const history=[{mes:'민수와 만났어.',is_user:true},{mes:'좋았어.'},{mes:'병원으로 가자.',is_user:true}];
+    assert(blockedMemoryWords(config,history).length);
+    history[1].mes='민수는 지금 없어.';assert.deepEqual(blockedMemoryWords(config,history),[]);
+    history[1].is_system=true;history.at(-1).name='Minsu';assert(blockedMemoryWords(config,history).length);
+    const regeneration=[{mes:'병원은?',is_user:true},{mes:'Minsu가 있어.'}];
+    assert(blockedMemoryWords(config,recallMentionMessages(regeneration,{generationType:'regenerate'})).length);
+    assert.deepEqual(blockedMemoryWords(config,recallMentionMessages(regeneration,{generationType:'continue'})),[]);
+    const simulationContext={version:1,kind:'initial',messages:[{mes:'병원에 가자.',is_user:true}]};
+    assert(blockedMemoryWords(config,recallMentionMessages(regeneration,{simulationContext})).length);
+    simulationContext.messages[0].mes='민수의 인터뷰';assert.deepEqual(blockedMemoryWords(config,recallMentionMessages([],{simulationContext})),[]);
+});
 
 test('substring matching ignores case, spaces and Unicode hyphens without guessing spellings',()=>{
     for(const name of ['MIN-SU','Min su','Min‑Su','Min–Su','Min−Su','Minsu씨','김민수'])
@@ -18,8 +48,9 @@ test('substring matching ignores case, spaces and Unicode hyphens without guessi
 test('scopes combine exclusions, preserve disabled notes, and only expose active filtered notes',()=>{
     const result=resolveSearchPolicy({notes:[{id:'1',text:'Shared note.'},{id:'2',text:'Disabled.',enabled:false}],excludedWords:['MIN-SU']},
         {notes:[{id:'1',text:'Local note.'},{id:'3',text:'Minsu is absent. Lee stayed.'}],excludedWords:['min su','Lee']});
-    assert.deepEqual(result.excludedMemoryWords,['MIN-SU','Lee']);
-    assert.deepEqual(result.narrativeNotes.map(note=>[note.id,note.scope,note.text]),[['character:1','character','Shared note.'],['chat:1','chat','Local note.']]);
+    assert.deepEqual(result.mentionOnlyMemoryNames,['MIN-SU','Lee']);
+    assert.deepEqual(result.narrativeNotes.map(note=>[note.id,note.scope,note.text]),[['character:1','character','Shared note.'],['chat:1','chat','Local note.'],['chat:3','chat','Minsu is absent. Lee stayed.']]);
+    assert.deepEqual(availableNarrativeNotes(result,blockedMemoryWords(result)).map(n=>n.text),['Shared note.','Local note.']);
 });
 test('entire banned long sentence is excluded across frozen embedding chunks, keys and indices remain stable',()=>{
     const content='Minsu '+ 'had waited patiently '.repeat(300)+'. Lee kept the key.';

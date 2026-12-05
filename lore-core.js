@@ -1,4 +1,4 @@
-import { normalizeNotes, normalizeExcludedWords, formatNarrativeNotes, mergeUnitNotes, filterMemoryText } from './lore-search-policy.js';
+import { normalizeNotes, normalizeMentionNames, blockedMemoryWords, formatNarrativeNotes, mergeUnitNotes, filterMemoryText } from './lore-search-policy.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
 import { parseResponseJson as parseJson } from './lore-response.js';
@@ -75,7 +75,7 @@ export function normalizeSettings(value = {}) {
     return { ...DEFAULTS, ...value, promptRevision: 16,
         excludedSidePromptKeys: normalizeSideSearchExclusions(value.excludedSidePromptKeys),
         narrativeNotes: normalizeNotes(value.narrativeNotes),
-        excludedMemoryWords: normalizeExcludedWords(value.excludedMemoryWords),
+        mentionOnlyMemoryNames: normalizeMentionNames(value.mentionOnlyMemoryNames ?? value.excludedMemoryWords),
         enabled: value.enabled === true,
         simulationEnabled: value.simulationEnabled === true,
         autoEmbed: value.autoEmbed !== false,
@@ -331,11 +331,12 @@ export async function fitInjection(units, budget, countTokens = estimateTokens, 
     const text = format(chosen);
     return { text, units: chosen, tokens: text ? await countTokens(text) : 0 };
 }
-export function applyNativePolicy(lists, { enabled, keywordActivation, books, messages, selected = new Set(), excludedMemoryWords = [] }) {
+export function applyNativePolicy(lists, { enabled, keywordActivation, books, messages, mentionMessages = messages, selected = new Set(), mentionOnlyMemoryNames, excludedMemoryWords = [] }) {
     if (!enabled) return;
+    const blockedWords=blockedMemoryWords({mentionOnlyMemoryNames,excludedMemoryWords},mentionMessages);
     for (const list of Object.values(lists)) if (Array.isArray(list)) for (const entry of list) {
         if (!books.includes(entry.world)) continue;
-        if (excludedMemoryWords.length) entry.content = filterMemoryText(entry.content,excludedMemoryWords);
+        if (blockedWords.length) entry.content = filterMemoryText(entry.content,blockedWords);
         if (!entryAvailable(entry, messages) || (!isCore(entry) && (!keywordActivation || selected.has(entryId(entry.world, entry.uid))))) entry.disable = true;
     }
 }

@@ -81,7 +81,7 @@ export function createLoreUI(api) {
             </div>
             ${check('keywordActivation','아카이브 검색 대상 책의 기존 키워드 주입 허용',s.keywordActivation)}
             ${check('sideEnabled','사이드 기록 변화 자동 반영',s.sideEnabled !== false)}</details>
-            ${api.searchPolicy?`<div class="al-actions">${button('search-policy',escape(translate('서사 메모 · 기억 제외 단어','ArchiveLore_Policy_Title')))}</div>`:''}
+            ${api.searchPolicy?`<div class="al-actions">${button('search-policy',escape(translate('서사 메모 · 직접 언급 검색','ArchiveLore_Policy_Title')))}</div>`:''}
             <details data-selection-focus><summary>기억 선별 중점</summary>
             <fieldset class="al-selection-focus" aria-label="기억 선별 중점" ${s.mode==='embedding'?'disabled':''}>
             ${SELECTION_FOCUS.map(item=>check('selectionFocus.'+item.id,item.label,s.selectionFocus.includes(item.id))).join('')}

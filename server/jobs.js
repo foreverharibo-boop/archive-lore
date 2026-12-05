@@ -20,6 +20,8 @@ import { observer } from '../lore-telemetry.js';
 import { requestSelectionOutput } from '../lore-selection-output.js';
 import {chatSnapshotInfo,matchesChatSnapshot} from '../lore-chat-snapshot.js';
 globalThis.crypto ||= webcrypto;
+// Native reader support: installers must not patch this source for Weave Kit.
+export const WEAVE_KIT_ARCHIVE_PROTOCOL = 2;
 export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) {
     const users=new Map(),vectorStores=new Map(),diagnosticSessions=new Map();
     // Keep completed history on disk, not one full chat/template/result per turn
@@ -80,11 +82,23 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
     }
     function readChat(s,input){const file=chatFile(s,input),raw=fs.readFileSync(file,'utf8'),lines=raw.trimEnd().split('\n').map(line=>JSON.parse(line)),offset=typeof lines[0]?.mes==='string'?0:1;return {file,raw,lines,offset,messages:lines.slice(offset)};}
     function bookFile(s,name){if(typeof name!=='string'||!name.trim())throw Error('로어북 이름이 없어.');return inside(s.user.directories.worlds,sanitize(name+'.json'));}
+    function virtualBook(input,name) {
+        const kit=input.weaveKit;
+        return kit && name===kit.name && /^weave-kit\/[a-zA-Z0-9_-]+\/archive$/.test(name) ? kit.data : null;
+    }
     function validate(s,input,kind) {
         if(!['collect','index','recall','prepareMaintenance','applyMaintenance'].includes(kind))throw Error('지원하지 않는 서버 작업이야.');
-        if(!input?.context?.key||!Array.isArray(input.books)||input.books.length>100)throw Error('서버 작업 형식을 확인해 줘.');
+        if(!input?.context?.key||!Array.isArray(input.books)||input.books.length>(input.weaveKit?101:100))throw Error('서버 작업 형식을 확인해 줘.');
         chatSnapshotInfo(input.context);
-        for(const book of input.books)if(!fs.existsSync(bookFile(s,book)))throw Error('선택한 로어북 파일이 없어.');
+        if(input.weaveKit){
+            const kit=input.weaveKit, data=virtualBook(input,kit.name);
+            if(!['index','recall'].includes(kind)||!input.books.includes(kit.name)||kit.name===input.target||!data?.entries||
+               !Object.keys(data.entries).length||Object.keys(data.entries).length>3||
+               !Object.entries(data.entries).every(([id,e])=>['0','1','2'].includes(id)&&e?.uid===Number(id)&&e.position===7&&
+                   e.outletName===['per','kink','NPC'][id]&&typeof e.constant==='boolean'&&e.disable===false&&Array.isArray(e.key)&&!e.key.length&&typeof e.content==='string'))
+                throw Error('Weave Kit 검색 항목 형식을 확인해 주세요.');
+        }
+        for(const book of input.books)if(!virtualBook(input,book)&&!fs.existsSync(bookFile(s,book)))throw Error('선택한 로어북 파일이 없어.');
         if(kind==='collect'&&!input.books.includes(input.target))throw Error('저장할 로어북을 검색 대상에 포함해 줘.');
         const live=readChat(s,input).messages;
         if(!matchesChatSnapshot(input.context,live,false))throw Error('대화 저장이 완료되지 않았거나 원본이 바뀌었어. 저장 후 다시 시도해 줘.');
@@ -103,8 +117,8 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
             contextKey:()=>input.context.key,yieldControl:()=>new Promise(resolve=>setImmediate(resolve)),
             settings:()=>config,context:()=>({...input.context,messages:readChat(s,input).messages}),books:()=>input.books,target:()=>input.target,initialStart:()=>input.initialStart||0,
             ensureBook:async()=>input.target,
-            loadBook:async name=>{const file=bookFile(s,name),raw=fs.readFileSync(file,'utf8');expected.set(file,raw);return JSON.parse(raw);},
-            saveBook:async(name,data)=>{const live=readChat(s,input).messages;if(!matchesChatSnapshot(input.context,live,false))throw Error('원본 대화가 수정돼서 저장을 멈췄어.');
+            loadBook:async name=>{const kit=virtualBook(input,name);if(kit)return structuredClone(kit);const file=bookFile(s,name),raw=fs.readFileSync(file,'utf8');expected.set(file,raw);return JSON.parse(raw);},
+            saveBook:async(name,data)=>{if(virtualBook(input,name))throw Error('읽기 전용 슬롯입니다.');const live=readChat(s,input).messages;if(!matchesChatSnapshot(input.context,live,false))throw Error('원본 대화가 수정돼서 저장을 멈췄어.');
                 const file=bookFile(s,name),raw=fs.readFileSync(file,'utf8');if(raw!==expected.get(file))throw Error('로어북이 다른 곳에서 수정됐어. 다시 시도해 줘.');backup(s,job,file,raw);atomic(file,JSON.stringify(data,null,4));expected.set(file,fs.readFileSync(file,'utf8'));},
             newEntry:data=>{const uid=Math.max(-1,...Object.keys(data.entries).map(Number))+1;return data.entries[uid]={...input.entryTemplate,uid,key:[],keysecondary:[],comment:'',content:'',constant:false,vectorized:false,disable:false};},
             store:s.vectors,embed:(config,text,query,signal,observe)=>embedRequest(config,text,query,signal,undefined,observe),
@@ -150,7 +164,7 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
             const live=readChat(s,input).messages;
             if(!matchesChatSnapshot(input.context,live))throw Error('대화가 바뀌어서 서버 답변을 중단했어.');
             const excludedKeys=normalizeSettings(input.settings).excludedSidePromptKeys;
-            const raw=input.books.map(book=>fs.readFileSync(bookFile(s,book),'utf8'));
+            const raw=input.books.map(book=>virtualBook(input,book)?JSON.stringify(virtualBook(input,book)):fs.readFileSync(bookFile(s,book),'utf8'));
             const entries=raw.flatMap(text=>consolidationView(Object.values(JSON.parse(text).entries||{}),live))
                 .map(entry=>materializeEntry(entry,live)).filter(entry=>entryAvailable(entry,live) && entrySearchAllowed(entry,excludedKeys));
             return {core:entries.filter(isCore).map(entry=>filterMemoryText(entry.content,input.settings.excludedMemoryWords)).filter(text=>text.trim()).join('\n\n'),

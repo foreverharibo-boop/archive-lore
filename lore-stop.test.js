@@ -15,7 +15,7 @@ test('real RP stop listener cancels before recall finishes, blocks stale injecti
     const gate=new Promise(r=>resolve=r),started=new Promise(r=>entered=r);
     const trace={finish:async()=>{},event:async()=>{}};
     const result={books:['book'],selected:new Set(['e']),text:'Fact',core:''};
-    const scope={simulationCapture:createSimulationCapture(),errorInfo,normalizeSettings,prepareNativeInjection,nativeInjection:null,injectionRecorder:recorder(),backgroundRecall:{prepare:async()=>null,cancel(){},completed:async()=>{}},Date,DOMException,Set,pendingGeneration:null,generationEpoch:0,generationStopped:false,
+    const scope={kitSource:()=>null,simulationCapture:createSimulationCapture(),errorInfo,normalizeSettings,prepareNativeInjection,nativeInjection:null,injectionRecorder:recorder(),backgroundRecall:{prepare:async()=>null,cancel(){},completed:async()=>{}},Date,DOMException,Set,pendingGeneration:null,generationEpoch:0,generationStopped:false,
         generationInFlight:false,autoTimer:null,autoPending:true,writing:false,
         settings:()=>({enabled:true,mode:'questions'}),books:()=>['book'],chatContext:()=>({key:'chat',messages:[]}),
         diagnostics:{begin:()=>trace},getContext:()=>({setExtensionPrompt:(_key,text)=>injections.push(text)}),
@@ -41,7 +41,7 @@ test('real RP stop listener cancels before recall finishes, blocks stale injecti
 
 test('real prompt hook installs native entries, clears stale slots and blocks midflight setting changes',async()=>{
     const slots=new Map(),events=[],errors=[];let current={enabled:true,mode:'questions',selectionFocus:['affection']},result={books:['book'],selected:new Set(['e']),text:'Past fact',core:'Core',guidance:'Response direction'};
-    const scope={simulationCapture:createSimulationCapture(),errorInfo,normalizeSettings,prepareNativeInjection,nativeInjection:null,injectionRecorder:recorder(),backgroundRecall:{prepare:async()=>null,cancel(){},completed:async()=>{}},Date,DOMException,Set,Error,pendingGeneration:null,generationEpoch:0,generationStopped:false,writing:false,
+    const scope={kitSource:()=>null,simulationCapture:createSimulationCapture(),errorInfo,normalizeSettings,prepareNativeInjection,nativeInjection:null,injectionRecorder:recorder(),backgroundRecall:{prepare:async()=>null,cancel(){},completed:async()=>{}},Date,DOMException,Set,Error,pendingGeneration:null,generationEpoch:0,generationStopped:false,writing:false,
         settings:()=>current,books:()=>['book'],chatContext:()=>({key:'chat',messages:[]}),
         diagnostics:{begin:()=>({finish:async()=>{},event:async(stage,data)=>events.push({stage,data})})},
         getContext:()=>({setExtensionPrompt:(key,text)=>slots.set(key,text)}),extension_prompt_types:{IN_CHAT:1},
@@ -60,6 +60,18 @@ test('real prompt hook installs native entries, clears stale slots and blocks mi
     let aborted=false;await scope.intercept([],0,()=>aborted=true,'normal');
     assert(aborted);assert.equal(slots.get('guidance'),'');assert.equal(slots.get('recalled'),'');assert.match(errors.at(-1).message,/설정이 바뀌/);
     assert.equal(scope.nativeInjection,null);
+
+    // An active slot stays on the ordinary recall path and cannot change midflight.
+    let kit={name:'weave-kit/a/archive',data:{entries:{}}};
+    scope.kitSource=()=>kit;
+    scope.backgroundRecall.prepare=()=>assert.fail('active slots must not use a detached Relay snapshot');
+    scope.controller.recall=async()=>result;
+    await scope.intercept([],0,()=>assert.fail(),'normal');
+    for(const change of [()=>{kit={...kit,name:'weave-kit/b/archive'};},()=>{kit=null;}]){
+        scope.controller.recall=async()=>{change();return result;};
+        aborted=false;await scope.intercept([],0,()=>aborted=true,'normal');
+        assert(aborted);assert.equal(scope.nativeInjection,null);assert.match(errors.at(-1).message,/슬롯이 바뀌/);
+    }
 
     // Private Relay reserves slots before it knows the selected entry IDs.
     scope.backgroundRecall.prepare=async()=>({...result,text:'Reserved memory',guidance:'Reserved guidance',deferred:true});

@@ -37,6 +37,50 @@ function decodeRequest(text){
 const jsonLines=file=>fs.readFileSync(file,'utf8').trim().split('\n').map(l=>JSON.parse(l));
 async function readLogs(service,user,key){let text='';for await(const chunk of await service.logStream(user,key))text+=chunk;return JSON.parse(text);}
 const memory=()=>JSON.stringify({entries:[{title:'Hospital',content:'They agreed to visit and arrived at the hospital.',keywords:['hospital']}],sideChanges:[]});
+function withWeaveKit(input){
+    const name='weave-kit/slot-1/archive';
+    input.weaveKit={name,data:{entries:{
+        0:{uid:0,position:7,outletName:'per',constant:true,disable:false,key:[],content:'A quiet personality.'},
+        2:{uid:2,position:7,outletName:'NPC',constant:false,disable:false,key:[],content:'Minsu left the hospital. Lee works at the hospital.'},
+    }}};
+    input.books.push(name);return input;
+}
+for(const mode of ['embedding','dialogue','questions'])test(`native Weave Kit ${mode} recall preserves outlets, exclusions and source data`,async t=>{
+    const f=fixture(t),input=withWeaveKit(f.input());
+    input.settings=normalizeSettings({...input.settings,mode,injectionTokens:3000,excludedMemoryWords:['Minsu']});
+    const before=structuredClone(input.weaveKit),bookBefore=fs.readFileSync(f.book,'utf8');
+    const index=await f.service.submit(f.user,'index',input,randomUUID());
+    assert.equal((await done(f.service,f.user,index.id)).status,'completed');
+    const select=payload=>{
+        const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
+        if(!data.memories)return JSON.stringify({questions:['Who works at the hospital?']});
+        assert(!JSON.stringify(data.memories).includes('Minsu'));
+        return JSON.stringify({selections:data.memories.map(m=>({id:m.id,priority:3}))});
+    };
+    f.replies.push(select,select,select);
+    const submitted=await f.service.submit(f.user,'recall',input,randomUUID()),job=await done(f.service,f.user,submitted.id);
+    assert.equal(job.status,'completed',job.message);assert(job.result.text.includes('Lee works'));assert(!job.result.text.includes('Minsu'));
+    assert.equal(job.result.core,'A quiet personality.');
+    const npc=job.result.lastRecall.records.find(r=>r.entry.uid===2);
+    assert.equal(npc.book,input.weaveKit.name);assert.equal(npc.entry.position,7);assert.equal(npc.entry.outletName,'NPC');
+    assert.deepEqual(input.weaveKit,before);assert.equal(fs.readFileSync(f.book,'utf8'),bookBefore);
+    assert.deepEqual(fs.readdirSync(f.user.directories.worlds),['Book.json']);
+    assert.equal(f.calls.length,mode==='embedding'?0:mode==='dialogue'?1:2);
+});
+test('virtual slots cannot become write targets or bypass the supported slot format',async t=>{
+    const f=fixture(t);
+    for(const kind of ['collect','prepareMaintenance','applyMaintenance'])
+        await assert.rejects(f.service.submit(f.user,kind,withWeaveKit(f.input()),randomUUID()),/Weave Kit 검색 항목 형식/);
+    for(const change of [
+        i=>{i.target=i.weaveKit.name;},i=>{i.weaveKit.name='../outside';},
+        i=>{i.weaveKit.data.entries[2].outletName='unexpected';},i=>{i.weaveKit.data.entries[2].disable=true;},
+        i=>{i.weaveKit.data.entries[2].key=['hospital'];},
+    ]){
+        const input=withWeaveKit(f.input());change(input);
+        await assert.rejects(f.service.submit(f.user,'index',input,randomUUID()),/Weave Kit 검색 항목 형식/);
+    }
+    assert.deepEqual(json(f.book),{entries:{}});assert.equal(f.calls.length,0);
+});
 test('multiple search books share one recall budget without modifying either source book',async t=>{
     const f=fixture(t),other=path.join(f.user.directories.worlds,'World.json');
     atomic(f.book,{entries:{0:{uid:0,comment:'Hospital visit',content:'They visited the hospital together.',position:1}}});

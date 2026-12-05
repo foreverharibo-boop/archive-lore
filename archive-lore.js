@@ -38,6 +38,8 @@ import { createBackgroundRecall } from './lore-background.js';
 import { prepareNativeInjection, installNativeInjection, activateNativeInjection } from './lore-native-injection.js';
 import { translate } from '../../../i18n.js';
 
+// Native reader support: installers must not patch this source for Weave Kit.
+export const WEAVE_KIT_ARCHIVE_PROTOCOL = 2;
 const PROMPT = 'archive-lore-recalled', CORE_PROMPT = 'archive-lore-core', GUIDANCE_PROMPT = 'archive-lore-guidance';
 let ui, recalled = new Set(), activeBooks = [], writing = false, generationInFlight=false, autoTimer=null, autoAttempt='', autoPending=false;
 let nativeInjection=null;
@@ -108,7 +110,9 @@ function baseBooks() {
     return [...new Set(Array.isArray(selected) ? selected : [target()].filter(Boolean))].filter(n => world_names.includes(n));
 }
 function additionalBooks() { return normalizeBookNames(chatSettings().additionalBooks); }
-function books() { return resolveSearchBooks(baseBooks(), additionalBooks(), world_names); }
+function storedSearchBooks() { return resolveSearchBooks(baseBooks(), additionalBooks(), world_names); }
+function kitSource() { return globalThis.weaveKitArchiveSource?.(2); }
+function books() { const names=storedSearchBooks(),kit=kitSource(); return kit?[...names,kit.name]:names; }
 async function saveAdditionalBooks(names, expectedKey) {
     const c=getContext(),key=chatContext().key;
     if(!key || key!==expectedKey)throw Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
@@ -129,12 +133,16 @@ async function saveChatSettings(patch) {
     c.chatMetadata[NS] = { ...chatSettings(), ...patch }; await c.saveMetadata(); clearPrompts();controller.invalidateEmbeddingCounts();
 }
 async function loadBook(name) {
+    if(name?.startsWith('weave-kit/') && name.endsWith('/archive')){
+        const kit=kitSource();return name===kit?.name?structuredClone(kit.data):{entries:{}};
+    }
     const response = await fetch('/api/worldinfo/get', { method:'POST', headers:getRequestHeaders(), body:JSON.stringify({name}), cache:'no-cache' });
     if (!response.ok) throw new Error(`로어북을 읽을 수 없어 (${response.status}): ${name}`);
     const data = await response.json(); if (!data?.entries || typeof data.entries !== 'object') throw new Error('로어북 형식을 확인해 줘.');
     return data;
 }
 async function saveBook(name, data) {
+    if(name?.startsWith('weave-kit/') && name.endsWith('/archive'))throw Error('이 항목은 Weave Kit 슬롯에서 편집하세요.');
     const response = await fetch('/api/worldinfo/edit', { method:'POST', headers:getRequestHeaders(), body:JSON.stringify({name,data}) });
     if (!response.ok) throw new Error(`로어북 저장 실패 (${response.status}). 수집 위치는 이동하지 않았어.`);
     worldInfoCache.set(name, structuredClone(data));
@@ -166,7 +174,7 @@ async function ensureBook() {
         }
     }
     if (chatContext().key !== key) throw new Error('채팅방이 바뀌어서 작업을 멈췄어.');
-    c.chatMetadata[NS] = { ...chatSettings(), target:name, books:[...new Set([...books(),name])] };
+    c.chatMetadata[NS] = { ...chatSettings(), target:name, books:[...new Set([...storedSearchBooks(),name])] };
     await c.saveMetadata(); return name;
 }
 function clearPrompts() {
@@ -237,7 +245,12 @@ const serverInput=async(kind,options,report=async()=>{})=>{
         const data={entries:{}},entryTemplate=createWorldInfoEntry('',data);
         if(entryTemplate)entryTemplate.position=1;
         const context=await step('snapshot',()=>serverChatSnapshot(chatContext()));
-        return {context,chat:{group:!!c.groupId,id:c.getCurrentChatId?.()||c.chatId,avatar:c.characters?.[c.characterId]?.avatar},settings:config,templates,books:books(),target:target(),initialStart:chatSettings().initialStart||0,options,entryTemplate};
+        const kit=['index','recall'].includes(kind)?kitSource():null;
+        if(kit){
+            const status=await step('weave-kit-capability',()=>serverCall('/status'));
+            if(!status.capabilities?.includes('weaveKitArchiveV2'))throw Error('Weave Kit 슬롯을 검색하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
+        }
+        return {context,weaveKit:kit,chat:{group:!!c.groupId,id:c.getCurrentChatId?.()||c.chatId,avatar:c.characters?.[c.characterId]?.avatar},settings:config,templates,books:kit?[...storedSearchBooks(),kit.name]:storedSearchBooks(),target:target(),initialStart:chatSettings().initialStart||0,options,entryTemplate};
 };
 const controller=createServerController({local:localController,enabled:()=>!!settings()?.serverEnabled,settings,context:chatContext,call:serverCall,
     cancelBackground:()=>backgroundRecall.cancel(),
@@ -390,7 +403,7 @@ async function intercept(_chat,_contextSize,abort,type) {
     const started=Date.now();
     const detectedSimulation=simulationCapture.take(type);
     const simulation=settings().simulationEnabled===true?detectedSimulation:null;
-    const epoch=++generationEpoch;
+    const epoch=++generationEpoch, kitSnapshot=JSON.stringify(kitSource()??null);
     injectionRecorder.invalidate();
     clearPrompts();
     generationInFlight=true;
@@ -407,7 +420,7 @@ async function intercept(_chat,_contextSize,abort,type) {
         if(writing)throw new Error('기억 저장이 끝난 뒤 다시 전송해 줘.');
         const simulationContext=simulation?simulationSearchContext(simulation,simulation.kind==='initial'?null:await readActiveSimulation(),{userName:getContext().name1,characterName:getContext().name2}):null;
         if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되었어.','AbortError');
-        let result=(!simulation && await backgroundRecall.prepare(type,trace)) || await controller.recall({kind:'generation',generationType:type,trace,...(simulationContext?{simulationContext}:{})});
+        let result=(!simulation && !kitSource() && await backgroundRecall.prepare(type,trace)) || await controller.recall({kind:'generation',generationType:type,trace,...(simulationContext?{simulationContext}:{})});
         if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되어 검색 결과를 주입하지 않았어.','AbortError');
         // Relay fills its reserved slots after WI scanning; retain that private
         // path. Ordinary browser and server recalls use native WI entries.
@@ -416,6 +429,7 @@ async function intercept(_chat,_contextSize,abort,type) {
         if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되어 검색 결과를 주입하지 않았어.','AbortError');
         if(searchChoice!==JSON.stringify([settings().mode,settings().selectionFocus,settings().generousRecall]))throw Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
         if(injectionSettings!==JSON.stringify(normalizeSettings(settings())))throw Error('검색 중 주입 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
+        if(kitSnapshot!==JSON.stringify(kitSource()??null))throw Error('검색 중 Weave Kit 슬롯이 바뀌었습니다. 다시 전송하세요.');
         activeBooks=result.books;recalled=result.selected;
         nativeInjection=native?.entries || null;
         let slots;
@@ -433,7 +447,7 @@ async function intercept(_chat,_contextSize,abort,type) {
             pendingGeneration={trace,key:context.key,messageCount:context.messages.length,simulation:!!simulation};
             if(!result.deferred && !simulation)injectionRecorder.stage(result,controller.state().lastRecall);
         }
-    } catch(e){if(epoch===generationEpoch)backgroundRecall.cancel();await trace.finish(e.name==='AbortError'?'stopped':'error',errorInfo(e));if(epoch===generationEpoch && chatContext().key===context.key){generationInFlight=false;clearPrompts();abort(true);error(e);}}
+    } catch(e){if(epoch===generationEpoch)backgroundRecall.cancel();await trace.finish(e.name==='AbortError'?'stopped':'error',errorInfo(e));if(epoch===generationEpoch && chatContext().key===context.key){generationInFlight=false;clearPrompts();abort(true);if(kitSnapshot!=="null" && e.name!=="AbortError" && globalThis.weaveKitArchiveError)globalThis.weaveKitArchiveError(e);else error(e);}}
 }
 function nativePolicy(lists) {
     // Per-chat source exclusions prevent copied books and retained originals firing together.
@@ -468,7 +482,7 @@ function init() {
         translation:(book,entry)=>linkedTranslation(extension_settings,book,entry),
         profiles:()=>getContext().extensionSettings?.connectionManager?.profiles || [],
         bookNames:()=>[...world_names],books,target,
-        setTarget:async name=>saveChatSettings({target:name,books:[...new Set([...books(),name].filter(Boolean))]}),
+        setTarget:async name=>saveChatSettings({target:name,books:[...new Set([...storedSearchBooks(),name].filter(Boolean))]}),
         setBooks:async names=>saveChatSettings({books:names}),
         setInitialStart:async n=>{if(!Number.isInteger(n)||n<0||n>chatContext().messages.length)throw new Error('시작 번호를 확인해 줘.');await saveChatSettings({initialStart:n});},
         saveRecord,

@@ -13,7 +13,7 @@ const store=createSearchPolicyStore({context:()=>context,settings:()=>settings,m
 const api={searchPolicy:{...store,preview:async()=>[{label:'Book 1',content:'MIN-SU left. Lee stayed.'}]},error:e=>errors.push(e)};
 const tick=()=>new Promise(r=>setImmediate(r));
 let dialog=openSearchPolicyEditor(api);
-const click=async label=>{[...dialog.querySelectorAll('button')].find(b=>b.textContent===label).click();await tick();};
+const click=async label=>{[...dialog.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||b.textContent)===label).click();await tick();};
 assert.equal(dialog.querySelector('[data-policy-scope]').value,'chat');
 await click('메모 추가');let note=dialog.querySelector('[aria-label="서사 메모"]');note.value='<img src=x onerror=alert(1)> 민수와 절교했다.';note.dispatchEvent(new dom.window.Event('input'));
 let words=dialog.querySelector('[data-policy-words]');words.value='minsu';words.dispatchEvent(new dom.window.Event('input'));

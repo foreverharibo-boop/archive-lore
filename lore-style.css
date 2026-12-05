@@ -82,6 +82,19 @@
 .al-root .al-collect-actions [data-action="collect"] { flex: 1; min-height: 36px; background: var(--al-fg); color: var(--al-bg); font-weight: 600 !important; }
 .al-root .al-collect-actions [data-action="collect"]:hover:not(:disabled) { opacity: .85; }
 .al-settings { padding: 4px 3px 10px; }
+/* Policy editing follows the Archive settings shell and theme, at content height. */
+.al-dialog.al-policy-dialog { height: fit-content; max-height: calc(100dvh - 28px); }
+.al-policy-dialog .al-policy-section { min-width: 0; padding: 12px 0; }
+.al-policy-dialog .al-policy-section:first-child { padding-top: 0; }
+.al-root.al-policy-dialog .al-field { grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; }
+.al-policy-dialog .al-muted { margin: 8px 0 0; overflow-wrap: anywhere; }
+.al-policy-dialog .al-section-heading { margin-bottom: 0; }
+.al-policy-dialog .al-policy-note { margin-top: 12px; }
+.al-policy-dialog .al-policy-note .al-actions { margin: 0 0 6px; }
+.al-policy-dialog .al-policy-note .al-check { margin: 0; }
+.al-policy-dialog .al-policy-preview { max-height: 240px; overflow: auto; padding: 10px; border: 1px solid var(--al-border); border-radius: 8px; background: var(--al-soft); }
+.al-policy-dialog > .al-collection .al-actions { margin: 0; }
+.al-policy-dialog [role="status"]:empty { display: none; }
 .al-settings-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 0 2px 4px; }
 .al-root .al-settings-tabs { gap: 0; padding: 0; margin-bottom: 8px; justify-content: space-between; }
 .al-settings-tabs .al-button { flex: 1; }

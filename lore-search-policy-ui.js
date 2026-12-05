@@ -38,17 +38,19 @@ export function openSearchPolicyEditor(api) {
             const row=make('div',null,'al-card al-policy-note'),controls=make('div',null,'al-actions al-between');row.dataset.policySubject='';
             const label=make('label',null,'al-check'),enabled=make('input');enabled.type='checkbox';enabled.checked=subject.enabled;enabled.onchange=()=>subject.enabled=enabled.checked;
             label.append(enabled,make('span',t('Enabled','사용')));
-            controls.append(label,button(t('Delete','삭제'),()=>{drafts[scope].subjects=drafts[scope].subjects.filter(item=>item!==subject);render();}));
+            controls.append(label);
+            const actions=make('div',null,'al-actions al-policy-note-actions');
+            actions.append(button(t('Delete','삭제'),()=>{drafts[scope].subjects=drafts[scope].subjects.filter(item=>item!==subject);render();}));
             const fields=make('div',null,'al-fields');
             const aliases=make('input',null,'text_pole');aliases.type='text';aliases.dataset.policyAliases='';aliases.value=Array.isArray(subject.aliases)?subject.aliases.join(', '):subject.aliases;aliases.spellcheck=false;
             const names=make('label',t('Names','이름·별칭'),'al-field');names.append(aliases);
             const text=make('textarea',null,'text_pole');text.rows=3;text.value=subject.note;text.setAttribute('aria-label',t('Note','서사 메모'));text.oninput=()=>subject.note=text.value;
             const noteLabel=make('label',t('Note','서사 메모'),'al-field');noteLabel.append(text);
-            const mentionLabel=make('label',null,'al-check'),mention=make('input');mention.type='checkbox';mention.dataset.policyMention='';mention.checked=subject.mentionOnly;mention.onchange=()=>subject.mentionOnly=mention.checked;
+            const mentionLabel=make('label',null,'al-check al-policy-mention'),mention=make('input');mention.type='checkbox';mention.dataset.policyMention='';mention.checked=subject.mentionOnly;mention.onchange=()=>subject.mentionOnly=mention.checked;
             mentionLabel.append(mention,make('span',t('MentionOnly','내 입력에 직접 언급할 때만 검색')));
             const legacy=make('p',t('Legacy','이름 없는 기존 메모는 질문·대화 검색에서 기존 방식으로 참고합니다. 이름을 입력하면 선택된 기억에 자동 연결됩니다.'),'al-muted');legacy.hidden=!subject.legacy || !!normalizeAliases(subject.aliases).length;
             aliases.oninput=()=>{subject.aliases=aliases.value;legacy.hidden=!subject.legacy || !!normalizeAliases(subject.aliases).length;};
-            fields.append(names,noteLabel,mentionLabel);row.append(controls,fields,legacy);noteList.append(row);
+            fields.append(names,noteLabel,mentionLabel);row.append(controls,fields,legacy,actions);noteList.append(row);
         }
     }
     select.onchange=()=>{scope=select.value;status.textContent='';render();};

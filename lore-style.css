@@ -89,9 +89,12 @@
 .al-root.al-policy-dialog .al-field { grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; }
 .al-policy-dialog .al-muted { margin: 8px 0 0; overflow-wrap: anywhere; }
 .al-policy-dialog .al-section-heading { margin-bottom: 0; }
-.al-policy-dialog .al-policy-note { margin-top: 12px; }
+.al-policy-dialog .al-policy-note { margin-top: 16px; padding: 12px; border: 1px solid var(--al-border); border-radius: 8px; }
 .al-policy-dialog .al-policy-note .al-actions { margin: 0 0 6px; }
+.al-policy-dialog .al-policy-note .al-fields { gap: 12px; }
 .al-policy-dialog .al-policy-note .al-check { margin: 0; }
+.al-policy-dialog .al-policy-note .al-policy-mention { margin: 4px 0 8px; }
+.al-policy-dialog .al-policy-note .al-policy-note-actions { justify-content: flex-end; margin: 4px 0 0; }
 .al-policy-dialog .al-policy-preview { max-height: 240px; overflow: auto; padding: 10px; border: 1px solid var(--al-border); border-radius: 8px; background: var(--al-soft); }
 .al-policy-dialog > .al-collection .al-actions { margin: 0; }
 .al-policy-dialog [role="status"]:empty { display: none; }

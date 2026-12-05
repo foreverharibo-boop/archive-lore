@@ -4,7 +4,7 @@ import { validateSimulationContext } from './lore-simulation.js';
 
 // Use the same turn for browser recall, server recall, relay and native WI scans.
 export function recallMentionMessages(messages, options = {}) {
-    return options.simulationContext
-        ? validateSimulationContext(options.simulationContext)
-        : recallMessages(messages,options.generationType);
+    if(options.simulationContext)return validateSimulationContext(options.simulationContext);
+    // Continuing without new user text must not reuse a prior input.
+    return options.generationType==='continue' ? [] : recallMessages(messages,options.generationType);
 }

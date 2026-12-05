@@ -51,8 +51,8 @@ test('server requests include slots only for recall/index and explain missing se
     capabilities=[];await assert.rejects(scope.input('recall',{}),/서버 플러그인을 업데이트/);
     routes.length=0;active=null;assert.deepEqual([...(await scope.input('recall',{})).books],['Book']);assert.deepEqual(routes,[]);
     scope.settings=()=>({mode:'embedding',mentionOnlyMemoryNames:['민수, Minsu']});
-    capabilities=['searchPolicyV1'];
+    capabilities=['searchPolicyV1','mentionOnlyMemoryV1'];
     await assert.rejects(scope.input('recall',{}),/직접 언급할 때만 검색/);
-    capabilities.push('mentionOnlyMemoryV1');
+    capabilities.push('inputMentionMemoryV1');
     assert.deepEqual([...(await scope.input('recall',{})).settings.mentionOnlyMemoryNames],['민수, Minsu']);
 });

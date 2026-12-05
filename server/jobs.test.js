@@ -847,7 +847,7 @@ for(const mode of ['questions','dialogue','embedding'])test(`server simulation r
 });
 
 for(const mode of ['questions','dialogue','embedding'])test(`server policy round-trip filters memories and keeps original note text in ${mode}`,async t=>{
-    const f=fixture(t);atomic(f.book,{entries:{0:{uid:0,comment:'Minsu and Lee',content:'MIN-SU visited the hospital. Lee kept the key.'},1:{uid:1,constant:true,content:'Minsu is a friend. Lee is a doctor.'}}});
+    const f=fixture(t);f.messages.at(-1).mes='Minsu was at the hospital.';f.writeChat(f.messages);atomic(f.book,{entries:{0:{uid:0,comment:'Minsu and Lee',content:'MIN-SU visited the hospital. Lee kept the key.'},1:{uid:1,constant:true,content:'Minsu is a friend. Lee is a doctor.'}}});
     const before=fs.readFileSync(f.book,'utf8'),input=f.input();input.settings.mode=mode;
     const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     const note={id:'chat:n',scope:'chat',text:'Lee no longer meets the protagonist.',enabled:true};

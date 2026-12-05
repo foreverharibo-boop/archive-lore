@@ -1,4 +1,5 @@
 import { blockedMemoryWords, availableNarrativeNotes, NARRATIVE_RULES, attachNarrativeNotes, filteredRecord, filterRecallChunks, filterMemoryText, hasExcludedWord, searchPolicySignature } from './lore-search-policy.js';
+import { recallMentionMessages } from './lore-mention-context.js';
 import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEventSources, bookmarkEvents, contentFingerprint } from './lore-recent-events.js';
 import { fitRecentInjection } from './lore-recent-injection.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
@@ -283,7 +284,7 @@ export function createLoreController(host) {
             const history = recallMessages(snapshot.messages,options.generationType);
             const messages = simulation ? validateSimulationContext(simulation) : history;
             const referenceCount = simulation ? messages.length : config.recentCount;
-            const blockedWords=blockedMemoryWords(config,messages);
+            const blockedWords=blockedMemoryWords(config,recallMentionMessages(snapshot.messages,options));
             const sourceRows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
             const rows = sourceRows.map(row=>isCore(row.entry)?filteredRecord(row,blockedWords):row).filter(row=>row.entry.content.trim());
             const narrativeNotes=availableNarrativeNotes(config,blockedWords);

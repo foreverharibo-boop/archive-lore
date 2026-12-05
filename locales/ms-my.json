@@ -1617,7 +1617,7 @@
     "ArchiveLore_Policy_Help": "AI merujuk nota dalam carian soalan dan dialog. Nota sembang diutamakan jika bercanggah. Hanya nota berkaitan ingatan terpilih disisipkan. Carian pembenaman sahaja tidak menggunakan nota.",
     "ArchiveLore_Policy_Add": "Tambah nota",
     "ArchiveLore_Policy_Words": "Cari hanya apabila disebut terus · satu nama setiap baris",
-    "ArchiveLore_Policy_WordHelp": "Ayat berkaitan hanya dicari jika nama muncul dalam input semasa atau balasan tepat sebelumnya. Sambungan menggunakan balasan terakhir; simulasi menggunakan permintaannya. Kumpulkan alias dengan koma: 민수, Min-su, Minsu. Padanan separa mengabaikan huruf besar/kecil, ruang dan sempang. Tetapan watak dan sembang digabungkan untuk semua mod carian dan suntikan kata kunci buku terpilih. Sumber dan pembenaman dikekalkan.",
+    "ArchiveLore_Policy_WordHelp": "Hanya input pengguna semasa boleh membenarkan carian ayat berkaitan. Balasan AI tidak dikira; sambungan tanpa input baharu tidak membuka nama. Penjanaan semula menggunakan input asal; simulasi hanya menggunakan permintaan atau input pengguna semasa. Kumpulkan alias dengan koma: 민수, Min-su, Minsu. Padanan separa mengabaikan huruf besar/kecil, ruang dan sempang. Tetapan watak dan sembang digabungkan untuk semua mod carian dan suntikan kata kunci buku terpilih. Sumber dan pembenaman dikekalkan.",
     "ArchiveLore_Policy_Enabled": "Aktif",
     "ArchiveLore_Policy_Note": "Nota cerita",
     "ArchiveLore_Policy_Delete": "Padam",

@@ -1617,7 +1617,7 @@
     "ArchiveLore_Policy_Help": "L’IA consulte les notes pour les recherches par questions et dialogue. Les notes du chat priment en cas de conflit. Seules les notes liées aux souvenirs sélectionnés sont insérées. La recherche par plongements seuls n’utilise pas les notes.",
     "ArchiveLore_Policy_Add": "Ajouter une note",
     "ArchiveLore_Policy_Words": "Rechercher uniquement si mentionné · un nom par ligne",
-    "ArchiveLore_Policy_WordHelp": "Les phrases liées ne sont recherchées que si le nom apparaît dans la saisie actuelle ou la réponse immédiatement précédente. Pour une continuation, seule la dernière réponse compte ; pour une simulation, sa requête. Regroupez les alias par des virgules : 민수, Min-su, Minsu. La correspondance partielle ignore la casse, les espaces et les tirets. Les règles du personnage et du chat se combinent pour tous les modes et l’injection par mots-clés des livres sélectionnés. Les originaux et les embeddings sont conservés.",
+    "ArchiveLore_Policy_WordHelp": "Seul le texte saisi actuellement par l’utilisateur peut autoriser la recherche des phrases liées. Les réponses de l’IA ne comptent pas ; une continuation sans nouvelle saisie n’active aucun nom. La régénération utilise la saisie d’origine ; une simulation utilise uniquement sa requête ou la saisie utilisateur actuelle. Regroupez les alias par des virgules : 민수, Min-su, Minsu. La correspondance partielle ignore la casse, les espaces et les tirets. Les règles du personnage et du chat se combinent pour tous les modes et l’injection par mots-clés des livres sélectionnés. Les originaux et les embeddings sont conservés.",
     "ArchiveLore_Policy_Enabled": "Activer",
     "ArchiveLore_Policy_Note": "Note narrative",
     "ArchiveLore_Policy_Delete": "Supprimer",

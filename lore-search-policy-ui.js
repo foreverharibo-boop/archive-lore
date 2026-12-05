@@ -30,7 +30,7 @@ export function openSearchPolicyEditor(api) {
     scopeSection.append(scopeLabel,target);noteSection.append(noteHeading,help,noteList);
     const words=make('textarea',null,'text_pole');words.rows=4;words.dataset.policyWords='';words.spellcheck=false;
     const wordLabel=make('label',t('Words','직접 언급할 때만 검색 · 한 줄에 한 대상'),'al-field');wordLabel.append(words);
-    const wordHelp=make('p',t('WordHelp','이번 입력·직전 답변에 이름이 나올 때만 관련 문장의 검색을 허용합니다. 이어쓰기는 직전 답변, 시뮬은 해당 요청을 기준으로 합니다. 같은 대상의 별칭은 쉼표로 묶어 주세요: 민수, Min-su, Minsu. 대소문자·공백·하이픈을 무시한 부분 일치이며, 공통·채팅 설정을 합쳐 모든 검색 방식과 대상 책의 키워드 주입에 적용합니다. 원문·임베딩은 보존합니다.'),'al-muted');
+    const wordHelp=make('p',t('WordHelp','이번 사용자 입력에 이름이 나올 때만 관련 문장의 검색을 허용합니다. AI 답변은 확인하지 않으며, 새 입력 없는 이어쓰기는 허용하지 않습니다. 재생성은 원래 입력, 시뮬은 해당 요청·사용자 입력만 기준으로 합니다. 같은 대상의 별칭은 쉼표로 묶어 주세요: 민수, Min-su, Minsu. 대소문자·공백·하이픈을 무시한 부분 일치이며, 공통·채팅 설정을 합쳐 모든 검색 방식과 대상 책의 키워드 주입에 적용합니다. 원문·임베딩은 보존합니다.'),'al-muted');
     const preview=make('pre',null,'al-policy-preview');preview.hidden=true;
     const status=make('p',null,'al-muted');status.setAttribute('role','status');
     const sync=()=>{drafts[scope].mentionOnlyNames=words.value.split(/\r?\n/);};

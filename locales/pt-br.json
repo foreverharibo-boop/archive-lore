@@ -1614,7 +1614,7 @@
     "ArchiveLore_Policy_Help": "A IA consulta as notas nas buscas por perguntas e diálogo. As notas do chat têm prioridade em conflitos. Apenas as notas relacionadas às memórias selecionadas são inseridas. A busca apenas por embeddings não usa notas.",
     "ArchiveLore_Policy_Add": "Adicionar nota",
     "ArchiveLore_Policy_Words": "Buscar somente quando mencionado · um nome por linha",
-    "ArchiveLore_Policy_WordHelp": "Frases relacionadas só são pesquisadas se o nome aparecer na entrada atual ou na resposta imediatamente anterior. Continuações usam a última resposta; simulações usam sua solicitação. Agrupe apelidos com vírgulas: 민수, Min-su, Minsu. A correspondência parcial ignora maiúsculas, espaços e hífens. As regras do personagem e do chat são combinadas para todos os modos e a injeção por palavras-chave dos livros selecionados. Os originais e os embeddings são preservados.",
+    "ArchiveLore_Policy_WordHelp": "Somente a entrada atual do usuário pode liberar a busca de frases relacionadas. Respostas da IA não contam; continuar sem nova entrada não libera nomes. Ao regenerar, usa-se a entrada original; em simulações, apenas a solicitação ou a entrada atual do usuário. Agrupe apelidos com vírgulas: 민수, Min-su, Minsu. A correspondência parcial ignora maiúsculas, espaços e hífens. As regras do personagem e do chat são combinadas para todos os modos e a injeção por palavras-chave dos livros selecionados. Os originais e os embeddings são preservados.",
     "ArchiveLore_Policy_Enabled": "Ativar",
     "ArchiveLore_Policy_Note": "Nota narrativa",
     "ArchiveLore_Policy_Delete": "Excluir",

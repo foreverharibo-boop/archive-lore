@@ -1617,7 +1617,7 @@
     "ArchiveLore_Policy_Help": "Die KI berücksichtigt Notizen bei Fragen- und Dialogsuche. Chatnotizen haben bei Widersprüchen Vorrang. Nur zu ausgewählten Erinnerungen passende Notizen werden eingefügt. Die reine Einbettungssuche verwendet keine Notizen.",
     "ArchiveLore_Policy_Add": "Notiz hinzufügen",
     "ArchiveLore_Policy_Words": "Nur bei direkter Erwähnung suchen · ein Name pro Zeile",
-    "ArchiveLore_Policy_WordHelp": "Zugehörige Sätze werden nur durchsucht, wenn der Name in der aktuellen Eingabe oder der unmittelbar vorherigen Antwort vorkommt. Bei Fortsetzungen zählt die letzte Antwort, bei Simulationen deren Anfrage. Aliase mit Kommas verbinden: 민수, Min-su, Minsu. Groß-/Kleinschreibung, Leerzeichen und Bindestriche werden beim Teilvergleich ignoriert. Charakter- und Chatregeln gelten gemeinsam für alle Suchmodi und die Schlüsselwort-Injektion der gewählten Bücher. Originale und Embeddings bleiben erhalten.",
+    "ArchiveLore_Policy_WordHelp": "Nur der aktuelle Benutzereingabetext kann die Suche nach zugehörigen Sätzen freigeben. KI-Antworten zählen nicht; Fortsetzungen ohne neue Eingabe geben keine Namen frei. Bei Neugenerierung zählt die ursprüngliche Eingabe, bei Simulationen nur deren Anfrage oder aktuelle Benutzereingabe. Aliase mit Kommas verbinden: 민수, Min-su, Minsu. Groß-/Kleinschreibung, Leerzeichen und Bindestriche werden beim Teilvergleich ignoriert. Charakter- und Chatregeln gelten gemeinsam für alle Suchmodi und die Schlüsselwort-Injektion der gewählten Bücher. Originale und Embeddings bleiben erhalten.",
     "ArchiveLore_Policy_Enabled": "Aktiv",
     "ArchiveLore_Policy_Note": "Handlungsnotiz",
     "ArchiveLore_Policy_Delete": "Löschen",

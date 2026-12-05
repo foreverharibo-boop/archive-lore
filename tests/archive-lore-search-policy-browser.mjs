@@ -40,6 +40,10 @@ try{
   await page.evaluate(()=>context.messages=[{mes:'민수씨 얘기해 줘.',is_user:true}]);
   await dialog.getByRole('button',{name:'걸러질 문장 미리보기'}).click();
   assert(!(await dialog.locator('pre').innerText()).includes('Min-su met'));
+  await page.evaluate(()=>context.messages=[{mes:'Min-su 얘기를 해 줘.',is_user:false},{mes:'병원에 가자.',is_user:true}]);
+  await dialog.getByRole('button',{name:'걸러질 문장 미리보기'}).click();
+  assert((await dialog.locator('pre').innerText()).includes('Min-su met'));
+  assert.equal(await page.evaluate(()=>metadata.searchPolicy),undefined);
   await page.evaluate(()=>context.messages=[]);
   await dialog.getByRole('button',{name:'현재 범위 저장'}).click();await dialog.getByRole('status').filter({hasText:'저장했습니다'}).waitFor();
   assert.equal(await page.evaluate(()=>metadata.searchPolicy.notes.length),1);

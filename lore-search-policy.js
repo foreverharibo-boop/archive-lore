@@ -41,12 +41,10 @@ export function resolveSearchPolicy(character, chat) {
     return {narrativeNotes,mentionOnlyMemoryNames};
 }
 export function blockedMemoryWords(config, messages = []) {
-    const visible=messages.filter(m=>m && !m.is_system && typeof m.mes==='string' && m.mes.trim());
-    const last=visible.at(-1);
-    // Only this turn can unlock a name. Speaker labels, older history, notes,
-    // generated questions and retrieved memories never count as direct mentions.
-    const previous=visible.at(-2);
-    const active=last?.is_user && previous && !previous.is_user ? [previous,last] : visible.slice(-1);
+    const last=messages.findLast(m=>m && !m.is_system && (m.is_user===true || typeof m.mes==='string' && m.mes.trim()));
+    // Only the current user input unlocks a name. Never walk back through an
+    // assistant reply or an empty input to reuse an older user mention.
+    const active=last?.is_user===true && typeof last.mes==='string' ? [last] : [];
     return normalizeMentionNames(config.mentionOnlyMemoryNames ?? config.excludedMemoryWords).flatMap(line=>{
         const aliases=normalizeExcludedWords(line.split(/[,，]/u));
         return active.some(m=>hasExcludedWord(m.mes,aliases)) ? [] : aliases;

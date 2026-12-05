@@ -237,7 +237,7 @@ const serverInput=async(kind,options,report=async()=>{})=>{
         if(kind==='recall' && (config.mentionOnlyMemoryNames.length || availableNarrativeNotes(config).length)){
             const status=await step('search-policy-capability',()=>serverCall('/status'));
             if(!status.capabilities?.includes('searchPolicyV1'))throw Error('서사 메모를 서버에서 적용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
-            if(config.mentionOnlyMemoryNames.length && !status.capabilities?.includes('mentionOnlyMemoryV1'))throw Error('직접 언급할 때만 검색을 사용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
+            if(config.mentionOnlyMemoryNames.length && !status.capabilities?.includes('inputMentionMemoryV1'))throw Error('이번 입력에 직접 언급할 때만 검색하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
         }
         if(kind!=='index' && !(kind==='recall' && config.mode==='embedding')){
             templates.collection=await step('collection-profile',()=>profileTemplate(c,config.profile,proxies));

@@ -1617,7 +1617,7 @@
     "ArchiveLore_Policy_Help": "AI memakai catatan dalam pencarian pertanyaan dan dialog. Catatan percakapan diutamakan jika bertentangan. Hanya catatan yang terkait dengan ingatan terpilih yang disisipkan. Pencarian embedding saja tidak memakai catatan.",
     "ArchiveLore_Policy_Add": "Tambah catatan",
     "ArchiveLore_Policy_Words": "Cari hanya saat disebut langsung · satu nama per baris",
-    "ArchiveLore_Policy_WordHelp": "Kalimat terkait hanya dicari jika nama muncul dalam masukan saat ini atau balasan tepat sebelumnya. Lanjutan memakai balasan terakhir; simulasi memakai permintaannya. Kelompokkan alias dengan koma: 민수, Min-su, Minsu. Pencocokan sebagian mengabaikan huruf besar/kecil, spasi, dan tanda hubung. Aturan karakter dan obrolan digabung untuk semua mode pencarian serta penyisipan kata kunci buku terpilih. Sumber dan embedding tetap disimpan.",
+    "ArchiveLore_Policy_WordHelp": "Hanya masukan pengguna saat ini yang dapat mengizinkan pencarian kalimat terkait. Balasan AI tidak dihitung; melanjutkan tanpa masukan baru tidak membuka nama. Pembuatan ulang memakai masukan asli; simulasi hanya memakai permintaan atau masukan pengguna saat ini. Kelompokkan alias dengan koma: 민수, Min-su, Minsu. Pencocokan sebagian mengabaikan huruf besar/kecil, spasi, dan tanda hubung. Aturan karakter dan obrolan digabung untuk semua mode pencarian serta penyisipan kata kunci buku terpilih. Sumber dan embedding tetap disimpan.",
     "ArchiveLore_Policy_Enabled": "Aktif",
     "ArchiveLore_Policy_Note": "Catatan cerita",
     "ArchiveLore_Policy_Delete": "Hapus",

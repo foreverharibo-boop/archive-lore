@@ -963,6 +963,7 @@ for(const mode of ['questions','dialogue','embedding'])for(const generousRecall 
     f.book={entries:{0:{uid:0,comment:'Meeting',content:'Minsu visited the hospital. Lee kept the key.'},1:{uid:1,constant:true,content:'Minsu was a friend. Lee is a doctor.'}}};
     await f.controller.index();const original=structuredClone(f.book),keys=[...f.cache.keys()],documentCalls=f.calls.filter(c=>c==='document').length;
     const note={id:'chat:n',text:'Minsu is now estranged.',enabled:true,scope:'chat'};f.config={narrativeNotes:[note]};
+    f.messages.at(-1).mes='Minsu visited the hospital.';
     let allowed=false;
     f.host.ask=async(_p,_s,data)=>{
         assert.deepEqual(data.narrativeNotes || [],allowed?[note]:[]);
@@ -976,6 +977,10 @@ for(const mode of ['questions','dialogue','embedding'])for(const generousRecall 
     assert.equal(opened.text.includes(note.text),mode!=='embedding');
     f.messages.at(-1).mes='오늘 병원 날씨는 어때?';allowed=false;
     const closed=await f.controller.recall();assert(!closed.text.includes('Minsu'));assert(!closed.core.includes('Minsu'));
+    f.messages.at(-1).mes='민수의 병원 방문은?';
+    const continued=await f.controller.recall({generationType:'continue'});assert(!continued.text.includes('Minsu'));
+    f.messages.push({mes:'Minsu was there.',is_user:false});allowed=true;
+    assert.match((await f.controller.recall({generationType:'regenerate'})).text,/Minsu visited/);
     assert.deepEqual(f.book,original);assert.deepEqual([...f.cache.keys()],keys);assert.equal(f.calls.filter(c=>c==='document').length,documentCalls);
 });
 test('changing policy during AI selection rejects obsolete recall',async()=>{

@@ -1617,7 +1617,7 @@
     "ArchiveLore_Policy_Help": "問題與對話搜尋的AI會參考備註。發生衝突時優先使用聊天備註，只隨選取的記憶注入相關備註。一般嵌入搜尋不使用備註。",
     "ArchiveLore_Policy_Add": "新增備註",
     "ArchiveLore_Policy_Words": "僅在直接提及時搜尋 · 每行一個對象",
-    "ArchiveLore_Policy_WordHelp": "僅當名字出現在本次輸入或緊接之前的回覆中時，才允許搜尋相關句子。續寫使用上一則回覆，模擬使用對應請求。同一對象的別名用逗號分組：민수, Min-su, Minsu。採用忽略大小寫、空格和連字號的部分比對。角色通用與聊天設定合併，適用於所有搜尋模式及所選書籍的關鍵字注入。保留原文和嵌入。",
+    "ArchiveLore_Policy_WordHelp": "僅當名字出現在本次使用者輸入中時，才允許搜尋相關句子。AI回覆不計入判斷；沒有新輸入的續寫不會放行。重新生成使用原始輸入，模擬僅使用對應請求或本次使用者輸入。同一對象的別名用逗號分組：민수, Min-su, Minsu。採用忽略大小寫、空格和連字號的部分比對。角色通用與聊天設定合併，適用於所有搜尋模式及所選書籍的關鍵字注入。保留原文和嵌入。",
     "ArchiveLore_Policy_Enabled": "啟用",
     "ArchiveLore_Policy_Note": "劇情備註",
     "ArchiveLore_Policy_Delete": "刪除",

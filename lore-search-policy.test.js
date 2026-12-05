@@ -23,18 +23,35 @@ test('one direct alias opens the entire group in both scopes, while other names 
     applyNativePolicy(lists,{enabled:true,keywordActivation:true,books:['Book'],messages:message('민수는?'),...config});
     assert.equal(lists.entries[0].content,'Minsu left.');assert(!lists.entries[0].disable);
 });
-test('old, hidden and speaker-name mentions do not open memories; current dialogue does',()=>{
+test('only the current user input opens names; assistant replies, old input and empty continuations do not',()=>{
     const config={mentionOnlyMemoryNames:['민수, Minsu']};
     const history=[{mes:'민수와 만났어.',is_user:true},{mes:'좋았어.'},{mes:'병원으로 가자.',is_user:true}];
     assert(blockedMemoryWords(config,history).length);
-    history[1].mes='민수는 지금 없어.';assert.deepEqual(blockedMemoryWords(config,history),[]);
+    history[1].mes='민수는 지금 없어.';assert(blockedMemoryWords(config,history).length);
+    history.at(-1).mes='민수 얘기를 해 줘.';assert.deepEqual(blockedMemoryWords(config,history),[]);
+    history.at(-1).mes='병원으로 가자.';
     history[1].is_system=true;history.at(-1).name='Minsu';assert(blockedMemoryWords(config,history).length);
     const regeneration=[{mes:'병원은?',is_user:true},{mes:'Minsu가 있어.'}];
     assert(blockedMemoryWords(config,recallMentionMessages(regeneration,{generationType:'regenerate'})).length);
-    assert.deepEqual(blockedMemoryWords(config,recallMentionMessages(regeneration,{generationType:'continue'})),[]);
+    assert(blockedMemoryWords(config,recallMentionMessages(regeneration,{generationType:'continue'})).length);
+    regeneration[0].mes='민수는?';
+    for(const generationType of ['regenerate','swipe'])assert.deepEqual(blockedMemoryWords(config,recallMentionMessages(regeneration,{generationType})),[]);
+    assert(blockedMemoryWords(config,regeneration).length);
+    assert(blockedMemoryWords(config,recallMentionMessages(regeneration.slice(0,1),{generationType:'continue'})).length);
+    assert(blockedMemoryWords(config,[regeneration[0],{mes:'',is_user:true}]).length);
+    assert.deepEqual(blockedMemoryWords(config,[regeneration[0],{mes:'',is_user:false}]),[]);
     const simulationContext={version:1,kind:'initial',messages:[{mes:'병원에 가자.',is_user:true}]};
     assert(blockedMemoryWords(config,recallMentionMessages(regeneration,{simulationContext})).length);
     simulationContext.messages[0].mes='민수의 인터뷰';assert.deepEqual(blockedMemoryWords(config,recallMentionMessages([],{simulationContext})),[]);
+    for(const kind of ['rp','ooc']){
+        const simulationContext={version:1,kind,messages:[{mes:'Minsu가 떠났다.',is_user:false},{mes:'다음 날로 넘어가 줘.',is_user:true}]};
+        assert(blockedMemoryWords(config,recallMentionMessages(regeneration,{simulationContext})).length);
+        simulationContext.messages[1].mes='민수의 반응은?';assert.deepEqual(blockedMemoryWords(config,recallMentionMessages([],{simulationContext})),[]);
+    }
+    assert(blockedMemoryWords(config,recallMentionMessages(regeneration,{simulationContext:{version:1,kind:'continue',messages:[{mes:'Minsu가 떠났다.',is_user:false}]}})).length);
+    const lists={entries:[{world:'Book',uid:0,content:'Minsu left.',key:['Minsu']}]};
+    applyNativePolicy(lists,{enabled:true,keywordActivation:true,books:['Book'],messages:history,...config});
+    assert(lists.entries[0].disable);assert.equal(lists.entries[0].content,'');
 });
 
 test('substring matching ignores case, spaces and Unicode hyphens without guessing spellings',()=>{

@@ -1608,5 +1608,22 @@
     "ArchiveLore_StorageBook": "Buku untuk menyimpan ingatan",
     "ArchiveLore_SearchTogether": "Cari bersama",
     "ArchiveLore_SimulationEnabled": "Gunakan ingatan juga di Simulation Manager",
-    "ArchiveLore_SimulationHelp": "Pengiriman awal dan regenerasinya hanya merujuk permintaan; kelanjutan hanya jawaban terakhir; OOC dan RP simulasi merujuk jawaban terakhir serta masukan saat ini. Jumlah pesan rujukan obrolan utama tetap sama."
+    "ArchiveLore_SimulationHelp": "Pengiriman awal dan regenerasinya hanya merujuk permintaan; kelanjutan hanya jawaban terakhir; OOC dan RP simulasi merujuk jawaban terakhir serta masukan saat ini. Jumlah pesan rujukan obrolan utama tetap sama.",
+    "ArchiveLore_Policy_Title": "Catatan cerita · Kata pengecualian",
+    "ArchiveLore_Policy_Close": "Tutup",
+    "ArchiveLore_Policy_Chat": "Hanya percakapan ini",
+    "ArchiveLore_Policy_Character": "Semua percakapan karakter ini",
+    "ArchiveLore_Policy_Scope": "Cakupan",
+    "ArchiveLore_Policy_Help": "AI memakai catatan dalam pencarian pertanyaan dan dialog. Catatan percakapan diutamakan jika bertentangan. Hanya catatan yang terkait dengan ingatan terpilih yang disisipkan. Pencarian embedding saja tidak memakai catatan.",
+    "ArchiveLore_Policy_Add": "Tambah catatan",
+    "ArchiveLore_Policy_Words": "Kata pengecualian · satu per baris",
+    "ArchiveLore_Policy_WordHelp": "Kata karakter dan percakapan digabung untuk semua mode dan aktivasi kata kunci buku terpilih. Pencocokan sebagian mengabaikan huruf besar, spasi, dan tanda hubung. Hanya kalimat yang cocok dikecualikan; teks asli dan embedding tetap disimpan. Daftarkan ejaan nama lain secara terpisah.",
+    "ArchiveLore_Policy_Enabled": "Aktif",
+    "ArchiveLore_Policy_Note": "Catatan cerita",
+    "ArchiveLore_Policy_Delete": "Hapus",
+    "ArchiveLore_Policy_Preview": "Pratinjau kalimat yang dikecualikan",
+    "ArchiveLore_Policy_NoMatches": "Tidak ada kalimat yang dikecualikan dalam buku terpilih.",
+    "ArchiveLore_Policy_PreviewLimit": "Hanya 100 kalimat pertama ditampilkan.",
+    "ArchiveLore_Policy_Save": "Simpan cakupan ini",
+    "ArchiveLore_Policy_Saved": "Disimpan. Berlaku mulai pencarian berikutnya."
 }

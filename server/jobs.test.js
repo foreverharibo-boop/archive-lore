@@ -801,3 +801,18 @@ for(const mode of ['questions','dialogue','embedding'])test(`server simulation r
     const stored=JSON.parse(fs.readFileSync(path.join(f.root,'archive-lore-server/jobs',job.id+'.json'),'utf8'));
     assert(!stored.input.options.simulationContext);assert.equal(input.settings.recentCount,100);
 });
+
+for(const mode of ['questions','dialogue','embedding'])test(`server policy round-trip filters memories and keeps original note text in ${mode}`,async t=>{
+    const f=fixture(t);atomic(f.book,{entries:{0:{uid:0,comment:'Minsu and Lee',content:'MIN-SU visited the hospital. Lee kept the key.'},1:{uid:1,constant:true,content:'Minsu is a friend. Lee is a doctor.'}}});
+    const before=fs.readFileSync(f.book,'utf8'),input=f.input();input.settings.mode=mode;
+    const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
+    const note={id:'chat:n',scope:'chat',text:'Lee no longer meets the protagonist.',enabled:true};
+    Object.assign(input.settings,{narrativeNotes:[note],excludedMemoryWords:['minsu']});
+    if(mode==='questions')f.replies.push(payload=>{const data=decodeRequest(payload.messages.at(-1).content);assert.deepEqual(data.narrativeNotes,[note]);return '{"questions":["Why did Lee keep the key?"]}';});
+    if(mode!=='embedding')f.replies.push(payload=>{const data=decodeRequest(payload.messages.at(-1).content);assert.deepEqual(data.narrativeNotes,[note]);assert(!JSON.stringify(data.memories).includes('MIN-SU'));return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,contextIds:[],outcomeIds:[],noteIds:[note.id]}]});});
+    const job=await f.service.submit(f.user,'recall',input,randomUUID()),result=await done(f.service,f.user,job.id);
+    assert.equal(result.status,'completed',result.message);assert(!result.result.text.includes('MIN-SU'));assert(!result.result.core.includes('Minsu'));
+    assert.equal(result.result.text.includes(note.text),mode!=='embedding');assert.equal(f.calls.length,mode==='questions'?2:mode==='embedding'?0:1);
+    assert.equal(fs.readFileSync(f.book,'utf8'),before);
+    Object.assign(input.settings,{serverEnabled:true,relayEnabled:true});const reply=f.service.replySnapshot(f.user,input);assert(!reply.core.includes('Minsu'));assert.match(reply.core,/Lee is a doctor/);
+});

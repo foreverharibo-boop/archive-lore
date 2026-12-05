@@ -16,6 +16,7 @@ export function selectionOutputSchema(data) {
         contextIds:ids(SELECTION_REFERENCE_LIMITS.contextIds),
         outcomeIds:ids(SELECTION_REFERENCE_LIMITS.outcomeIds),
     };
+    if (data.narrativeNotes?.length) properties.noteIds = {type:'array',items:{type:'string',enum:data.narrativeNotes.map(note=>note.id)},maxItems:data.narrativeNotes.length};
     const focus = normalizeSelectionFocus(data.selectionFocus);
     if (focus.length) properties.focusMatches = {type:'array',items:{type:'string',enum:focus},maxItems:focus.length};
     return {

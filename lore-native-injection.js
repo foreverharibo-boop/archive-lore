@@ -14,8 +14,12 @@ function groups(units) {
 
 // Reserve independent wrappers while fitting: unrelated WI can split a run.
 // Once activation order is known, adjacent sections can share their wrappers.
+function formatSearchGroups(units) {
+    const seen=new Set();
+    return [...groups(units).values()].map(group=>formatInjection(group,seen)).join('\n\n');
+}
 const formats={
-    search:units=>[...groups(units).values()].map(formatInjection).join('\n\n'),
+    search:formatSearchGroups,
     recent:units=>[...groups(units).values()].map(formatRecentEvents).join('\n\n'),
 };
 
@@ -59,10 +63,11 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
     if(config.recentEventsEnabled && recentTokens>Math.floor(allowance*config.recentEventsPercent/100))
         fitted=await fitRecentInjection(search,recent,config,count,formats);
     for(;;){
+        const seenNotes=new Set();
         const entries=[...groups(fitted.units)].map(([id,units])=>{
             const sections=[
                 {kind:'recent',text:formatRecentEvents(units.filter(u=>u.lane==='recent'))},
-                {kind:'search',text:formatInjection(units.filter(u=>u.lane!=='recent'))},
+                {kind:'search',text:formatInjection(units.filter(u=>u.lane!=='recent'),seenNotes)},
             ].filter(section=>section.text);
             return {...scanEntry(byId.get(id),sections.map(s=>s.text).join('\n\n')),
                 _archiveLoreSections:sections.map(({kind,text})=>{

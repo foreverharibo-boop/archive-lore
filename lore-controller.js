@@ -1,10 +1,11 @@
+import { availableNarrativeNotes, NARRATIVE_RULES, attachNarrativeNotes, filteredRecord, filterRecallChunks, filterMemoryText, hasExcludedWord, searchPolicySignature } from './lore-search-policy.js';
 import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEventSources, bookmarkEvents, contentFingerprint } from './lore-recent-events.js';
 import { fitRecentInjection } from './lore-recent-injection.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
 import { validateSimulationContext, SIMULATION_SEARCH_RULE } from './lore-simulation.js';
 import { NS, normalizeSettings, sourceRange, matchesRange, validReceipts, nextStart,
-    entryAvailable, isCore, entryId, embeddingChunks, estimateTokens, boundedText, recentDialogue, parseJson, rankChunks,
+    entryAvailable, isCore, entryId, embeddingChunks, textUnits, estimateTokens, boundedText, recentDialogue, parseJson, rankChunks,
     parseCollection, reviewUnits, selectedUnits, materializeEntry,
     sideRecords, parseSideChanges, applySideChanges, sideSnapshot, parseStoryDate, currentStoryDate } from './lore-core.js';
 import { entrySearchAllowed } from './lore-side-search.js';
@@ -277,14 +278,17 @@ export function createLoreController(host) {
             lastRecall=null;
             const started=Date.now();timings={questionMs:0,embeddingMs:0,selectionMs:0,cacheMs:0};
             const snapshot = structuredClone(host.context()), config = settings();
-            const rows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
+            const sourceRows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
+            const rows = sourceRows.map(row=>isCore(row.entry)?filteredRecord(row,config.excludedMemoryWords):row).filter(row=>row.entry.content.trim());
+            const narrativeNotes=availableNarrativeNotes(config);
             const core = rows.filter(r => isCore(r.entry)).map(r => r.entry.content).join('\n\n');
             const simulation = options.simulationContext;
             if (simulation && (!config.enabled || !config.simulationEnabled || options.generationType !== 'quiet')) throw Error('시뮬 기억 검색 옵션이 꺼져 있거나 요청 형식이 달라졌어.');
             const history = recallMessages(snapshot.messages,options.generationType);
             const messages = simulation ? validateSimulationContext(simulation) : history;
             const referenceCount = simulation ? messages.length : config.recentCount;
-            const recentEvents=config.recentEventsEnabled ? recentEventCandidates(rows,{...snapshot,messages:history}) : {units:[],skipped:[]};
+            const recentEvents=config.recentEventsEnabled ? recentEventCandidates(sourceRows,{...snapshot,messages:history}) : {units:[],skipped:[]};
+            if(config.excludedMemoryWords.length)recentEvents.units=recentEvents.units.map(unit=>({...unit,text:filterMemoryText(unit.text,config.excludedMemoryWords),title:hasExcludedWord(unit.title,config.excludedMemoryWords)?'Memory':unit.title})).filter(unit=>unit.text.trim());
             const fit=units=>fitRecentInjection(units,recentEvents.units,config,host.countTokens);
             const recent = recentDialogue(messages, referenceCount);
             const focus = retrievalFocus(messages, referenceCount);
@@ -295,13 +299,16 @@ export function createLoreController(host) {
                 assertCurrent(snapshot,signal);
                 if(JSON.stringify(snapshot.messages)!==JSON.stringify(host.context().messages))throw Error('검색 중 대화가 바뀌었어. 다시 시도해 줘.');
                 const current=settings();
-                if(current.recentEventsEnabled!==config.recentEventsEnabled || current.recentEventsPercent!==config.recentEventsPercent || current.injectionTokens!==config.injectionTokens)throw Error('검색 중 최근 사건 설정이 바뀌어서 주입하지 않았어.');
+                if(searchPolicySignature(current)!==searchPolicySignature(config) || current.recentEventsEnabled!==config.recentEventsEnabled || current.recentEventsPercent!==config.recentEventsPercent || current.injectionTokens!==config.injectionTokens)throw Error('검색 중 최근 사건 설정이 바뀌어서 주입하지 않았어.');
                 lastRecall={...fitted,recentSkipped:[...recentEvents.skipped,...(fitted.recentSkipped||[])],core,questions:[],pending:0,candidateTotal:0,mode:config.mode,records:rows.filter(r=>isCore(r.entry)||fitted.units.some(u=>u.entryId===r.id))};
                 await log('retrieval.empty',{reason:'no dialogue'});return {...fitted,core,selected:new Set(fitted.units.map(u=>u.entryId)),books:host.books()};
             }
             const chunks = [], reviewChunks = [], cacheStatus=[]; let pending = 0;
             const cacheStarted=Date.now();
-            for (const row of rows.filter(r => !isCore(r.entry)))reviewChunks.push(...await chunksFor(row,config));
+            for (const row of sourceRows.filter(r => !isCore(r.entry))) {
+                const original=await chunksFor(row,config);
+                reviewChunks.push(...filterRecallChunks(original,row.entry,config.excludedMemoryWords,textUnits));
+            }
             const keys=reviewChunks.map(chunk=>chunk.cacheKey);
             const cached=host.store.getMany?await host.store.getMany(keys,{signal}):await mapOrdered(keys,1,key=>host.store.get(key),signal);
             if(!Array.isArray(cached)||cached.length!==keys.length)throw Error('임베딩 묶음 조회 결과가 올바르지 않아.');
@@ -317,8 +324,8 @@ export function createLoreController(host) {
             let questions = [];
             if (chunks.length && config.mode === 'questions') {
                 notify('최근 대화에서 검색 질문 만드는 중');
-                const system=config.prompts.questions + focusQuestionPrompt(config.selectionFocus) + OUTCOME_QUESTION_PROMPT + QUESTION_SCHEMA;
-                const data={latestUser:focus.latestUser,dialogue:recent.text,...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{})};
+                const system=config.prompts.questions + focusQuestionPrompt(config.selectionFocus) + OUTCOME_QUESTION_PROMPT + (narrativeNotes.length?QUESTION_SCHEMA.replace('Questions are the selector’s only task context:', 'Questions guide the selector alongside current-story notes:'):QUESTION_SCHEMA) + (narrativeNotes.length?NARRATIVE_RULES:'');
+                const data={latestUser:focus.latestUser,dialogue:recent.text,...(narrativeNotes.length?{narrativeNotes}:{}),...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{})};
                 for(let attempt=0;attempt<2;attempt++){
                     assertCurrent(snapshot,signal);
                     // Only retry a received but malformed plan, never transport errors
@@ -397,7 +404,7 @@ export function createLoreController(host) {
                                     batch:index+1,batchCount:batches.length,maxSelections:MAX_EVENT_SELECTIONS,injectionBudgetTokens:config.injectionTokens,
                                     ...(repair?{selectionRepair:repair}:{}),
                                     ...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{}) }, signal, 6000);
-                            try { ({accepted,contextOverflowRecovered}=validateSelectionAttempt(selectedUnits,response,batch,config.selectionFocus));acceptedAttempt=attempt+1;break; }
+                            try { ({accepted,contextOverflowRecovered}=validateSelectionAttempt(selectedUnits,response,batch,config.selectionFocus));accepted=attachNarrativeNotes(accepted,response,narrativeNotes,parseJson);acceptedAttempt=attempt+1;break; }
                             catch(error) {
                                 signal.throwIfAborted();
                                 await log('selection.invalid',{batch:index+1,batchCount:batches.length,attempt:attempt+1,code:error.code,message:error.message,details:error.details,response,offered:batch});
@@ -422,7 +429,7 @@ export function createLoreController(host) {
             assertCurrent(snapshot, signal);
             if (JSON.stringify(snapshot.messages) !== JSON.stringify(host.context().messages)) throw new Error('검색 중 대화가 바뀌었어. 다시 시도해 줘.');
             const current=settings();
-            if(current.recentEventsEnabled!==config.recentEventsEnabled || current.recentEventsPercent!==config.recentEventsPercent || current.injectionTokens!==config.injectionTokens || current.mode!==config.mode || current.generousRecall!==config.generousRecall || JSON.stringify(current.selectionFocus)!==JSON.stringify(config.selectionFocus) || JSON.stringify(current.excludedSidePromptKeys)!==JSON.stringify(config.excludedSidePromptKeys))throw new Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
+            if(searchPolicySignature(current)!==searchPolicySignature(config) || current.recentEventsEnabled!==config.recentEventsEnabled || current.recentEventsPercent!==config.recentEventsPercent || current.injectionTokens!==config.injectionTokens || current.mode!==config.mode || current.generousRecall!==config.generousRecall || JSON.stringify(current.selectionFocus)!==JSON.stringify(config.selectionFocus) || JSON.stringify(current.excludedSidePromptKeys)!==JSON.stringify(config.excludedSidePromptKeys))throw new Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
             timings.totalMs=Date.now()-started;timings.otherMs=Math.max(0,timings.totalMs-timings.cacheMs-timings.questionMs-timings.embeddingMs-timings.selectionMs);
             await log('recall.timing',timings);
             assertCurrent(snapshot, signal);

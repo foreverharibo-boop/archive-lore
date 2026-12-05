@@ -1,3 +1,4 @@
+import { availableNarrativeNotes, attachNarrativeNotes, mergeUnitNotes } from './lore-search-policy.js';
 // Archive Lore — AGPL-3.0-only
 import { parseJson } from './lore-core.js';
 import { selectorMemories } from './lore-retrieval.js';
@@ -56,7 +57,8 @@ export async function generousRecall({candidates, chunks, config, latestUser, di
                     ...(repair?{selectionRepair:repair}:{}),
                     injectionBudgetTokens:config.injectionTokens,...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{})},signal,6000);
             try {
-                const {accepted,contextOverflowRecovered}=validateSelectionAttempt(parseGenerousSelections,response,batch,config.selectionFocus);
+                let {accepted,contextOverflowRecovered}=validateSelectionAttempt(parseGenerousSelections,response,batch,config.selectionFocus);
+                accepted=attachNarrativeNotes(accepted,response,availableNarrativeNotes(config),parseJson);
                 await log('selection.validated',{policy:'generous-related-v2',batch:index+1,batchCount:batches.length,attempt:attempt+1,contextOverflowRecovered,offered:batch,accepted});
                 return accepted;
             } catch(error) {
@@ -72,8 +74,9 @@ export async function generousRecall({candidates, chunks, config, latestUser, di
         // Preserve accepted units and required context across overlapping batches.
         const prior=selected.get(unit.id);
         if(!prior){selected.set(unit.id,unit);continue;}
-        const context=new Map([...prior.requiredContext,...unit.requiredContext].map(u=>[unitKey(u),u]));
-        selected.set(unit.id,{...(prior.priority>=unit.priority?prior:unit),requiredContext:[...context.values()]});
+        const context=new Map();
+        for(const part of [...prior.requiredContext,...unit.requiredContext])context.set(unitKey(part),{...part,...mergeUnitNotes(context.get(unitKey(part)),part)});
+        selected.set(unit.id,{...(prior.priority>=unit.priority?prior:unit),requiredContext:[...context.values()],...mergeUnitNotes(prior,unit)});
     }
     const ordered=orderFocusedUnits([...selected.values()].sort((a,b)=>b.priority-a.priority),config.selectionFocus);
     const fitted=await fit(ordered);

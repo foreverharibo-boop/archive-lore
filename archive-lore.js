@@ -1,3 +1,5 @@
+import { createSearchPolicyStore } from './lore-search-policy-store.js';
+import { availableNarrativeNotes } from './lore-search-policy.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // Forked from Memory Books, Copyright (C) 2024–2026 Aiko Hanasaki.
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -42,7 +44,10 @@ let nativeInjection=null;
 const simulationCapture=createSimulationCapture();
 // Use the native manager's cache (including edits/imports), not a second module instance.
 await globalThis.archiveLoreMemoryBooks?.sideTemplates?.();
-const settings = () => ({...extension_settings[NS], excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []});
+const settings = () => {
+    const {characterSearchPolicies,...general}=extension_settings[NS] || {};
+    return {...general,...searchPolicy.effective(),excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []};
+};
 function saveSettings(patch = {}) {
     if(Object.hasOwn(patch,'serverEnabled') && controller.state().busy)throw Error('진행 중인 작업이 끝난 뒤 실행 위치를 바꿔 줘.');
     if(Object.hasOwn(patch,'selectionFocus') || Object.hasOwn(patch,'mode') || Object.hasOwn(patch,'generousRecall') || Object.hasOwn(patch,'recentEventsEnabled') || Object.hasOwn(patch,'recentEventsPercent'))controller.clearRecall();
@@ -57,6 +62,33 @@ function chatContext() {
         name: c.groupId ? c.name2 || '그룹 대화' : `${c.name2 || ''} × ${c.name1 || ''}`, messages: c.chat || [] };
 }
 function chatSettings() { return getContext().chatMetadata?.[NS] || {}; }
+const searchPolicy=createSearchPolicyStore({
+    context:()=>{const c=getContext();return {key:chatContext().key,avatar:c.characters?.[c.characterId]?.avatar,groupId:c.groupId,
+        characterName:c.name2,chatName:c.getCurrentChatId?.() || c.chatId};},
+    settings:()=>extension_settings[NS] || {},metadata:chatSettings,
+    busy:()=>controller.state().busy || generationInFlight || writing,
+    saveMetadata:async policy=>{
+        const c=getContext(),previous=c.chatMetadata[NS],next={...chatSettings(),searchPolicy:policy};
+        c.chatMetadata[NS]=next;
+        try{await c.saveMetadata();}catch(error){if(c.chatMetadata[NS]===next){if(previous===undefined)delete c.chatMetadata[NS];else c.chatMetadata[NS]=previous;}throw error;}
+    },
+    saveCharacter:(key,policy)=>saveSettings({characterSearchPolicies:{...extension_settings[NS]?.characterSearchPolicies,[key]:policy}}),
+    invalidate:()=>{controller.clearRecall();backgroundRecall.cancel();clearPrompts();notifySearchViews();},
+});
+const searchPolicyApi={...searchPolicy,preview:async snapshot=>{
+    if(snapshot.key!==chatContext().key)throw Error('채팅방이 바뀌었어. 설정창을 다시 열어 줘.');
+    const entries=[];
+    for(const book of books()){
+        const data=await loadBook(book);
+        if(snapshot.key!==chatContext().key)throw Error('채팅방이 바뀌어서 미리보기를 중단했어.');
+        for(const raw of consolidationView(Object.values(data.entries || {}),chatContext().messages)){
+            const entry=materializeEntry(raw,chatContext().messages);
+            if(entryAvailable(entry,chatContext().messages))entries.push({label:`${book} · ${entry.comment || entry.uid}`,content:entry.content});
+        }
+    }
+    return entries;
+}};
+
 function primaryBook() {
     const c = getContext();
     return (globalThis.archiveLoreFork ? c.chatMetadata?.[METADATA_KEY] : '') || c.characters?.[c.characterId]?.data?.extensions?.world || c.chatMetadata?.[METADATA_KEY] || '';
@@ -193,6 +225,10 @@ const serverInput=async(kind,options,report=async()=>{})=>{
         const c=getContext();if(typeof c.saveChat!=='function')throw Error('실리태번 대화 저장 기능을 찾을 수 없어.');await step('save-chat',()=>c.saveChat());
         if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 접수하지 않았어.');
         const config=normalizeSettings(settings()),templates={};
+        if(kind==='recall' && (config.excludedMemoryWords.length || availableNarrativeNotes(config).length)){
+            const status=await step('search-policy-capability',()=>serverCall('/status'));
+            if(!status.capabilities?.includes('searchPolicyV1'))throw Error('서사 메모·기억 제외 단어를 서버에서 적용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
+        }
         if(kind!=='index' && !(kind==='recall' && config.mode==='embedding')){
             templates.collection=await step('collection-profile',()=>profileTemplate(c,config.profile,proxies));
             templates.search=config.searchProfile?await step('search-profile',()=>profileTemplate(c,config.searchProfile,proxies)):templates.collection;
@@ -417,7 +453,7 @@ function nativePolicy(lists) {
         for(let i=0;i<list.length;i++)if(list[i].world===book)list[i]=mapped.get(String(list[i].uid)) || list[i];
     }
     for(const list of Object.values(lists))if(Array.isArray(list))for(const entry of list)if(activeBooks.includes(entry.world)&&isCore(entry)&&entrySearchAllowed(entry,settings().excludedSidePromptKeys))entry.disable=true;
-    applyNativePolicy(lists,{enabled:true,keywordActivation:settings().keywordActivation,books:selectedBooks,messages,selected:recalled});
+    applyNativePolicy(lists,{enabled:true,excludedMemoryWords:settings().excludedMemoryWords,keywordActivation:settings().keywordActivation,books:selectedBooks,messages,selected:recalled});
     if(nativeInjection)installNativeInjection(lists,nativeInjection,{books:selectedBooks,excluded,defer:!!event_types.WORLDINFO_SCAN_DONE,generation:generationEpoch});
     if(pendingGeneration?.key===chatContext().key)void pendingGeneration.trace.event('native-world-info.policy',{keywordActivation:settings().keywordActivation,entries:Object.values(lists).filter(Array.isArray).flat().filter(e=>selectedBooks.includes(e.world)).map(e=>({book:e.world,uid:e.uid,disabled:e.disable,core:isCore(e)}))});
 }
@@ -425,7 +461,7 @@ function init() {
     saveSettings();
     void vectorStore.ready().then(()=>controller.invalidateEmbeddingCounts()).catch(error);
     void diagnosticStore.ready().catch(error);
-    ui=createLoreUI({settings,saveSettings,controller,context:chatContext,error,diagnostics:diagnosticView,translate,
+    ui=createLoreUI({settings,saveSettings,searchPolicy:searchPolicyApi,controller,context:chatContext,error,diagnostics:diagnosticView,translate,
         retrievalOnly:!!globalThis.archiveLoreFork,openHome:globalThis.archiveLoreFork?()=>globalThis.archiveLoreMemoryBooks.open():null,
         serverCheck:()=>serverCall('/status'),serverJobs:()=>controller.jobs(),
         connectionTest:checkSearchConnection,embeddingTest:checkEmbeddingConnection,

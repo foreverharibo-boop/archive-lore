@@ -1,0 +1,96 @@
+// Archive Lore — AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resolveSearchPolicy, filterMemoryText, hasExcludedWord, filterRecallChunks, attachNarrativeNotes } from './lore-search-policy.js';
+import { createSearchPolicyStore } from './lore-search-policy-store.js';
+import { embeddingChunks, textUnits, formatInjection, fitInjection, parseJson, applyNativePolicy, entryId } from './lore-core.js';
+import { prepareNativeInjection, installNativeInjection, activateNativeInjection } from './lore-native-injection.js';
+import { selectionOutputSchema } from './lore-selection-output.js';
+
+test('substring matching ignores case, spaces and Unicode hyphens without guessing spellings',()=>{
+    for(const name of ['MIN-SU','Min su','Min‑Su','Min–Su','Min−Su','Minsu씨','김민수'])
+        assert(hasExcludedWord(name,[name.includes('민수')?'민수':'minsu']));
+    assert(!hasExcludedWord('민수',['민수씨']));assert(!hasExcludedWord('Minsoo',['Minsu']));
+    assert(!hasExcludedWord('anything',[' -  ']));
+    assert.equal(filterMemoryText('Dr. Min-su arrived. Lee kept the key.',['minsu']),' Lee kept the key.');
+    assert.equal(filterMemoryText('민수는 떠났다. 지연은 남았다.',['민수']),' 지연은 남았다.');
+});
+test('scopes combine exclusions, preserve disabled notes, and only expose active filtered notes',()=>{
+    const result=resolveSearchPolicy({notes:[{id:'1',text:'Shared note.'},{id:'2',text:'Disabled.',enabled:false}],excludedWords:['MIN-SU']},
+        {notes:[{id:'1',text:'Local note.'},{id:'3',text:'Minsu is absent. Lee stayed.'}],excludedWords:['min su','Lee']});
+    assert.deepEqual(result.excludedMemoryWords,['MIN-SU','Lee']);
+    assert.deepEqual(result.narrativeNotes.map(note=>[note.id,note.scope,note.text]),[['character:1','character','Shared note.'],['chat:1','chat','Local note.']]);
+});
+test('entire banned long sentence is excluded across frozen embedding chunks, keys and indices remain stable',()=>{
+    const content='Minsu '+ 'had waited patiently '.repeat(300)+'. Lee kept the key.';
+    const chunks=embeddingChunks({content,comment:'Minsu and Lee'});
+    const before=structuredClone(chunks);
+    const clean=filterRecallChunks(chunks.map((chunk,i)=>({...chunk,cacheKey:`original-${i}`,title:'Minsu and Lee'})),{content,comment:'Minsu and Lee'},['minsu'],textUnits);
+    assert(clean.length);assert(clean.every(chunk=>chunk.cacheKey.startsWith('original-')));
+    assert(clean.flatMap(chunk=>chunk.reviewUnits).every(unit=>unit.text==='Lee kept the key.'));
+    assert.deepEqual(chunks,before);
+});
+test('notes use known original text, schema exposes note IDs, and malformed links are rejected',()=>{
+    const notes=[{id:'chat:a',text:'They no longer meet.'}],units=[{id:'u0',entryId:'a',index:0,text:'They met.',requiredContext:[]}];
+    const good=attachNarrativeNotes(units,'{"selections":[{"id":"u0","noteIds":["chat:a"]}]}',notes,parseJson);
+    assert.equal(good[0].narrativeNotes[0].text,notes[0].text);
+    for(const noteIds of [undefined,['invented'],'chat:a'])assert.throws(()=>attachNarrativeNotes(units,JSON.stringify({selections:[{id:'u0',noteIds}]}),notes,parseJson));
+    const schema=selectionOutputSchema({selectionFormat:'ranked',memories:units,narrativeNotes:notes});
+    assert.deepEqual(schema.value.properties.selections.items.properties.noteIds.items.enum,['chat:a']);
+});
+test('notes and memory fit atomically; shared notes render once and survive native placement/rebudgeting',async()=>{
+    const note={id:'chat:a',text:'They no longer meet.'},units=[0,1].map(i=>({id:`u${i}`,entryId:entryId('Book',i),index:0,title:`Past ${i}`,text:'They met at a cafe.',narrativeNotes:[note],requiredContext:[]}));
+    assert.equal(formatInjection(units).split(note.text).length-1,1);
+    const limit=formatInjection([{...units[0],narrativeNotes:[]}]).length;
+    assert.equal((await fitInjection(units,limit,text=>text.length)).units.length,0);
+    const fitted=await fitInjection(units,2000,text=>text.length);
+    const records=units.map((u,i)=>({id:u.entryId,book:'Book',entry:{uid:i,content:u.text,comment:u.title,position:i?4:1,depth:2}}));
+    const result={...fitted,core:'',guidance:'',selected:new Set(units.map(u=>u.entryId))};
+    for(const injectionTokens of [2000,limit,200]){
+        const native=await prepareNativeInjection(result,{records},{injectionTokens,mode:'embedding'},text=>text.length);
+        assert(native.result.tokens<=injectionTokens);
+        if(native.result.units.length)assert(native.entries.some(entry=>entry.content.includes(note.text)));
+        assert.equal(native.entries.map(e=>e.content).join('').split(note.text).length-1,native.result.units.length?1:0);
+        const lists={chatLore:[]};installNativeInjection(lists,native.entries,{books:['Book'],defer:true,generation:1});
+        const scan={sortedEntries:lists.chatLore,activated:{entries:new Map()}};activateNativeInjection(scan,native.entries,1);
+        if(native.result.units.length)assert([...scan.activated.entries.values()].some(e=>e.content.includes(note.text)));
+    }
+});
+test('keyword activation retains safe sentences and keys; all-blocked entries are disabled',()=>{
+    const source=[{world:'Book',uid:0,key:['Minsu'],content:'Minsu left. Lee stayed.'},{world:'Book',uid:1,key:['Minsu'],content:'Minsu left.'},{world:'Other',uid:2,content:'Minsu stayed.'}];
+    const lists={entries:structuredClone(source)};
+    applyNativePolicy(lists,{enabled:true,books:['Book'],messages:[],keywordActivation:true,excludedMemoryWords:['minsu']});
+    assert.equal(lists.entries[0].content,' Lee stayed.');assert.deepEqual(lists.entries[0].key,['Minsu']);
+    assert(lists.entries[1].disable);assert.equal(lists.entries[2].content,source[2].content);
+    assert.equal(source[0].content,'Minsu left. Lee stayed.');
+});
+test('scope persistence follows stable character identity, never writes through a stale chat or editor',async()=>{
+    let context={key:'A/1',avatar:'A.png'},settings={},metadata={},busy=false,writes=0;
+    const store=createSearchPolicyStore({context:()=>context,settings:()=>settings,metadata:()=>metadata,busy:()=>busy,
+        saveCharacter:async(key,value)=>{settings.characterSearchPolicies={...settings.characterSearchPolicies,[key]:value};writes++;},
+        saveMetadata:async value=>{metadata.searchPolicy=value;writes++;},invalidate(){}});
+    let snapshot=store.read();snapshot=await store.save(snapshot,'character',{notes:[{id:'n',text:'Shared.'}]});
+    context={key:'A/2',avatar:'A.png'};metadata={};assert.equal(store.effective().narrativeNotes[0].text,'Shared.');
+    await assert.rejects(store.save(snapshot,'chat',{excludedWords:['bad']}),/채팅방/);
+    const stale=store.read();await store.save(stale,'chat',{excludedWords:['new']});
+    await assert.rejects(store.save(stale,'chat',{excludedWords:['old']}),/다른 창/);
+    busy=true;await assert.rejects(store.save(store.read(),'chat',{}),/끝난 뒤/);busy=false;
+    context={key:'B/1',avatar:'B.png'};metadata={};assert.deepEqual(store.effective().narrativeNotes,[]);
+    context={key:'G/1',groupId:'group',avatar:'A.png'};assert.equal(store.read().characterKey,'');
+    await assert.rejects(store.save(store.read(),'character',{}),/1:1/);assert.equal(writes,2);
+});
+
+test('recent-event deduplication cannot displace a selected note-bearing memory',async()=>{
+    const {fitRecentInjection}=await import('./lore-recent-injection.js');
+    const note={id:'chat:status',text:'They no longer meet.'};
+    const anchor={id:'u0',entryId:'a',index:0,title:'Past meeting',text:'They met at a cafe.',narrativeNotes:[note],requiredContext:[]};
+    const recent={...anchor,id:'recent:a:0',lane:'recent',source:{start:0,end:1},narrativeNotes:undefined};
+    const fitted=await fitRecentInjection([anchor],[recent],{recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:1000,mode:'embedding'},text=>text.length);
+    assert.match(fitted.text,/They no longer meet/);assert(!fitted.units.some(unit=>unit.lane==='recent'));assert(fitted.tokens<=1000);
+});
+
+test('identical safe text in a different sentence is not removed with a blocked source span',()=>{
+    const entry={comment:'Header',content:'[Header]\n\nMinsu said Lee stayed. Lee stayed.'};
+    const clean=filterRecallChunks(embeddingChunks(entry),entry,['minsu'],textUnits);
+    assert.deepEqual(clean.flatMap(chunk=>chunk.reviewUnits).map(unit=>unit.text),['Lee stayed.']);
+});

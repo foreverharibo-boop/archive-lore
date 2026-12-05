@@ -1608,5 +1608,22 @@
     "ArchiveLore_StorageBook": "儲存記憶的世界書",
     "ArchiveLore_SearchTogether": "一起搜尋",
     "ArchiveLore_SimulationEnabled": "在模擬管理器中也使用記憶",
-    "ArchiveLore_SimulationHelp": "首次傳送及重新生成僅參考本次請求，續寫僅參考上一則回覆，OOC及模擬RP僅參考上一則回覆和本次輸入。主聊天的參考訊息數量保持不變。"
+    "ArchiveLore_SimulationHelp": "首次傳送及重新生成僅參考本次請求，續寫僅參考上一則回覆，OOC及模擬RP僅參考上一則回覆和本次輸入。主聊天的參考訊息數量保持不變。",
+    "ArchiveLore_Policy_Title": "劇情備註 · 記憶排除詞",
+    "ArchiveLore_Policy_Close": "關閉",
+    "ArchiveLore_Policy_Chat": "僅此聊天",
+    "ArchiveLore_Policy_Character": "此角色的所有聊天",
+    "ArchiveLore_Policy_Scope": "適用範圍",
+    "ArchiveLore_Policy_Help": "問題與對話搜尋的AI會參考備註。發生衝突時優先使用聊天備註，只隨選取的記憶注入相關備註。一般嵌入搜尋不使用備註。",
+    "ArchiveLore_Policy_Add": "新增備註",
+    "ArchiveLore_Policy_Words": "記憶排除詞 · 每行一個",
+    "ArchiveLore_Policy_WordHelp": "合併角色與聊天排除詞，套用於所有搜尋方式及目標世界書的關鍵字注入。忽略大小寫、空格和連字號，按包含關係比對。只排除相關句子，保留原文與嵌入。拼法不同的名字需分別新增。",
+    "ArchiveLore_Policy_Enabled": "啟用",
+    "ArchiveLore_Policy_Note": "劇情備註",
+    "ArchiveLore_Policy_Delete": "刪除",
+    "ArchiveLore_Policy_Preview": "預覽被排除的句子",
+    "ArchiveLore_Policy_NoMatches": "目標世界書中沒有要排除的句子。",
+    "ArchiveLore_Policy_PreviewLimit": "僅顯示前100個句子。",
+    "ArchiveLore_Policy_Save": "儲存目前範圍",
+    "ArchiveLore_Policy_Saved": "已儲存，下次搜尋起生效。"
 }

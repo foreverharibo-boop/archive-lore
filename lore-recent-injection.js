@@ -24,6 +24,9 @@ export async function fitRecentInjection(searchUnits,recentUnits,config,countTok
         return n;
     };
     const excluded=(unit,reason,extra={})=>({entryId:unit.entryId,title:unit.title,event:unit.index,source:unit.source,reason,...extra});
+    // A recent copy must not replace a selected memory while dropping its current-story notes.
+    const annotated=searchUnits.filter(unit=>[unit,...(unit.requiredContext || [])].some(part=>part.narrativeNotes?.length));
+    recentUnits=recentUnits.filter(recent=>!annotated.some(unit=>[unit,...(unit.requiredContext || [])].some(part=>overlaps(recent,part))));
     const recentLimit=Math.floor(config.injectionTokens*config.recentEventsPercent/100),kept=[],skipped=[];
     for(const unit of recentUnits) {
         if(kept.some(old=>old.text===unit.text)){skipped.push(excluded(unit,'duplicate'));continue;}

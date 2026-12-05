@@ -1608,5 +1608,22 @@
     "ArchiveLore_StorageBook": "記憶の保存先",
     "ArchiveLore_SearchTogether": "一緒に検索",
     "ArchiveLore_SimulationEnabled": "シミュレーションマネージャーでも記憶を使用",
-    "ArchiveLore_SimulationHelp": "初回送信・再生成は依頼1件、続きは直前の回答1件、OOC・シミュレーションRPは直前の回答と今回の入力のみを参照します。メインチャットの参照件数は変わりません。"
+    "ArchiveLore_SimulationHelp": "初回送信・再生成は依頼1件、続きは直前の回答1件、OOC・シミュレーションRPは直前の回答と今回の入力のみを参照します。メインチャットの参照件数は変わりません。",
+    "ArchiveLore_Policy_Title": "物語メモ・記憶の除外語",
+    "ArchiveLore_Policy_Close": "閉じる",
+    "ArchiveLore_Policy_Chat": "このチャットのみ",
+    "ArchiveLore_Policy_Character": "このキャラクターの全チャット",
+    "ArchiveLore_Policy_Scope": "適用範囲",
+    "ArchiveLore_Policy_Help": "メモは質問・会話検索のAIが参照します。矛盾する場合はチャットメモを優先し、選択した記憶に必要なメモのみ一緒に挿入します。通常の埋め込み検索にはメモを適用しません。",
+    "ArchiveLore_Policy_Add": "メモを追加",
+    "ArchiveLore_Policy_Words": "記憶の除外語・1行に1つ",
+    "ArchiveLore_Policy_WordHelp": "共通とチャットの除外語を併用し、全検索方式と対象ブックのキーワード挿入に適用します。大文字小文字・空白・ハイフンを無視した部分一致です。該当文だけを除外し、原文と埋め込みは保持します。綴りが異なる名前は別途登録してください。",
+    "ArchiveLore_Policy_Enabled": "使用",
+    "ArchiveLore_Policy_Note": "物語メモ",
+    "ArchiveLore_Policy_Delete": "削除",
+    "ArchiveLore_Policy_Preview": "除外される文をプレビュー",
+    "ArchiveLore_Policy_NoMatches": "対象ブックに除外される文はありません。",
+    "ArchiveLore_Policy_PreviewLimit": "最初の100文のみ表示します。",
+    "ArchiveLore_Policy_Save": "この範囲を保存",
+    "ArchiveLore_Policy_Saved": "保存しました。次回の検索から適用します。"
 }

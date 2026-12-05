@@ -1608,5 +1608,22 @@
     "ArchiveLore_StorageBook": "기억을 저장할 책",
     "ArchiveLore_SearchTogether": "함께 검색",
     "ArchiveLore_SimulationEnabled": "시뮬레이션 매니저에서도 기억 사용",
-    "ArchiveLore_SimulationHelp": "첫 전송·재생성은 요청 1개, 이어쓰기는 직전 답변 1개, OOC·시뮬 RP는 직전 답변과 이번 입력만 참고합니다. 본채팅 참고 개수는 유지됩니다."
+    "ArchiveLore_SimulationHelp": "첫 전송·재생성은 요청 1개, 이어쓰기는 직전 답변 1개, OOC·시뮬 RP는 직전 답변과 이번 입력만 참고합니다. 본채팅 참고 개수는 유지됩니다.",
+    "ArchiveLore_Policy_Title": "서사 메모 · 기억 제외 단어",
+    "ArchiveLore_Policy_Close": "닫기",
+    "ArchiveLore_Policy_Chat": "이 채팅에서만",
+    "ArchiveLore_Policy_Character": "이 캐릭터의 모든 채팅",
+    "ArchiveLore_Policy_Scope": "적용 범위",
+    "ArchiveLore_Policy_Help": "서사 메모는 질문·대화 검색의 AI가 참고합니다. 충돌하면 채팅 메모가 우선하며, 선택한 기억에 필요한 메모만 함께 주입합니다. 일반 임베딩에는 메모를 적용하지 않습니다.",
+    "ArchiveLore_Policy_Add": "메모 추가",
+    "ArchiveLore_Policy_Words": "기억 제외 단어 · 한 줄에 하나",
+    "ArchiveLore_Policy_WordHelp": "공통·채팅 제외 단어를 합쳐 모든 검색 방식과 대상 책의 키워드 주입에 적용합니다. 대소문자·공백·하이픈을 무시한 부분 일치입니다. 해당 문장만 제외하며 원문·임베딩은 보존합니다. 철자가 다른 이름은 따로 등록해 주세요.",
+    "ArchiveLore_Policy_Enabled": "사용",
+    "ArchiveLore_Policy_Note": "서사 메모",
+    "ArchiveLore_Policy_Delete": "삭제",
+    "ArchiveLore_Policy_Preview": "걸러질 문장 미리보기",
+    "ArchiveLore_Policy_NoMatches": "현재 대상 책에 제외될 문장이 없습니다.",
+    "ArchiveLore_Policy_PreviewLimit": "앞의 100개 문장만 표시합니다.",
+    "ArchiveLore_Policy_Save": "현재 범위 저장",
+    "ArchiveLore_Policy_Saved": "저장했습니다. 다음 검색부터 적용됩니다."
 }

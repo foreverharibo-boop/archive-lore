@@ -1608,5 +1608,22 @@
     "ArchiveLore_StorageBook": "Livre où enregistrer les souvenirs",
     "ArchiveLore_SearchTogether": "Rechercher ensemble",
     "ArchiveLore_SimulationEnabled": "Utiliser aussi les souvenirs dans Simulation Manager",
-    "ArchiveLore_SimulationHelp": "Le premier envoi et sa régénération utilisent uniquement la demande ; la continuation, la dernière réponse ; OOC et RP de simulation, la dernière réponse et la saisie actuelle. Le nombre de messages de référence du chat principal reste inchangé."
+    "ArchiveLore_SimulationHelp": "Le premier envoi et sa régénération utilisent uniquement la demande ; la continuation, la dernière réponse ; OOC et RP de simulation, la dernière réponse et la saisie actuelle. Le nombre de messages de référence du chat principal reste inchangé.",
+    "ArchiveLore_Policy_Title": "Notes narratives · Mots exclus",
+    "ArchiveLore_Policy_Close": "Fermer",
+    "ArchiveLore_Policy_Chat": "Ce chat uniquement",
+    "ArchiveLore_Policy_Character": "Tous les chats du personnage",
+    "ArchiveLore_Policy_Scope": "Portée",
+    "ArchiveLore_Policy_Help": "L’IA consulte les notes pour les recherches par questions et dialogue. Les notes du chat priment en cas de conflit. Seules les notes liées aux souvenirs sélectionnés sont insérées. La recherche par plongements seuls n’utilise pas les notes.",
+    "ArchiveLore_Policy_Add": "Ajouter une note",
+    "ArchiveLore_Policy_Words": "Mots exclus · un par ligne",
+    "ArchiveLore_Policy_WordHelp": "Les mots du personnage et du chat sont combinés pour tous les modes et l’activation par mots-clés des livres choisis. La correspondance partielle ignore la casse, les espaces et les traits d’union. Seules les phrases correspondantes sont exclues ; originaux et plongements sont conservés. Ajoutez séparément les autres orthographes des noms.",
+    "ArchiveLore_Policy_Enabled": "Activer",
+    "ArchiveLore_Policy_Note": "Note narrative",
+    "ArchiveLore_Policy_Delete": "Supprimer",
+    "ArchiveLore_Policy_Preview": "Aperçu des phrases exclues",
+    "ArchiveLore_Policy_NoMatches": "Aucune phrase à exclure dans les livres choisis.",
+    "ArchiveLore_Policy_PreviewLimit": "Seules les 100 premières phrases sont affichées.",
+    "ArchiveLore_Policy_Save": "Enregistrer cette portée",
+    "ArchiveLore_Policy_Saved": "Enregistré. Applicable à la prochaine recherche."
 }

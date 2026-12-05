@@ -1608,5 +1608,22 @@
     "ArchiveLore_StorageBook": "Libro donde guardar los recuerdos",
     "ArchiveLore_SearchTogether": "Buscar conjuntamente",
     "ArchiveLore_SimulationEnabled": "Usar recuerdos también en Simulation Manager",
-    "ArchiveLore_SimulationHelp": "El envío inicial y su regeneración usan solo la solicitud; la continuación, solo la última respuesta; OOC y RP de simulación, la última respuesta y la entrada actual. No cambia el número de mensajes de referencia del chat principal."
+    "ArchiveLore_SimulationHelp": "El envío inicial y su regeneración usan solo la solicitud; la continuación, solo la última respuesta; OOC y RP de simulación, la última respuesta y la entrada actual. No cambia el número de mensajes de referencia del chat principal.",
+    "ArchiveLore_Policy_Title": "Notas narrativas · Palabras excluidas",
+    "ArchiveLore_Policy_Close": "Cerrar",
+    "ArchiveLore_Policy_Chat": "Solo este chat",
+    "ArchiveLore_Policy_Character": "Todos los chats del personaje",
+    "ArchiveLore_Policy_Scope": "Ámbito",
+    "ArchiveLore_Policy_Help": "La IA consulta las notas en las búsquedas por preguntas y diálogo. Las notas del chat prevalecen en caso de conflicto. Solo se insertan las notas relacionadas con los recuerdos elegidos. La búsqueda solo por embeddings no usa notas.",
+    "ArchiveLore_Policy_Add": "Añadir nota",
+    "ArchiveLore_Policy_Words": "Palabras excluidas · una por línea",
+    "ArchiveLore_Policy_WordHelp": "Se combinan las palabras del personaje y del chat en todos los modos y en la activación por palabras clave de los libros elegidos. La coincidencia parcial ignora mayúsculas, espacios y guiones. Se excluyen las frases coincidentes sin alterar originales ni embeddings. Añade por separado otras grafías de los nombres.",
+    "ArchiveLore_Policy_Enabled": "Activar",
+    "ArchiveLore_Policy_Note": "Nota narrativa",
+    "ArchiveLore_Policy_Delete": "Eliminar",
+    "ArchiveLore_Policy_Preview": "Ver frases excluidas",
+    "ArchiveLore_Policy_NoMatches": "No hay frases que excluir en los libros elegidos.",
+    "ArchiveLore_Policy_PreviewLimit": "Solo se muestran las primeras 100 frases.",
+    "ArchiveLore_Policy_Save": "Guardar este ámbito",
+    "ArchiveLore_Policy_Saved": "Guardado. Se aplicará en la próxima búsqueda."
 }

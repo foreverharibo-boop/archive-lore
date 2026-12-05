@@ -935,3 +935,41 @@ for(const mode of ['questions','dialogue'])test(`incomplete ${mode} output keeps
     assert.deepEqual(f.book,before);assert.equal(f.controller.state().lastRecall,null);
     assert.match(await diagnostics.preview(),/INCOMPLETE_JSON/);
 });
+
+for(const mode of ['questions','dialogue','embedding'])for(const generousRecall of [false,true])test(`search policies preserve cached vectors, filter sources, and attach original notes: ${mode}/${generousRecall}`,async()=>{
+    const f=fixture();f.config={mode,generousRecall,selectionFocus:[],injectionTokens:3000};
+    f.book={entries:{0:{uid:0,comment:'Minsu and Lee',content:'Dr. MIN-SU came to the hospital. Lee kept the key. They met at a cafe.'},
+        1:{uid:1,constant:true,content:'Minsu is a friend. Lee is a doctor.'}}};
+    await f.controller.index();const original=structuredClone(f.book),keys=[...f.cache.keys()],documents=f.calls.filter(c=>c==='document').length;
+    const note={id:'chat:n1',scope:'chat',text:'Lee and the protagonist no longer meet.',enabled:true};
+    f.config={narrativeNotes:[note],excludedMemoryWords:['minsu']};let selectors=0,planners=0;
+    f.host.ask=async(_p,system,data)=>{
+        assert(!JSON.stringify(data).includes('MIN-SU'));assert(!JSON.stringify(data).includes('Minsu'));
+        assert.deepEqual(data.narrativeNotes,[note]);assert.match(system,/CURRENT STORY NOTES/);
+        if(!data.memories){planners++;return '{"questions":["Why did Lee keep the key?"]}';}
+        selectors++;assert.match(system,/noteIds/);
+        return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,contextIds:[],outcomeIds:[],noteIds:[note.id]}]});
+    };
+    const result=await f.controller.recall();
+    assert(!result.text.includes('MIN-SU'));assert(!result.text.includes('Minsu'));assert(!result.core.includes('Minsu'));assert.match(result.core,/Lee is a doctor/);
+    assert.match(result.text,/Lee kept the key/);assert.equal(result.text.includes(note.text),mode!=='embedding');
+    assert.equal(planners,mode==='questions'?1:0);assert.equal(selectors,mode==='embedding'?0:1);
+    assert.deepEqual([...f.cache.keys()],keys);assert.equal(f.calls.filter(c=>c==='document').length,documents);assert.deepEqual(f.book,original);
+    f.config={narrativeNotes:[],excludedMemoryWords:[],mode:'embedding'};
+    const restored=await f.controller.recall();assert.match(restored.text,/MIN-SU/);assert.deepEqual([...f.cache.keys()],keys);
+});
+test('changing policy during AI selection rejects obsolete recall',async()=>{
+    const f=fixture();f.book={entries:{0:{uid:0,content:'Lee visited the hospital.'}}};await f.controller.index();
+    f.host.ask=async(_p,_s,data)=>{f.config={excludedMemoryWords:['Lee']};return JSON.stringify({selections:[{id:data.memories[0].id,priority:3}]});};
+    await assert.rejects(f.controller.recall(),/설정이 바뀌/);assert.equal(f.controller.state().lastRecall,null);
+});
+
+test('exclusion filtering preserves valid recent-event bookmarks and original sources',async()=>{
+    const {EVENT_FIELD,captureEventSources,bookmarkEvents}=await import('./lore-recent-events.js');
+    const f=fixture(),content='Min-su left. Lee kept the key.';
+    const snapshot=captureEventSources(f.messages,'chat-a',[0]);
+    f.book={entries:{0:{uid:0,comment:'Recent',content,[EVENT_FIELD]:bookmarkEvents(content,[{start:0,end:0,paragraphStart:0,paragraphEnd:0}],snapshot,0,0)}}};
+    f.messages[0].is_system=true;f.config={mode:'embedding',recentEventsEnabled:true,recentEventsPercent:50,excludedMemoryWords:['minsu']};
+    await f.controller.index();const before=structuredClone(f.book);const result=await f.controller.recall();
+    assert(result.units.some(unit=>unit.lane==='recent'));assert.match(result.text,/Lee kept the key/);assert(!result.text.includes('Min-su'));assert.deepEqual(f.book,before);
+});

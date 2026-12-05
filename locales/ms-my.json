@@ -1608,5 +1608,22 @@
     "ArchiveLore_StorageBook": "Buku untuk menyimpan ingatan",
     "ArchiveLore_SearchTogether": "Cari bersama",
     "ArchiveLore_SimulationEnabled": "Gunakan ingatan juga dalam Simulation Manager",
-    "ArchiveLore_SimulationHelp": "Penghantaran pertama dan penjanaan semulanya hanya merujuk permintaan; sambungan hanya jawapan terakhir; OOC dan RP simulasi merujuk jawapan terakhir serta input semasa. Bilangan mesej rujukan sembang utama tidak berubah."
+    "ArchiveLore_SimulationHelp": "Penghantaran pertama dan penjanaan semulanya hanya merujuk permintaan; sambungan hanya jawapan terakhir; OOC dan RP simulasi merujuk jawapan terakhir serta input semasa. Bilangan mesej rujukan sembang utama tidak berubah.",
+    "ArchiveLore_Policy_Title": "Nota cerita · Kata pengecualian",
+    "ArchiveLore_Policy_Close": "Tutup",
+    "ArchiveLore_Policy_Chat": "Sembang ini sahaja",
+    "ArchiveLore_Policy_Character": "Semua sembang watak ini",
+    "ArchiveLore_Policy_Scope": "Skop",
+    "ArchiveLore_Policy_Help": "AI merujuk nota dalam carian soalan dan dialog. Nota sembang diutamakan jika bercanggah. Hanya nota berkaitan ingatan terpilih disisipkan. Carian pembenaman sahaja tidak menggunakan nota.",
+    "ArchiveLore_Policy_Add": "Tambah nota",
+    "ArchiveLore_Policy_Words": "Kata pengecualian · satu setiap baris",
+    "ArchiveLore_Policy_WordHelp": "Kata watak dan sembang digabungkan untuk semua mod dan pengaktifan kata kunci buku terpilih. Padanan separa mengabaikan huruf besar, ruang dan sempang. Hanya ayat yang sepadan dikecualikan; teks asal dan pembenaman dikekalkan. Daftarkan ejaan nama lain secara berasingan.",
+    "ArchiveLore_Policy_Enabled": "Aktif",
+    "ArchiveLore_Policy_Note": "Nota cerita",
+    "ArchiveLore_Policy_Delete": "Padam",
+    "ArchiveLore_Policy_Preview": "Pratonton ayat yang dikecualikan",
+    "ArchiveLore_Policy_NoMatches": "Tiada ayat untuk dikecualikan dalam buku terpilih.",
+    "ArchiveLore_Policy_PreviewLimit": "Hanya 100 ayat pertama dipaparkan.",
+    "ArchiveLore_Policy_Save": "Simpan skop ini",
+    "ArchiveLore_Policy_Saved": "Disimpan. Berkuat kuasa pada carian seterusnya."
 }

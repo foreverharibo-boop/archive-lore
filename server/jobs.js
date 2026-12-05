@@ -1,3 +1,4 @@
+import { filterMemoryText } from '../lore-search-policy.js';
 // Archive Lore server © 2026 foreverharibo-boop — AGPL-3.0-only
 import { compactSelectionData, selectionInputStats } from '../lore-selection-request.js';
 import fs from 'node:fs';
@@ -152,7 +153,7 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
             const raw=input.books.map(book=>fs.readFileSync(bookFile(s,book),'utf8'));
             const entries=raw.flatMap(text=>consolidationView(Object.values(JSON.parse(text).entries||{}),live))
                 .map(entry=>materializeEntry(entry,live)).filter(entry=>entryAvailable(entry,live) && entrySearchAllowed(entry,excludedKeys));
-            return {core:entries.filter(isCore).map(entry=>entry.content).join('\n\n'),
+            return {core:entries.filter(isCore).map(entry=>filterMemoryText(entry.content,input.settings.excludedMemoryWords)).filter(text=>text.trim()).join('\n\n'),
                 fingerprint:hash(JSON.stringify([sourceRange(live,0,live.length-1),raw]))};
         },
         async submit(user,kind,input,requestId){const s=state(user);if(typeof requestId!=='string'||!/^[a-f0-9-]{16,80}$/.test(requestId))throw Error('작업 요청 ID가 잘못됐어.');

@@ -1605,5 +1605,22 @@
     "ArchiveLore_StorageBook": "Livro para salvar memórias",
     "ArchiveLore_SearchTogether": "Pesquisar em conjunto",
     "ArchiveLore_SimulationEnabled": "Usar memórias também no Simulation Manager",
-    "ArchiveLore_SimulationHelp": "O envio inicial e sua regeneração usam apenas o pedido; a continuação, apenas a última resposta; OOC e RP da simulação, a última resposta e a entrada atual. A quantidade de mensagens de referência do chat principal não muda."
+    "ArchiveLore_SimulationHelp": "O envio inicial e sua regeneração usam apenas o pedido; a continuação, apenas a última resposta; OOC e RP da simulação, a última resposta e a entrada atual. A quantidade de mensagens de referência do chat principal não muda.",
+    "ArchiveLore_Policy_Title": "Notas narrativas · Palavras excluídas",
+    "ArchiveLore_Policy_Close": "Fechar",
+    "ArchiveLore_Policy_Chat": "Somente este chat",
+    "ArchiveLore_Policy_Character": "Todos os chats do personagem",
+    "ArchiveLore_Policy_Scope": "Escopo",
+    "ArchiveLore_Policy_Help": "A IA consulta as notas nas buscas por perguntas e diálogo. As notas do chat têm prioridade em conflitos. Apenas as notas relacionadas às memórias selecionadas são inseridas. A busca apenas por embeddings não usa notas.",
+    "ArchiveLore_Policy_Add": "Adicionar nota",
+    "ArchiveLore_Policy_Words": "Palavras excluídas · uma por linha",
+    "ArchiveLore_Policy_WordHelp": "As palavras do personagem e do chat são combinadas em todos os modos e na ativação por palavras-chave dos livros escolhidos. A correspondência parcial ignora maiúsculas, espaços e hífens. Só as frases correspondentes são excluídas; originais e embeddings são preservados. Cadastre outras grafias dos nomes separadamente.",
+    "ArchiveLore_Policy_Enabled": "Ativar",
+    "ArchiveLore_Policy_Note": "Nota narrativa",
+    "ArchiveLore_Policy_Delete": "Excluir",
+    "ArchiveLore_Policy_Preview": "Visualizar frases excluídas",
+    "ArchiveLore_Policy_NoMatches": "Não há frases a excluir nos livros escolhidos.",
+    "ArchiveLore_Policy_PreviewLimit": "Apenas as primeiras 100 frases são exibidas.",
+    "ArchiveLore_Policy_Save": "Salvar este escopo",
+    "ArchiveLore_Policy_Saved": "Salvo. Será aplicado na próxima busca."
 }

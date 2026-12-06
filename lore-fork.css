@@ -1,10 +1,5 @@
 @import url('./style.build.css');
 @import url('./lore-style.css');
-/* The toast container follows the active modal; keep it above its contents. */
-#toast-container {z-index:2147483647!important;}
-/* Reset only browser popover defaults; retain toastr's position/width classes. */
-:where(#toast-container[popover]) {inset:auto;width:auto;height:auto;}
-#toast-container[popover] {margin:0;padding:0;border:0;overflow:visible;background:transparent;color:inherit;visibility:visible!important;}
 /* Display preference only: collection ranges, message text and other actions stay intact. */
 .al-hide-scene-buttons #chat :is(.mes_stmb_start,.mes_stmb_end) {display:none!important;}
 /* Explanations are UI-only. Scope visibility to marked guidance, never statuses. */

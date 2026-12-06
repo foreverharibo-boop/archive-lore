@@ -9,7 +9,13 @@ function placeRegion() {
     const owner = dialogs.findLast(({dialog}) => dialog.isConnected && dialog.open)?.dialog;
     const target = owner || document.body;
     region.classList.toggle('al-toast-page', !owner);
-    if (region.parentElement !== target) target.prepend(region);
+    if (region.parentElement !== target) {
+        if (typeof region.hidePopover === 'function' && region.matches(':popover-open')) region.hidePopover();
+        target.prepend(region);
+    }
+    // Keep modal ownership (so buttons are not inert), but render in the top
+    // layer at viewport coordinates, outside transformed/clipped dialog boxes.
+    if (typeof region.showPopover === 'function' && !region.matches(':popover-open')) region.showPopover();
 }
 
 // Called only by dialogs constructed by this extension, never by a global watcher.
@@ -26,7 +32,7 @@ export function registerArchiveToastDialog(dialog) {
         placeRegion();
     };
     // Host Popup can prevent closing and reopen during its own close listener.
-    const onClose = () => { if (!dialog.open) release(); };
+    const onClose = () => { if (!dialog.open) release(); else placeRegion(); };
     dialogs.push(entry);
     placeRegion();
     dialog.addEventListener('close', onClose);
@@ -40,6 +46,7 @@ export function showArchiveDialog(dialog) {
 
 function notify(level, message, title, override = {}) {
     if (!globalThis.archiveLoreFork) return globalThis.toastr[level](message, title, override);
+    title = '아카이브 로어';
     const defaults = globalThis.toastr?.options || {};
     // Read display preferences only. Host lifecycle callbacks may manipulate the
     // shared container, so never copy them into an Archive notification.
@@ -55,6 +62,7 @@ function notify(level, message, title, override = {}) {
     if (!region) {
         region = document.createElement('section');
         region.className = 'al-toast-region';
+        if (typeof region.showPopover === 'function') region.setAttribute('popover', 'manual');
     }
     placeRegion();
     const element = document.createElement('div');

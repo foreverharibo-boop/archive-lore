@@ -10,7 +10,9 @@ test('notification module can load with DOM, global toastr and observers unavail
         for (const name of ['document','toastr','MutationObserver','ResizeObserver']) {
             Object.defineProperty(globalThis,name,{get(){throw Error('Startup accessed '+name)}});
         }
-        await import(${JSON.stringify(url)});
+        const module = await import(${JSON.stringify(url)});
+        module.configureArchiveToastTheme(()=>{throw Error('Theme reader accessed during cold startup')});
+        module.refreshArchiveToastTheme();
     `]);
 });
 

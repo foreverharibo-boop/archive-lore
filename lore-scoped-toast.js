@@ -3,6 +3,21 @@
 const dialogs = [];
 const notices = new Map();
 let region;
+let readTheme = () => ({ layout: 'archive', palette: 'default' });
+
+// The entry point supplies a cheap settings reader. No host imports, DOM access,
+// global style changes, observers or polling are needed during module loading.
+export function configureArchiveToastTheme(reader) {
+    readTheme = reader;
+    refreshArchiveToastTheme();
+}
+
+export function refreshArchiveToastTheme() {
+    if (!region) return;
+    const { layout, palette } = readTheme();
+    region.dataset.alToastTheme = layout === 'original' ? 'original' : 'archive';
+    region.dataset.alPalette = layout === 'original' ? 'default' : palette;
+}
 
 function placeRegion() {
     if (!region) return;
@@ -13,6 +28,7 @@ function placeRegion() {
         if (typeof region.hidePopover === 'function' && region.matches(':popover-open')) region.hidePopover();
         target.prepend(region);
     }
+    refreshArchiveToastTheme();
     // Keep modal ownership (so buttons are not inert), but render in the top
     // layer at viewport coordinates, outside transformed/clipped dialog boxes.
     if (typeof region.showPopover === 'function' && !region.matches(':popover-open')) region.showPopover();

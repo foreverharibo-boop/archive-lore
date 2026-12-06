@@ -1,4 +1,5 @@
 import { archiveToast as toastr } from './lore-scoped-toast.js';
+import { refreshArchiveToastTheme } from './lore-scoped-toast.js';
 // Archive Lore — AGPL-3.0-only. Legacy binding changes use the native lorebook picker.
 import { createBookSourcePicker } from './lore-book-sources.js';
 export const BOOK_MODES = [
@@ -26,6 +27,7 @@ export function applyNativeTheme(root, settings) {
     root.classList.toggle('al-fork-surface',layout!=='original');
     root.classList.toggle('al-original-memorybooks',layout==='original');
     root.dataset.alPalette=layout==='original'?'default':palette;
+    if(globalThis.archiveLoreFork)refreshArchiveToastTheme();
 }
 export function applySceneButtonVisibility(settings, root=globalThis.document?.documentElement) {
     if(!root)return;

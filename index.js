@@ -13264,16 +13264,17 @@ async function recoverArchiveCollectionProgress({reason='',suggestedStart=0,alre
     const options=form.read(),start=Number(options.start);
     if((options.resetProgress || options.unhide) && (!options.start || !Number.isInteger(start) || start<0 || start>=chat.length))throw Error('현재 채팅에 있는 메시지 번호를 정수로 입력해 줘.');
     options.start=Number.isInteger(start)&&start>=0&&start<chat.length?start:0;
-    const plan=planCollectionReset(books,{chatId,chatKey},options.selectedIds);delete options.selectedIds;
+    const plan=planCollectionReset(books,{chatId,chatKey},options.selectedIds,{allowUnverified:options.allowUnverified});delete options.selectedIds;delete options.allowUnverified;
     if(!plan.rows.length && !options.resetProgress && !options.clearPending && !options.unhide)throw Error('복구하거나 초기화할 항목을 하나 이상 선택해 줘.');
     if(plan.rows.length) {
       const preview=document.createElement('div'),heading=document.createElement('h3'),notice=document.createElement('p'),list=document.createElement('ul');
       heading.textContent=`선택한 기억 ${plan.rows.length}개 삭제 확인`;
-      notice.textContent=[`아래 항목만 삭제합니다. 로어북 파일·사이드 프롬프트 설정·대화 원문은 보존합니다.`,
+      notice.textContent=[`아래 항목만 삭제합니다. 로어북 파일과 연결·사이드 프롬프트 설정·대화 원문은 보존합니다.`,
+        ...(plan.rows.some(row=>row.unverified)?['소속 미확인 옛 기록이 포함되어 있습니다. 공유 기록을 삭제하면 다른 채팅에서도 사용할 수 없습니다.']:[]),
         options.resetProgress?`수집 위치: #${options.start}부터 다시 수집`:'수집 완료 위치 유지',
         options.clearPending?'이 채팅의 수집 위치 반영 대기 기록 정리':'대기 기록 유지',
         options.unhide?`#${options.start}–#${source.end} 숨김 해제`:'대화 숨김 상태 유지'].join(' · ');
-      for(const row of plan.rows){const li=document.createElement('li');li.textContent=`${row.kind==='side'?'사이드':'기억'} · ${row.title} (${row.book})`;list.append(li);}
+      for(const row of plan.rows){const li=document.createElement('li');li.textContent=`${row.unverified?'[소속 미확인] ':''}${row.kind==='side'?'사이드':'기억'} · ${row.title} (${row.book})`;list.append(li);}
       preview.append(heading,notice,list);
       const confirmation=new Popup(preview,POPUP_TYPE.CONFIRM,'',{okButton:'선택한 항목 삭제·실행',cancelButton:'취소',wide:true,allowVerticalScrolling:true});markStmbPopup(confirmation);
       if(await confirmation.show()!==POPUP_RESULT.AFFIRMATIVE)return;

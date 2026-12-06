@@ -187,3 +187,27 @@ test('committed reset survives unhide and metadata failures and retry uses its o
         assert(h.state.messages.every(m=>!m.is_system));
     }
 });
+
+test('explicit legacy selection uses final confirmation and leaves the connected book empty without changing chat settings',async()=>{
+    for(const accept of [false,true]) {
+        const {state,scope,recover}=harness();
+        state.disk={entries:{0:{uid:0,stmemorybooks:true,comment:'Legacy memory',content:'old story'}},config:{keep:true}};
+        state.markers.sidePromptLorebookOverrides={relationship:'book'};
+        const original=structuredClone(state.disk),markers=structuredClone(state.markers),messages=structuredClone(state.messages);
+        state.onPreview=()=>{
+            if(state.previewCount===1) {
+                for(const input of state.inputs)if(['progress','pending','unhide'].includes(input.dataset.resetOption))input.checked=false;
+                const opt=state.inputs.find(input=>input.dataset.resetOption==='allowUnverified');opt.checked=true;opt.events.change();
+                state.inputs.find(input=>input.dataset.resetOption===JSON.stringify(['book','0'])).checked=true;
+            } else {
+                assert(state.nodes.some(node=>node.tag==='li'&&node.textContent.includes('[소속 미확인]')));
+                state.accept=accept;
+            }
+        };
+        await recover();
+        assert.deepEqual(state.disk,accept?{entries:{},config:{keep:true}}:original);
+        assert.deepEqual(state.markers,markers);assert.deepEqual(state.messages,messages);
+        assert.deepEqual(scope.getCurrentChatLorebookNames(),['book']);
+        assert.equal(state.events.includes('book'),accept);
+    }
+});

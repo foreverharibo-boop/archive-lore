@@ -56,6 +56,22 @@ try{
   await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();await page.getByRole('heading',{name:'선택한 기억 3개 삭제 확인'}).waitFor();
   await page.getByRole('button',{name:'선택한 항목 삭제·실행',exact:true}).click();await page.evaluate(()=>operation);
   assert.deepEqual(await page.evaluate(()=>Object.keys(state.disk.entries)),['3','4']);assert.equal(await page.evaluate(()=>state.pending.length),0);assert(await page.evaluate(()=>messages.every(m=>!m.is_system)));assert.equal(await page.evaluate(()=>lastError),'');
+  await page.evaluate(()=>{reset();state.disk.entries={5:{uid:5,stmemorybooks:true,comment:'Old record',content:'<b>Plain text preview</b>'}};state.disk.config={keep:true};openReset();});
+  const legacy=page.getByLabel('Old record · Book',{exact:true});
+  await page.getByLabel('소속 미확인 옛 기록 직접 선택 (1개)',{exact:true}).check();
+  await legacy.check();await page.getByRole('button',{name:'이 채팅 수집 데이터 전체 초기화',exact:true}).click();
+  assert(!(await legacy.isChecked()));assert(await legacy.isDisabled());
+  await page.getByLabel('소속 미확인 옛 기록 직접 선택 (1개)',{exact:true}).check();await legacy.check();
+  await page.getByText('내용 미리보기 (최대 500자)',{exact:true}).click();
+  assert.equal(await page.locator('.al-collection-reset b').count(),0);
+  assert(await page.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth));
+  for(const flag of ['progress','pending','unhide'])await page.locator('input[data-reset-option="'+flag+'"]').uncheck();
+  await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();
+  assert((await page.locator('ul').textContent()).includes('[소속 미확인]'));
+  await page.getByRole('button',{name:'선택한 항목 삭제·실행',exact:true}).click();await page.evaluate(()=>operation);
+  assert.deepEqual(await page.evaluate(()=>state.disk),{entries:{},config:{keep:true}});
+  assert.equal(await page.evaluate(()=>state.markers.highestMemoryProcessed),1);assert(await page.evaluate(()=>messages.every(m=>m.is_system)));
+  assert.equal(await page.evaluate(()=>state.pending.length),1);assert.equal(await page.evaluate(()=>lastError),'');
  }
  await page.evaluate(()=>{reset();state.failPending=true;openReset();});await page.getByRole('button',{name:'이 채팅 수집 데이터 전체 초기화',exact:true}).click();await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();await page.getByRole('button',{name:'선택한 항목 삭제·실행',exact:true}).click();await page.evaluate(()=>operation);
  assert.equal(await page.evaluate(()=>lastError),'pending save failed');assert.equal(await page.evaluate(()=>state.disk.archiveLorePendingCollectionUndo.kind),'reset');

@@ -239,3 +239,4 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 .al-collection-reset .checkbox_label input { flex: 0 0 auto; margin-top: 3px; }
 .al-collection-reset input[type="number"] { width: 100%; box-sizing: border-box; }
 .al-collection-reset details { max-height: 40vh; overflow: auto; }
+.al-collection-reset details p { white-space: pre-wrap; overflow-wrap: anywhere; }

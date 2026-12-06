@@ -4142,3 +4142,11 @@ Slot content is a temporary, read-only search book. Question, dialogue, and embe
 Server indexing and recall require plugin 0.3.27 or later advertising `weaveKitArchiveV2`. The server accepts only the three supported slot entry IDs/outlets, rejects virtual write targets and maintenance/collection requests containing virtual books, and does not save virtual lorebook files. Both reader source files export `WEAVE_KIT_ARCHIVE_PROTOCOL = 2` so installers can recognize native support without rewriting them.
 
 This Archive-only update does not remove previously installed source patches or change the Weave Kit installer. Existing local modifications can still block `git pull`; migrate the known legacy patches separately while preserving unrelated edits. Do not run the legacy `--remove-archive` routine against a native version, as it can remove official integration code.
+
+### Selecting legacy records in collection recovery
+
+In **수집 복구·초기화**, **소속 미확인 옛 기록 직접 선택** enables individual selection of generated records whose current-chat ownership cannot be established. Each candidate shows its title, book and a plain-text preview of up to 500 characters. Explicitly conflicting chat/character identities and read-only virtual books remain excluded. Unmarked manual entries are not added to this recovery list.
+
+The option starts disabled. Both recovery presets clear its selections; **이 채팅 수집 데이터 전체 초기화** selects only identified current-chat records. Disabling the option clears legacy selections. The deletion planner independently requires the opt-in, retains dependency checks for linked copies and summaries, and the final confirmation marks unverified records. Deleting a shared legacy record also removes it for other chats using that book.
+
+Deletion removes only the selected entry keys. Even when the final entry is removed, the lorebook file, its configuration and its existing connections remain. Side-prompt templates and chat text are preserved. Progress, pending records and hidden-message state change only according to their separate selected options.

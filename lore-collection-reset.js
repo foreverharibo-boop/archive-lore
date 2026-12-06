@@ -56,15 +56,25 @@ export function collectionResetInventory(books,{chatId,chatKey}) {
         }
         for(const [key,entry] of entries) {
             if(owned.has(String(entry.uid??key)))continue;
-            if(entry.STMB_chatId===chatId || (!entry.STMB_chatId && (entry.stmemorybooks || summary(entry) || entry.archiveLore?.source)))
-                excluded.push({book:name,title:String(entry.comment || key)});
+            const h=entry.STMB_sidePromptHistory,s=entry.STMB_sidePromptRegeneration;
+            if(entry.STMB_chatId===chatId || (!entry.STMB_chatId && (entry.stmemorybooks || summary(entry) || entry.archiveLore?.source || h?.templateKey || s?.templateKey))) {
+                const conflict=[entry.STMB_chatId,h?.chatId,s?.chatId].filter(Boolean).some(id=>id!==chatId)
+                    || (entry.STMB_chatKey && entry.STMB_chatKey!==chatKey)
+                    || !matchesSideHistoryChatKey(h?.chatKey,{chatId,chatKey});
+                excluded.push({id:itemId(name,key),book:name,key,uid:String(entry.uid??key),title:String(entry.comment || key),
+                    kind:h?.templateKey || s?.templateKey || entry.archiveLore?.sideCategory?'side':'memory',
+                    range:getRollbackEntryRange(entry),summary:summary(entry),unverified:true,selectable:!conflict,
+                    preview:String(entry.content || '').slice(0,500)});
+            }
         }
     }
     return {items,excluded};
 }
 
-export function planCollectionReset(books,identity,selectedIds) {
-    const {items}=collectionResetInventory(books,identity),wanted=new Set(selectedIds),known=new Set(items.map(i=>i.id));
+export function planCollectionReset(books,identity,selectedIds,{allowUnverified=false}={}) {
+    const inventory=collectionResetInventory(books,identity);
+    const items=[...inventory.items,...(allowUnverified?inventory.excluded.filter(item=>item.selectable):[])];
+    const wanted=new Set(selectedIds),known=new Set(items.map(i=>i.id));
     if([...wanted].some(id=>!known.has(id)))throw Error('선택한 항목의 소속이나 내용이 변경됐어. 목록을 다시 열어 줘.');
     const selected=items.filter(item=>wanted.has(item.id));
     const records=books.flatMap(({name,data})=>Object.entries(data.entries || {}).map(([key,entry])=>({book:name,key,entry,uid:String(entry.uid??key),id:itemId(name,key)})));
@@ -107,7 +117,7 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
     const node=doc.createElement('div');node.className='al-collection-reset';
     const title=doc.createElement('h3');title.textContent='수집 복구·초기화';
     const note=doc.createElement('p');note.textContent=[reason,
-        '이 채팅에서 초기화할 항목을 선택하세요. 로어북 파일·사이드 프롬프트 설정·대화 원문은 삭제하지 않습니다.',
+        '이 채팅에서 초기화할 항목을 선택하세요. 모든 항목을 삭제해도 로어북 파일과 연결은 유지됩니다. 사이드 프롬프트 설정·대화 원문은 삭제하지 않습니다.',
         '남겨 둔 기억과 같은 범위를 다시 수집하면 중복될 수 있습니다.',
         missing.length?`없는 로어북: ${missing.join(', ')}. 수집 전에 저장할 로어북을 다시 선택해 주세요.`:''].filter(Boolean).join(' ');
     node.append(title,note);
@@ -136,15 +146,32 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
         }
         group.addEventListener('change',()=>{for(const input of members)input.checked=group.checked;group.indeterminate=false;});groups.push({group,members});
     }
-    if(inventory.excluded.length) {
-        const details=doc.createElement('details'),summary=doc.createElement('summary');summary.textContent=`소속·연결 확인이 필요해 제외한 항목 ${inventory.excluded.length}개`;details.append(summary);
-        for(const item of inventory.excluded){const p=doc.createElement('p');p.textContent=`${item.title} · ${item.book}`;details.append(p);}node.append(details);
+    const legacyControls=[];
+    const legacy=inventory.excluded.filter(item=>item.selectable);
+    let allowUnverified;
+    if(legacy.length) {
+        allowUnverified=check(node,`소속 미확인 옛 기록 직접 선택 (${legacy.length}개)`,false,'allowUnverified');
+        const details=doc.createElement('details'),summary=doc.createElement('summary');summary.textContent='옛 기록 확인·선택';details.append(summary);node.append(details);
+        const warning=doc.createElement('p');warning.textContent='이 채팅에서 수집한 기록인지 확인되지 않은 항목입니다. 다른 채팅과 공유하는 기록일 수 있으니 로어북 이름과 내용을 확인하고 직접 선택하세요. 위의 전체 초기화 버튼으로는 선택되지 않습니다.';details.append(warning);
+        for(const item of legacy) {
+            const input=check(details,`${item.title} · ${item.book}`,false,item.id);input.disabled=true;legacyControls.push({item,input});
+            const preview=doc.createElement('details'),label=doc.createElement('summary'),content=doc.createElement('p');
+            label.textContent='내용 미리보기 (최대 500자)';content.textContent=item.preview || '(빈 항목)';preview.append(label,content);details.append(preview);
+        }
+        allowUnverified.addEventListener('change',()=>{details.open=allowUnverified.checked;for(const {input} of legacyControls){input.disabled=!allowUnverified.checked;if(input.disabled)input.checked=false;}});
+    }
+    const protectedItems=inventory.excluded.filter(item=>!item.selectable);
+    if(protectedItems.length) {
+        const details=doc.createElement('details'),summary=doc.createElement('summary');summary.textContent=`소속 정보가 충돌해 제외한 항목 ${protectedItems.length}개`;details.append(summary);
+        for(const item of protectedItems){const p=doc.createElement('p');p.textContent=`${item.title} · ${item.book}`;details.append(p);}node.append(details);
     }
     for(const [text,all] of [['위치·숨김만 복구',false],['이 채팅 수집 데이터 전체 초기화',true]]) {
         const button=doc.createElement('button');button.type='button';button.className='menu_button';button.textContent=text;
         button.addEventListener('click',()=>{progress.checked=pending.checked=unhide.checked=true;if(all)start.value='0';
+            if(allowUnverified)allowUnverified.checked=false;for(const {input} of legacyControls){input.checked=false;input.disabled=true;}
             for(const {group,members} of groups){group.checked=all&&members.length>0;group.indeterminate=false;for(const input of members)input.checked=all;}});presets.append(button);
     }
     return {node,read:()=>({start:start.value.trim(),resetProgress:progress.checked,clearPending:pending.checked,unhide:unhide.checked,
-        selectedIds:controls.filter(c=>c.input.checked).map(c=>c.item.id)})};
+        allowUnverified:allowUnverified?.checked===true,
+        selectedIds:[...controls,...(allowUnverified?.checked?legacyControls:[])].filter(c=>c.input.checked).map(c=>c.item.id)})};
 }

@@ -140,3 +140,16 @@ test('unverified linked summaries still require explicit selection of dependent 
     assert.throws(()=>planCollectionReset(books,identity,[id('Book',0)],{allowUnverified:true}),/함께 선택/);
     assert.deepEqual(planCollectionReset(books,identity,[id('Book',0),id('Book',1)],{allowUnverified:true}).states[0].data.entries,{});
 });
+
+test('foreign side identities are absent even from excluded rows, and discovery-only books cannot expose legacy records',()=>{
+    const books=fixture();
+    books[0].data.entries[6]={...side(6),STMB_sidePromptRegeneration:{templateKey:'relationship',chatId:'B'}};
+    const inventory=collectionResetInventory(books,identity);
+    assert(![...inventory.items,...inventory.excluded].some(item=>['1','3','6'].includes(item.key)));
+    books[0].allowUnverified=false;
+    assert.deepEqual(collectionResetInventory(books,identity).items.map(item=>item.key),['0','2']);
+    assert.deepEqual(collectionResetInventory(books,identity).excluded,[]);
+    assert.throws(()=>planCollectionReset(books,identity,[id('Book',5)],{allowUnverified:true}),/소속/);
+    books[0].allowUnverified=true;
+    assert(collectionResetInventory(books,identity).excluded.some(item=>item.key==='5'));
+});

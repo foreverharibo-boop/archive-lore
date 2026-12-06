@@ -17,10 +17,17 @@ function matchesSideHistoryChatKey(stored,{chatId,chatKey}) {
     } catch { return false; }
 }
 
+function hasConflictingChat(entry,{chatId,chatKey}) {
+    const h=entry.STMB_sidePromptHistory,s=entry.STMB_sidePromptRegeneration;
+    return [entry.STMB_chatId,h?.chatId,s?.chatId].filter(Boolean).some(id=>id!==chatId)
+        || !!(entry.STMB_chatKey && entry.STMB_chatKey!==chatKey)
+        || !matchesSideHistoryChatKey(h?.chatKey,{chatId,chatKey});
+}
+
 export function collectionResetInventory(books,{chatId,chatKey}) {
     if(!chatId || !chatKey)throw Error('초기화할 채팅을 확인할 수 없어.');
     const items=[],excluded=[];
-    for(const {name,data} of books) {
+    for(const {name,data,allowUnverified=true} of books) {
         if(name.startsWith('weave-kit/'))continue;
         const entries=Object.entries(data.entries || {});
         const owned=new Set();
@@ -36,7 +43,7 @@ export function collectionResetInventory(books,{chatId,chatKey}) {
         };
         for(const [key,entry] of entries) {
             const h=entry.STMB_sidePromptHistory,s=entry.STMB_sidePromptRegeneration;
-            if(entry.STMB_chatKey && entry.STMB_chatKey!==chatKey)continue;
+            if(hasConflictingChat(entry,{chatId,chatKey}))continue;
             if(isRollbackBaseMemory(entry) && entry.STMB_chatId===chatId && !h?.templateKey && !s?.templateKey){add(key,entry,'memory');continue;}
             if(!h?.templateKey && !s?.templateKey)continue;
             const identities=[entry.STMB_chatId,h?.chatId,s?.chatId].filter(Boolean);
@@ -49,21 +56,18 @@ export function collectionResetInventory(books,{chatId,chatKey}) {
             changed=false;
             for(const [key,entry] of entries) {
                 const uid=String(entry.uid??key);
-                if(!summary(entry) || owned.has(uid) || (entry.STMB_chatId && entry.STMB_chatId!==chatId))continue;
+                if(!summary(entry) || owned.has(uid) || hasConflictingChat(entry,{chatId,chatKey}))continue;
                 const refs=new Set([...sources(entry),...(backlinks.get(uid) || [])]);
                 if(refs.size && [...refs].every(ref=>owned.has(ref) && byUid.has(ref))) {add(key,entry,'memory');changed=true;}
             }
         }
         for(const [key,entry] of entries) {
-            if(owned.has(String(entry.uid??key)))continue;
+            if(!allowUnverified || owned.has(String(entry.uid??key)) || hasConflictingChat(entry,{chatId,chatKey}))continue;
             const h=entry.STMB_sidePromptHistory,s=entry.STMB_sidePromptRegeneration;
             if(entry.STMB_chatId===chatId || (!entry.STMB_chatId && (entry.stmemorybooks || summary(entry) || entry.archiveLore?.source || h?.templateKey || s?.templateKey))) {
-                const conflict=[entry.STMB_chatId,h?.chatId,s?.chatId].filter(Boolean).some(id=>id!==chatId)
-                    || (entry.STMB_chatKey && entry.STMB_chatKey!==chatKey)
-                    || !matchesSideHistoryChatKey(h?.chatKey,{chatId,chatKey});
                 excluded.push({id:itemId(name,key),book:name,key,uid:String(entry.uid??key),title:String(entry.comment || key),
                     kind:h?.templateKey || s?.templateKey || entry.archiveLore?.sideCategory?'side':'memory',
-                    range:getRollbackEntryRange(entry),summary:summary(entry),unverified:true,selectable:!conflict,
+                    range:getRollbackEntryRange(entry),summary:summary(entry),unverified:true,selectable:true,
                     preview:String(entry.content || '').slice(0,500)});
             }
         }
@@ -181,11 +185,6 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
             preview.className='al-reset-preview';label.textContent='내용 미리보기 (최대 500자)';content.textContent=item.preview || '(빈 항목)';preview.append(label,content);row.append(preview);
         });
         allowUnverified.addEventListener('change',()=>{details.open=allowUnverified.checked;for(const {input} of legacyControls){input.disabled=!allowUnverified.checked;if(input.disabled)input.checked=false;}});
-    }
-    const protectedItems=inventory.excluded.filter(item=>!item.selectable);
-    if(protectedItems.length) {
-        const details=doc.createElement('details'),summary=doc.createElement('summary');summary.textContent=`소속 정보가 충돌해 제외한 항목 ${protectedItems.length}개`;details.append(summary);
-        for(const item of protectedItems){const p=doc.createElement('p');p.textContent=`${item.title} · ${item.book}`;details.append(p);}node.append(details);
     }
     return {node,read:()=>({start:start.value.trim(),resetProgress:progress.checked,clearPending:pending.checked,unhide:unhide.checked,
         allowUnverified:allowUnverified?.checked===true,

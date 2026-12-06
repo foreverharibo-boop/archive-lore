@@ -13163,6 +13163,9 @@ async function loadArchiveCollectionBooks(search, settings, markers, assertCurre
   const manager=await import('./sidePromptsManager.js');
   const names=new Set([...getCurrentChatLorebookNames(settings),...(search.baseBooks?.() || search.books())]);
   for(const name of Object.values(markers.sidePromptLorebookOverrides || {}))if(name && name!=='__memory__')names.add(name);
+  // Only current bindings may offer unidentified old records. Global template
+  // destinations are discovery candidates, not bindings to this chat.
+  const connectedNames=new Set(names),identity={chatId:getMemoryRollbackChatId(),chatKey:getStmbChatKey()};
   for(const tpl of await manager.listTemplates()) {
     const name=tpl.settings?.lorebook?.targetLorebookName;if(name && world_names.includes(name))names.add(name);
   }
@@ -13170,11 +13173,14 @@ async function loadArchiveCollectionBooks(search, settings, markers, assertCurre
   for(const name of names) {
     assertCurrent();
     try {
-      const data=await search.loadBook(name);books.push({name,data});
-      const chatId=getMemoryRollbackChatId();
-      for(const entry of Object.values(data.entries || {}))if(entry.STMB_chatId===chatId && entry.STMB_canonicalLorebook)names.add(entry.STMB_canonicalLorebook);
+      const data=await search.loadBook(name);assertCurrent();
+      const book={name,data,allowUnverified:connectedNames.has(name)};
+      const inventory=collectionResetInventory([book],identity);
+      const pending=data[COLLECTION_UNDO_PENDING];
+      if(book.allowUnverified || inventory.items.length || (pending?.chatKey===identity.chatKey && pending?.chatId===identity.chatId))books.push(book);
+      for(const item of inventory.items){const entry=data.entries[item.key];if(entry.STMB_canonicalLorebook)names.add(entry.STMB_canonicalLorebook);}
     }
-    catch(error) {if(error.status!==404)throw error;missing.push(name);}
+    catch(error) {if(error.status!==404)throw error;if(connectedNames.has(name))missing.push(name);}
   }
   assertCurrent();return {books,names,missing};
 }

@@ -211,3 +211,22 @@ test('explicit legacy selection uses final confirmation and leaves the connected
         assert.equal(state.events.includes('book'),accept);
     }
 });
+
+test('side destination discovery keeps only verified current-chat records and pending recovery, not other characters or unknown entries',async()=>{
+    const {state,scope}=harness();
+    const side=(uid,chatId)=>({uid,comment:chatId+' side',STMB_sidePromptHistory:{templateKey:'side',chatId,chatKey:chatId}});
+    const legacy={uid:3,comment:'unknown old memory',stmemorybooks:true};
+    const disk={book:{entries:{3:legacy}},other:{entries:{1:side(1,'other'),3:legacy}},mixed:{entries:{1:side(1,'chat'),2:side(2,'other'),3:legacy}},
+        override:{entries:{3:legacy}},pending:{entries:{},[COLLECTION_UNDO_PENDING]:{kind:'reset',id:'retry',chatKey:'chat',chatId:'chat'}}};
+    scope.sideManager.listTemplates=async()=>['other','mixed','pending','gone'].map(name=>({settings:{lorebook:{targetLorebookName:name}}}));
+    scope.world_names.push('other','mixed','pending','gone');
+    state.markers.sidePromptLorebookOverrides={side:'override'};
+    scope.archiveLoreSearch.loadBook=async name=>{if(name==='gone')throw Object.assign(Error('missing'),{status:404});return structuredClone(disk[name]);};
+    const loaded=await scope.loadArchiveCollectionBooks(scope.archiveLoreSearch,{},state.markers,()=>{});
+    assert.deepEqual(Array.from(loaded.books,b=>b.name),['book','override','mixed','pending']);
+    assert.equal(loaded.missing.length,0);
+    const inventory=collectionResetInventory(loaded.books,{chatId:'chat',chatKey:'chat'});
+    assert.deepEqual(inventory.items.map(item=>[item.book,item.key]),[['mixed','1']]);
+    assert.deepEqual(inventory.excluded.map(item=>item.book),['book','override']);
+    assert.equal(state.events.length,0);
+});

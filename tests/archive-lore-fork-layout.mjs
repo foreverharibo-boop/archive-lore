@@ -102,7 +102,7 @@ try{
 
         assert.equal(await page.locator('.al-home-pane:not([hidden]) .al-feature-card').count(),5);
         assert(await page.getByRole('button',{name:'지금 수집',exact:true}).isVisible());
-        await page.getByRole('button',{name:'수집 위치 복구·다시 수집',exact:true}).click();
+        await page.getByRole('button',{name:'수집 복구·초기화',exact:true}).click();
         assert.equal(await page.evaluate(()=>clicks.at(-1)),'al-native-recover');
         assert(await page.getByText('다음 수집 #2106–#2119 · 14개').isVisible());
         assert(await page.getByText('현재 연결된 테스트 로어북 이름',{exact:true}).isVisible());

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {COLLECTION_UNDO_PENDING,planCollectionUndo,saveCollectionUndo} from './lore-collection-undo.js';
 import {matchesRange,sourceRange} from './lore-core.js';
+import {collectionResetInventory,planCollectionReset,createCollectionResetForm} from './lore-collection-reset.js';
 import {nextCollectionRange} from './lore-native-progress.js';
 const text=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
 const start=text.indexOf('async function loadArchiveCollectionBooks(');
@@ -13,15 +14,15 @@ const code=text.slice(start,text.indexOf('\nfunction getLorebookDataFingerprint(
 function harness() {
     const state={chatKey:'chat',messages:[{mes:'a',is_system:true},{mes:'b',is_system:true}],markers:{highestMemoryProcessed:1},
         disk:{entries:{0:{uid:0,stmemorybooks:true,STMB_chatId:'chat',STMB_start:0,STMB_end:1,comment:'Latest story',content:'memory'}}},
-        events:[],inputs:[],pending:[],accept:true,failSave:false,failUnhide:false,busy:false};
+        events:[],inputs:[],nodes:[],pending:[],accept:true,failSave:false,failUnhide:false,busy:false};
     const search={books:()=>['book'],loadBook:async()=>{if(state.readError)throw state.readError;return structuredClone(state.disk);},saveBook:async(_name,data)=>{if(state.failSave)throw Error('disk failed');state.disk=structuredClone(data);state.events.push('book');},
         clearPrompts:()=>state.events.push('clear-prompts'),controller:{state:()=>({busy:state.busy}),restore:async()=>{},clearRecall(){},invalidateEmbeddingCounts(){}}};
-    const scope={structuredClone,Date,Math,console,planCollectionUndo,saveCollectionUndo,COLLECTION_UNDO_PENDING,matchesUndoSource:matchesRange,collectionRecoverySource:sourceRange,
+    const scope={structuredClone,Date,Math,console,collectionResetInventory,planCollectionReset,createCollectionResetForm:args=>createCollectionResetForm({...args,document:scope.document}),planCollectionUndo,saveCollectionUndo,COLLECTION_UNDO_PENDING,matchesUndoSource:matchesRange,collectionRecoverySource:sourceRange,
         archiveLoreSearch:search,sideManager:{listTemplates:async()=>[]},streamingProcessor:null,
         getStmbInFlightCount:()=>0,hasActiveStmbJobs:()=>false,getContext:()=>({saveMetadata:async()=>{if(state.failMetadata)throw Error('metadata failed');state.events.push('metadata');},saveChat:async()=>state.events.push('chat')}),
         getStmbChatKey:()=>state.chatKey,getMemoryRollbackChatId:()=>state.chatKey,chat:state.messages,
         initializeSettings:()=>({}),getSceneMarkers:()=>state.markers,getCurrentChatLorebookNames:()=>['book'],world_names:['book'],
-        document:{createTextNode:text=>({text}),createElement:tag=>{const node={append(){}};if(tag==='input')state.inputs.push(node);return node;}},Popup:class{async show(){state.onPreview?.();return state.accept?1:0;}},POPUP_TYPE:{CONFIRM:1},POPUP_RESULT:{AFFIRMATIVE:1},markStmbPopup(){},
+        document:{createTextNode:text=>({text}),createElement:tag=>{const node={tag,dataset:{},children:[],events:{},append(...nodes){this.children.push(...nodes);},addEventListener(event,handler){this.events[event]=handler;}};state.nodes.push(node);if(tag==='input')state.inputs.push(node);return node;}},Popup:class{async show(){state.previewCount=(state.previewCount || 0)+1;state.onPreview?.();return state.accept?1:0;}},POPUP_TYPE:{CONFIRM:1},POPUP_RESULT:{AFFIRMATIVE:1},markStmbPopup(){},
         withLorebookWriteLanes:async(_names,run)=>run(),invalidatePendingProgress:()=>{state.events.push('invalidate');for(const p of state.pending)p.invalidated=true;},
         discardPendingCollectionProgress:async(key,{start=0,end=Infinity}={})=>{if(state.failDiscard)throw Error('pending save failed');state.pending=state.pending.filter(p=>p.chatKey!==key || p.end<start || p.end>end);state.events.push('discard');},
         executeSlashCommands:async cmd=>{if(state.failUnhide)throw Error('unhide failed');state.events.push(cmd);if(!state.silentUnhideFailure){const [start,end]=cmd.split(' ')[1].split('-').map(Number);for(const m of state.messages.slice(start,end+1))m.is_system=false;}},
@@ -66,15 +67,15 @@ test('missing last collection offers its first missing message instead of deleti
     assert.equal(nextCollectionRange(state.markers,2).start,1);assert(!state.events.includes('book'));
 });
 test('manual recovery is available with retained records, allows a chosen restart, and preserves those records',async()=>{
-    const {state,recover}=harness();const before=structuredClone(state.disk);state.onPreview=()=>state.inputs[0].value='1';await recover();
+    const {state,recover}=harness();const before=structuredClone(state.disk);state.onPreview=()=>state.inputs.find(input=>input.type==='number').value='1';await recover();
     assert.deepEqual(state.disk,before);assert.equal(state.markers.highestMemoryProcessed,0);
     assert.equal(state.messages[0].is_system,true);assert.equal(state.messages[1].is_system,false);
 });
 test('recovery cancellation, invalid input, changed source/chat/progress, active work and read failure never reset progress',async()=>{
     for(const change of [
         h=>h.state.accept=false,
-        h=>h.state.onPreview=()=>h.state.inputs[0].value='',
-        h=>h.state.onPreview=()=>h.state.inputs[0].value='0.5',
+        h=>h.state.onPreview=()=>h.state.inputs.find(input=>input.type==='number').value='',
+        h=>h.state.onPreview=()=>h.state.inputs.find(input=>input.type==='number').value='0.5',
         h=>h.state.onPreview=()=>h.state.messages[0].mes='changed',
         h=>h.state.onPreview=()=>h.state.messages.push({mes:'new'}),
         h=>h.state.onPreview=()=>h.state.chatKey='other',
@@ -101,7 +102,7 @@ test('normal undo detects silent unhide failure and retry resumes rather than de
     state.silentUnhideFailure=false;await undo();assert(!state.disk[COLLECTION_UNDO_PENDING]);assert(state.messages.every(m=>!m.is_system));
 });
 test('recovery can retain hidden messages when the option is explicitly unchecked',async()=>{
-    const {state,recover}=harness();state.onPreview=()=>state.inputs[1].checked=false;await recover();
+    const {state,recover}=harness();state.onPreview=()=>state.inputs.find(input=>input.dataset.resetOption==='unhide').checked=false;await recover();
     assert(state.messages.every(m=>m.is_system));assert.equal(state.markers.highestMemoryProcessed,undefined);
 });
 
@@ -114,4 +115,75 @@ test('undo retires only its pending cursor update and retry after persistence fa
 test('explicit progress recovery retires stale pending updates for this chat, allowing recollection',async()=>{
     const {state,recover}=harness();state.pending=[{chatKey:'chat',end:1}];await recover();
     assert.deepEqual(state.pending,[]);assert.equal(nextCollectionRange(state.markers,2).start,0);
+});
+
+function selectReset(h,{ids=[],progress=false,pending=false,unhide=false}={}) {
+    h.state.onPreview=()=>{
+        if(h.state.previewCount!==1)return;
+        for(const input of h.state.inputs) {
+            const id=input.dataset.resetOption;
+            if(id==='progress')input.checked=progress;
+            else if(id==='pending')input.checked=pending;
+            else if(id==='unhide')input.checked=unhide;
+            else if(ids.includes(id))input.checked=true;
+        }
+    };
+}
+test('selected reset deletes only selected memory entries, preserves book file/manual entries and unchanged options',async()=>{
+    const h=harness();h.state.disk.entries[1]={uid:1,comment:'manual',content:'keep'};
+    selectReset(h,{ids:[JSON.stringify(['book','0'])]});await h.recover();
+    assert.deepEqual(h.state.disk.entries,{1:{uid:1,comment:'manual',content:'keep'}});
+    assert.equal(h.state.markers.highestMemoryProcessed,1);assert(h.state.messages.every(m=>m.is_system));
+    assert(!h.state.events.includes('discard'));assert(!h.state.events.includes('metadata'));
+    assert(!h.state.disk[COLLECTION_UNDO_PENDING]);assert.equal(h.state.previewCount,2);
+});
+test('all selected reset deletes generated records and clears cursor, pending updates and hides',async()=>{
+    const h=harness();h.state.pending=[{chatKey:'chat',end:1}];selectReset(h,{ids:[JSON.stringify(['book','0'])],progress:true,pending:true,unhide:true});
+    await h.recover();assert.deepEqual(h.state.disk.entries,{});assert.equal(h.state.markers.highestMemoryProcessed,undefined);
+    assert.deepEqual(h.state.pending,[]);assert(h.state.messages.every(m=>!m.is_system));
+});
+test('destructive confirmation cancel or stale preview never deletes records',async()=>{
+    for(const mode of ['cancel','book-change','chat-change']) {
+        const h=harness();selectReset(h,{ids:[JSON.stringify(['book','0'])]});const first=h.state.onPreview;
+        h.state.onPreview=()=>{first();if(h.state.previewCount===2){
+            if(mode==='cancel')h.state.accept=false;
+            if(mode==='book-change')h.state.disk.entries[0].content='edited';
+            if(mode==='chat-change')h.state.chatKey='other';
+        }};
+        if(mode==='cancel')await h.recover();else await assert.rejects(h.recover());
+        assert(h.state.disk.entries[0]);assert(!h.state.events.includes('book'));assert(!h.state.events.includes('metadata'));
+    }
+});
+test('failed reset book write leaves cursor, pending and visibility untouched',async()=>{
+    const h=harness();selectReset(h,{ids:[JSON.stringify(['book','0'])],progress:true,pending:true,unhide:true});h.state.failSave=true;
+    await assert.rejects(h.recover(),/disk failed/);assert(h.state.disk.entries[0]);assert.equal(h.state.markers.highestMemoryProcessed,1);
+    assert(h.state.messages.every(m=>m.is_system));assert(!h.state.events.includes('discard'));
+});
+test('reset after committed deletion resumes pending cleanup without deleting new or earlier entries',async()=>{
+    for(const viaUndo of [false,true]) {
+        const h=harness();selectReset(h,{ids:[JSON.stringify(['book','0'])],progress:true,pending:true,unhide:true});h.state.failDiscard=true;
+        await assert.rejects(h.recover(),/pending save failed/);assert.equal(h.state.disk[COLLECTION_UNDO_PENDING].kind,'reset');assert(!h.state.disk.entries[0]);
+        h.state.disk.entries[2]={uid:2,content:'created afterwards'};h.state.failDiscard=false;
+        if(viaUndo)await h.undo();else await h.recover();
+        assert.equal(h.state.disk.entries[2].content,'created afterwards');assert(!h.state.disk[COLLECTION_UNDO_PENDING]);assert(h.state.events.includes('success'));
+    }
+});
+test('no selections makes no changes',async()=>{
+    const h=harness();selectReset(h);await assert.rejects(h.recover(),/하나 이상/);assert.equal(h.state.events.length,0);
+});
+
+test('side-only reset preserves memory records, cursor and hidden messages',async()=>{
+    const h=harness();h.state.disk.entries[1]={uid:1,comment:'Side',content:'output',STMB_sidePromptHistory:{version:1,templateKey:'state',chatId:'chat',chatKey:'chat',sequence:1}};
+    selectReset(h,{ids:[JSON.stringify(['book','1'])]});await h.recover();
+    assert(h.state.disk.entries[0]);assert(!h.state.disk.entries[1]);assert.equal(h.state.markers.highestMemoryProcessed,1);
+    assert(h.state.messages.every(m=>m.is_system));assert(!h.state.events.includes('discard'));
+});
+test('committed reset survives unhide and metadata failures and retry uses its original selection',async()=>{
+    for(const field of ['failUnhide','silentUnhideFailure','failMetadata']) {
+        const h=harness();selectReset(h,{ids:[JSON.stringify(['book','0'])],progress:true,pending:true,unhide:true});h.state[field]=true;
+        await assert.rejects(h.recover());assert(!h.state.disk.entries[0]);assert.equal(h.state.disk[COLLECTION_UNDO_PENDING].kind,'reset');
+        h.state.disk.entries[2]={uid:2,content:'keep on retry'};h.state[field]=false;await h.recover();
+        assert(h.state.disk.entries[2]);assert(!h.state.disk[COLLECTION_UNDO_PENDING]);assert.equal(h.state.markers.highestMemoryProcessed,undefined);
+        assert(h.state.messages.every(m=>!m.is_system));
+    }
 });

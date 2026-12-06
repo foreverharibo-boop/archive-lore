@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {collectionResetInventory,planCollectionReset,createCollectionResetForm} from './lore-collection-reset.js';
+import {saveCollectionUndo} from './lore-collection-undo.js';
+
+const identity={chatId:'A',chatKey:'char:A'};
+const memory=(uid,chatId='A')=>({uid,stmemorybooks:true,STMB_chatId:chatId,STMB_start:0,STMB_end:9,comment:`Memory ${uid}`,content:'saved story'});
+const side=(uid,chatId='A',chatKey='char:A')=>({uid,comment:`Side ${uid}`,content:'saved relationship',STMB_sidePromptHistory:{version:1,templateKey:'relationship',chatId,chatKey,sequence:uid+1}});
+const id=(book,key)=>JSON.stringify([book,String(key)]);
+const fixture=()=>[{name:'Book',data:{entries:{0:memory(0),1:memory(1,'B'),2:side(2),3:side(3,'B','char:B'),4:{uid:4,comment:'Manual',content:'manual settings'},5:{uid:5,archiveLore:{source:{start:0,end:1}},content:'legacy'}},config:{keep:true}}}];
+
+test('inventory includes only identifiable current-chat generated entries and reports ambiguous legacy records',()=>{
+    const books=fixture(),before=structuredClone(books);
+    const inventory=collectionResetInventory(books,identity);
+    assert.deepEqual(inventory.items.map(i=>[i.key,i.kind]),[['0','memory'],['2','side']]);
+    assert.equal(inventory.excluded.length,1);assert.deepEqual(books,before);
+});
+test('selective deletion preserves every unselected entry and the book configuration',()=>{
+    for(const keys of [['0'],['2'],['0','2']]) {
+        const books=fixture(),before=structuredClone(books),plan=planCollectionReset(books,identity,keys.map(k=>id('Book',k)));
+        assert.deepEqual(books,before);assert.equal(plan.rows.length,keys.length);assert.deepEqual(plan.states[0].data.config,{keep:true});
+        for(const [key,entry] of Object.entries(before[0].data.entries)) {
+            if(keys.includes(key))assert(!plan.states[0].data.entries[key]);else assert.deepEqual(plan.states[0].data.entries[key],entry);
+        }
+    }
+    assert.throws(()=>planCollectionReset(fixture(),identity,[id('Book','1')]),/소속/);
+    assert.throws(()=>planCollectionReset(fixture(),identity,[id('Book','4')]),/소속/);
+});
+test('side templates, other chat keys and conflicting side provenance are never selectable',()=>{
+    const books=fixture();books[0].data.entries[6]=side(6,'A','other-character:A');
+    books[0].data.entries[7]={...side(7),STMB_sidePromptRegeneration:{templateKey:'relationship',chatId:'B'}};
+    books[0].data.entries[8]={uid:8,prompt:'Keep this template',name:'relationship'};
+    const inventory=collectionResetInventory(books,identity);assert(!inventory.items.some(i=>['6','7','8'].includes(i.key)));
+});
+test('linked copies must be explicitly selected together, never silently expanded',()=>{
+    const books=[{name:'A',data:{entries:{0:{...memory(0),STMB_canonicalLorebook:'A',STMB_canonicalEntryUid:0,STMB_inclusionGroup:'group'}}}},
+        {name:'B',data:{entries:{8:{...memory(8),STMB_canonicalLorebook:'A',STMB_canonicalEntryUid:0,STMB_inclusionGroup:'group'}}}}];
+    assert.throws(()=>planCollectionReset(books,identity,[id('A',0)]),/함께 선택/);
+    assert.equal(planCollectionReset(books,identity,[id('A',0),id('B',8)]).states.length,2);
+});
+test('current-chat summaries are selectable only with known source ownership, and retained links are protected',()=>{
+    const books=fixture();const entries=books[0].data.entries;
+    entries[0].disable=true;entries[0].disabledBySummaryId=6;
+    entries[6]={uid:6,stmbSummary:true,stmbSummaryTier:1,stmbSourceEntryUids:['0'],comment:'Arc'};
+    const inventory=collectionResetInventory(books,identity);assert(inventory.items.some(i=>i.key==='6'&&i.summary));
+    assert.throws(()=>planCollectionReset(books,identity,[id('Book',0)]),/함께 선택/);
+    assert.throws(()=>planCollectionReset(books,identity,[id('Book',6)]),/함께 선택/);
+    assert.equal(planCollectionReset(books,identity,[id('Book',0),id('Book',6)]).rows.length,2);
+    entries[6].stmbSourceEntryUids.push('1');
+    assert(!collectionResetInventory(books,identity).items.some(i=>i.key==='6'));
+    assert.throws(()=>planCollectionReset(books,identity,[id('Book',0)]),/함께 선택/);
+});
+test('failed multi-book deletion compensates its writes and stale previews cannot overwrite edited entries',async()=>{
+    const books=[{name:'A',data:{entries:{0:memory(0)}}},{name:'B',data:{entries:{0:memory(0)}}}];
+    const plan=planCollectionReset(books,identity,[id('A',0),id('B',0)]),disk=new Map(books.map(b=>[b.name,structuredClone(b.data)]));
+    const host={load:async name=>structuredClone(disk.get(name)),save:async(name,data)=>{if(name==='B')throw Error('disk failed');disk.set(name,structuredClone(data));}};
+    await assert.rejects(saveCollectionUndo(plan.states,host),/disk failed/);assert.deepEqual(disk.get('A'),books[0].data);
+    disk.get('A').entries[0].content='manual edit';await assert.rejects(saveCollectionUndo(plan.states,host),/변경/);
+    assert.equal(disk.get('A').entries[0].content,'manual edit');
+});
+test('empty selection is read-only and read-only virtual sources are excluded',()=>{
+    assert.deepEqual(planCollectionReset(fixture(),identity,[]),{states:[],rows:[]});
+    const books=fixture();books[0].name='weave-kit/slot/archive';assert.equal(collectionResetInventory(books,identity).items.length,0);
+});
+
+function fakeDocument() {
+    const nodes=[];
+    return {nodes,createTextNode:text=>({textContent:text}),createElement:tag=>{
+        const node={tag,dataset:{},children:[],events:{},append(...children){this.children.push(...children);},addEventListener(type,callback){this.events[type]=callback;}};
+        nodes.push(node);return node;
+    }};
+}
+test('form defaults preserve records, presets select explicitly, and individual exclusions are honored',()=>{
+    const document=fakeDocument(),inventory=collectionResetInventory(fixture(),identity);
+    const form=createCollectionResetForm({document,inventory,previous:9,length:10,suggestedStart:3});
+    assert.deepEqual(form.read(),{start:'3',resetProgress:true,clearPending:true,unhide:true,selectedIds:[]});
+    document.nodes.find(n=>n.tag==='button'&&n.textContent.includes('전체 초기화')).events.click();
+    assert.equal(form.read().start,'0');assert.equal(form.read().selectedIds.length,2);
+    const sideInput=document.nodes.find(n=>n.dataset?.resetOption===id('Book','2'));sideInput.checked=false;sideInput.events.change();
+    assert.deepEqual(form.read().selectedIds,[id('Book','0')]);
+    document.nodes.find(n=>n.tag==='button'&&n.textContent==='위치·숨김만 복구').events.click();assert.deepEqual(form.read().selectedIds,[]);
+});

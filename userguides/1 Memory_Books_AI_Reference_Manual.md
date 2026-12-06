@@ -3478,16 +3478,28 @@ settings persistence before removing its retry receipt. Merely invalidating thes
 updates leaves the collection gate closed. Hidden messages are checked after the
 unhide command; a silent command failure retains the receipt for retry.
 
-Both layouts provide **수집 위치 복구·다시 수집** when a deleted book or missing
-saved entries leave a stale chat checkpoint. Undo opens this recovery dialog instead
-of deleting an older collection if the checkpoint extends beyond the saved ranges.
-Choose the first message to collect again (0 for the beginning); the default checked
-option unhides messages from that number through the end. Confirmation resets the
-checkpoint to the preceding message and retires this chat's pending progress updates.
-It does not delete remaining memories or side records, so recollecting retained
-ranges may create duplicates. A deleted destination must be replaced before collection.
-An unfinished book undo must be resumed first. Network/read failures other than a
-missing book do not silently trigger recovery, and chat changes or active work stop it.
+Both layouts provide **수집 복구·초기화**. The default preset recovers only the
+collection checkpoint, pending cursor updates and message visibility. Independent
+checkboxes control those actions; the first-message number applies only to cursor
+and visibility operations. Memory and side-record deletion are unchecked by default.
+A second preset selects all identifiable collection data for this chat and starts
+at message 0. Expand the memory/side lists to exclude individual entries. Side
+records are generated outputs, not the side-prompt templates or their settings.
+The book files, chat text, manual entries, other chats and every unselected entry
+are preserved. Entries with uncertain chat ownership are listed as excluded.
+Legacy entries without chat identity are not guessed from matching text alone.
+
+Deletion shows a second confirmation listing the exact entries and the chosen
+cursor/pending/visibility actions. Linked copies and dependent summaries must be
+explicitly selected together; incomplete or mixed-chat dependencies stop the plan.
+The operation uses fresh-book conflict checks and compensating multi-book writes.
+A `kind: reset` receipt in each changed book survives failures after deletion, so
+reopening recovery or last-collection undo finishes the same pending operation
+without deleting additional entries. No operation deletes or recreates a book file.
+If there are no saved entries or the checkpoint exceeds retained ranges, ordinary
+undo opens this recovery dialog rather than deleting an earlier collection. A
+missing destination must be replaced before recollection. Network errors are not
+treated as missing books, and active work or changed chat/source data stops writes.
 
 Native narrative saves in this fork now stage changes and check the HTTP response
 before updating cache/progress or running after-memory sides. The direct memory

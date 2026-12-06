@@ -233,3 +233,9 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 .al-date-row .text_pole {width:100%;min-width:0;box-sizing:border-box;}
 .al-date-row small,.al-date-row details {width:100%;min-width:0;overflow-wrap:anywhere;}
 .al-date-row pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font:inherit;}
+/* Collection recovery controls are local to this dialog. */
+.al-collection-reset { display: flex; flex-direction: column; gap: 10px; min-width: 0; text-align: left; }
+.al-collection-reset .checkbox_label { display: flex; align-items: flex-start; gap: 8px; white-space: normal; overflow-wrap: anywhere; }
+.al-collection-reset .checkbox_label input { flex: 0 0 auto; margin-top: 3px; }
+.al-collection-reset input[type="number"] { width: 100%; box-sizing: border-box; }
+.al-collection-reset details { max-height: 40vh; overflow: auto; }

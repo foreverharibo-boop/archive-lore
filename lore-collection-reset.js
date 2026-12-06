@@ -1,0 +1,138 @@
+// Archive Lore — AGPL-3.0-only. Explicit selection; never delete a book or chat text.
+import { isRollbackBaseMemory, getRollbackEntryRange, fingerprintRollbackEntry } from './memoryRollback.js';
+
+const itemId=(book,key)=>JSON.stringify([book,String(key)]);
+const summary=entry=>entry?.stmbSummary===true || entry?.stmbArc===true;
+const sources=entry=>Array.isArray(entry?.stmbSourceEntryUids)?entry.stmbSourceEntryUids.map(String):[];
+
+export function collectionResetInventory(books,{chatId,chatKey}) {
+    if(!chatId || !chatKey)throw Error('초기화할 채팅을 확인할 수 없어.');
+    const items=[],excluded=[];
+    for(const {name,data} of books) {
+        if(name.startsWith('weave-kit/'))continue;
+        const entries=Object.entries(data.entries || {});
+        const owned=new Set();
+        const byUid=new Map(entries.map(([key,e])=>[String(e.uid??key),[key,e]])),backlinks=new Map();
+        for(const [key,e] of entries) {
+            const parent=String(e.disabledBySummaryId??e.disabledByArcId??'');if(!parent)continue;
+            if(!backlinks.has(parent))backlinks.set(parent,[]);backlinks.get(parent).push(String(e.uid??key));
+        }
+        const add=(key,entry,kind)=>{
+            const uid=String(entry.uid??key);owned.add(uid);
+            items.push({id:itemId(name,key),book:name,key,uid,kind,title:String(entry.comment || '제목 없음'),
+                range:getRollbackEntryRange(entry),summary:summary(entry)});
+        };
+        for(const [key,entry] of entries) {
+            const h=entry.STMB_sidePromptHistory,s=entry.STMB_sidePromptRegeneration;
+            if(entry.STMB_chatKey && entry.STMB_chatKey!==chatKey)continue;
+            if(isRollbackBaseMemory(entry) && entry.STMB_chatId===chatId && !h?.templateKey && !s?.templateKey){add(key,entry,'memory');continue;}
+            if(!h?.templateKey && !s?.templateKey)continue;
+            const identities=[entry.STMB_chatId,h?.chatId,s?.chatId].filter(Boolean);
+            if(identities.length && identities.every(id=>id===chatId) && (!h?.chatKey || h.chatKey===chatKey))add(key,entry,'side');
+        }
+        // Older summaries lack chat identity. Accept only a complete source chain
+        // entirely owned by this chat; mixed/unknown summaries stay protected.
+        let changed=true;
+        while(changed) {
+            changed=false;
+            for(const [key,entry] of entries) {
+                const uid=String(entry.uid??key);
+                if(!summary(entry) || owned.has(uid) || (entry.STMB_chatId && entry.STMB_chatId!==chatId))continue;
+                const refs=new Set([...sources(entry),...(backlinks.get(uid) || [])]);
+                if(refs.size && [...refs].every(ref=>owned.has(ref) && byUid.has(ref))) {add(key,entry,'memory');changed=true;}
+            }
+        }
+        for(const [key,entry] of entries) {
+            if(owned.has(String(entry.uid??key)))continue;
+            if(entry.STMB_chatId===chatId || (!entry.STMB_chatId && (entry.stmemorybooks || summary(entry) || entry.archiveLore?.source)))
+                excluded.push({book:name,title:String(entry.comment || key)});
+        }
+    }
+    return {items,excluded};
+}
+
+export function planCollectionReset(books,identity,selectedIds) {
+    const {items}=collectionResetInventory(books,identity),wanted=new Set(selectedIds),known=new Set(items.map(i=>i.id));
+    if([...wanted].some(id=>!known.has(id)))throw Error('선택한 항목의 소속이나 내용이 변경됐어. 목록을 다시 열어 줘.');
+    const selected=items.filter(item=>wanted.has(item.id));
+    const records=books.flatMap(({name,data})=>Object.entries(data.entries || {}).map(([key,entry])=>({book:name,key,entry,uid:String(entry.uid??key),id:itemId(name,key)})));
+    const required=new Set(),byUid=new Map(),canonicalGroups=new Map(),inclusionGroups=new Map();
+    const addGroup=(map,key,record)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(record);};
+    const need=record=>{if(record && !wanted.has(record.id))required.add(`${record.entry.comment || record.uid} (${record.book})`);};
+    for(const record of records) {
+        const e=record.entry;byUid.set(itemId(record.book,record.uid),record);
+        const canonical=e.STMB_canonicalLorebook && e.STMB_canonicalEntryUid!=null
+            ? itemId(e.STMB_canonicalLorebook,e.STMB_canonicalEntryUid) : itemId(record.book,record.uid);
+        addGroup(canonicalGroups,canonical,record);
+        if(e.STMB_inclusionGroup)addGroup(inclusionGroups,e.STMB_inclusionGroup,record);
+    }
+    for(const map of [canonicalGroups,inclusionGroups])for(const group of map.values()) {
+        if(group.some(record=>wanted.has(record.id)))for(const record of group)need(record);
+    }
+    for(const record of records) {
+        for(const uid of sources(record.entry)) {
+            const source=byUid.get(itemId(record.book,uid));
+            if(source && wanted.has(source.id))need(record);
+        }
+        const parent=byUid.get(itemId(record.book,record.entry.disabledBySummaryId??record.entry.disabledByArcId??''));
+        if(parent) {
+            if(wanted.has(record.id))need(parent);
+            if(wanted.has(parent.id))need(record);
+        }
+    }
+    if(required.size)throw Error('연결된 사본·통합 기록도 함께 선택해 줘. 다른 채팅 소속이거나 소속을 확인할 수 없는 항목은 자동 삭제하지 않아: '+[...required].join(', '));
+    const states=[];
+    for(const {name,data:originalData} of books) {
+        const deleting=selected.filter(item=>item.book===name);if(!deleting.length)continue;
+        const data=structuredClone(originalData);
+        for(const item of deleting)delete data.entries[item.key];
+        if(fingerprintRollbackEntry(data)!==fingerprintRollbackEntry(originalData))states.push({name,originalData,data});
+    }
+    return {states,rows:selected};
+}
+
+export function createCollectionResetForm({inventory,previous,suggestedStart=0,length,reason='',missing=[],document:doc=globalThis.document}) {
+    const node=doc.createElement('div');node.className='al-collection-reset';
+    const title=doc.createElement('h3');title.textContent='수집 복구·초기화';
+    const note=doc.createElement('p');note.textContent=[reason,
+        '이 채팅에서 초기화할 항목을 선택하세요. 로어북 파일·사이드 프롬프트 설정·대화 원문은 삭제하지 않습니다.',
+        '남겨 둔 기억과 같은 범위를 다시 수집하면 중복될 수 있습니다.',
+        missing.length?`없는 로어북: ${missing.join(', ')}. 수집 전에 저장할 로어북을 다시 선택해 주세요.`:''].filter(Boolean).join(' ');
+    node.append(title,note);
+    const check=(parent,text,checked,id)=>{
+        const label=doc.createElement('label'),input=doc.createElement('input');label.className='checkbox_label';
+        input.type='checkbox';input.checked=checked;input.dataset.resetOption=id;label.append(input,doc.createTextNode(text));parent.append(label);return input;
+    };
+    const presets=doc.createElement('div');presets.className='al-range-actions';node.append(presets);
+    const progress=check(node,'수집 완료 위치 복구',true,'progress');
+    const pending=check(node,'이 채팅의 수집 위치 반영 대기 기록 정리',true,'pending');
+    const unhide=check(node,'다시 수집할 범위의 메시지 숨김 해제',true,'unhide');
+    const label=doc.createElement('label'),start=doc.createElement('input');
+    label.textContent=`다시 수집할 첫 메시지 번호 (현재 완료: ${Number.isInteger(previous)?'#'+previous:'없음'}) `;
+    start.type='number';start.min='0';start.max=String(length-1);start.step='1';start.value=String(Math.max(0,Math.min(suggestedStart,length-1)));start.className='text_pole';label.append(start);node.append(label);
+    const hint=doc.createElement('p');hint.textContent='0은 처음부터입니다. 번호는 수집 위치·숨김 범위에만 적용되며, 기억 삭제는 아래에서 선택한 항목만 대상으로 합니다.';node.append(hint);
+    const controls=[],groups=[];
+    for(const [kind,text] of [['memory','수집한 기억·통합 기억 삭제'],['side','수집한 사이드 기록 삭제']]) {
+        const section=doc.createElement('section');node.append(section);
+        const entries=inventory.items.filter(item=>item.kind===kind),group=check(section,`${text} (${entries.length}개)`,false,kind);group.disabled=!entries.length;
+        const details=doc.createElement('details'),summary=doc.createElement('summary');summary.textContent='항목별 선택';details.append(summary);section.append(details);
+        const members=[];
+        for(const item of entries) {
+            const input=check(details,`${item.summary?'[통합] ':''}${item.title} · ${item.book}${item.range?` · #${item.range.start}–#${item.range.end}`:''}`,false,item.id);
+            members.push(input);controls.push({item,input});
+            input.addEventListener('change',()=>{group.checked=members.every(c=>c.checked);group.indeterminate=members.some(c=>c.checked)&&!group.checked;});
+        }
+        group.addEventListener('change',()=>{for(const input of members)input.checked=group.checked;group.indeterminate=false;});groups.push({group,members});
+    }
+    if(inventory.excluded.length) {
+        const details=doc.createElement('details'),summary=doc.createElement('summary');summary.textContent=`소속·연결 확인이 필요해 제외한 항목 ${inventory.excluded.length}개`;details.append(summary);
+        for(const item of inventory.excluded){const p=doc.createElement('p');p.textContent=`${item.title} · ${item.book}`;details.append(p);}node.append(details);
+    }
+    for(const [text,all] of [['위치·숨김만 복구',false],['이 채팅 수집 데이터 전체 초기화',true]]) {
+        const button=doc.createElement('button');button.type='button';button.className='menu_button';button.textContent=text;
+        button.addEventListener('click',()=>{progress.checked=pending.checked=unhide.checked=true;if(all)start.value='0';
+            for(const {group,members} of groups){group.checked=all&&members.length>0;group.indeterminate=false;for(const input of members)input.checked=all;}});presets.append(button);
+    }
+    return {node,read:()=>({start:start.value.trim(),resetProgress:progress.checked,clearPending:pending.checked,unhide:unhide.checked,
+        selectedIds:controls.filter(c=>c.input.checked).map(c=>c.item.id)})};
+}

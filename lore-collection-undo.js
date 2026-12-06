@@ -35,7 +35,12 @@ export function planCollectionUndo(books,{chatId,messages,checkpoint}) {
     }
     candidates.sort((a,b)=>b.at-a.at || b.range.end-a.range.end || b.range.start-a.range.start);
     const range=candidates[0]?.range;
-    if(!range)throw Error('현재 채팅의 수집 범위·복원 정보를 찾지 못했어. 로어북 파일을 확인해야 해.');
+    if(!range)throw Object.assign(Error('저장된 수집 항목을 찾지 못했어. 채팅에 남은 수집 위치를 복구할 수 있어.'),{code:'ARCHIVE_COLLECTION_MISSING',suggestedStart:0});
+    const savedEnd=Math.max(...candidates.map(candidate=>candidate.range.end));
+    // A deleted last collection must not make Undo delete the preceding one.
+    if(Number.isInteger(checkpoint) && checkpoint>savedEnd)throw Object.assign(
+        Error('수집 완료 위치에 해당하는 저장 항목이 없어. 이전 기억을 삭제하지 않고 수집 위치를 복구할 수 있어.'),
+        {code:'ARCHIVE_COLLECTION_MISSING',suggestedStart:savedEnd+1});
     if(range.end>=messages.length)throw Error('수집 이후 대화가 삭제돼서 범위를 확인할 수 없어.');
     const selected=new Map(states.map(s=>[s.name,new Set(Object.entries(s.data.entries || {})
         .filter(([,e])=>isRollbackBaseMemory(e)&&e.STMB_chatId===chatId&&same(collectionRange(e),range))

@@ -57,7 +57,7 @@ window.mountOriginal=()=>{
  host.innerHTML=settingsTemplate({profiles:[{name:'Native Profile',isDefault:true}],selectedProfile:{connection:{api:'Native API',model:'Native Model'},effectivePrompt:'Native prompt'},currentLorebookName:'공용 기억'});
  for(const id of ['stmb-profile-buttons','stmb-extra-function-buttons']){const b=document.createElement('button');b.textContent='Native action';b.onclick=()=>window.originalClicks=(window.originalClicks||0)+1;host.querySelector('#'+id).append(b);}
  window.originalMarkup=[...host.children].map(el=>el.outerHTML).join('');
- const actions={'al-preferences':()=>window.preferenceClicks=(window.preferenceClicks||0)+1,'al-search-tools':()=>window.searchClicks=(window.searchClicks||0)+1};
+ const actions={'al-native-recover':()=>window.recoveryClicks=(window.recoveryClicks||0)+1,'al-preferences':()=>window.preferenceClicks=(window.preferenceClicks||0)+1,'al-search-tools':()=>window.searchClicks=(window.searchClicks||0)+1};
  appendOriginalTools(host,actions,host);appendOriginalTools(host,actions,host);
 };
 window.mountLazy=()=>{
@@ -100,15 +100,17 @@ try{
         assert(actionsBox.y<profileSelect.y,'profile actions must stay next to heading, above select/help');
         assert(profileHeading.y<actionsBox.y+actionsBox.height && profileHeading.y+profileHeading.height>actionsBox.y);
 
-        assert.equal(await page.locator('.al-home-pane:not([hidden]) .al-feature-card').count(),4);
+        assert.equal(await page.locator('.al-home-pane:not([hidden]) .al-feature-card').count(),5);
         assert(await page.getByRole('button',{name:'지금 수집',exact:true}).isVisible());
+        await page.getByRole('button',{name:'수집 위치 복구·다시 수집',exact:true}).click();
+        assert.equal(await page.evaluate(()=>clicks.at(-1)),'al-native-recover');
         assert(await page.getByText('다음 수집 #2106–#2119 · 14개').isVisible());
         assert(await page.getByText('현재 연결된 테스트 로어북 이름',{exact:true}).isVisible());
         await page.locator('#al-quick-profile').selectOption('1');
         assert.equal(await page.evaluate(()=>collectionSettings.defaultProfile),1);
         await page.locator('#al-quick-profile').selectOption('0');
         await page.getByRole('button',{name:'저장된 기억',exact:true}).click();
-        assert.equal(await page.locator('.al-feature-card').count(),19);
+        assert.equal(await page.locator('.al-feature-card').count(),20);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.getByRole('button',{name:'기억 압축',exact:true}).click();
         assert.equal(await page.evaluate(()=>clicks.at(-1)),'stmb-compact-review');
@@ -116,7 +118,7 @@ try{
         assert.equal(await page.locator('#stmb-profile-select').count(),1);
         assert.equal(await page.locator('.al-feature-home').getAttribute('data-tab'),'records');
         assert.equal(await page.locator('#stmb-compact-review').count(),1);
-        await page.getByRole('button',{name:'기억 압축',exact:true}).focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>clicks.length),2);
+        await page.getByRole('button',{name:'기억 압축',exact:true}).focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>clicks.length),3);
         await page.locator('[data-home-tab=settings]').click();
         assert(await page.locator('#al-home-connection').isVisible());
         assert(await page.locator('.al-home-pane[data-home-pane=settings] [data-al-help-toggle]').isVisible());
@@ -260,6 +262,7 @@ try{
         assert(await page.getByRole('heading',{name:'📕 Memory Books',exact:true}).isVisible());
         await page.locator('#stmb-profile-buttons button').click();assert((await page.evaluate(()=>originalClicks))>0);
         await page.locator('#al-preferences').click();assert((await page.evaluate(()=>preferenceClicks))>0);
+        await page.locator('#al-native-recover').click();assert((await page.evaluate(()=>recoveryClicks))>0);
         assert(await page.evaluate(()=>[...document.querySelector('#content').children].filter(el=>!el.matches('.al-original-addons')).map(el=>el.outerHTML).join('')===originalMarkup));
         await page.screenshot({path:'/tmp/archive-lore-original-'+width+'.png',fullPage:true});
         await page.evaluate(()=>prefsSettings={moduleSettings:{}});

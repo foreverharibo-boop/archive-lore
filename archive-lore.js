@@ -139,7 +139,7 @@ async function loadBook(name) {
         const kit=kitSource();return name===kit?.name?structuredClone(kit.data):{entries:{}};
     }
     const response = await fetch('/api/worldinfo/get', { method:'POST', headers:getRequestHeaders(), body:JSON.stringify({name}), cache:'no-cache' });
-    if (!response.ok) throw new Error(`로어북을 읽을 수 없어 (${response.status}): ${name}`);
+    if (!response.ok) throw Object.assign(new Error(`로어북을 읽을 수 없어 (${response.status}): ${name}`),{status:response.status});
     const data = await response.json(); if (!data?.entries || typeof data.entries !== 'object') throw new Error('로어북 형식을 확인해 줘.');
     return data;
 }

@@ -85,7 +85,7 @@ function adapter(type = 'character') {
     };
     const source = readFileSync(new URL('./stmbProgress.js', import.meta.url), 'utf8')
         .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
-    const api = vm.runInNewContext(`(function () { ${source}\nreturn { initializePendingProgress, captureProgressSource, buildProgressOrigin, updateProgress, progressChatLoaded, showPendingProgress, guardPendingProgress, hasPendingProgress, invalidatePendingProgress }; })()`, deps);
+    const api = vm.runInNewContext(`(function () { ${source}\nreturn { initializePendingProgress, captureProgressSource, buildProgressOrigin, updateProgress, progressChatLoaded, showPendingProgress, guardPendingProgress, hasPendingProgress, invalidatePendingProgress, discardPendingCollectionProgress }; })()`, deps);
     const key = ref => `${ref.avatarUrl || ref.groupId}:${ref.fileName}`;
     api.initializePendingProgress({ getChatRef: () => state.ref, getChatKey: (ref = state.ref) => key(ref), resolved: () => state.resolved++ });
     const origin = api.buildProgressOrigin(api.captureProgressSource(), 0);
@@ -276,4 +276,29 @@ test('explicit Apply runs the command despite changed message text and marker re
     assert.equal(f.api.hasPendingProgress(), false);
     assert.equal(f.state.requests.some(url => url.includes('/api/chats/')), false);
     await popup.close(); await showing;
+});
+
+test('undo discards scoped invalidated progress only after durable confirmation and opens the collection gate',async()=>{
+    const {state,api}=adapter();
+    state.settings.pendingProgress={version:1,records:{a:{id:'a',chatKey:'A.png:A',end:0,invalidated:true},other:{id:'other',chatKey:'other',end:0,invalidated:true}}};
+    assert.equal(api.hasPendingProgress('A.png:A'),true);
+    await api.discardPendingCollectionProgress('A.png:A',{start:0,end:0});
+    assert.equal(api.hasPendingProgress('A.png:A'),false);assert.equal(api.guardPendingProgress('A.png:A'),false);
+    assert(state.settings.pendingProgress.records.other);assert(state.durable.pendingProgress.records.other);assert(!state.durable.pendingProgress.records.a);
+});
+test('undo does not discard another range or malformed/unattributed pending progress',async()=>{
+    const {state,api}=adapter();
+    state.settings.pendingProgress={version:1,records:{a:{chatKey:'A.png:A',end:0},later:{chatKey:'A.png:A',end:3},unknown:{end:0}}};
+    await api.discardPendingCollectionProgress('A.png:A',{start:0,end:0});
+    assert(!state.settings.pendingProgress.records.a);assert(state.settings.pendingProgress.records.later);assert(state.settings.pendingProgress.records.unknown);
+});
+
+test('pending cleanup persistence failure retains the collection gate and succeeds on retry',async()=>{
+    const f=adapter();
+    f.state.settings.pendingProgress={version:1,records:{a:{chatKey:'A.png:A',end:0,invalidated:true}}};
+    f.state.failSettings=true;
+    const failed=assert.rejects(f.api.discardPendingCollectionProgress('A.png:A'),/timed out/);
+    await new Promise(resolve=>setImmediate(resolve));await f.tick(PROGRESS_TIMEOUT_MS);await failed;
+    assert.equal(f.api.hasPendingProgress('A.png:A'),true);assert(f.state.settings.pendingProgress.records.a);
+    f.state.failSettings=false;await f.api.discardPendingCollectionProgress('A.png:A');assert.equal(f.api.hasPendingProgress('A.png:A'),false);
 });

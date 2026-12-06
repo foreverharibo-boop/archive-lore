@@ -15,7 +15,7 @@ import { createHomeContext } from './lore-native-home.js';
 import { recordCollectionResult, dismissCollectionResult, markDeferredCollectionHideDone, collectionResult, createCollectionStatusPanel } from './lore-collection-status.js';
 import { advanceCollectionCheckpoint, nextCollectionRange } from './lore-native-progress.js';
 import {COLLECTION_UNDO_PENDING,planCollectionUndo,saveCollectionUndo} from './lore-collection-undo.js';
-import {matchesRange as matchesUndoSource} from './lore-core.js';
+import {matchesRange as matchesUndoSource,sourceRange as collectionRecoverySource} from './lore-core.js';
 import { createConnectionPicker } from './lore-native-connection.js';
 import { organizeMemoryBooks, restoreFeatureButtons } from './lore-fork-layout.js';
 import { generateProfileKey } from './utils.js';
@@ -85,7 +85,7 @@ import { autoCreateLorebook } from "./autocreate.js";
 import { createBranchLorebookController } from "./branchLorebooks.js";
 import {
   initializePendingProgress, progressChatLoaded, captureProgressSource, buildProgressOrigin,
-  guardPendingProgress, hasPendingProgress, invalidatePendingProgress, showPendingProgress, pendingProgressLabel,
+  guardPendingProgress, hasPendingProgress, invalidatePendingProgress, discardPendingCollectionProgress, showPendingProgress, pendingProgressLabel,
 } from "./stmbProgress.js";
 import {
   handleAutoSummaryMessageReceived,
@@ -8370,6 +8370,7 @@ function populateInlineButtons() {
     }),
     'al-native-collect': async () => {try {return await collectNextArchiveLore();} finally {await refreshPopupContent();}},
     'al-native-undo': undoLastArchiveCollection,
+    'al-native-recover': () => recoverArchiveCollectionProgress(),
     'al-native-range': () => globalThis.archiveLoreSearch.openRange(),
     'al-native-consolidate': () => showSummaryConsolidationPopup({ showGoBack: true }),
     'al-native-books': () => globalThis.archiveLoreSearch.openRecords(),
@@ -13157,6 +13158,84 @@ function getMemoryRollbackChatId() {
   return String(getCurrentChatId() || getCurrentStmbChatRef()?.chatId || getCurrentStmbChatRef()?.fileName || "").trim();
 }
 
+async function loadArchiveCollectionBooks(search, settings, markers, assertCurrent) {
+  const manager=await import('./sidePromptsManager.js');
+  const names=new Set([...getCurrentChatLorebookNames(settings),...(search.baseBooks?.() || search.books())]);
+  for(const name of Object.values(markers.sidePromptLorebookOverrides || {}))if(name && name!=='__memory__')names.add(name);
+  for(const tpl of await manager.listTemplates()) {
+    const name=tpl.settings?.lorebook?.targetLorebookName;if(name && world_names.includes(name))names.add(name);
+  }
+  const books=[],missing=[];
+  for(const name of names) {
+    assertCurrent();
+    try {books.push({name,data:await search.loadBook(name)});}
+    catch(error) {if(error.status!==404)throw error;missing.push(name);}
+  }
+  assertCurrent();return {books,names,missing};
+}
+
+async function recoverArchiveCollectionProgress({reason='',suggestedStart=0,alreadyLocked=false}={}) {
+  const search=globalThis.archiveLoreSearch;
+  if(!search)throw Error('아카이브 로어가 준비된 뒤 다시 눌러 줘.');
+  if(!alreadyLocked && isMemoryProcessing())throw Error('진행 중인 수집·되돌리기가 끝난 뒤 복구해 줘.');
+  const context=getContext(),chatKey=getStmbChatKey(),chatId=getMemoryRollbackChatId(),messages=chat;
+  if(!chatId || !chat.length)throw Error('대화가 있는 채팅방에서 열어 줘.');
+  if(typeof context.saveChat!=='function' || typeof context.saveMetadata!=='function')throw Error('대화 저장 기능을 확인할 수 없어. 실리태번을 새로고침해 줘.');
+  const assertCurrent=()=>{
+    if(getStmbChatKey()!==chatKey || getMemoryRollbackChatId()!==chatId || chat!==messages)throw Error('채팅이 바뀌어서 복구를 멈췄어. 원래 채팅에서 다시 열어 줘.');
+    if(getStmbInFlightCount() || hasActiveStmbJobs(chatKey) || search.controller.state().busy || (streamingProcessor && !streamingProcessor.isFinished))throw Error('진행 중인 생성·수집·사이드 작업이 끝난 뒤 복구해 줘.');
+  };
+  assertCurrent();
+  if(!alreadyLocked)globalThis.archiveLoreUndoing=true;
+  try {
+    const markers=getSceneMarkers(),settings=initializeSettings();
+    const {books,missing}=await loadArchiveCollectionBooks(search,settings,markers,assertCurrent);
+    if(books.some(book=>book.data[COLLECTION_UNDO_PENDING]?.chatKey===chatKey))throw Error('중단된 되돌리기가 있어. 직전 수집 되돌리기를 다시 눌러 먼저 완료해 줘.');
+    const previous=markers.highestMemoryProcessed,previousManual=markers.highestMemoryProcessedManuallySet;
+    const source=collectionRecoverySource(chat,0,chat.length-1);
+    const node=document.createElement('div'),title=document.createElement('h3'),note=document.createElement('p');
+    title.textContent='수집 위치 복구·다시 수집';
+    note.textContent=[reason,`현재 수집 완료 위치: ${Number.isInteger(previous)?'#'+previous:'없음'}. 다시 수집할 첫 메시지 번호를 선택하세요. 0은 처음부터입니다.`,
+      '이 채팅의 수집 위치 반영 대기 기록도 정리합니다. 남아 있는 기억·사이드는 삭제하거나 되돌리지 않습니다. 이미 저장된 범위를 다시 수집하면 중복될 수 있습니다.',
+      missing.length?`삭제된 로어북: ${missing.join(', ')}. 복구 후 저장할 로어북을 새로 선택해 주세요.`:''].filter(Boolean).join(' ');
+    const label=document.createElement('label'),input=document.createElement('input');
+    label.textContent='다시 수집할 첫 메시지 번호 ';input.type='number';input.min='0';input.max=String(chat.length-1);input.step='1';input.value=String(Math.max(0,Math.min(suggestedStart,chat.length-1)));input.className='text_pole';label.append(input);
+    const hideLabel=document.createElement('label'),unhide=document.createElement('input');
+    unhide.type='checkbox';unhide.checked=true;hideLabel.append(unhide,document.createTextNode('선택한 번호부터 마지막 메시지까지 숨김 해제'));
+    node.append(title,note,label,hideLabel);
+    const popup=new Popup(node,POPUP_TYPE.CONFIRM,'',{okButton:'수집 위치 복구',cancelButton:'취소',wide:true,allowVerticalScrolling:true});markStmbPopup(popup);
+    if(await popup.show()!==POPUP_RESULT.AFFIRMATIVE)return;
+    const raw=input.value.trim(),start=Number(raw);
+    if(!raw || !Number.isInteger(start) || start<0 || start>=chat.length)throw Error('현재 채팅에 있는 메시지 번호를 정수로 입력해 줘.');
+    assertCurrent();
+    if(!matchesUndoSource(source,chat) || source.end!==chat.length-1)throw Error('확인 중 대화가 변경됐어. 복구 화면을 다시 열어 줘.');
+    if(markers.highestMemoryProcessed!==previous || markers.highestMemoryProcessedManuallySet!==previousManual)throw Error('확인 중 수집 위치가 변경됐어. 복구 화면을 다시 열어 줘.');
+    if(unhide.checked) {
+      await executeSlashCommands(`/unhide ${start}-${source.end}`);assertCurrent();
+      if(!matchesUndoSource(source,chat) || source.end!==chat.length-1)throw Error('대화가 변경돼서 수집 위치 복구를 멈췄어.');
+      if(chat.slice(start,source.end+1).some(message=>message.is_system))throw Error('메시지 숨김 해제를 완료하지 못했어. 수집 위치는 유지했으니 다시 복구해 줘.');
+      await context.saveChat();assertCurrent();
+    }
+    if(!matchesUndoSource(source,chat) || source.end!==chat.length-1)throw Error('대화가 변경돼서 수집 위치 복구를 멈췄어.');
+    if(getSceneMarkers()!==markers || markers.highestMemoryProcessed!==previous || markers.highestMemoryProcessedManuallySet!==previousManual)throw Error('수집 위치가 변경돼서 복구를 멈췄어.');
+    invalidatePendingProgress();
+    if(start===0)delete markers.highestMemoryProcessed;else markers.highestMemoryProcessed=start-1;
+    delete markers.highestMemoryProcessedManuallySet;
+    try {await context.saveMetadata();}
+    catch(error) {
+      if(previous===undefined)delete markers.highestMemoryProcessed;else markers.highestMemoryProcessed=previous;
+      if(previousManual===undefined)delete markers.highestMemoryProcessedManuallySet;else markers.highestMemoryProcessedManuallySet=previousManual;
+      throw error;
+    }
+    assertCurrent();await discardPendingCollectionProgress(chatKey);assertCurrent();
+    clearAutoSummaryState();refreshMemoryBoundaryUi();dismissCollectionResult(chatKey);
+    search.controller.clearRecall();search.clearPrompts();
+    toastr.success(`#${start}부터 다시 수집할 수 있어. 저장할 로어북을 확인한 뒤 수집해 줘.`,'Archive Lore');
+  } finally {
+    if(!alreadyLocked){globalThis.archiveLoreUndoing=false;await refreshPopupContent();}
+  }
+}
+
 async function undoLastArchiveCollection() {
   const search=globalThis.archiveLoreSearch;
   if(!search)throw Error('아카이브 로어가 준비된 뒤 다시 눌러 줘.');
@@ -13171,14 +13250,7 @@ async function undoLastArchiveCollection() {
     await search.controller.restore?.(true,false);assertCurrent();
     if(search.controller.state().busy)throw Error('서버 작업이 아직 진행 중이야. 완료하거나 중지한 뒤 되돌려 줘.');
     const settings=initializeSettings(),markers=getSceneMarkers();
-    const manager=await import('./sidePromptsManager.js');
-    const names=new Set([...getCurrentChatLorebookNames(settings),...(search.baseBooks?.() || search.books())]);
-    for(const name of Object.values(markers.sidePromptLorebookOverrides || {}))if(name && name!=='__memory__' && world_names.includes(name))names.add(name);
-    for(const tpl of await manager.listTemplates()) {
-      const name=tpl.settings?.lorebook?.targetLorebookName;if(name && world_names.includes(name))names.add(name);
-    }
-    let books=[];
-    for(const name of names){assertCurrent();books.push({name,data:await search.loadBook(name)});}
+    const {books,names,missing}=await loadArchiveCollectionBooks(search,settings,markers,assertCurrent);
     const pending=books.map(b=>b.data[COLLECTION_UNDO_PENDING]).find(p=>p?.chatKey===chatKey);
     let receipt,states;
     if(pending) {
@@ -13186,7 +13258,13 @@ async function undoLastArchiveCollection() {
       for(const name of receipt.books)if(!names.has(name)){books.push({name,data:await search.loadBook(name)});names.add(name);}
       if(books.some(b=>b.data[COLLECTION_UNDO_PENDING]?.chatKey===chatKey && b.data[COLLECTION_UNDO_PENDING].id!==receipt.id))throw Error('중단된 되돌리기 정보가 여러 개라서 먼저 확인이 필요해.');
     } else {
-      const plan=planCollectionUndo(books,{chatId,messages:chat,checkpoint:markers.highestMemoryProcessed});
+      if(missing.length)return await recoverArchiveCollectionProgress({reason:'삭제된 로어북 때문에 저장 항목을 되돌릴 수 없어. 수집 위치와 숨김 상태를 복구할 수 있어.',alreadyLocked:true});
+      let plan;
+      try {plan=planCollectionUndo(books,{chatId,messages:chat,checkpoint:markers.highestMemoryProcessed});}
+      catch(error) {
+        if(error.code!=='ARCHIVE_COLLECTION_MISSING')throw error;
+        return await recoverArchiveCollectionProgress({reason:error.message,suggestedStart:error.suggestedStart,alreadyLocked:true});
+      }
       const node=document.createElement('div');
       const title=document.createElement('h3');title.textContent='직전 수집 되돌리기';
       const note=document.createElement('p');note.textContent=`#${plan.range.start}–#${plan.range.end} 수집을 되돌립니다. 아래 항목은 로어북에서도 삭제·복원되고, 이 범위의 대화 숨김을 해제합니다. 대화 원문은 삭제하지 않습니다. 나눠 수집은 마지막 범위만 대상입니다.`;
@@ -13215,7 +13293,9 @@ async function undoLastArchiveCollection() {
     delete markers.highestMemoryProcessedManuallySet;
     await context.saveMetadata();assertCurrent();
     await executeSlashCommands(`/unhide ${receipt.source.start}-${receipt.source.end}`);assertCurrent();
+    if(chat.slice(receipt.source.start,receipt.source.end+1).some(message=>message.is_system))throw Error('메시지 숨김 해제를 완료하지 못했어. 직전 수집 되돌리기를 다시 눌러 이어서 완료해 줘.');
     await context.saveChat();assertCurrent();
+    await discardPendingCollectionProgress(chatKey,{start:receipt.source.start,end:receipt.source.end});assertCurrent();
     // Tiny in-book receipt survives a failed chat save/unhide. A second click resumes
     // that operation instead of deleting the previous collection as well.
     await withLorebookWriteLanes(receipt.books,async()=>{

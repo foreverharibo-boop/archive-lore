@@ -184,6 +184,17 @@ export function invalidatePendingProgress() {
     });
 }
 
+/** A confirmed undo/reset retires its cursor updates; invalidation alone keeps the collection gate closed. */
+export async function discardPendingCollectionProgress(chatKey, { start = 0, end = Infinity } = {}) {
+    if (!chatKey) throw new Error('수집 위치를 복구할 채팅을 확인할 수 없습니다.');
+    const ids = controller.list().filter(record => record.chatKey === chatKey
+        && Number.isInteger(record.end) && record.end >= start && record.end <= end).map(record => record.id);
+    if (ids.length) await controller.discard(ids);
+    if (start === 0 && end === Infinity && controller.has(chatKey)) {
+        throw new Error('채팅이나 범위를 확인할 수 없는 대기 기록이 남아 있습니다. 진행·저장 확인에서 확인해 주세요.');
+    }
+}
+
 function schedulePrompt() {
     clearTimeout(timer);
     timer = setTimeout(async () => {

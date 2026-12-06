@@ -3473,6 +3473,22 @@ after completion; no full-chat backup or unbounded undo history is introduced.
 Existing side snapshots retain only their immediately previous state, not an
 unlimited multi-step undo chain. Cross-client writes still lack server-side CAS.
 
+Undo also retires pending progress updates for the undone chat/range, waiting for
+settings persistence before removing its retry receipt. Merely invalidating these
+updates leaves the collection gate closed. Hidden messages are checked after the
+unhide command; a silent command failure retains the receipt for retry.
+
+Both layouts provide **수집 위치 복구·다시 수집** when a deleted book or missing
+saved entries leave a stale chat checkpoint. Undo opens this recovery dialog instead
+of deleting an older collection if the checkpoint extends beyond the saved ranges.
+Choose the first message to collect again (0 for the beginning); the default checked
+option unhides messages from that number through the end. Confirmation resets the
+checkpoint to the preceding message and retires this chat's pending progress updates.
+It does not delete remaining memories or side records, so recollecting retained
+ranges may create duplicates. A deleted destination must be replaced before collection.
+An unfinished book undo must be resumed first. Network/read failures other than a
+missing book do not silently trigger recovery, and chat changes or active work stop it.
+
 Native narrative saves in this fork now stage changes and check the HTTP response
 before updating cache/progress or running after-memory sides. The direct memory
 path reloads the book under its write lane before inserting, preserving side or

@@ -41,25 +41,25 @@ try{
  const page=await browser.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
  for(const width of [320,390,1000]){
   await page.setViewportSize({width,height:900});await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
-  await page.evaluate(()=>openReset());await page.getByRole('heading',{name:'수집 복구·초기화'}).waitFor();
+  await page.evaluate(()=>openReset());await page.getByRole('heading',{name:'수집 복구·초기화'}).waitFor();assert.equal(await page.locator('.al-collection-reset button').count(),0);
   assert.equal(await page.locator('input[data-reset-option="memory"]').isChecked(),false);
   assert.equal(await page.locator('input[data-reset-option="unhide"]').isChecked(),true);
   await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();await page.evaluate(()=>operation);
   assert.equal(await page.evaluate(()=>Object.keys(state.disk.entries).length),5);assert.equal(await page.evaluate(()=>state.markers.highestMemoryProcessed),undefined);assert(await page.evaluate(()=>messages.every(m=>!m.is_system)));
-  await page.evaluate(()=>{reset();openReset();});await page.getByRole('button',{name:'이 채팅 수집 데이터 전체 초기화',exact:true}).click();
+  await page.evaluate(()=>{reset();openReset();});await page.locator('input[data-reset-option="memory"]').check();await page.locator('input[data-reset-option="side"]').check();
   await page.locator('details').first().locator('summary').click();await page.getByLabel('Earlier memory · Book · #0–#0',{exact:true}).uncheck();
   assert(await page.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth));
   await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();await page.getByRole('heading',{name:'선택한 기억 2개 삭제 확인'}).waitFor();
   assert.equal(await page.locator('li').count(),2);assert(!(await page.locator('ul').textContent()).includes('Earlier memory'));
   await page.getByRole('button',{name:'취소',exact:true}).click();await page.evaluate(()=>operation);assert.equal(await page.evaluate(()=>Object.keys(state.disk.entries).length),5);
-  await page.evaluate(()=>openReset());await page.getByRole('button',{name:'이 채팅 수집 데이터 전체 초기화',exact:true}).click();
+  await page.evaluate(()=>openReset());await page.locator('input[data-reset-option="memory"]').check();await page.locator('input[data-reset-option="side"]').check();
   await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();await page.getByRole('heading',{name:'선택한 기억 3개 삭제 확인'}).waitFor();
   await page.getByRole('button',{name:'선택한 항목 삭제·실행',exact:true}).click();await page.evaluate(()=>operation);
   assert.deepEqual(await page.evaluate(()=>Object.keys(state.disk.entries)),['3','4']);assert.equal(await page.evaluate(()=>state.pending.length),0);assert(await page.evaluate(()=>messages.every(m=>!m.is_system)));assert.equal(await page.evaluate(()=>lastError),'');
   await page.evaluate(()=>{reset();state.disk.entries={5:{uid:5,stmemorybooks:true,comment:'Old record',content:'<b>Plain text preview</b>'}};state.disk.config={keep:true};openReset();});
   const legacy=page.getByLabel('Old record · Book',{exact:true});
   await page.getByLabel('소속 미확인 옛 기록 직접 선택 (1개)',{exact:true}).check();
-  await legacy.check();await page.getByRole('button',{name:'이 채팅 수집 데이터 전체 초기화',exact:true}).click();
+  await legacy.check();await page.getByLabel('소속 미확인 옛 기록 직접 선택 (1개)',{exact:true}).uncheck();
   assert(!(await legacy.isChecked()));assert(await legacy.isDisabled());
   await page.getByLabel('소속 미확인 옛 기록 직접 선택 (1개)',{exact:true}).check();await legacy.check();
   await page.getByText('내용 미리보기 (최대 500자)',{exact:true}).click();
@@ -73,7 +73,7 @@ try{
   assert.equal(await page.evaluate(()=>state.markers.highestMemoryProcessed),1);assert(await page.evaluate(()=>messages.every(m=>m.is_system)));
   assert.equal(await page.evaluate(()=>state.pending.length),1);assert.equal(await page.evaluate(()=>lastError),'');
  }
- await page.evaluate(()=>{reset();state.failPending=true;openReset();});await page.getByRole('button',{name:'이 채팅 수집 데이터 전체 초기화',exact:true}).click();await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();await page.getByRole('button',{name:'선택한 항목 삭제·실행',exact:true}).click();await page.evaluate(()=>operation);
+ await page.evaluate(()=>{reset();state.failPending=true;openReset();});await page.locator('input[data-reset-option="memory"]').check();await page.locator('input[data-reset-option="side"]').check();await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();await page.getByRole('button',{name:'선택한 항목 삭제·실행',exact:true}).click();await page.evaluate(()=>operation);
  assert.equal(await page.evaluate(()=>lastError),'pending save failed');assert.equal(await page.evaluate(()=>state.disk.archiveLorePendingCollectionUndo.kind),'reset');
  await page.evaluate(()=>{state.failPending=false;state.disk.entries[5]={uid:5,content:'new after failure'};lastError='';openReset();});await page.evaluate(()=>operation);
  assert.equal(await page.evaluate(()=>state.disk.entries[5].content),'new after failure');assert.equal(await page.evaluate(()=>state.disk.archiveLorePendingCollectionUndo),undefined);
@@ -88,7 +88,7 @@ try{
    for(let i=100;i<206;i++)entries[i]={uid:i,stmemorybooks:true,comment:'소속을 확인할 수 없는 옛 기록 '+i,content:'미리보기'};
    openReset();
   },palette);
-  await page.getByRole('heading',{name:'수집 복구·초기화'}).waitFor();
+  await page.getByRole('heading',{name:'수집 복구·초기화'}).waitFor();assert.equal(await page.locator('.al-collection-reset button').count(),0);
   await page.locator('.al-reset-section > details').first().locator(':scope > summary').click();
   await page.locator('.al-reset-section > details').nth(1).locator(':scope > summary').click();
   await page.getByLabel('Earlier memory · 연예인_신_정실_최종_After_아주긴로어북이름 · #0–#0',{exact:true}).check();

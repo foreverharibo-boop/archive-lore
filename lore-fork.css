@@ -234,29 +234,27 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 .al-date-row small,.al-date-row details {width:100%;min-width:0;overflow-wrap:anywhere;}
 .al-date-row pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font:inherit;}
 /* Collection recovery controls are local to this dialog. */
-.al-collection-reset { display: flex; flex-direction: column; gap: 18px; min-width: 0; text-align: left; line-height: 1.5; }
+.al-collection-reset { display: flex; flex-direction: column; gap: 8px; min-width: 0; text-align: left; line-height: 1.4; }
 .al-collection-reset h3,.al-collection-reset h4 { margin: 0; text-align: left; }
 .al-collection-reset p { margin: 0; }
-.al-collection-reset .al-reset-note { font-size: .9em; line-height: 1.65; }
-.al-collection-reset .al-reset-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--SmartThemeBorderColor,#8886); border-radius: 12px; }
-.al-collection-reset .checkbox_label { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 6px 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.al-collection-reset .al-reset-note { font-size: .9em; line-height: 1.5; }
+.al-collection-reset .al-reset-section { display: flex; flex-direction: column; gap: 5px; min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--SmartThemeBorderColor,#8886); border-radius: 8px; }
+.al-collection-reset .checkbox_label { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 2px 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .al-collection-reset .al-reset-section > .checkbox_label { font-weight: 600; }
 .al-collection-reset .checkbox_label input { flex: 0 0 auto; margin: 3px 0 0; }
-.al-collection-reset .al-reset-start { display: grid; gap: 8px; margin-top: 8px; font-size: .9em; }
+.al-collection-reset .al-reset-start { display: grid; gap: 4px; margin-top: 4px; font-size: .9em; }
 .al-collection-reset input[type="number"] { width: 100%; box-sizing: border-box; }
-.al-collection-reset details { min-width: 0; max-height: none; overflow: visible; }
-.al-collection-reset summary { padding: 6px 0; cursor: pointer; font-size: .9em; }
+.al-collection-reset details { min-width: 0; max-height: none; margin: 0; padding: 0; overflow: visible; }
+.al-collection-reset summary { margin: 0; padding: 3px 0; cursor: pointer; font-size: .9em; }
 .al-collection-reset details p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.al-collection-reset .al-reset-book { min-width: 0; margin-top: 16px; }
-.al-collection-reset .al-reset-book-name { padding: 9px 10px; border-radius: 6px; background: color-mix(in srgb,currentColor 7%,transparent); font-size: .82em; font-weight: 600; overflow-wrap: anywhere; }
-.al-collection-reset .al-reset-record { min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--SmartThemeBorderColor,#8886); }
+.al-collection-reset .al-reset-book { min-width: 0; margin: 6px 0 0; }
+.al-collection-reset .al-reset-book-name { margin: 0; padding: 5px 7px; border-radius: 5px; background: color-mix(in srgb,currentColor 7%,transparent); font-size: .82em; font-weight: 600; overflow-wrap: anywhere; }
+.al-collection-reset .al-reset-record { min-width: 0; margin: 0; padding: 3px 0; border-bottom: 1px solid var(--SmartThemeBorderColor,#8886); }
 .al-collection-reset .al-reset-record:last-child { border-bottom: 0; padding-bottom: 0; }
-.al-collection-reset .al-reset-record-label { min-height: 44px; cursor: pointer; }
-.al-collection-reset .al-reset-record-body { display: grid; gap: 4px; min-width: 0; }
+.al-collection-reset .al-reset-record-label { min-height: 28px; cursor: pointer; }
+.al-collection-reset .al-reset-record-body { display: grid; gap: 0; min-width: 0; }
 .al-collection-reset .al-reset-record-title { font-weight: 600; line-height: 1.45; }
 .al-collection-reset .al-reset-record-meta { font-size: .85em; line-height: 1.5; }
 .al-collection-reset .al-reset-record:has(input:checked) { background: color-mix(in srgb,currentColor 5%,transparent); }
 .al-collection-reset .al-reset-preview { margin-left: 24px; font-size: .9em; }
-.al-collection-reset .al-reset-preview p { padding: 8px 0; }
-.al-collection-reset .al-reset-presets { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 8px; }
-.al-collection-reset .al-reset-presets .menu_button { box-sizing: border-box; width: 100%; min-width: 0; margin: 0; padding: 10px; white-space: normal; line-height: 1.5; }
+.al-collection-reset .al-reset-preview p { padding: 4px 0; }

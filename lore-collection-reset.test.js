@@ -98,15 +98,16 @@ function fakeDocument() {
         nodes.push(node);return node;
     }};
 }
-test('form defaults preserve records, presets select explicitly, and individual exclusions are honored',()=>{
+test('form defaults preserve records, category checkboxes select explicitly, and individual exclusions are honored',()=>{
     const document=fakeDocument(),inventory=collectionResetInventory(fixture(),identity);
     const form=createCollectionResetForm({document,inventory,previous:9,length:10,suggestedStart:3});
     assert.deepEqual(form.read(),{start:'3',resetProgress:true,clearPending:true,unhide:true,allowUnverified:false,selectedIds:[]});
-    document.nodes.find(n=>n.tag==='button'&&n.textContent.includes('전체 초기화')).events.click();
-    assert.equal(form.read().start,'0');assert.equal(form.read().selectedIds.length,2);
+    assert(!document.nodes.some(n=>n.tag==='button'));
+    for(const kind of ['memory','side']){const group=document.nodes.find(n=>n.dataset?.resetOption===kind);group.checked=true;group.events.change();}
+    assert.equal(form.read().start,'3');assert.equal(form.read().selectedIds.length,2);
     const sideInput=document.nodes.find(n=>n.dataset?.resetOption===id('Book','2'));sideInput.checked=false;sideInput.events.change();
     assert.deepEqual(form.read().selectedIds,[id('Book','0')]);
-    document.nodes.find(n=>n.tag==='button'&&n.textContent==='위치·숨김만 복구').events.click();assert.deepEqual(form.read().selectedIds,[]);
+    const group=document.nodes.find(n=>n.dataset?.resetOption==='memory');group.checked=false;group.events.change();assert.deepEqual(form.read().selectedIds,[]);
 });
 
 test('legacy deletion requires opt-in, keeps foreign ownership protected and preserves an empty book',()=>{
@@ -122,17 +123,16 @@ test('legacy deletion requires opt-in, keeps foreign ownership protected and pre
     const empty=planCollectionReset(onlyLegacy,identity,[id('Connected book',5)],{allowUnverified:true});
     assert.deepEqual(empty.states[0].data,{entries:{},config:{keep:true},name:'Connected book'});
 });
-test('unverified records remain outside bulk presets, disabling opt-in clears the selection',()=>{
+test('category selections exclude unverified records, disabling opt-in clears legacy selection',()=>{
     const document=fakeDocument(),form=createCollectionResetForm({document,inventory:collectionResetInventory(fixture(),identity),previous:9,length:10});
     const opt=document.nodes.find(n=>n.dataset?.resetOption==='allowUnverified');
     const entry=document.nodes.find(n=>n.dataset?.resetOption===id('Book',5));
     assert.equal(entry.disabled,true);
+    for(const kind of ['memory','side']){const group=document.nodes.find(n=>n.dataset?.resetOption===kind);group.checked=true;group.events.change();}
+    assert(!form.read().selectedIds.includes(id('Book',5)));assert.equal(form.read().allowUnverified,false);
     opt.checked=true;opt.events.change();entry.checked=true;
-    assert.deepEqual(form.read().selectedIds,[id('Book',5)]);
-    document.nodes.find(n=>n.tag==='button'&&n.textContent.includes('전체 초기화')).events.click();
-    assert.equal(form.read().allowUnverified,false);assert.equal(entry.checked,false);assert.equal(entry.disabled,true);
-    assert(!form.read().selectedIds.includes(id('Book',5)));
-    opt.checked=true;opt.events.change();entry.checked=true;opt.checked=false;opt.events.change();
+    assert(form.read().selectedIds.includes(id('Book',5)));
+    opt.checked=false;opt.events.change();assert.equal(entry.disabled,true);
     assert.equal(entry.checked,false);assert(!form.read().selectedIds.includes(id('Book',5)));
 });
 test('unverified linked summaries still require explicit selection of dependent records',()=>{

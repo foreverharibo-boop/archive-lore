@@ -127,7 +127,6 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
         const label=doc.createElement('label'),input=doc.createElement('input');label.className='checkbox_label';
         input.type='checkbox';input.checked=checked;input.dataset.resetOption=id;label.append(input,doc.createTextNode(text));parent.append(label);return input;
     };
-    const presets=doc.createElement('div');presets.className='al-range-actions al-reset-presets';node.append(presets);
     const recovery=element('section','al-reset-section');recovery.append(element('h4','','다시 수집할 위치'));node.append(recovery);
     const progress=check(recovery,'수집 완료 위치 복구',true,'progress');
     const pending=check(recovery,'이 채팅의 수집 위치 반영 대기 기록 정리',true,'pending');
@@ -154,7 +153,7 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
         if(item.range)body.append(element('span','al-reset-record-meta',item.range.start===item.range.end?`대화 #${item.range.start}`:`대화 #${item.range.start}–#${item.range.end}`));
         label.append(input,body);row.append(label);parent.append(row);return {input,row};
     };
-    const controls=[],groups=[];
+    const controls=[];
     for(const [kind,text] of [['memory','수집한 기억·통합 기억 삭제'],['side','수집한 사이드 기록 삭제']]) {
         const section=doc.createElement('section');section.className='al-reset-section';node.append(section);
         const entries=inventory.items.filter(item=>item.kind===kind),group=check(section,`${text} (${entries.length}개)`,false,kind);group.disabled=!entries.length;
@@ -166,7 +165,7 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
             members.push(input);controls.push({item,input});
             input.addEventListener('change',sync);
         });
-        group.addEventListener('change',()=>{for(const input of members)input.checked=group.checked;sync();});groups.push({group,members,sync});sync();
+        group.addEventListener('change',()=>{for(const input of members)input.checked=group.checked;sync();});sync();
     }
     const legacyControls=[];
     const legacy=inventory.excluded.filter(item=>item.selectable);
@@ -175,7 +174,7 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
         const section=element('section','al-reset-section');node.append(section);
         allowUnverified=check(section,`소속 미확인 옛 기록 직접 선택 (${legacy.length}개)`,false,'allowUnverified');
         const details=doc.createElement('details'),summary=doc.createElement('summary');summary.textContent='옛 기록 확인·선택';details.append(summary);section.append(details);
-        const warning=doc.createElement('p');warning.textContent='이 채팅에서 수집한 기록인지 확인되지 않은 항목입니다. 다른 채팅과 공유하는 기록일 수 있으니 로어북 이름과 내용을 확인하고 직접 선택하세요. 위의 전체 초기화 버튼으로는 선택되지 않습니다.';details.append(warning);
+        const warning=doc.createElement('p');warning.textContent='이 채팅에서 수집한 기록인지 확인되지 않은 항목입니다. 다른 채팅과 공유하는 기록일 수 있으니 로어북 이름과 내용을 확인하고 직접 선택하세요.';details.append(warning);
         bookGroups(details,legacy,(parent,item)=>{
             const {input,row}=recordRow(parent,item,{legacy:true});input.disabled=true;legacyControls.push({item,input});
             const preview=doc.createElement('details'),label=doc.createElement('summary'),content=doc.createElement('p');
@@ -187,12 +186,6 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
     if(protectedItems.length) {
         const details=doc.createElement('details'),summary=doc.createElement('summary');summary.textContent=`소속 정보가 충돌해 제외한 항목 ${protectedItems.length}개`;details.append(summary);
         for(const item of protectedItems){const p=doc.createElement('p');p.textContent=`${item.title} · ${item.book}`;details.append(p);}node.append(details);
-    }
-    for(const [text,all] of [['위치·숨김만 복구',false],['이 채팅 수집 데이터 전체 초기화',true]]) {
-        const button=doc.createElement('button');button.type='button';button.className='menu_button';button.textContent=text;
-        button.addEventListener('click',()=>{progress.checked=pending.checked=unhide.checked=true;if(all)start.value='0';
-            if(allowUnverified)allowUnverified.checked=false;for(const {input} of legacyControls){input.checked=false;input.disabled=true;}
-            for(const {members,sync} of groups){for(const input of members)input.checked=all;sync();}});presets.append(button);
     }
     return {node,read:()=>({start:start.value.trim(),resetProgress:progress.checked,clearPending:pending.checked,unhide:unhide.checked,
         allowUnverified:allowUnverified?.checked===true,

@@ -5,6 +5,18 @@ const itemId=(book,key)=>JSON.stringify([book,String(key)]);
 const summary=entry=>entry?.stmbSummary===true || entry?.stmbArc===true;
 const sources=entry=>Array.isArray(entry?.stmbSourceEntryUids)?entry.stmbSourceEntryUids.map(String):[];
 
+function matchesSideHistoryChatKey(stored,{chatId,chatKey}) {
+    if(!stored || stored===chatKey)return true;
+    // Side history stores a JSON tuple; the job/progress key uses colons.
+    // Parse the tuple rather than splitting names, which may contain colons.
+    try {
+        const ref=JSON.parse(stored);
+        return Array.isArray(ref) && ref.length===3 && ['character','group'].includes(ref[0])
+            && ref.every(value=>typeof value==='string' && value.trim())
+            && ref[2]===chatId && `${ref[0]}:${ref[1]}:${ref[2]}`===chatKey;
+    } catch { return false; }
+}
+
 export function collectionResetInventory(books,{chatId,chatKey}) {
     if(!chatId || !chatKey)throw Error('초기화할 채팅을 확인할 수 없어.');
     const items=[],excluded=[];
@@ -28,7 +40,7 @@ export function collectionResetInventory(books,{chatId,chatKey}) {
             if(isRollbackBaseMemory(entry) && entry.STMB_chatId===chatId && !h?.templateKey && !s?.templateKey){add(key,entry,'memory');continue;}
             if(!h?.templateKey && !s?.templateKey)continue;
             const identities=[entry.STMB_chatId,h?.chatId,s?.chatId].filter(Boolean);
-            if(identities.length && identities.every(id=>id===chatId) && (!h?.chatKey || h.chatKey===chatKey))add(key,entry,'side');
+            if(identities.length && identities.every(id=>id===chatId) && matchesSideHistoryChatKey(h?.chatKey,{chatId,chatKey}))add(key,entry,'side');
         }
         // Older summaries lack chat identity. Accept only a complete source chain
         // entirely owned by this chat; mixed/unknown summaries stay protected.

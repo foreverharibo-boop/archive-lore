@@ -3,12 +3,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {collectionResetInventory,planCollectionReset,createCollectionResetForm} from './lore-collection-reset.js';
 import {saveCollectionUndo} from './lore-collection-undo.js';
+import {buildSidePromptHistoryRequest} from './sidePromptHistory.js';
+import {readFileSync} from 'node:fs';
 
 const identity={chatId:'A',chatKey:'char:A'};
 const memory=(uid,chatId='A')=>({uid,stmemorybooks:true,STMB_chatId:chatId,STMB_start:0,STMB_end:9,comment:`Memory ${uid}`,content:'saved story'});
 const side=(uid,chatId='A',chatKey='char:A')=>({uid,comment:`Side ${uid}`,content:'saved relationship',STMB_sidePromptHistory:{version:1,templateKey:'relationship',chatId,chatKey,sequence:uid+1}});
 const id=(book,key)=>JSON.stringify([book,String(key)]);
 const fixture=()=>[{name:'Book',data:{entries:{0:memory(0),1:memory(1,'B'),2:side(2),3:side(3,'B','char:B'),4:{uid:4,comment:'Manual',content:'manual settings'},5:{uid:5,archiveLore:{source:{start:0,end:1}},content:'legacy'}},config:{keep:true}}}];
+
+test('real side-history and job key formats identify current character and group outputs',()=>{
+    const source=readFileSync(new URL('./stmbJobs.js',import.meta.url),'utf8');
+    const getKey=Function('return '+source.slice(source.indexOf('export function getStmbChatKey(')+7,source.indexOf('\nfunction isSameChatRef(')))();
+    for(const ref of [
+        {type:'character',avatarUrl:'신:avatar.png',fileName:'대화:A'},
+        {type:'group',groupId:'group:one',chatId:'대화:A'},
+    ]) {
+        const chatId=ref.chatId || ref.fileName,current={chatId,chatKey:getKey(ref)};
+        const request=buildSidePromptHistoryRequest({key:'relationship',name:'관계',settings:{}},{},
+            {chatRef:ref,chatId,groupId:ref.groupId},'관계',[]);
+        const stored={uid:0,comment:'관계',STMB_sidePromptHistory:{...request,version:1,sequence:1}};
+        const otherOwner=JSON.parse(request.chatKey);otherOwner[1]='other';
+        const entries={0:stored,1:{...stored,uid:1,STMB_sidePromptHistory:{...stored.STMB_sidePromptHistory,chatKey:JSON.stringify(otherOwner)}},
+            2:{...stored,uid:2,STMB_sidePromptRegeneration:{templateKey:'relationship',chatId:'other-chat'}}};
+        for(const [offset,key] of ['invalid','["character",null,"대화:A"]','["character","신:avatar.png","other-chat"]'].entries())
+            entries[3+offset]={...stored,uid:3+offset,STMB_sidePromptHistory:{...stored.STMB_sidePromptHistory,chatKey:key}};
+        const books=[{name:'Side book',data:{entries}}],before=structuredClone(books);
+        assert.deepEqual(collectionResetInventory(books,current).items.map(item=>item.key),['0']);
+        const plan=planCollectionReset(books,current,[id('Side book',0)]);
+        assert.equal(plan.rows[0].kind,'side');assert.equal(plan.states[0].data.entries[0],undefined);
+        for(const key of ['1','2','3','4','5'])assert.deepEqual(plan.states[0].data.entries[key],entries[key]);
+        assert.deepEqual(books,before);
+    }
+});
 
 test('inventory includes only identifiable current-chat generated entries and reports ambiguous legacy records',()=>{
     const books=fixture(),before=structuredClone(books);

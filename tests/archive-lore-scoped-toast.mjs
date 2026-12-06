@@ -52,10 +52,19 @@ const module=await import('${prefix}lore-scoped-toast.js');
 const popupModule=await import('${prefix}lore-popup.js');
 window.importUnchanged=before===document.body.innerHTML;
 window.toast=module.archiveToast;window.openRaw=module.showArchiveDialog;
+const {nativePreferences,applyNativeTheme}=await import('${prefix}lore-native-preferences.js');
+const initialTheme=new URL(location.href).searchParams.get('theme') || 'default';
+window.testSettings={moduleSettings:{archiveLoreLayout:initialTheme==='original'?'original':'archive',archiveLorePalette:initialTheme==='original'?'default':initialTheme}};
+module.configureArchiveToastTheme(()=>nativePreferences(testSettings));
+window.setTheme=theme=>{
+ Object.assign(testSettings.moduleSettings,{archiveLoreLayout:theme==='original'?'original':'archive',archiveLorePalette:theme==='original'?'default':theme});
+ applyNativeTheme(window.range?.dlg || document.createElement('div'),testSettings);
+};
 window.makePopup=(id,foreign=false)=>{
  const node=document.createElement('div');node.innerHTML='<h3>'+id+'</h3><input aria-label="Range"><button class="collect">Collect</button><div style="height:1500px">Long content</div>';
  const popup=new (foreign?HostPopup:popupModule.Popup)(node,POPUP_TYPE.TEXT,'',{wide:true,large:true,allowVerticalScrolling:true,cancelButton:'Close'});
  popup.dlg.id=id;popup.dlg.classList.add('test-clipping');
+ if(!foreign)applyNativeTheme(popup.dlg,testSettings);
  node.querySelector('.collect').onclick=()=>window.clicks=(window.clicks||0)+1;
  popup.closed=popup.show();return popup;
 };
@@ -86,9 +95,10 @@ const extra=process.env.CHROMIUM_ARGS_MODULE?(await import(process.env.CHROMIUM_
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,args:['--no-sandbox',...extra]});
 try {
     for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
+      for(const theme of ['default','rose','lavender','sage','midnight','original']) {
         const page=await browser.newPage({viewport});const errors=[];
         page.on('pageerror',e=>errors.push(e.message));
-        await page.goto('http://127.0.0.1:'+server.address().port);
+        await page.goto('http://127.0.0.1:'+server.address().port+'/?theme='+theme);
         await page.waitForFunction(()=>window.ready);
         assert.deepEqual(await page.evaluate(()=>({dom:importUnchanged,observers:ownObservers(),api:assertHost()})),{dom:true,observers:0,api:true},'Import must not change DOM, host API or create observers');
         await page.evaluate(()=>{window.before=toast.error('<img src=x onerror=alert(1)>','Settings error',{timeOut:0});});
@@ -99,10 +109,23 @@ try {
         const box = () => page.locator('.al-toast-region').evaluate(el => {
             const {x,y,width}=el.getBoundingClientRect(); return {x,y,width};
         });
+        const appearance = () => page.locator('.al-toast').first().evaluate(el=>{
+            const c=getComputedStyle(el);return {bg:c.backgroundColor,fg:c.color,border:c.borderTopColor,radius:c.borderRadius,icon:c.backgroundImage};
+        });
+        const paletteColors={default:['rgb(247, 246, 242)','rgb(48, 46, 50)','rgb(153, 153, 153)'],rose:['rgb(255, 245, 248)','rgb(75, 51, 64)','rgb(227, 193, 206)'],lavender:['rgb(247, 244, 255)','rgb(62, 52, 82)','rgb(214, 202, 237)'],sage:['rgb(244, 249, 240)','rgb(51, 70, 51)','rgb(203, 220, 193)'],midnight:['rgb(32, 38, 56)','rgb(230, 233, 244)','rgb(78, 89, 117)']};
+        const checkTheme = async selected => {
+            const c=await appearance();
+            if(selected==='original'){
+                assert.equal(c.bg,'rgb(189, 54, 47)');assert.equal(c.fg,'rgb(255, 255, 255)');assert.equal(c.radius,'3px');assert(c.icon.startsWith('url('),'Original error icon');
+            }else{
+                assert.deepEqual([c.bg,c.fg,c.border],paletteColors[selected],selected+' colors');assert.equal(c.radius,'8px');assert.equal(c.icon,'none');
+            }
+        };
+        await checkTheme(theme);
         const fixedBox = await box();
         const stable = async label => assert.deepEqual(await box(),fixedBox,label);
         assert.equal(fixedBox.y,12,'Viewport top inset');
-        assert.equal(fixedBox.x+fixedBox.width,viewport.width-12,'Viewport right inset');
+        assert.equal(fixedBox.x+fixedBox.width/2,viewport.width/2,'Viewport top center');
         assert.equal(await page.locator('.al-toast-body > strong').first().textContent(),'아카이브 로어');
         await page.evaluate(()=>{window.range=makePopup('range');});
         assert.equal(await page.locator('#range > .al-toast-region').count(),1,'Existing Archive notification follows its own popup');
@@ -138,7 +161,7 @@ try {
         await page.evaluate(async()=>{range.onClosing=()=>false;await range.complete(1);toast.error('저장하지 못했습니다. 연결 설정을 확인해 주세요.','Archive Lore');});
         assert.equal(await page.locator('#range > .al-toast-region').count(),1);assert(await hit());
         await stable('Closing/reopening nested dialogs must not move the notification');
-        await page.screenshot({path:`/tmp/archive-scoped-toast-${viewport.width}.png`});
+        await page.screenshot({path:`/tmp/archive-scoped-toast-${theme}-${viewport.width}.png`});
         await page.evaluate(()=>{range.onClosing=null;});
         // Actual AI-response link binding and reminder jQuery API remain supported.
         await page.evaluate(()=>{
@@ -159,6 +182,21 @@ try {
         await page.evaluate(async()=>{await range.complete(0);await range.closed;});
         assert.equal(await page.locator('body > .al-toast-page').count(),1);assert(await hit());
         await stable('Returning to chat must not move the notification');
+        // A page notification must retain the selected palette after all dialogs close.
+        await page.evaluate(()=>{toast.clear();toast.error('Theme persists after closing');});
+        await checkTheme(theme);
+        if(theme==='default') {
+            const otherStyle=await page.locator('#toast-container .toast').evaluate(el=>getComputedStyle(el).cssText+'|'+getComputedStyle(el).backgroundColor+'|'+getComputedStyle(el).color);
+            for(const selected of ['rose','lavender','sage','midnight','original','default']) {
+                await page.evaluate(selected=>setTheme(selected),selected);
+                await checkTheme(selected);await stable('Live theme switches preserve position');
+                assert.equal(await page.locator('#toast-container .toast').evaluate(el=>getComputedStyle(el).cssText+'|'+getComputedStyle(el).backgroundColor+'|'+getComputedStyle(el).color),otherStyle,'Theme selection must not restyle other notifications');
+            }
+            await page.evaluate(()=>document.documentElement.style.setProperty('--SmartThemeBlurTintColor','#112233'));
+            assert.equal((await appearance()).bg,'rgb(17, 34, 51)','Default follows live SillyTavern colors');
+            await page.evaluate(()=>document.documentElement.style.removeProperty('--SmartThemeBlurTintColor'));
+            await checkTheme('default');
+        }
         // Direct native dialogs (search, embedding settings, narrative notes).
         await page.evaluate(()=>{window.raw=document.createElement('dialog');raw.className='al-dialog al-root';raw.innerHTML='<header>Search settings</header><div class="al-scroll"><input><p style="height:1200px">Settings</p></div>';document.body.append(raw);openRaw(raw);toast.error('Invalid embedding settings');});
         assert.equal(await page.locator('dialog.al-dialog > .al-toast-region').count(),1);assert(await hit());
@@ -166,7 +204,7 @@ try {
         await page.setViewportSize({width:viewport.height,height:viewport.width});
         const rotated = await box();
         assert.equal(rotated.y,12);
-        assert.equal(rotated.x+rotated.width,viewport.height-12,'Rotation stays anchored to right edge');
+        assert.equal(rotated.x+rotated.width/2,viewport.height/2,'Rotation stays centered');
         await page.setViewportSize(viewport);
         await stable('Restoring viewport restores the same coordinates');
         await page.evaluate(()=>raw.close());
@@ -202,7 +240,8 @@ try {
         assert.equal(await page.evaluate(()=>hostCallbacks),0,'Private notifications must not invoke host callbacks');
         assert(await page.locator('.toast').filter({hasText:'Other extension'}).count(),'Archive clear never clears other extensions');
         assert.deepEqual(errors,[]);
-        console.log(`PASS ${viewport.width}px: fixed viewport coordinates; Archive branding; no startup effects; all levels; modal nesting; clipping/scroll; raw dialog; links; timeout; 25 lifecycle cycles; foreign isolation`);
+        console.log(`PASS ${viewport.width}px ${theme}: centered viewport coordinates; theme colors/icons; Archive branding; no startup effects; all levels; modal nesting; clipping/scroll; raw dialog; links; timeout; 25 lifecycle cycles; foreign isolation`);
         await page.close();
+      }
     }
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}

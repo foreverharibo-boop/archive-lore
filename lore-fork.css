@@ -1,7 +1,8 @@
 @import url('./style.build.css');
 @import url('./lore-style.css');
+@import url('./lore-toast-original.css');
 /* Private top-layer notifications keep the same viewport position in every dialog. */
-.al-toast-region {position:fixed;inset:auto;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:min(360px,calc(100vw - 24px));height:auto;margin:0;border:0;background:transparent;color:var(--SmartThemeBodyColor,#fff);z-index:1000000;max-height:30vh;max-height:30dvh;overflow:auto;box-sizing:border-box;padding:6px;overscroll-behavior:contain;pointer-events:none;}
+.al-toast-region {position:fixed;inset:auto;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));height:auto;margin:0;border:0;background:transparent;color:var(--SmartThemeBodyColor,#fff);z-index:1000000;max-height:30vh;max-height:30dvh;overflow:auto;box-sizing:border-box;padding:6px;overscroll-behavior:contain;pointer-events:none;}
 .al-toast-region::backdrop {background:transparent;pointer-events:none;}
 .al-toast-region .al-toast {display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;margin:0 0 6px;padding:12px 14px;border:1px solid var(--SmartThemeBorderColor,#777);border-inline-start:4px solid #4488a3;border-radius:8px;background:var(--SmartThemeBlurTintColor,#25282d);color:var(--SmartThemeBodyColor,#fff);box-shadow:0 2px 8px #0003;text-align:start;font:inherit;line-height:1.5;overflow-wrap:anywhere;pointer-events:auto;}
 .al-toast-region .al-toast-success {border-inline-start-color:#48a879;}
@@ -151,19 +152,23 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 /* Original MemoryBooks uses upstream styles without an Archive Lore palette. */
 /* Complete local palettes: host themes may force white controls with !important.
    Background and foreground must win together, including the popup footer. */
-.al-fork-surface[data-al-palette="rose"] {
+.al-fork-surface[data-al-palette="rose"],
+.al-toast-region[data-al-palette="rose"] {
     --SmartThemeBlurTintColor:#fff5f8;--SmartThemeBodyColor:#4b3340;--SmartThemeBorderColor:#e3c1ce;--SmartThemeQuoteColor:#ac607f;
     --al-control-bg:#fffafb;--al-control-fg:#4b3340;--al-action-bg:#f3cade;--al-action-fg:#4b2940;--al-action-hover:#eeb9d0;--al-focus:#97536f;
 }
-.al-fork-surface[data-al-palette="lavender"] {
+.al-fork-surface[data-al-palette="lavender"],
+.al-toast-region[data-al-palette="lavender"] {
     --SmartThemeBlurTintColor:#f7f4ff;--SmartThemeBodyColor:#3e3452;--SmartThemeBorderColor:#d6caed;--SmartThemeQuoteColor:#8666aa;
     --al-control-bg:#fdfbff;--al-control-fg:#3e3452;--al-action-bg:#e2d3f6;--al-action-fg:#3f2b5c;--al-action-hover:#d7c4f0;--al-focus:#78539f;
 }
-.al-fork-surface[data-al-palette="sage"] {
+.al-fork-surface[data-al-palette="sage"],
+.al-toast-region[data-al-palette="sage"] {
     --SmartThemeBlurTintColor:#f4f9f0;--SmartThemeBodyColor:#334633;--SmartThemeBorderColor:#cbdcc1;--SmartThemeQuoteColor:#5f8054;
     --al-control-bg:#fcfff9;--al-control-fg:#334633;--al-action-bg:#d6e8c9;--al-action-fg:#2c472b;--al-action-hover:#c7ddb6;--al-focus:#517543;
 }
-.al-fork-surface[data-al-palette="midnight"] {
+.al-fork-surface[data-al-palette="midnight"],
+.al-toast-region[data-al-palette="midnight"] {
     --SmartThemeBlurTintColor:#202638;--SmartThemeBodyColor:#e6e9f4;--SmartThemeBorderColor:#4e5975;--SmartThemeQuoteColor:#bac8f3;
     --al-control-bg:#2a334a;--al-control-fg:#e6e9f4;--al-action-bg:#bac8f3;--al-action-fg:#202638;--al-action-hover:#d0dafa;--al-focus:#bac8f3;
     color-scheme:dark;

@@ -1,4 +1,5 @@
 import { archiveToast as toastr } from './lore-scoped-toast.js';
+import { configureArchiveToastTheme } from './lore-scoped-toast.js';
 // Archive Lore, based on Memory Books by Aiko Hanasaki — AGPL-3.0-only.
 import { getContext, extension_settings } from '../../../extensions.js';
 import { eventSource, event_types, saveSettingsDebounced } from '../../../../script.js';
@@ -11,13 +12,14 @@ import { createDateCollectionEditor } from './lore-date-collection-ui.js';
 import { nextCollectionRange } from './lore-native-progress.js';
 import { shouldIndexBookUpdate } from './lore-automation.js';
 import { createSearchToolsPanel } from './lore-native-tools.js';
-import { applyNativeTheme, applySceneButtonVisibility } from './lore-native-preferences.js';
+import { applyNativeTheme, applySceneButtonVisibility, nativePreferences } from './lore-native-preferences.js';
 import { installSettingsHelp } from './lore-help.js';
 import { createCollectionResultPopup, createCollectionCompletionNotifier } from './lore-collection-status.js';
 import { linkedTranslation } from './lore-translations.js';
 import { createInjectionView, mountInjectionMenu } from './lore-injection-view.js';
 
 globalThis.archiveLoreFork=true;
+configureArchiveToastTheme(() => nativePreferences(extension_settings.STMemoryBooks));
 await import('./index.build.js');
 await globalThis.archiveLoreMemoryBooks.initialize();
 await import('./archive-lore.js');

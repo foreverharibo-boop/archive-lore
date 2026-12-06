@@ -96,15 +96,29 @@ try {
         assert.equal(await page.evaluate(()=>hostContainer.outerHTML===hostSnapshot && hostContainer.parentElement===document.body),true,'Archive notifications leave the shared container alone');
         const hit=()=>page.locator('.al-toast-close').first().evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;});
         assert(await hit(),'Page notification is clickable');
+        const box = () => page.locator('.al-toast-region').evaluate(el => {
+            const {x,y,width}=el.getBoundingClientRect(); return {x,y,width};
+        });
+        const fixedBox = await box();
+        const stable = async label => assert.deepEqual(await box(),fixedBox,label);
+        assert.equal(fixedBox.y,12,'Viewport top inset');
+        assert.equal(fixedBox.x+fixedBox.width,viewport.width-12,'Viewport right inset');
+        assert.equal(await page.locator('.al-toast-body > strong').first().textContent(),'아카이브 로어');
         await page.evaluate(()=>{window.range=makePopup('range');});
         assert.equal(await page.locator('#range > .al-toast-region').count(),1,'Existing Archive notification follows its own popup');
         assert(await hit(),'Notification escapes clipping through its own in-dialog region');
+        await stable('Opening a dialog must not move or resize the notification');
+        await page.evaluate(()=>{range.dlg.style.height='65vh';range.dlg.style.width='70vw';range.dlg.style.transform='translate(17px,23px) scale(.9)';});
+        await stable('Dialog size and transforms must not affect notification coordinates');
+        assert(await hit(),'Notification remains clickable outside transformed dialog bounds');
         await page.locator('#range input').focus();
         await page.evaluate(()=>{
             window.hostBeforeNotify=hostContainer.outerHTML;window.hostParent=hostContainer.parentElement;
-            toast.clear();for(const level of ['info','success','warning','error'])toast[level](level,'Archive Lore',{timeOut:0});
+            toast.clear();for(const level of ['info','success','warning','error'])toast[level](level,'STMemoryBooks',{timeOut:0});
         });
         assert.equal(await page.locator('.al-toast').count(),4);
+        assert.deepEqual(await page.locator('.al-toast-body > strong').allTextContents(),Array(4).fill('아카이브 로어'));
+        await stable('All notification levels use the same viewport anchor');
         assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('#range input')),true,'Notifications do not steal focus');
         assert.equal(await page.evaluate(()=>hostContainer.outerHTML===hostBeforeNotify && hostContainer.parentElement===hostParent && assertHost()),true);
         // As with ordinary toasts, dismiss notices covering the top controls first.
@@ -113,13 +127,17 @@ try {
         assert.equal(await page.evaluate(()=>clicks),1,'Collection controls remain usable');
         await page.evaluate(()=>{range.content.scrollTop=range.content.scrollHeight;toast.clear();toast.error('Connection failed','Archive Lore',{timeOut:0});});
         assert(await hit(),'Scrolled collection/settings content cannot hide the error');
+        await stable('Scrolling content must not move the notification');
         await page.evaluate(()=>{window.review=makePopup('review');});
         assert.equal(await page.locator('#review > .al-toast-region').count(),1);assert(await hit());
+        await stable('Nested dialog must not move the notification');
         await page.evaluate(async()=>{await review.complete(0);await review.closed;});
         assert.equal(await page.locator('#range > .al-toast-region').count(),1);assert(await hit());
+        await stable('Closing/reopening nested dialogs must not move the notification');
         // A validation veto must keep the popup and its notifications registered.
         await page.evaluate(async()=>{range.onClosing=()=>false;await range.complete(1);toast.error('저장하지 못했습니다. 연결 설정을 확인해 주세요.','Archive Lore');});
         assert.equal(await page.locator('#range > .al-toast-region').count(),1);assert(await hit());
+        await stable('Closing/reopening nested dialogs must not move the notification');
         await page.screenshot({path:`/tmp/archive-scoped-toast-${viewport.width}.png`});
         await page.evaluate(()=>{range.onClosing=null;});
         // Actual AI-response link binding and reminder jQuery API remain supported.
@@ -140,11 +158,22 @@ try {
         await page.evaluate(async()=>{await foreign.complete(0);await foreign.closed;});assert(await hit());
         await page.evaluate(async()=>{await range.complete(0);await range.closed;});
         assert.equal(await page.locator('body > .al-toast-page').count(),1);assert(await hit());
+        await stable('Returning to chat must not move the notification');
         // Direct native dialogs (search, embedding settings, narrative notes).
         await page.evaluate(()=>{window.raw=document.createElement('dialog');raw.className='al-dialog al-root';raw.innerHTML='<header>Search settings</header><div class="al-scroll"><input><p style="height:1200px">Settings</p></div>';document.body.append(raw);openRaw(raw);toast.error('Invalid embedding settings');});
         assert.equal(await page.locator('dialog.al-dialog > .al-toast-region').count(),1);assert(await hit());
+        await stable('Native dialogs use the same viewport anchor');
+        await page.setViewportSize({width:viewport.height,height:viewport.width});
+        const rotated = await box();
+        assert.equal(rotated.y,12);
+        assert.equal(rotated.x+rotated.width,viewport.height-12,'Rotation stays anchored to right edge');
+        await page.setViewportSize(viewport);
+        await stable('Restoring viewport restores the same coordinates');
         await page.evaluate(()=>raw.close());
         await page.waitForFunction(()=>document.querySelector('body > .al-toast-region'));
+        // The preceding link click leaves the pointer at the fixed toast anchor.
+        // Test timeout without hovering, which intentionally pauses dismissal.
+        await page.mouse.move(0,viewport.height-1);
         await page.evaluate(()=>{raw.remove();toast.clear();toast.info('Expires','',{timeOut:40,extendedTimeOut:40});});
         await page.waitForFunction(()=>!document.querySelector('.al-toast'));
         // Reused native dialogs follow open order, even when DOM order differs.
@@ -173,7 +202,7 @@ try {
         assert.equal(await page.evaluate(()=>hostCallbacks),0,'Private notifications must not invoke host callbacks');
         assert(await page.locator('.toast').filter({hasText:'Other extension'}).count(),'Archive clear never clears other extensions');
         assert.deepEqual(errors,[]);
-        console.log(`PASS ${viewport.width}px: no startup effects; all levels; modal nesting; clipping/scroll; raw dialog; links; timeout; 25 lifecycle cycles; foreign isolation`);
+        console.log(`PASS ${viewport.width}px: fixed viewport coordinates; Archive branding; no startup effects; all levels; modal nesting; clipping/scroll; raw dialog; links; timeout; 25 lifecycle cycles; foreign isolation`);
         await page.close();
     }
 } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}

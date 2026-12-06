@@ -94,6 +94,7 @@ try{
   await page.getByLabel('Earlier memory · 연예인_신_정실_최종_After_아주긴로어북이름 · #0–#0',{exact:true}).check();
   assert((await page.locator('.al-reset-section > details').first().locator(':scope > summary').textContent()).includes('1 / 19'));
   assert.equal(await page.locator('.al-reset-record-title').filter({hasText:'(STMB SidePrompt)'}).count(),0);
+  assert(await page.evaluate(()=>[...document.querySelectorAll('.al-collection-reset input[type=checkbox]')].every(input=>{const css=getComputedStyle(input);return input.closest('.al-check') && css.width==='15px' && css.height==='15px' && css.accentColor!=='auto';})));
   assert(await page.evaluate(()=>[...document.querySelectorAll('.al-collection-reset details')].every(el=>getComputedStyle(el).overflowY==='visible')));
   assert(await page.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth));
   await page.locator('.al-reset-book-name').first().scrollIntoViewIfNeeded();

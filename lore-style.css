@@ -27,7 +27,8 @@
 .al-root .al-field { display: grid; grid-template-columns: minmax(110px, .8fr) minmax(0, 1.2fr); gap: 12px; align-items: center; margin: 10px 0; }
 .al-root .al-field > span { opacity: .78; }
 .al-root .al-check { display: flex !important; flex-direction: row !important; align-items: center; gap: 9px; margin: 12px 0; font-size: inherit; }
-.al-root .al-check input { flex: 0 0 auto; width: 15px; height: 15px; margin: 0; accent-color: var(--al-fg); }
+.al-root .al-check input,
+.al-collection-reset .al-check input { flex: 0 0 auto; width: 15px; height: 15px; margin: 0; accent-color: var(--al-fg,var(--SmartThemeBodyColor)); }
 .al-root .al-check span { overflow-wrap: anywhere; }
 .al-root .al-selection-focus { border: 0; padding: 0; margin: 0; min-width: 0; }
 .al-root .al-selection-focus:disabled { opacity: .55; }

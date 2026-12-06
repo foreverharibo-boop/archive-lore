@@ -128,7 +128,7 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
     node.append(title,note);
     note.className='al-reset-note';
     const check=(parent,text,checked,id)=>{
-        const label=doc.createElement('label'),input=doc.createElement('input');label.className='checkbox_label';
+        const label=doc.createElement('label'),input=doc.createElement('input');label.className='checkbox_label al-check';
         input.type='checkbox';input.checked=checked;input.dataset.resetOption=id;label.append(input,doc.createTextNode(text));parent.append(label);return input;
     };
     const recovery=element('section','al-reset-section');recovery.append(element('h4','','다시 수집할 위치'));node.append(recovery);
@@ -147,7 +147,7 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
         }
     };
     const recordRow=(parent,item,{legacy=false}={})=>{
-        const row=element('div','al-reset-record'),label=element('label','checkbox_label al-reset-record-label');
+        const row=element('div','al-reset-record'),label=element('label','checkbox_label al-check al-reset-record-label');
         const input=doc.createElement('input');input.type='checkbox';input.checked=false;input.dataset.resetOption=item.id;
         // Keep the full stored title/book in the accessible name; simplify only the visible label.
         input.ariaLabel=legacy?`${item.title} · ${item.book}`:`${item.summary?'[통합] ':''}${item.title} · ${item.book}${item.range?` · #${item.range.start}–#${item.range.end}`:''}`;

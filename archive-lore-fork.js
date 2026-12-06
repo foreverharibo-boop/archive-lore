@@ -15,8 +15,10 @@ import { installSettingsHelp } from './lore-help.js';
 import { createCollectionResultPopup, createCollectionCompletionNotifier } from './lore-collection-status.js';
 import { linkedTranslation } from './lore-translations.js';
 import { createInjectionView, mountInjectionMenu } from './lore-injection-view.js';
+import { installToastLayer } from './lore-toast-layer.js';
 
 globalThis.archiveLoreFork=true;
+installToastLayer();
 await import('./index.build.js');
 await globalThis.archiveLoreMemoryBooks.initialize();
 await import('./archive-lore.js');

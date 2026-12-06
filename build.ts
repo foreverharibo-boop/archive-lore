@@ -17,6 +17,7 @@ const result = await Bun.build({
   target: 'browser',
   format: 'esm',
   splitting: false,
+  external: ['./lore-scoped-toast.js'],
   banner: COPYRIGHT_BANNER,
 
   // Plugin to mark all parent directory imports as external

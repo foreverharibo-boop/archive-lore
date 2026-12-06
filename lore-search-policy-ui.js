@@ -1,3 +1,4 @@
+import { showArchiveDialog } from './lore-scoped-toast.js';
 // Archive Lore — AGPL-3.0-only
 import { normalizeSearchPolicy, normalizeAliases, resolveSearchPolicy, sentenceParts, hasExcludedWord, blockedMemoryWords } from './lore-search-policy.js';
 import { makeId } from './lore-api.js';
@@ -79,5 +80,5 @@ export function openSearchPolicyEditor(api) {
     noteSection.append(preview);body.append(scopeSection,noteSection);
     dialog.append(header,body,footer);document.body.append(dialog);
     if(globalThis.archiveLoreFork)applyNativeTheme(dialog,globalThis.archiveLoreMemoryBooks?.settings());
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});render();dialog.showModal();return dialog;
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});render();showArchiveDialog(dialog);return dialog;
 }

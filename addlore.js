@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { EVENT_FIELD } from './lore-recent-events.js';
 import { ARCHIVE_LORE_TITLE_FORMAT, isArchiveLoreDateFormat, archiveLoreDateTitle } from './lore-native-title.js';
 import { maintainArchiveDisplayOrder } from './lore-display-order.js';

@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { compileSideRefresh, SIDE_UPDATE_RULES } from './lore-side-story.js';
 import { sideWriteMode, SIDE_CURRENT_RULES, NO_SIDE_CHANGES, appendSideRecord } from './lore-side-write-mode.js';
 import { intervalSceneAfterMemory, mergeAfterMemoryItems } from './lore-side-after-memory.js';

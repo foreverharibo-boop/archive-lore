@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { boundConnectionDisplay } from './lore-native-connection.js';
 import { combineDateMemories } from './lore-date-collection.js';
 import { getContext } from '../../../extensions.js';
@@ -5,7 +6,7 @@ import { getContext } from '../../../extensions.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { saveSettingsDebounced } from '../../../../script.js';
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import { DOMPurify } from '../../../../lib.js';
 import { simpleConfirmationTemplate, advancedOptionsTemplate, memoryPreviewTemplate, consolidationPreviewTemplate } from './templates.js';
 import { translate } from '../../../i18n.js';

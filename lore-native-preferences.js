@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 // Archive Lore — AGPL-3.0-only. Legacy binding changes use the native lorebook picker.
 import { createBookSourcePicker } from './lore-book-sources.js';
 export const BOOK_MODES = [
@@ -119,7 +120,7 @@ export function appendOriginalTools(root, actions, content) {
     for(const [id,label] of [['al-native-collect','지금 수집'],['al-native-range','범위 지정·지난 대화 수집'],['al-native-undo','직전 수집 되돌리기'],['al-native-books','저장된 기억'],['al-search-settings','검색·임베딩 설정'],['al-search-tools','임베딩·주입 확인'],['al-preferences','로어북 연결·테마']]) {
         if(!actions[id])continue;
         const b=document.createElement('button');b.type='button';b.id=id;b.className='menu_button';b.textContent=label;
-        b.onclick=async()=>{b.disabled=true;try{const result=await actions[id]();if(typeof result==='string')globalThis.toastr?.success(result);}catch(e){globalThis.toastr?.error(e.message);}finally{b.disabled=false;}};box.append(b);
+        b.onclick=async()=>{b.disabled=true;try{const result=await actions[id]();if(typeof result==='string')toastr?.success(result);}catch(e){toastr?.error(e.message);}finally{b.disabled=false;}};box.append(b);
     }
     content.append(box);
 }

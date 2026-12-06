@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 // Archive Lore — AGPL-3.0-only. Presentation only: original actions retain their listeners.
 export const FEATURE_GROUPS = [
     ['수집·자동화', '대화를 로어북 기억으로 저장합니다. 범위를 선택한 뒤 기억 수집을 눌러 주세요.', [
@@ -78,7 +79,7 @@ export function organizeMemoryBooks(root, actions = {}, explicitContent = null) 
             const [,label,help]=features.get(id);
             // Native controls are still in the detached advanced node at this point.
             let control=advanced.querySelector('#'+id);
-            if(!control && actions[id]){control=document.createElement('button');control.type='button';control.id=id;control.addEventListener('click',()=>Promise.resolve().then(actions[id]).catch(e=>globalThis.toastr?.error(e.message,'Archive Lore')));}
+            if(!control && actions[id]){control=document.createElement('button');control.type='button';control.id=id;control.addEventListener('click',()=>Promise.resolve().then(actions[id]).catch(e=>toastr?.error(e.message,'Archive Lore')));}
             if(!control)continue;
             if(control.parentElement?.id)control.dataset.alOriginalContainer=control.parentElement.id;
             control.removeAttribute('data-i18n');control.className='menu_button interactable al-feature-button';control.textContent=label;

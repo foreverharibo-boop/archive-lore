@@ -1,8 +1,9 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { getArchiveLoreBookRoute } from './utils.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Popup, POPUP_RESULT, POPUP_TYPE } from '../../../popup.js';
+import { Popup, POPUP_RESULT, POPUP_TYPE } from './lore-popup.js';
 import { DOMPurify } from '../../../../lib.js';
 import { extension_settings } from '../../../extensions.js';
 import { chat, chat_metadata } from '../../../../script.js';

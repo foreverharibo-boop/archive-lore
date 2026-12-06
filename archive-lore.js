@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { recallMentionMessages } from './lore-mention-context.js';
 import { createSearchPolicyStore } from './lore-search-policy-store.js';
 import { availableNarrativeNotes } from './lore-search-policy.js';

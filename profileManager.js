@@ -1,10 +1,11 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { titleFormatLabel } from './lore-native-title.js';
 import { bindSavedConnection, savedConnectionOptions } from './lore-native-connection.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { saveSettingsDebounced } from '../../../../script.js';
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import { moment, Handlebars, DOMPurify } from '../../../../lib.js';
 import { extension_settings, getContext } from '../../../extensions.js';
 import {

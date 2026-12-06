@@ -1,3 +1,4 @@
+import { showArchiveDialog } from './lore-scoped-toast.js';
 import { openSearchPolicyEditor } from './lore-search-policy-ui.js';
 import { recentEventReport } from './lore-recent-report.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
@@ -118,7 +119,7 @@ export function createLoreUI(api) {
                 if(sideId)saveSide(sideId,{prompt:value});else api.saveSettings(key==='sides'?{sidePrompt:value}:{prompts:{...api.settings().prompts,[key]:value}});source.value=value;editor.close();
             } else if(action==='editor-cancel')editor.close();
         }));
-        editor.addEventListener('close',()=>editor.remove(),{once:true});document.body.append(editor);editor.showModal();const textarea=editor.querySelector('textarea');textarea.focus();textarea.setSelectionRange(0,0);textarea.scrollTop=0;
+        editor.addEventListener('close',()=>editor.remove(),{once:true});document.body.append(editor);showArchiveDialog(editor);const textarea=editor.querySelector('textarea');textarea.focus();textarea.setSelectionRange(0,0);textarea.scrollTop=0;
     }
     function saveSide(id,patch) { api.saveSettings({sideTemplates:normalizeSides(api.settings().sideTemplates).map(row=>row.id===id?{...row,...patch}:row)}); }
     function settingsTab(container,tab) {
@@ -192,7 +193,7 @@ export function createLoreUI(api) {
         if(globalThis.archiveLoreFork)applyNativeTheme(panel,globalThis.archiveLoreMemoryBooks?.settings());
         document.body.append(panel);mountSettings(panel.querySelector('[data-settings-body]'));
         panel.querySelector('[data-action="settings-close"]').onclick=()=>panel.close();
-        panel.addEventListener('close',()=>{panel.remove();for(const container of settingsContainers){if(container.isConnected)paintSettings(container);else settingsContainers.delete(container);}void refresh().catch(api.error);},{once:true});panel.showModal();
+        panel.addEventListener('close',()=>{panel.remove();for(const container of settingsContainers){if(container.isConnected)paintSettings(container);else settingsContainers.delete(container);}void refresh().catch(api.error);},{once:true});showArchiveDialog(panel);
     }
     function mountSettings(container) {
         settingsContainers.add(container);
@@ -380,7 +381,7 @@ export function createLoreUI(api) {
                 finally{buttons.forEach(b=>b.disabled=false);}
             }
         }));
-        editor.addEventListener('close',()=>{api.controller.discardDraft();editor.remove();},{once:true});document.body.append(editor);editor.showModal();
+        editor.addEventListener('close',()=>{api.controller.discardDraft();editor.remove();},{once:true});document.body.append(editor);showArchiveDialog(editor);
     }
     function showView(tab) {
         if(api.controller.state().busy && (tab==='memory'||tab==='side') && viewTab!==tab)dialog.querySelector('[data-records]').innerHTML='<div class="al-muted">작업 완료 후 목록을 새로고침해요.</div>';
@@ -415,7 +416,7 @@ export function createLoreUI(api) {
         <details class="al-card"><summary>턴별 진단 기록</summary><div data-log-counts></div><div class="al-actions">${select('logMode',[['all','전체 방식'],['dialogue','대화로 검색'],['questions','질문으로 검색'],['embedding','일반 임베딩']],'all')}${button('debug-settings','디버그 기록 보기')}</div><div data-log-list></div></details>
         </section></div>
         <footer class="al-collection"><div class="al-range-status"><strong data-next></strong><span class="al-muted" data-range></span></div><div data-status role="status" aria-live="polite"></div><div class="al-collect-actions">${button('collect',loreIcon('plus')+'기억 수집','data-job')}${button('stop','중지','hidden')}</div></footer>`;
-        document.body.append(dialog); dialog.showModal();
+        document.body.append(dialog); showArchiveDialog(dialog);
         dialog.addEventListener('close',()=>{dialog?.remove();dialog=null;redraw++;});
         dialog.addEventListener('change',safe(async event=>{
             if(event.target.matches('[data-select-memory]')){const id=event.target.closest('[data-record]').dataset.record;event.target.checked?selected.add(id):selected.delete(id);dialog.querySelector('[data-selected]').textContent=`${selected.size}개 선택`;}

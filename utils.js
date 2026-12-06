@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { resolveBookPreference, applyNativeTheme } from './lore-native-preferences.js';
 import { englishPrompt } from './lore-native-defaults.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
@@ -8,7 +9,7 @@ import { getContext, extension_settings } from '../../../extensions.js';
 import { getGroupChatPolicy, isCharacterAwarenessDisabled } from './groupChatPolicy.js';
 import { selected_group, groups } from '../../../group-chats.js';
 import { METADATA_KEY, world_names } from '../../../world-info.js';
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import { getSceneMarkers, saveMetadataForCurrentContext } from './sceneManager.js';
 import { getPrompt as getCustomPresetPrompt } from './summaryPromptManager.js';
 import { DISPLAY_NAME_DEFAULTS, DISPLAY_NAME_I18N_KEYS, MEMORY_TIER_CACHE_REFRESH_EVENT } from './constants.js';

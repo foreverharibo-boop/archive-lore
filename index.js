@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { validateDateRanges, dateCollectionSource, runDateCollection } from './lore-date-collection.js';
 import { mountCollectionPreferences } from './lore-collection-options.js';
 import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
@@ -37,7 +38,7 @@ import {
   streamingProcessor,
   settings as st_settings,
 } from "../../../../script.js";
-import { Popup, POPUP_TYPE, POPUP_RESULT } from "../../../popup.js";
+import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import {
   getContext,
   extension_settings,

@@ -14,7 +14,7 @@ import {
 } from '../../../extensions.js';
 import { loadWorldInfo } from '../../../world-info.js';
 import { translate } from '../../../i18n.js';
-import { Popup, POPUP_RESULT, POPUP_TYPE } from '../../../popup.js';
+import { Popup, POPUP_RESULT, POPUP_TYPE } from './lore-popup.js';
 import { guardPendingProgress, isProgressChatLoaded, updateProgress } from './stmbProgress.js';
 import { createViewSort } from './viewSort.js';
 import {

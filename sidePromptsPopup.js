@@ -1,10 +1,11 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { sideSearchControl } from './lore-side-search.js';
 import { sideWriteModeControl } from './lore-side-write-mode.js';
 import { getArchiveLoreBookRoute } from './utils.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import { DOMPurify } from '../../../../lib.js';
 import { escapeHtml } from '../../../utils.js';
 import { extension_settings } from '../../../extensions.js';

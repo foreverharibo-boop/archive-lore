@@ -1,10 +1,11 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { eventSource, event_types, getRequestHeaders, saveSettings, isChatSaving, isGenerating, selectCharacterById, openCharacterChat } from '../../../../script.js';
 import { sha256 } from '../../../../lib.js';
 import { extension_settings, getContext } from '../../../extensions.js';
-import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
+import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import { executeSlashCommands } from '../../../slash-commands.js';
 import { openGroupById, openGroupChat } from '../../../group-chats.js';
 import { escapeHtml } from '../../../utils.js';
@@ -356,8 +357,11 @@ export async function showPendingProgress(onlyChatKey = null, initialStatus = ''
         discard.textContent = text('Discard', 'Discard pending update');
         discard.onclick = async () => {
             if (busy) return;
-            const answer = await Popup.show.confirm(text('Discard', 'Discard pending update'),
-                text('DiscardConfirm', 'Keep the current last-processed marker and discard this pending update? Saved lorebook memories will remain.'));
+            const content = document.createElement('div');
+            const heading = document.createElement('h3');
+            heading.textContent = text('Discard', 'Discard pending update');
+            content.append(heading, document.createTextNode(text('DiscardConfirm', 'Keep the current last-processed marker and discard this pending update? Saved lorebook memories will remain.')));
+            const answer = await new Popup(content, POPUP_TYPE.CONFIRM).show();
             if (answer === POPUP_RESULT.AFFIRMATIVE) {
                 await run(async () => { await controller.discard(ids); return { status: 'applied' }; }, row);
             }

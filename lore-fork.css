@@ -1,5 +1,15 @@
 @import url('./style.build.css');
 @import url('./lore-style.css');
+/* Private Archive notifications: inside its dialogs, never the host toast container. */
+.al-toast-region {position:absolute;top:8px;left:8px;right:8px;z-index:1000000;max-height:30vh;max-height:30dvh;overflow:auto;box-sizing:border-box;padding:6px;overscroll-behavior:contain;pointer-events:none;}
+.al-toast-region.al-toast-page {position:fixed;top:12px;left:auto;right:12px;width:min(360px,calc(100vw - 24px));}
+.al-toast-region .al-toast {display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;margin:0 0 6px;padding:12px 14px;border:1px solid var(--SmartThemeBorderColor,#777);border-inline-start:4px solid #4488a3;border-radius:8px;background:var(--SmartThemeBlurTintColor,#25282d);color:var(--SmartThemeBodyColor,#fff);box-shadow:0 2px 8px #0003;text-align:start;font:inherit;line-height:1.5;overflow-wrap:anywhere;pointer-events:auto;}
+.al-toast-region .al-toast-success {border-inline-start-color:#48a879;}
+.al-toast-region .al-toast-warning {border-inline-start-color:#d6a03a;}
+.al-toast-region .al-toast-error {border-inline-start-color:#d05d65;}
+.al-toast-region .al-toast-body {flex:1;min-width:0;white-space:pre-wrap;}
+.al-toast-region .al-toast-body>strong {display:block;}
+.al-toast-region .al-toast-close {flex:0 0 auto;min-width:28px;min-height:28px;margin:0;padding:0 4px;border:0;background:transparent;color:inherit;font:inherit;font-size:22px;line-height:1;cursor:pointer;}
 /* Display preference only: collection ranges, message text and other actions stay intact. */
 .al-hide-scene-buttons #chat :is(.mes_stmb_start,.mes_stmb_end) {display:none!important;}
 /* Explanations are UI-only. Scope visibility to marked guidance, never statuses. */

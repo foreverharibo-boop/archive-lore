@@ -3,7 +3,7 @@
 
 import { chat_metadata } from "../../../../script.js";
 import { extension_settings } from "../../../extensions.js";
-import { Popup, POPUP_TYPE, POPUP_RESULT } from "../../../popup.js";
+import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import {
   METADATA_KEY,
   world_names,

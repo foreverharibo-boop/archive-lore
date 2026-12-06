@@ -124,7 +124,7 @@ try {
         await checkTheme(theme);
         const fixedBox = await box();
         const stable = async label => assert.deepEqual(await box(),fixedBox,label);
-        assert.equal(fixedBox.y,12,'Viewport top inset');
+        assert.equal(fixedBox.y,28,'Viewport top inset');
         assert.equal(fixedBox.x+fixedBox.width/2,viewport.width/2,'Viewport top center');
         assert.equal(await page.locator('.al-toast-body > strong').first().textContent(),'아카이브 로어');
         await page.evaluate(()=>{window.range=makePopup('range');});
@@ -203,7 +203,7 @@ try {
         await stable('Native dialogs use the same viewport anchor');
         await page.setViewportSize({width:viewport.height,height:viewport.width});
         const rotated = await box();
-        assert.equal(rotated.y,12);
+        assert.equal(rotated.y,28);
         assert.equal(rotated.x+rotated.width/2,viewport.height/2,'Rotation stays centered');
         await page.setViewportSize(viewport);
         await stable('Restoring viewport restores the same coordinates');

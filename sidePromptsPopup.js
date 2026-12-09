@@ -489,7 +489,7 @@ function renderSetsList(sets) {
     `).join('');
 
     return `
-        <div class="world_entry_form_control">
+        <div class="world_entry_form_control al-side-sets">
             <div class="al-side-heading"><h4>${escapeHtml(translate('Side Prompt Sets', 'STMemoryBooks_SidePromptSets'))}</h4><button id="stmb-sp-new-set" class="menu_button al-side-icon" title="${escapeHtml(translate('New Set', 'STMemoryBooks_NewSidePromptSet'))}" aria-label="${escapeHtml(translate('New Set', 'STMemoryBooks_NewSidePromptSet'))}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button></div>
             <small class="opacity70p al-optional-help">${escapeHtml(translate('Sets define which side prompts run instead of individually-enabled after-memory side prompts when a chat selects that set.', 'STMemoryBooks_SidePromptSetsHelp'))}</small>
             <div style="max-height: 220px; overflow-y: auto; margin-top: 8px;">
@@ -1334,10 +1334,7 @@ async function importTemplates(event, parentPopup) {
  */
 export async function showSidePromptsPopup() {
     try {
-        let content = '<h3 data-i18n="STMemoryBooks_SidePrompts_Title">🎡 Trackers & Side Prompts</h3>';
-        content += '<div class="world_entry_form_control">';
-        content += '<p class="opacity70p" data-i18n="STMemoryBooks_SidePrompts_Desc">Create and manage side prompts for trackers and other behind-the-scenes functions.</p>';
-        content += '</div>';
+        let content = '<h3 class="al-side-manager-title" data-i18n="STMemoryBooks_SidePrompts_Title">Side Prompts</h3>';
 
         content += '<div id="stmb-sp-run-controls">';
 

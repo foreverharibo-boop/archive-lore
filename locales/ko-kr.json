@@ -521,7 +521,7 @@
   "STMemoryBooks_MoveToPreset": "📌 현재 사용자 지정 프롬프트를 사전 설정으로 이동",
   "STMemoryBooks_MoveToPresetConfirmTitle": "사전 설정으로 이동",
   "STMemoryBooks_MoveToPresetConfirmDesc": "이 프로필의 사용자 지정 프롬프트에서 사전 설정을 생성하고, 이 프로필에 사전 설정을 설정하고, 사용자 지정 프롬프트를 지우시겠습니까?",
-  "STMemoryBooks_SidePrompts_Title": "🎡 트래커 & 사이드 프롬프트",
+  "STMemoryBooks_SidePrompts_Title": "사이드 프롬프트",
   "STMemoryBooks_SidePrompts_Desc": "추적기 및 기타 백그라운드 기능을 위한 사이드 프롬프트를 생성하고 관리합니다.",
   "STMemoryBooks_Name": "이름",
   "STMemoryBooks_Key": "키",

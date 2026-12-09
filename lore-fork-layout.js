@@ -7,12 +7,10 @@ export const FEATURE_GROUPS = [
         ['al-native-undo','직전 수집 되돌리기','추가된 기억·사이드를 로어북에서 삭제하고, 갱신된 사이드는 이전 내용으로 복원합니다.'],
         ['al-native-recover','수집 복구·초기화','수집 위치·대기 기록·숨김을 복구하거나, 이 채팅에서 수집한 기억·사이드를 선택해 초기화합니다.'],
         ['stmb-automatic-memories-settings','자동 수집·지난 대화 수집','메시지·토큰 기준으로 자동 수집하거나 지난 대화를 나누어 수집합니다.'],
-        ['stmb-pending-progress','진행·저장 확인','진행 중인 작업과 아직 반영되지 않은 결과를 확인합니다.'],
     ]],
     ['기억 관리', '여러 기억을 통합하거나 개별 기억을 압축할 수 있습니다.', [
         ['al-native-consolidate','기억 묶기 · 아크','여러 기억을 큰 요약으로 묶고 아크 이후 단계도 관리합니다.'],
         ['stmb-compact-review','기억 압축','개별 기억을 간결하게 다듬고 결과를 검토합니다.'],
-        ['al-native-books','저장된 기억','저장된 본문을 확인합니다. 원본 대화를 다시 읽는 재생성은 실리태번 로어북 편집기에서 실행합니다.'],
         ['stmb-consolidation-recovery','중단된 통합 복구','중단된 기억 통합 작업의 저장 상태를 확인합니다.'],
     ]],
     ['클립·사이드 기록', '장면 요약과 별도로 문구·주제·변화하는 상태를 관리합니다.', [
@@ -34,8 +32,8 @@ export const FEATURE_GROUPS = [
 ];
 
 const PANES = [
-    ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover','stmb-pending-progress']],
-    ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['al-native-books','stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-topical-clip','stmb-clip-review-suggestions','stmb-consolidation-recovery']],
+    ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover']],
+    ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-topical-clip','stmb-clip-review-suggestions','stmb-consolidation-recovery']],
     ['settings','설정','연결, 자동 수집과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-automatic-memories-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-context-settings','stmb-general-settings']],
 ];
 

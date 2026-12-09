@@ -13278,7 +13278,7 @@ async function recoverArchiveCollectionProgress({reason='',suggestedStart=0,alre
       notice.textContent=[`아래 항목만 삭제합니다. 로어북 파일과 연결·사이드 프롬프트 설정·대화 원문은 보존합니다.`,
         ...(plan.rows.some(row=>row.unverified)?['소속 미확인 옛 기록이 포함되어 있습니다. 공유 기록을 삭제하면 다른 채팅에서도 사용할 수 없습니다.']:[]),
         options.resetProgress?`수집 위치: #${options.start}부터 다시 수집`:'수집 완료 위치 유지',
-        options.clearPending?'이 채팅의 수집 위치 반영 대기 기록 정리':'대기 기록 유지',
+        options.clearPending?'대기된 수집 위치 초기화':'대기 기록 유지',
         options.unhide?`#${options.start}–#${source.end} 숨김 해제`:'대화 숨김 상태 유지'].join(' · ');
       for(const row of plan.rows){const li=document.createElement('li');li.textContent=`${row.unverified?'[소속 미확인] ':''}${row.kind==='side'?'사이드':'기억'} · ${row.title} (${row.book})`;list.append(li);}
       preview.append(heading,notice,list);

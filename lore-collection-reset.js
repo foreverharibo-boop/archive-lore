@@ -132,8 +132,8 @@ export function createCollectionResetForm({inventory,previous,suggestedStart=0,l
         input.type='checkbox';input.checked=checked;input.dataset.resetOption=id;label.append(input,doc.createTextNode(text));parent.append(label);return input;
     };
     const recovery=element('section','al-reset-section');recovery.append(element('h4','','다시 수집할 위치'));node.append(recovery);
-    const progress=check(recovery,'수집 완료 위치 복구',true,'progress');
-    const pending=check(recovery,'이 채팅의 수집 위치 반영 대기 기록 정리',true,'pending');
+    const progress=check(recovery,'수집 완료 위치 초기화',true,'progress');
+    const pending=check(recovery,'대기된 수집 위치 초기화',true,'pending');
     const unhide=check(recovery,'다시 수집할 범위의 메시지 숨김 해제',true,'unhide');
     const label=doc.createElement('label'),start=doc.createElement('input');
     label.textContent=`다시 수집할 첫 메시지 번호 (현재 완료: ${Number.isInteger(previous)?'#'+previous:'없음'}) `;

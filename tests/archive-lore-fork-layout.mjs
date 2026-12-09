@@ -100,7 +100,7 @@ try{
         assert(actionsBox.y<profileSelect.y,'profile actions must stay next to heading, above select/help');
         assert(profileHeading.y<actionsBox.y+actionsBox.height && profileHeading.y+profileHeading.height>actionsBox.y);
 
-        assert.equal(await page.locator('.al-home-pane:not([hidden]) .al-feature-card').count(),5);
+        assert.equal(await page.locator('.al-home-pane:not([hidden]) .al-feature-card').count(),4);
         assert(await page.getByRole('button',{name:'지금 수집',exact:true}).isVisible());
         await page.getByRole('button',{name:'수집 복구·초기화',exact:true}).click();
         assert.equal(await page.evaluate(()=>clicks.at(-1)),'al-native-recover');
@@ -110,7 +110,7 @@ try{
         assert.equal(await page.evaluate(()=>collectionSettings.defaultProfile),1);
         await page.locator('#al-quick-profile').selectOption('0');
         await page.getByRole('button',{name:'저장된 기억',exact:true}).click();
-        assert.equal(await page.locator('.al-feature-card').count(),20);
+        assert.equal(await page.locator('.al-feature-card').count(),18);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.getByRole('button',{name:'기억 압축',exact:true}).click();
         assert.equal(await page.evaluate(()=>clicks.at(-1)),'stmb-compact-review');

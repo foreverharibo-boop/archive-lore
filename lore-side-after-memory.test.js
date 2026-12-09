@@ -1,3 +1,4 @@
+import { SIDE_PROMPT_CONCURRENCY, filterSidePromptsForCollection, sideWriteMode } from './lore-side-write-mode.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,6 +45,8 @@ function harness({queued=true, fork=true, after=[], intervals=[], set=false, ena
   compileRange:async(start,end)=>({metadata:{sceneStart:start,sceneEnd:end},messages:Array.from({length:end-start+1},(_,i)=>({id:start+i}))}),
   getStmbStopEpoch:()=>1, __st_t_tag:s=>s.join(''),
   upsertLorebookEntryByTitle:async(_n,_d,_t,_text,options)=>saves.push(options),
+  SIDE_PROMPT_CONCURRENCY, filterSidePromptsForCollection, sideWriteMode,
+  sidePromptCollections:new Set(),
   sideAutoEnabled,intervalSceneAfterMemory,mergeAfterMemoryItems,filterAutomaticSidePromptSetItems,
   getSceneMarkers:()=>({archiveLoreSideAfterMemoryEnabled:enabled}),
   createStmbInFlightTask:()=>{tasks++;return {epoch:1,finish(){}};},throwIfStmbStopped(){},
@@ -109,4 +112,38 @@ for(const queued of [true,false])test(`after-memory reports failed name/reason (
  assert.equal(receipt.failed,1);assert.equal(receipt.updated,0);
  assert.equal(receipt.failures[0].name,'약속');assert.equal(receipt.failures[0].message,'응답 시간 초과');
  assert.equal(h.saves.length,0);
+});
+
+for (const queued of [true, false]) test(`split collection runs history every chunk and refresh only at the end (${queued})`, async () => {
+ const history = template('history', 0, true);
+ const refresh = {...template('refresh', 0, true), settings:{sideWriteMode:'refresh'}};
+ const h = harness({queued, after:[history, refresh]});
+ const scene = sceneFixture().scene;
+ await h.scope.runAfterMemory(scene, null, {collectionChunk:{isLast:false}});
+ assert.deepEqual(h.errors, []);
+ assert.deepEqual(h.preparations.map(p=>p.tpl.key), ['history']);
+ h.preparations.length = 0;
+ await h.scope.runAfterMemory(scene, null, {collectionChunk:{isLast:true}});
+ assert.deepEqual(h.errors, []);
+ assert.deepEqual(h.preparations.map(p=>p.tpl.key), ['history','refresh']);
+ assert.deepEqual(h.preparations[1].compiledScene.messages.map(m=>m.id), [5,6,7,8,9]);
+});
+
+test('final interval refresh uses only final source chunk, not its wider interval snapshot', async () => {
+ const refresh = {...template('refresh',3),settings:{sideWriteMode:'refresh'}};
+ const h = harness({queued:true, intervals:[refresh]});
+ const scene = sceneFixture().scene;
+ await h.scope.runAfterMemory(scene, null, {collectionChunk:{isLast:false}});
+ assert.equal(h.preparations.length,0);
+ await h.scope.runAfterMemory(scene, null, {collectionChunk:{isLast:true}});
+ assert.deepEqual(h.errors, []);
+ assert.equal(h.preparations.length,1);
+ assert.deepEqual(h.preparations[0].compiledScene.messages.map(m=>m.id), [5,6,7,8,9]);
+});
+
+test('independent interval callbacks cannot run during a split collection', async()=>{
+ const h=harness({queued:true,intervals:[template('refresh',3)]});
+ h.scope.sidePromptCollections.add(h.scope.getStmbChatKey());
+ await h.scope.evaluateTrackers();
+ assert.equal(h.jobs.length,0);assert.equal(h.preparations.length,0);
 });

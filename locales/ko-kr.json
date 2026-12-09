@@ -529,11 +529,11 @@
   "STMemoryBooks_EnableSidePrompt": "사이드 프롬프트 활성화",
   "STMemoryBooks_DisableSidePrompt": "사이드 프롬프트 비활성화",
   "STMemoryBooks_FailedToToggleSidePrompt": "사이드 프롬프트 활성화 상태를 변경하지 못했습니다.",
-  "STMemoryBooks_RunOnVisibleMessageInterval": "표시되는 메시지 간격으로 실행",
-  "STMemoryBooks_IntervalVisibleMessages": "간격 (표시되는 메시지):",
-  "STMemoryBooks_RunAutomaticallyAfterMemory": "메모리 후 자동으로 실행",
+  "STMemoryBooks_RunOnVisibleMessageInterval": "메시지 N개마다 실행",
+  "STMemoryBooks_IntervalVisibleMessages": "실행 간격 (메시지 수)",
+  "STMemoryBooks_RunAutomaticallyAfterMemory": "기억 수집이 끝나면 실행",
   "STMemoryBooks_AllowManualRunViaSideprompt": "/sideprompt를 통한 수동 실행 허용",
-  "STMemoryBooks_Triggers": "트리거",
+  "STMemoryBooks_Triggers": "자동 실행 시점",
   "STMemoryBooks_ResponseFormatOptional": "응답 형식 (선택 사항)",
   "STMemoryBooks_OrderValue": "순서 값",
   "STMemoryBooks_PreviousMemoriesForContext": "컨텍스트를 위한 이전 메모리",
@@ -558,11 +558,11 @@
   "STMemoryBooks_SidePrompts_RecreateFailed": "내장 사이드 프롬프트를 다시 만들지 못했습니다",
   "STMemoryBooks_SidePrompts_MaxConcurrentLabel": "최대 동시 사이드 프롬프트",
   "STMemoryBooks_SidePrompts_MaxConcurrentHelp": "이것은 한 번에 실행할 수 있는 사이드 프롬프트의 수를 제어합니다. 연결이 느리거나 속도 제한에 걸리는 경우 이 값을 낮추세요. 기본값: 2",
-  "STMemoryBooks_AfterMemorySidePromptMode": "이 채팅의 메모리 후 사이드 프롬프트 모드",
-  "STMemoryBooks_UseIndividuallyEnabledSidePrompts": "개별 활성화된 사이드 프롬프트 사용",
-  "STMemoryBooks_InheritSoloSidePromptDefault": "개별 채팅 기본값 상속",
-  "STMemoryBooks_InheritGroupSidePromptDefault": "그룹 채팅 기본값 상속",
-  "STMemoryBooks_SidePromptSetModeHelp": "상속은 개별 또는 그룹 채팅에 맞는 기본값을 사용합니다. 이 채팅에서 개별 활성화된 사이드 프롬프트를 명시적으로 사용하거나 특정 세트를 선택할 수 있습니다.",
+  "STMemoryBooks_AfterMemorySidePromptMode": "사이드 프롬프트 모드",
+  "STMemoryBooks_UseIndividuallyEnabledSidePrompts": "켜둔 항목 사용",
+  "STMemoryBooks_InheritSoloSidePromptDefault": "1:1 채팅 공통 설정 따르기",
+  "STMemoryBooks_InheritGroupSidePromptDefault": "그룹 채팅 공통 설정 따르기",
+  "STMemoryBooks_SidePromptSetModeHelp": "공통 설정을 따르거나, 켜둔 항목 또는 특정 세트를 이 채팅에서 사용할 수 있습니다.",
   "STMemoryBooks_SidePromptSetModeSaved": "이 채팅의 메모리 후 사이드 프롬프트 모드가 저장되었습니다.",
   "STMemoryBooks_DefaultAfterMemorySidePromptSets": "기본 메모리 후 사이드 프롬프트 세트",
   "STMemoryBooks_DefaultAfterMemorySidePromptSetsHelp": "채팅별 설정이 없는 채팅은 해당 기본값을 상속합니다. 빈 선택은 개별 활성화된 사이드 프롬프트를 사용합니다.",
@@ -667,7 +667,7 @@
   "STMemoryBooks_CreateNewPresetTitle": "새 사전 설정 만들기",
   "STMemoryBooks_DisplayNameTitle": "표시 이름:",
   "STMemoryBooks_MyCustomPreset": "내 사용자 지정 사전 설정",
-  "STMemoryBooks_PromptTitle": "프롬프트:",
+  "STMemoryBooks_PromptTitle": "프롬프트",
   "STMemoryBooks_EnterPromptPlaceholder": "여기에 프롬프트를 입력하세요...",
   "STMemoryBooks_EditPresetTitle": "사전 설정 편집",
   "STMemoryBooks_DeletePresetTitle": "사전 설정 삭제",
@@ -1552,9 +1552,9 @@
   ,"STMemoryBooks_SeparateGroupSidePromptsTooltip": "자동 실행 시 그룹 사이드 프롬프트 기본값을 사용합니다. 선택을 해제하면 솔로 기본값을 상속합니다. 채팅별 명시적 선택은 계속 적용됩니다. 캐릭터별 메모리와 독립적인 설정입니다."
   ,"STMemoryBooks_CharacterAwareDisabled": "일반 설정에서 “캐릭터별 메모리”가 선택 해제되어 비활성화되었으며 적용되지 않습니다."
   ,"STMemoryBooks_SeparateGroupSidePromptsDisabled": "일반 설정에서 “그룹 사이드 프롬프트 따로 사용”이 선택 해제되어 비활성화되었으며 적용되지 않습니다."
-  ,"STMemoryBooks_EnableSidePromptVersioning": "사이드 프롬프트 버전 관리 활성화"
+  ,"STMemoryBooks_EnableSidePromptVersioning": "새 항목 생성 및 이전 항목 끄기"
   ,"STMemoryBooks_SaveAllSidePromptVersions": "모든 버전 저장"
-  ,"STMemoryBooks_SidePromptVersioningHelp": "이 확인란을 선택하면 사이드 프롬프트별 버전 관리 설정이 활성화됩니다. 선택하지 않으면 새 버전은 만들지 않으며 기존 기록은 유지되고 최신 출력이 업데이트됩니다."
+  ,"STMemoryBooks_SidePromptVersioningHelp": "켜면 실행할 때마다 새 항목을 저장하고 이전 항목은 끕니다. 끄면 최신 항목을 덮어쓰며, 이미 저장된 이전 버전은 삭제하지 않습니다."
   ,"STMemoryBooks_SidePromptVersioningTemplateHelp": "사이드 프롬프트 관리자에서 버전 관리를 활성화해야 합니다. 이전 버전은 비활성화된 상태로 유지됩니다."
   ,"STMemoryBooks_Extract_Search": "채팅 메시지 검색"
   ,"STMemoryBooks_Extract_CurrentChat": "현재 열린 채팅을 검색합니다. 주제별 클립의 출처로 사용할 메시지를 선택하세요."

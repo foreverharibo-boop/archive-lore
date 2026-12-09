@@ -1,3 +1,4 @@
+import { SIDE_PROMPT_CONCURRENCY } from './lore-side-write-mode.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,13 +17,15 @@ const initiate = section('async function initiateMemoryCreation(', '/**\n * Help
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function harness({ queued = true, sides = 0 } = {}) {
-    const state = { key: 'A', epoch: 0, markers: {}, logs: [], started: [], saved: [], releases: [], sides: [], sideReleases: [] };
+    const state = { key: 'A', epoch: 0, markers: {}, logs: [], started: [], chunks: [], saved: [], releases: [], sides: [], sideReleases: [] };
     const settings = { moduleSettings: { alwaysUseDefault: true, showMemoryPreviews: false } };
     const chat = Array.from({ length: 200 }, () => ({ mes: 'Synthetic source' }));
     state.chat = chat;
     const sceneContext = { isGroupChat: false };
     const tag = (parts, ...values) => parts.reduce((out, part, i) => out + part + (values[i] ?? ''), '');
     const deps = {
+        SIDE_PROMPT_CONCURRENCY, findOverlappingMemoryInLorebook:()=>null,
+        beginSidePromptCollection:()=>()=>{},
         state, settings, chat, console, structuredClone, setTimeout, clearTimeout, AbortController,
         extension_settings: { STMemoryBooks: settings }, collectCanceledAfterMemoryJobs, dateCollectionSource,
         POPUP_RESULT: { CUSTOM1: 1001 }, translate: text => text, __st_t_tag: tag,
@@ -43,8 +46,8 @@ function harness({ queued = true, sides = 0 } = {}) {
         validateMultiCharacterLorebookBindingsForMemory: async () => ({ valid: true }),
         identifyMemoryEntries: () => [],
         showAndGetMemorySettings: async () => ({ settings, profileSettings: {} }),
-        buildQueuedMemoryJob: async scene => ({ type: 'memory', range: scene,
-            payload: { sceneData: scene } }),
+        buildQueuedMemoryJob: async (scene,_book,effective) => ({ type: 'memory', range: scene,
+            payload: { sceneData: scene, collectionChunk: effective.collectionChunk } }),
         executeMemoryGeneration: async scene => { state.started.push([scene.sceneStart, scene.sceneEnd]); return true; },
         toastr: Object.fromEntries(['info', 'error', 'success'].map(key => [key, text => state.logs.push([key, text])])),
     };
@@ -64,6 +67,7 @@ function harness({ queued = true, sides = 0 } = {}) {
     })()`, deps);
     api.registerStmbJobExecutor('memory', async (job, context) => {
         state.started.push([job.range.sceneStart, job.range.sceneEnd]);
+        state.chunks.push(job.payload.collectionChunk);
         await new Promise((resolve, reject) => state.releases.push({ resolve, reject }));
         context.throwIfCancelled();
         state.saved.push(job.range.sceneEnd);
@@ -91,6 +95,7 @@ test('catch-up waits for actual saves and after-memory jobs across all ranges', 
     await done;
     assert.deepEqual(state.started, [[125, 144], [145, 164], [165, 178]]);
     assert.deepEqual(state.saved, [144, 164, 178]);
+    assert.deepEqual(state.chunks.map(chunk=>chunk.isLast),[false,false,true]);
     assert.ok(state.logs.some(([kind, text]) => kind === 'success' && text.includes('3 chunks processed')));
     assert.equal(state.logs.filter(([kind]) => kind === 'error').length, 0);
     assert.equal(api.listeners(), 0);

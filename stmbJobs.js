@@ -1,3 +1,4 @@
+import { SIDE_PROMPT_CONCURRENCY } from './lore-side-write-mode.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
@@ -103,8 +104,7 @@ function clampInt(value, min, max) {
 }
 
 function getSidePromptJobLimit() {
-    const moduleSettings = getStmbModuleSettings();
-    return clampInt(moduleSettings.sidePromptsMaxConcurrent ?? 2, 1, 10);
+    return SIDE_PROMPT_CONCURRENCY;
 }
 
 function showMissingTopInfoBarNotice() {

@@ -58,9 +58,15 @@ Tickets are account-bound, expire after two minutes before use, and retain selec
 
 `tests/archive-lore-relay-browser.mjs` uses a real Chromium browser plus both actual server implementations and closes the browser during selection. It verifies that selection and RP complete once while closed and that a reopened browser receives the response, with presets/core/user input preserved. It enables keyword activation and supplies a native keyword-lore message by default; `ARCHIVE_LORE_KEYWORDS=0` also checks the disabled case. AI, tokenizer, native keyword matching and ST host APIs are fixtures, not paid-model or Samsung/Termux validation. Run with a sibling `Silly-Relay` checkout or `RELAY_SOURCE`, plus the existing Playwright environment variables.
 
-## Side Prompt previous-memory context
+## Side Prompt controls and split collection
 
-Side Prompt **Previous memories for context** is honored in both Archive Lore and original layouts. A value of 0 performs no previous-memory lookup; 1–7 includes up to that many recent native memory entries using Memory Books' existing context selector. These entries are background for interpreting the supplied scene, not new events to reapply. The prior side record and incremental update rules remain in effect. This does not scan the entire chat or automatically enable previous-memory context for other templates.
+The manager keeps prompts in creation order: toggling power or editing a prompt does not move it. Power is the sole enable control and also gates manual/set runs. The ▶ **지금 실행** action runs that row without another input dialog: it reads dialogue after the prompt's last processed message, capped at the most recent 200 messages, plus its existing side record. Without a side checkpoint it falls back to the memory collection checkpoint. No new dialogue means no older dialogue is reread. Slash commands remain available; the per-template manual permission checkbox is removed.
+
+Ordinary sides no longer fetch previous memory summaries or Additional Context, and ignore saved per-side AI profile overrides. They use the normal memory/default connection. Concurrency is fixed at six in direct after-memory runs and the job queue. The manager's search, compaction shortcut, built-in recreation shortcut and concurrency input are removed; new/export/import are icon buttons. Set creation uses the plus beside its heading. The separate Memory Assistance editor remains unchanged.
+
+**기록 정리 방식** selects **과거 이력도 남기기** (retain past information while updating) or **현재 상태만 남기기** (prune resolved or obsolete information). In message-count catch-up collection, the former runs after each saved chunk. The latter waits until the final chunk is successfully saved and reads only that final chunk's original dialogue plus its existing side record, not all earlier chunks or their summaries. It can therefore miss changes found only in earlier chunks. Failures or cancellation stop the batch before a final refresh. Independent interval callbacks are held during the batch.
+
+The global **새 항목 생성 및 이전 항목 끄기** switch alone controls ordinary side version history. The per-template version, enable, previous-memory, additional-context, profile-override and title-override editor fields are removed. Existing title overrides remain internally preserved for stable history lookup, while new templates use their display name. Save-location selection and keyword/injection settings remain available.
 
 ## Embedding counts
 
@@ -1468,10 +1474,10 @@ A typical run assembles:
 
 1. Side Prompt instructions;
 2. prior saved tracker entry, if any;
-3. optional previous Memories;
-4. optional Additional Context;
-5. selected or since-last scene text;
-6. optional Response Format instructions.
+3. selected or since-last original scene text;
+4. optional Response Format instructions.
+
+Previous-memory and Additional Context attachments are no longer used for ordinary sides.
 
 The prior entry is existing state to revise, not proof that every old statement should remain. Prompts should explicitly remove stale, resolved, contradicted, or duplicate information.
 
@@ -1638,15 +1644,7 @@ Use explicit ranges for debugging, targeted cleanup, or rerunning a known sectio
 
 ### 16.12 Additional Context and previous Memories
 
-A Side Prompt may include up to seven previous scene Memories.
-
-Its Additional Context source can be:
-
-- none;
-- **Follow chat**, using the chat’s selected Context Setting;
-- one fixed named Context Setting.
-
-These are reference materials. The prompt should not blindly copy them into the tracker.
+These controls have been removed for ordinary Side Prompts. Generation reads the prior side record and the current source dialogue; legacy saved values do not fetch extra references.
 
 ### 16.13 Lorebook targets
 
@@ -1664,7 +1662,6 @@ Use alternate targets for a deliberate shared campaign book or dedicated tracker
 
 A template can configure:
 
-- title override;
 - keywords;
 - Normal, Constant, or Vectorized activation;
 - insertion position and Outlet name;
@@ -1673,11 +1670,11 @@ A template can configure:
 - Delay Until Recursion;
 - Ignore Budget.
 
-Title and keyword fields can expand applicable macros. **Ignore Budget** should be used sparingly because multiple always-included trackers can consume large amounts of context.
+Keywords can expand applicable macros. Existing title overrides are retained internally to preserve history identity, but new templates use their display name. **Ignore Budget** should be used sparingly because multiple always-included trackers can consume large amounts of context.
 
-### 16.15 Connection profile override
+### 16.15 Connection profile
 
-A Side Prompt can inherit normal Memory Books connection resolution or bind a specific STMB profile. An override is useful for a cheaper model or one better at structured maintenance. Excessive profile combinations make troubleshooting harder.
+Ordinary Side Prompts use the normal memory/default connection. Their profile override control and execution override have been removed. The separate Memory Assistance editor still supports its own connection override.
 
 ### 16.16 Side Prompt regeneration
 
@@ -2481,22 +2478,17 @@ Open **Settings → Trackers & Side Prompts** in the main panel.
 | Setting | Location and scope | What it does |
 |---|---|---|
 | **After-memory side prompt mode for this chat** | Manager main screen; per chat | Uses the matching solo/group default, explicitly uses individually enabled after-Memory prompts, or selects one named Side Prompt Set for this chat. |
-| **How many concurrent prompts to run at once** | Manager main screen; global | Limits simultaneous Side Prompt jobs to 1–10. |
 | **Side Prompt Set Name** | **New Set** or edit a set; per set | Names a reusable ordered group of Side Prompt runs. |
 | **Side Prompt / Row Label / Macro Values** | Side Prompt Set row; per set | Chooses the template for a row, gives the row an optional display/title label, supplies literal or set-level runtime macro values, and uses row order as execution order. |
-| **Enabled** | **New** or edit an ordinary Side Prompt; per template | Makes the template eligible when the chat uses individually enabled after-Memory prompts. Trigger settings still determine when it runs. |
+| **Power / Run now** | Manager row; per template | Power enables the side for automatic and manual runs. Run now starts one side with no range-input dialog. |
 | **Run on visible message interval / Interval** | Side Prompt editor; per template | Runs after the configured number of visible messages. Automatic triggers are unavailable when the template requires unresolved runtime macros. |
 | **Run automatically after memory** | Side Prompt editor; per template | Runs the template after a successful Memory, subject to the chat's Side Prompt mode or selected set. |
-| **Allow manual run via `/sideprompt`** | Side Prompt editor; per template | Allows explicit manual execution. |
 | **Prompt / Response Format** | Side Prompt editor; per template | Defines the instruction and optional output structure. Both fields may use supported Side Prompt macros. |
-| **Previous memories for context** | Side Prompt editor; per template | Includes 0–7 previous Memory entries before the selected source messages. |
-| **Use additional context / Additional Context Source** | Side Prompt editor; per template | Includes Additional Context and either follows the current chat's Context Setting or always uses one fixed named setting. |
-| **Lorebook Target** | Side Prompt editor; per template or per chat | Saves output to the normal Memory Book or another chosen lorebook. When changed, STMB asks whether the choice applies only to this chat or to the template going forward. |
-| **Lorebook Entry Title Override / Keywords** | Side Prompt editor; per template | Optionally controls the upserted entry title template and comma-separated activation keywords. |
+| **Side Prompt save location** | Side Prompt editor; per template or per chat | Saves output to the normal Memory Book or another chosen lorebook. When changed, STMB asks whether the choice applies only to this chat or to the template going forward. |
+| **Lorebook Entry Keywords** | Side Prompt editor; per template | Sets comma-separated activation keywords. New records use the side name as their title. |
 | **Activation Mode / Insertion Position / Outlet Name** | Side Prompt editor; per template | Controls activation and placement for the Side Prompt's lorebook entry. |
 | **Insertion Order / Order Value** | Side Prompt editor; per template | Uses automatic Memory-number ordering or a fixed manual order value. |
 | **Prevent Recursion / Delay Until Recursion / Ignore Budget** | Side Prompt editor; per template | Applies the corresponding SillyTavern lorebook-entry recursion and budget flags. |
-| **Override default memory profile / Connection Profile** | Side Prompt editor; per template | Routes this Side Prompt through a selected STMB profile instead of the current default profile. |
 | **Memory Assistance Mode** | Edit **Memory Assistance**; global | **Off** disables it; **Update** proposes changes to existing Clips; **Update and Suggest** also discovers Topical Clip topics; **Automatic** directly applies ordinary Clip additions while leaving Topical Clip replacements for approval. |
 | **Update Prompt / Topic Suggestions Prompt** | Edit **Memory Assistance**; per built-in template | Controls its two AI tasks. Their response contracts remain fixed. |
 | **Use a connection profile override** | Edit **Memory Assistance**; per built-in template | Uses the selected STMB profile for Memory Assistance instead of the default. |
@@ -2965,11 +2957,11 @@ The system works best when:
 - advanced multi-book routing is used only when its precision is worth the complexity.
 ### Side Prompt version history
 
-Enable **Enable sideprompt versioning** in **Trackers & Side Prompts**, then enable **Save all versions** on each ordinary Side Prompt that should retain history. Both settings default to off. The template setting is retained by editing, duplication, import, and export; Memory Assistance does not support version history.
+Enable **새 항목 생성 및 이전 항목 끄기** in **Trackers & Side Prompts** to retain versions for every ordinary side that runs. This single global switch defaults to off; the removed per-template **Save all versions** value is ignored. Memory Assistance does not support version history.
 
 Each successful run is kept in its target lorebook as `Title-001 (STMB SidePrompt)`, then `002` and later versions. Existing unnumbered output is adopted as `001` when history is first enabled. Older versions are disabled and the newest is enabled. Versions share a sanitized Side Prompt/chat inclusion group; changing a display name updates that group on a later successful save. Streams are separated by template, chat, resolved title override, and target lorebook.
 
-If either setting is disabled, STMB updates the newest output in place and keeps the retained history. Regeneration updates its selected entry rather than appending a version. Rollback uses its existing snapshots and enables the newest surviving version after a successful restoration. Ambiguous legacy output is not changed. Failed, blank, canceled, or rejected runs do not create history.
+If the global switch is disabled, STMB updates the newest output in place and keeps the retained history. Regeneration updates its selected entry rather than appending a version. Rollback uses its existing snapshots and enables the newest surviving version after a successful restoration. Ambiguous legacy output is not changed. Failed, blank, canceled, or rejected runs do not create history.
 
 STMB serializes its participating lorebook writes in one browser tab. SillyTavern's existing concurrent-save limitation still applies to other clients and direct editor saves.
 

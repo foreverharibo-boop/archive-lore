@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+export const SIDE_PROMPT_CONCURRENCY = 6;
+
 export const NO_SIDE_CHANGES = '[NO_NEW_SIDE_FACTS]';
 
 export function sideWriteMode(settings) {
@@ -32,11 +34,17 @@ export function appendSideRecord(prior, addition) {
 export function sideWriteModeControl(prefix, settings = {}) {
     const mode = sideWriteMode(settings);
     return `<div class="world_entry_form_control">
-        <label for="${prefix}-write-mode"><h4>기존 내용 처리 방식</h4>
+        <label for="${prefix}-write-mode"><h4>기록 정리 방식</h4>
         <select id="${prefix}-write-mode" class="text_pole">
-            <option value="continue" ${mode === 'continue' ? 'selected' : ''}>이어서 쓰기 (기존 방식)</option>
-            <option value="refresh" ${mode === 'refresh' ? 'selected' : ''}>갱신하기 (현재 상태만)</option>
+            <option value="continue" ${mode === 'continue' ? 'selected' : ''}>과거 이력도 남기기</option>
+            <option value="refresh" ${mode === 'refresh' ? 'selected' : ''}>현재 상태만 남기기</option>
         </select></label>
-        <small class="opacity70p al-optional-help">이어서 쓰기는 기존 기록을 이어받아 새 사실과 변경 사항을 반영합니다. 갱신하기는 완료된 약속·해결된 문제·더는 유효하지 않은 과거를 정리하고 현재 상태만 남깁니다. 완료 여부가 불분명한 약속은 유지합니다. 두 방식 모두 기존 사이드와 이번 대상 대화를 읽습니다.</small>
+        <small class="opacity70p al-optional-help">과거 이력도 남기기는 지난 기록을 유지하면서 새 사실을 반영합니다. 현재 상태만 남기기는 완료된 약속·해결된 문제·더는 유효하지 않은 과거를 정리하고 현재 상태만 남깁니다. 완료 여부가 불분명한 약속은 유지합니다. 두 방식 모두 기존 사이드와 이번 대상 대화를 읽습니다.</small>
     </div>`;
+}
+
+/** Refresh records wait for the final successful catch-up chunk. */
+export function filterSidePromptsForCollection(items, collectionChunk) {
+    if (!collectionChunk || collectionChunk.isLast === true) return items;
+    return items.filter(item => sideWriteMode((item.baseTpl || item.tpl)?.settings) !== 'refresh');
 }

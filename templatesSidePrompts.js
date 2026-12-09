@@ -41,6 +41,11 @@ export const sidePromptsTableTemplate = Handlebars.compile(`
                   <i class="fa-solid fa-power-off"></i>
                 </button>
               {{/if}}
+              {{#unless special}}
+                <button class="stmb-sp-action stmb-sp-action-run menu_button al-side-icon" title="지금 실행" aria-label="지금 실행" {{#unless enabled}}disabled{{/unless}}>
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
+                </button>
+              {{/unless}}
               <button class="stmb-sp-action stmb-sp-action-edit" title="Edit" aria-label="Edit" data-i18n="[title]STMemoryBooks_Edit;[aria-label]STMemoryBooks_Edit" style="background:none;border:none;cursor:pointer;">
                 <i class="fa-solid fa-pen"></i>
               </button>

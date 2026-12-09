@@ -14,7 +14,7 @@ export function buildSidePromptHistoryRequest(template, settings, sceneContext, 
         // A template rename changes its default title, not its history. Macro-resolved overrides are separate streams.
         titleSource: String(template?.settings?.lorebook?.entryTitleOverride || '').trim() ? 'override' : 'name',
         group: `${template?.name || ''}-${sceneContext?.chatId || ''}`.replace(/\s/g, '').replace(/,/g, '-'),
-        append: settings?.moduleSettings?.sidePromptVersioningEnabled === true && template?.settings?.saveAllVersions === true,
+        append: settings?.moduleSettings?.sidePromptVersioningEnabled === true,
         legacyTitles,
     };
 }

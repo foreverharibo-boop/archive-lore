@@ -1,33 +1,28 @@
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { compileSideRefresh, SIDE_UPDATE_RULES } from './lore-side-story.js';
-import { sideWriteMode, SIDE_CURRENT_RULES, NO_SIDE_CHANGES, appendSideRecord } from './lore-side-write-mode.js';
+import { sideWriteMode, SIDE_CURRENT_RULES, NO_SIDE_CHANGES, appendSideRecord, SIDE_PROMPT_CONCURRENCY, filterSidePromptsForCollection } from './lore-side-write-mode.js';
 import { intervalSceneAfterMemory, mergeAfterMemoryItems } from './lore-side-after-memory.js';
 import { PLAIN_SIDE_FORMAT, validatePlainSideRecord } from './lore-native-side.js';
 import { sideAutoEnabled } from './lore-native-side-toggle.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { chat, chat_metadata } from '../../../../script.js';
+import { chat } from '../../../../script.js';
 import { extension_settings } from '../../../extensions.js';
 import { loadWorldInfo, world_names } from '../../../world-info.js';
 import { toReadableText } from './chatcompile.js';
 import { compileMessageRange } from './messageRange.js';
-import { getCurrentApiInfo, getUIModelSettings, getCurrentMemoryBooksContext, normalizeCompletionSource, resolveEffectiveConnectionFromProfile, clampInt, createStmbInFlightTask, isStmbStopError, getStmbStopEpoch, throwIfStmbStopped } from './utils.js';
+import { getCurrentApiInfo, getUIModelSettings, getCurrentMemoryBooksContext, normalizeCompletionSource, resolveEffectiveConnectionFromProfile, createStmbInFlightTask, isStmbStopError, getStmbStopEpoch, throwIfStmbStopped } from './utils.js';
 import { appendAdditionalContextSection, applySelectedRegex, assertProviderDidNotTruncate, requestCompletion } from './stmemory.js';
 import { findSetByName, getTemplate, listByTrigger, findTemplateByName, resolveSetItemsForRun } from './sidePromptsManager.js';
 import { upsertLorebookEntryByTitle, upsertLorebookEntriesBatch } from './addlore.js';
-import { fetchPreviousSummaries, showMemoryPreviewPopup } from './confirmationPopup.js';
+import { showMemoryPreviewPopup } from './confirmationPopup.js';
 import { t as __st_t_tag, translate } from '../../../i18n.js';
 import { oai_settings } from '../../../openai.js';
 import { applySidePromptMacros, collectTemplateRuntimeMacros, extractMacroTokens, parseSidePromptCommandInput } from './sidePromptMacros.js';
 import { tr } from './i18nHelpers.js';
 import { validateLorebookRequirement } from './lorebookValidation.js';
 import { getSceneMarkers } from './sceneManager.js';
-import {
-    CONTEXT_NONE_KEY,
-    getContextSetting,
-    resolveContextSettingEntries,
-} from './contextSettingsManager.js';
 import {
     areStmbJobsEnabled,
     hasActiveStmbJobs,
@@ -181,56 +176,6 @@ function appendSidePromptAdditionalContext(parts, additionalContextEntries = [])
 
     parts.push('\n');
     parts.push(section.join('\n'));
-}
-
-async function resolveSidePromptAdditionalContextEntries(tpl) {
-    const config = tpl?.settings?.additionalContext || {};
-    if (!config?.enabled) {
-        return { entries: [], skipped: [], source: 'none' };
-    }
-
-    const mode = config.mode === 'fixed' ? 'fixed' : 'followChat';
-    let contextSettingKey = '';
-
-    if (mode === 'fixed') {
-        contextSettingKey = String(config.contextSettingKey || '').trim();
-    } else {
-        const markers = getSceneMarkers() || {};
-        contextSettingKey = Object.hasOwn(markers, 'contextSettingKey')
-            ? String(markers.contextSettingKey || '').trim()
-            : '';
-    }
-
-    if (!contextSettingKey || contextSettingKey === CONTEXT_NONE_KEY) {
-        return { entries: [], skipped: [], source: mode === 'fixed' ? 'fixed-none' : 'chat-none' };
-    }
-
-    const setting = await getContextSetting(contextSettingKey);
-    if (!setting) {
-        console.warn(`${MODULE_NAME}: Selected side prompt context setting was not found: ${contextSettingKey}`);
-        try {
-            toastr.warning(
-                translate('Selected context setting was not found. Continuing without Additional Context.', 'STMemoryBooks_ContextSettings_MissingSelectedWarning'),
-                'STMemoryBooks',
-                { preventDuplicates: true },
-            );
-        } catch {}
-        return { entries: [], skipped: [], source: 'missing' };
-    }
-
-    const resolved = await resolveContextSettingEntries(setting);
-    if (resolved.skipped?.length > 0) {
-        console.warn(`${MODULE_NAME}: Skipped ${resolved.skipped.length} stale side prompt context setting entr${resolved.skipped.length === 1 ? 'y' : 'ies'}`, resolved.skipped);
-        try {
-            toastr.warning(
-                translate('Some additional context entries could not be loaded and were skipped.', 'STMemoryBooks_Profile_AlsoIncludeSkipped'),
-                'STMemoryBooks',
-                { preventDuplicates: true },
-            );
-        } catch {}
-    }
-
-    return { ...resolved, source: mode === 'fixed' ? 'fixed' : 'chat' };
 }
 
 function buildPrompt(templatePrompt, priorContent, compiledScene, responseFormat, previousSummaries = [], runtimeMacros = {}, additionalContextEntries = [], writeMode = 'continue') {
@@ -689,32 +634,16 @@ async function prepareSidePromptRun({
         ? existing?.content || ''
         : String(priorContentOverride || '');
 
-    let prevSummaries = [];
-    const pmCountRaw = Number(tpl?.settings?.previousMemoriesCount ?? 0);
-    const pmCount = Number.isFinite(pmCountRaw) ? Math.max(0, Math.min(7, Math.floor(pmCountRaw))) : 0;
-    // Honor the explicit context count in both layouts; zero keeps incremental
-    // updates limited to the prior side record and this run's scene.
-    if (pmCount > 0) {
-        try {
-            const res = await fetchPreviousSummaries(pmCount, extension_settings, chat_metadata);
-            prevSummaries = res?.summaries || [];
-        } catch {}
-    }
-
-    const additionalContext = await resolveSidePromptAdditionalContextEntries(tpl);
+    // Side generation reads only the prior side record and this run's source dialogue.
     const writeMode = sideWriteMode(tpl.settings);
-    const finalPrompt = buildPrompt(tpl.prompt, prior, compiledScene, tpl.responseFormat, prevSummaries, runtimeMacros, additionalContext.entries, writeMode);
-    const idx = Number(tpl?.settings?.overrideProfileIndex);
-    const useOverride = !!tpl?.settings?.overrideProfileEnabled && Number.isFinite(idx);
-    const conn = {...(useOverride
-        ? resolveSidePromptConnection(null, { overrideProfileIndex: idx })
-        : (defaultOverrides || resolveSidePromptConnection(null)))};
+    const finalPrompt = buildPrompt(tpl.prompt, prior, compiledScene, tpl.responseFormat, [], runtimeMacros, [], writeMode);
+    const conn = { ...(defaultOverrides || resolveSidePromptConnection(null)) };
     conn.archiveLorePlainRecord = tpl.settings?.archiveLorePlainRecord === true && tpl.responseFormat === PLAIN_SIDE_FORMAT;
     conn.sideWriteMode = writeMode;
     conn.sidePriorContent = prior;
     if (priorContentOverride === undefined) sidePromptHistory.expectedPriorContent = prior;
 
-    const chosenProfile=useOverride ? extension_settings.STMemoryBooks?.profiles?.[idx] : extension_settings.STMemoryBooks?.profiles?.[extension_settings.STMemoryBooks?.defaultProfile || 0];
+    const chosenProfile=extension_settings.STMemoryBooks?.profiles?.[extension_settings.STMemoryBooks?.defaultProfile || 0];
     if(!conn.archiveLoreConnectionProfileId && chosenProfile?.archiveLoreConnectionProfileId)conn.archiveLoreConnectionProfileId=chosenProfile.archiveLoreConnectionProfileId;
     return { unifiedTitle, sidePromptHistory, existing, prior, finalPrompt, conn };
 }
@@ -1263,10 +1192,18 @@ function parseManualRange(range) {
 /**
  * Evaluate tracker prompts and fire if thresholds are met
  */
+const sidePromptCollections = new Set();
+
+/** Prevent independent interval callbacks from racing a split collection. */
+export function beginSidePromptCollection(chatKey) {
+    sidePromptCollections.add(chatKey);
+    return () => sidePromptCollections.delete(chatKey);
+}
+
 export async function evaluateTrackers() {
     // Message intervals remain independent. The caller checks memory creation
     // first; queued work is also guarded here until its saved checkpoint exists.
-    if (globalThis.archiveLoreFork && (intervalEvaluationInFlight || hasActiveStmbJobs(getStmbChatKey()))) return 0;
+    if (globalThis.archiveLoreFork && (sidePromptCollections.has(getStmbChatKey()) || intervalEvaluationInFlight || hasActiveStmbJobs(getStmbChatKey()))) return 0;
     if (globalThis.archiveLoreFork) intervalEvaluationInFlight = true;
     const parentTask = createStmbInFlightTask('SidePrompts:onInterval');
     const evalEpoch = parentTask.epoch;
@@ -1589,7 +1526,8 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
             }
         }
 
-        if (!runItems || runItems.length === 0) return;
+        runItems = filterSidePromptsForCollection(runItems || [], options.collectionChunk);
+        if (runItems.length === 0) return;
 
 
         // Determine default connection to use for side prompts
@@ -1599,7 +1537,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
         const refreshEditor = settings?.moduleSettings?.refreshEditor !== false;
         const showNotifications = settings?.moduleSettings?.showNotifications !== false;
 
-        const maxConcurrent = clampInt(Number(settings?.moduleSettings?.sidePromptsMaxConcurrent ?? 2),1,10);
+        const maxConcurrent = SIDE_PROMPT_CONCURRENCY;
         const lorebookResolveContext = {};
 
         if (globalThis.archiveLoreFork) {
@@ -1612,7 +1550,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                     const existing = resolveSidePromptHistory(lore.data,
                         getSidePromptHistory(item.tpl, item.runtimeMacros || {}, ['tracker'], options.chatRef || getCurrentStmbChatRef())).latest;
                     const intervalScene = intervalSceneAfterMemory(compiledScene, item.tpl, existing);
-                    if (intervalScene) ready.push({ ...item, compiledScene: intervalScene });
+                    if (intervalScene) ready.push({ ...item, compiledScene: options.collectionChunk && sideWriteMode(item.tpl.settings) === 'refresh' ? compiledScene : intervalScene });
                 } catch (error) {
                     if (isStmbStopError(error)) throw error;
                     if (!reportSidePromptHistoryConflict(error, item.name || item.tpl.name)) {
@@ -1906,26 +1844,27 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
  * Unified manual side prompt runner
  * Usage: /sideprompt "Name" {{macro}}="value" [X-Y]
  */
-export async function runSidePrompt(args) {
+export async function runSidePrompt(args, options = {}) {
     const parentTask = createStmbInFlightTask('SidePrompts:manual');
     const runEpoch = parentTask.epoch;
     try {
-        const parsed = parseSidePromptCommandInput(args);
+        const selectedTemplate = options.templateKey ? await getTemplate(options.templateKey) : null;
+        const parsed = options.templateKey
+            ? { name: selectedTemplate?.name, runtimeMacros: {} }
+            : parseSidePromptCommandInput(args);
         if (parsed.error || !parsed.name) {
             toastr.error(translate('SidePrompt name not provided. Usage: /sideprompt "Name" {{macro}}="value" [X-Y]', 'STMemoryBooks_Toast_SidePromptNameNotProvided'), 'STMemoryBooks');
             return '';
         }
         const { name, range, runtimeMacros } = parsed;
 
-        const tpl = await findTemplateByName(name);
+        const tpl = selectedTemplate || await findTemplateByName(name);
         if (!tpl) {
             toastr.error(translate('SidePrompt template not found. Check name.', 'STMemoryBooks_Toast_SidePromptNotFound'), 'STMemoryBooks');
             return '';
         }
-        // Enforce manual gating: only allow /sideprompt if template has the sideprompt command enabled
-        const manualEnabled = Array.isArray(tpl?.triggers?.commands) && tpl.triggers.commands.some(c => String(c).toLowerCase() === 'sideprompt');
-        if (!manualEnabled) {
-            toastr.error(translate('Manual run is disabled for this template. Enable "Allow manual run via /sideprompt" in the template settings.', 'STMemoryBooks_Toast_ManualRunDisabled'), 'STMemoryBooks');
+        if (!tpl.enabled) {
+            toastr.info('전원을 켠 뒤 실행해 주세요.', 'STMemoryBooks');
             return '';
         }
 
@@ -1970,7 +1909,7 @@ export async function runSidePrompt(args) {
             }
         } else {
             // Since-last behavior with cap
-            if (!hasShownSidePromptRangeTip) {
+            if (!options.templateKey && !hasShownSidePromptRangeTip) {
                 toastr.info(translate('Tip: You can run a specific range with /sideprompt "Name" {{macro}}="value" X-Y (e.g., /sideprompt "Scoreboard" 100-120). Running without a range uses messages since the last checkpoint.', 'STMemoryBooks_Toast_SidePromptRangeTip'), 'STMemoryBooks');
                 hasShownSidePromptRangeTip = true;
             }

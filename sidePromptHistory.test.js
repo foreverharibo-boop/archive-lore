@@ -5,9 +5,16 @@ import { buildSidePromptHistoryRequest, formatSidePromptVersionTitle, getSidePro
 const template = { key: 'assess', name: 'Assess State', settings: { saveAllVersions: true } };
 const sceneContext = { chatId: 'chat-1', chatRef: { type: 'character', avatarUrl: 'ava', fileName: 'chat-1' } };
 
-test('sideprompt history enables append only when both gates are enabled', () => {
+test('global version switch applies regardless of removed per-template setting', () => {
     const history = buildSidePromptHistoryRequest(template, { moduleSettings: { sidePromptVersioningEnabled: true } }, sceneContext, 'Assess State', ['Assess State (STMB SidePrompt)']);
     assert.equal(history.append, true);
+    for (const flag of [undefined, false, true]) {
+        const tpl = {...template,settings:{saveAllVersions:flag}};
+        for (const enabled of [false,true]) {
+            const h = buildSidePromptHistoryRequest(tpl,{moduleSettings:{sidePromptVersioningEnabled:enabled}},sceneContext,'Assess State',[]);
+            assert.equal(h.append,enabled);
+        }
+    }
     assert.equal(history.group, 'AssessState-chat-1');
     assert.equal(formatSidePromptVersionTitle('Assess State', 1000), 'Assess State-1000 (STMB SidePrompt)');
 });

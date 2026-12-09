@@ -49,26 +49,20 @@ test('zero context count sends only the prior record and current dialogue',async
  assert(!retry.finalPrompt.includes('SECRET OLD STORY'));
  assert.equal(retry.finalPrompt,result.finalPrompt);
 });
-test('fork includes exactly the requested previous memories as background, not new events',async()=>{
- for(const count of [1,3,7]) {
-  const h=preparationHarness();
-  const result=await h.scope.prepareSidePromptRun({tpl:{key:'side',prompt:'Update',settings:{previousMemoriesCount:count}},
-   loreData:{},compiledScene:{metadata:{sceneEnd:19},messages:[{id:19,mes:'new promise was fulfilled'}]}});
-  assert.deepEqual(h.calls.filter(c=>c[0]==='previous'),[['previous',count]]);
-  for(let i=0;i<12;i++) assert.equal(result.finalPrompt.includes(`established fact ${i}\n`),i>=12-count);
-  assert(result.finalPrompt.includes('prior side facts'));
-  assert(result.finalPrompt.includes('new promise was fulfilled'));
-  assert(result.finalPrompt.includes('Do not treat old events as new changes'));
-  assert(result.finalPrompt.includes('DO NOT PROCESS'));
- }
-});
-test('context count is bounded and invalid values never request the entire history',async()=>{
- for(const [value,expected] of [[99,7],[2.8,2],[-1,0],['invalid',0],[Infinity,0]]) {
-  const h=preparationHarness();
-  await h.scope.prepareSidePromptRun({tpl:{key:'side',prompt:'Update',settings:{previousMemoriesCount:value}},
-   loreData:{},compiledScene:{metadata:{sceneEnd:19},messages:[]}});
-  assert.deepEqual(h.calls.filter(c=>c[0]==='previous'),expected?[['previous',expected]]:[]);
- }
+test('removed context and AI overrides cannot affect side generation even with legacy saved settings',async()=>{
+ const h=preparationHarness();
+ h.scope.fetchPreviousSummaries=()=>{throw Error('must not fetch previous summaries')};
+ h.scope.resolveSidePromptAdditionalContextEntries=()=>{throw Error('must not fetch additional context')};
+ h.scope.resolveSidePromptConnection=(_p,opts)=>{assert.equal(opts,undefined);return {model:'default'}};
+ const result=await h.scope.prepareSidePromptRun({tpl:{key:'side',prompt:'Update',settings:{
+  previousMemoriesCount:7,additionalContext:{enabled:true,mode:'fixed',contextSettingKey:'secret'},
+  overrideProfileEnabled:true,overrideProfileIndex:1}},loreData:{},
+  compiledScene:{metadata:{sceneEnd:19},messages:[{mes:'new scene'}]}});
+ assert.equal(result.conn.model,'default');
+ assert(result.finalPrompt.includes('prior side facts'));
+ assert(result.finalPrompt.includes('new scene'));
+ assert(!result.finalPrompt.includes('DO NOT PROCESS'));
+ assert.deepEqual(h.calls,[['history','wrong-open-chat']]);
 });
 test('no-new-dialogue refresh preserves the prior record without retrieving history',async()=>{
  const h=preparationHarness();
@@ -77,13 +71,6 @@ test('no-new-dialogue refresh preserves the prior record without retrieving hist
  assert(result.finalPrompt.includes('prior side facts'));assert(result.finalPrompt.includes('return the prior record unchanged'));
  assert.equal(h.calls.length,1);
 });
-test('original Memory Books keeps its configured context count',async()=>{
- const h=preparationHarness(false);
- const result=await h.scope.prepareSidePromptRun({tpl:{key:'side',prompt:'Update',settings:{previousMemoriesCount:2}},loreData:{},compiledScene:{metadata:{sceneEnd:19},messages:[]}});
- assert(h.calls.some(c=>c[0]==='previous'&&c[1]===2));assert(result.finalPrompt.includes('DO NOT PROCESS'));assert(!result.finalPrompt.includes('=== SAVED STORY MEMORIES ==='));
-});
-
-
 test('refresh removes obsolete history instructions, keeps uncertainty safeguards and follows response format', async () => {
  const h=preparationHarness();
  const result=await h.scope.prepareSidePromptRun({tpl:{key:'side',prompt:'Keep historical events',responseFormat:'Return unchanged history',settings:{sideWriteMode:'refresh'}},loreData:{},compiledScene:{metadata:{sceneEnd:19},messages:[{mes:'The meeting is complete.'}]}});

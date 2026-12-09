@@ -171,6 +171,7 @@ import {
   isSidePromptEntryTitle,
   prepareSidePromptRegenerationRun,
   runAfterMemory,
+  beginSidePromptCollection,
   runSidePrompt,
   runSidePromptSet,
 } from "./sidePrompts.js";
@@ -2014,6 +2015,7 @@ async function handleSceneMemoryCommand(namedArgs, unnamedArgs) {
 
 async function handleStmbCatchupCommand(namedArgs) {
   if (guardPendingProgress()) return "";
+  let finishSideCollection = null;
   try {
     if (isMemoryProcessing()) {
       toastr.info(
@@ -2149,6 +2151,7 @@ async function handleStmbCatchupCommand(namedArgs) {
       translate("STMemoryBooks", "index.toast.title"),
     );
 
+    finishSideCollection = beginSidePromptCollection(sourceKey);
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
       toastr.info(
@@ -2159,6 +2162,7 @@ async function handleStmbCatchupCommand(namedArgs) {
       const success = canContinue() && await runSceneMemoryRange(chunk.start, chunk.end, {
         showSceneToast: false,
         waitForQueuedCompletion: true,
+        collectionChunk: { isLast: i === chunks.length - 1 },
       });
 
       if (!success || !canContinue()) {
@@ -2180,6 +2184,8 @@ async function handleStmbCatchupCommand(namedArgs) {
       __st_t_tag`Failed to run /stmb-catchup: ${error.message}`,
       translate("STMemoryBooks", "index.toast.title"),
     );
+  } finally {
+    finishSideCollection?.();
   }
 
   return "";
@@ -5982,6 +5988,7 @@ async function executeMemoryGeneration(
         temperature: connDbg.temperature,
       });
       await runAfterMemory(compiledScene, profileSettings, {
+        collectionChunk: effectiveSettings.collectionChunk,
         parentJobId:collectionReceipt?.id || '',
         onSummary:summary=>{if(collectionReceipt)collectionReceipt.side=summary;},
         chatRef: memoryOriginSnapshot.chatRef,
@@ -6363,6 +6370,7 @@ async function buildQueuedMemoryJob(
     },
     payload: {
       sceneData: deepClone(sceneData),
+      collectionChunk: deepClone(effectiveSettings.collectionChunk || null),
       compiledScene: deepClone(compiledScene),
       progressOrigin,
       lorebookName,
@@ -6538,6 +6546,7 @@ async function completeQueuedMemoryPostSave({
     try {
       jobContext.setState("post_save", { detail: translate("Running after-memory side prompts", "STMemoryBooks_Jobs_PostSaveRunningSidePrompts") });
       await runAfterMemory(compiledScene, profileSettings, {
+        collectionChunk: payload.collectionChunk,
         chatRef: job.chatRef,
         onSummary:summary=>{job.result={...job.result,sideSummary:summary};},
         chatKey: job.chatKey,
@@ -7370,6 +7379,8 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
       isProcessingMemory = false;
       return false;
     }
+
+    effectiveSettings.collectionChunk = options.collectionChunk || null;
 
     if (dateCollection) {
       dateCollection.assertCurrent();

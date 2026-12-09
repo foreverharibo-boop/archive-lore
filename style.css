@@ -912,3 +912,12 @@ p.stmb-help-drawer-copy {
 th > .stmb-sort-button { background: none; border: 0; padding: 0; text-align: inherit; }
 .stmb-sort-button:focus-visible { outline: 2px solid var(--SmartThemeQuoteColor); outline-offset: 2px; }
 .stmb-sort-bar { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+
+/* Side editor: aligned field headings and compact, accessible actions. */
+.al-side-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.al-side-heading h4 { margin: 0; }
+.al-side-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 4px; flex: 0 0 auto; }
+.al-side-icon:disabled { opacity: .35; cursor: default; }
+.al-side-fields { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: center; }
+.al-side-fields > label { display: block; width: 100%; }
+.al-side-fields select { width: 100%; }

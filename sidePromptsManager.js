@@ -559,17 +559,12 @@ export async function firstRunInitIfMissing() {
 }
 
 /**
- * List all templates (sorted by updatedAt desc)
+ * List templates in stable creation order (updates never move a row).
  */
 export async function listTemplates() {
     const data = await loadSidePrompts();
-    const list = Object.values(data.prompts);
-    list.sort((a, b) => {
-        const at = a.updatedAt || a.createdAt || '';
-        const bt = b.updatedAt || b.createdAt || '';
-        return bt.localeCompare(at);
-    });
-    return list;
+    return Object.values(data.prompts).sort((a, b) =>
+        String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 }
 
 /**
@@ -939,6 +934,8 @@ export async function resolveSetItemsForRun(setKey, commandRuntimeMacros = {}, o
             skipped.push({ reason: 'missing-template', item });
             continue;
         }
+
+        if (!tpl.enabled) continue;
 
         const runtimeMacros = {
             ...commandRuntimeMacros,

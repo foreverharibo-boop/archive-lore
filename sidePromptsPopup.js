@@ -21,7 +21,6 @@ import {
     exportToJSON as exportSidePromptsJSON,
     importFromJSON as importSidePromptsJSON,
     recreateBuiltInSidePrompt,
-    recreateBuiltInSidePrompts,
     listSets,
     getSet,
     upsertSet,
@@ -35,14 +34,13 @@ import { translate, applyLocale } from '../../../i18n.js';
 import { tr } from './i18nHelpers.js';
 import { applySidePromptMacros, collectTemplateRuntimeMacros, extractMacroTokens } from './sidePromptMacros.js';
 import { getSceneMarkers, saveMetadataForCurrentContext } from './sceneManager.js';
-import { showStmbEntryReviewPopup } from './clipManager.js';
 import {
     getCurrentManualLorebookResolution,
     getCurrentMemoryBooksContext,
     markStmbPopup,
     withGoBackButton,
 } from './utils.js';
-import { listContextSettings } from './contextSettingsManager.js';
+import { runSidePrompt } from './sidePrompts.js';
 import {
     SIDE_PROMPT_AFTER_MEMORY_SET_KEY,
     clearDeletedSidePromptSetReferences,
@@ -51,7 +49,6 @@ import {
 } from './sidePromptSetDefaults.js';
 import { normalizeMemoryAssistanceMode } from './clipReviewPolicy.js';
 
-const SIDE_PROMPT_CONTEXT_FOLLOW_CHAT = '__follow_chat__';
 const SIDE_PROMPT_SET_MODE_INHERIT = 'mode:inherit';
 const SIDE_PROMPT_SET_MODE_INDIVIDUAL = 'mode:individual';
 const SIDE_PROMPT_SET_VALUE_PREFIX = 'set:';
@@ -82,9 +79,6 @@ function getTriggersSummary(tpl) {
     }
     if (trig.onAfterMemory && !!trig.onAfterMemory.enabled) {
         badges.push(translate('AfterMemory', 'STMemoryBooks_AfterMemory'));
-    }
-    if (Array.isArray(trig.commands) && trig.commands.some(c => String(c).toLowerCase() === 'sideprompt')) {
-        badges.push(translate('Manual', 'STMemoryBooks_Manual'));
     }
     return badges;
 }
@@ -283,45 +277,6 @@ function setChatAfterMemorySetMode(mode) {
     saveMetadataForCurrentContext();
 }
 
-function getSidePromptLorebookTargetInfo(tpl) {
-    const key = String(tpl?.key || '').trim();
-    const chatOverrides = getChatSidePromptLorebookOverrides();
-    const hasChatOverride = key && Object.hasOwn(chatOverrides, key);
-    const chatOverride = hasChatOverride ? String(chatOverrides[key] || '').trim() : '';
-    const templateOverride = String(tpl?.settings?.lorebook?.targetLorebookName || '').trim();
-    const memoryLorebook = getMemoryLorebookName();
-
-    if (hasChatOverride && chatOverride === '__memory__') {
-        return {
-            value: memoryLorebook || '',
-            source: 'chat',
-            sourceLabel: translate('Chat override', 'STMemoryBooks_SidePromptLorebookSourceChat'),
-        };
-    }
-
-    if (hasChatOverride && chatOverride && Array.isArray(world_names) && world_names.includes(chatOverride)) {
-        return {
-            value: chatOverride,
-            source: 'chat',
-            sourceLabel: translate('Chat override', 'STMemoryBooks_SidePromptLorebookSourceChat'),
-        };
-    }
-
-    if (templateOverride && Array.isArray(world_names) && world_names.includes(templateOverride)) {
-        return {
-            value: templateOverride,
-            source: 'template',
-            sourceLabel: translate('Side prompt setting', 'STMemoryBooks_SidePromptLorebookSourceTemplate'),
-        };
-    }
-
-    return {
-        value: memoryLorebook || '',
-        source: 'memory',
-        sourceLabel: translate('Memory book default', 'STMemoryBooks_SidePromptLorebookSourceMemory'),
-    };
-}
-
 function getLorebookTargetSelectValue(tpl) {
     const key = String(tpl?.key || '').trim();
     const chatOverrides = getChatSidePromptLorebookOverrides();
@@ -343,10 +298,8 @@ function getLorebookTargetSelectValue(tpl) {
 }
 
 function buildLorebookTargetBlock({ idPrefix, tpl = null }) {
-    const targetInfo = getSidePromptLorebookTargetInfo(tpl);
     const selectedValue = getLorebookTargetSelectValue(tpl);
     const memoryLorebook = getMemoryLorebookName();
-    const currentTarget = targetInfo.value || translate('None selected', 'STMemoryBooks_NoneSelected');
     const memoryLabel = memoryLorebook
         ? tr('STMemoryBooks_SidePromptLorebookSameAsMemoryNamed', 'Same as memory lorebook ({{name}})', { name: memoryLorebook })
         : translate('Same as memory lorebook (none selected)', 'STMemoryBooks_SidePromptLorebookSameAsMemoryNone');
@@ -359,13 +312,6 @@ function buildLorebookTargetBlock({ idPrefix, tpl = null }) {
 
     return `
         <div class="world_entry_form_control stmb-sp-lorebook-target">
-            <h4>${escapeHtml(translate('Lorebook Target', 'STMemoryBooks_SidePromptLorebookTarget'))}</h4>
-            <div class="info-block">
-                <small class="opacity50p">${escapeHtml(translate('Current Target:', 'STMemoryBooks_SidePromptLorebookCurrentTarget'))}</small>
-                <h5 id="${idPrefix}-target-current">${escapeHtml(currentTarget)}</h5>
-                <small class="opacity50p">${escapeHtml(translate('Source:', 'STMemoryBooks_SidePromptLorebookSource'))}</small>
-                <h5 id="${idPrefix}-target-source">${escapeHtml(targetInfo.sourceLabel)}</h5>
-            </div>
             <label for="${idPrefix}-target-select">
                 <h5 style="margin: 8px 0 4px 0;">${escapeHtml(translate('Save side prompt entry to:', 'STMemoryBooks_SidePromptLorebookSaveTo'))}</h5>
                 <select id="${idPrefix}-target-select" class="text_pole" data-original-value="${escapeHtml(selectedValue)}">
@@ -375,74 +321,6 @@ function buildLorebookTargetBlock({ idPrefix, tpl = null }) {
             <small class="opacity70p al-optional-help">${escapeHtml(translate('Changing this target will ask whether to save it for this chat only or for this side prompt going forward.', 'STMemoryBooks_SidePromptLorebookHelp'))}</small>
         </div>
     `;
-}
-
-function buildAdditionalContextOptions(contextSettings = [], selectedValue = SIDE_PROMPT_CONTEXT_FOLLOW_CHAT) {
-    const settings = Array.isArray(contextSettings) ? contextSettings : [];
-    const hasSelectedSetting = selectedValue !== SIDE_PROMPT_CONTEXT_FOLLOW_CHAT
-        && settings.some(setting => setting.key === selectedValue);
-    const options = [
-        `<option value="${SIDE_PROMPT_CONTEXT_FOLLOW_CHAT}" ${selectedValue === SIDE_PROMPT_CONTEXT_FOLLOW_CHAT ? 'selected' : ''}>${escapeHtml(translate('Follow chat', 'STMemoryBooks_SidePromptAdditionalContextFollowChat'))}</option>`,
-        ...(hasSelectedSetting || selectedValue === SIDE_PROMPT_CONTEXT_FOLLOW_CHAT ? [] : [`<option value="${escapeHtml(selectedValue)}" selected>${escapeHtml(tr('STMemoryBooks_ContextSettings_MissingOption', 'Missing setting: {{key}}', { key: selectedValue }))}</option>`]),
-        ...settings.map(setting =>
-            `<option value="${escapeHtml(setting.key)}" ${selectedValue === setting.key ? 'selected' : ''}>${escapeHtml(setting.name)}</option>`
-        ),
-    ];
-    return options.join('');
-}
-
-function buildAdditionalContextBlock({ idPrefix, settings = {}, contextSettings = [] }) {
-    const additionalContext = settings?.additionalContext || {};
-    const enabled = !!additionalContext.enabled;
-    const fixedKey = String(additionalContext.contextSettingKey || '').trim();
-    const selectedValue = enabled && additionalContext.mode === 'fixed' && fixedKey
-        ? fixedKey
-        : SIDE_PROMPT_CONTEXT_FOLLOW_CHAT;
-
-    return `
-        <div class="world_entry_form_control stmb-sp-additional-context">
-            <label class="checkbox_label">
-                <input type="checkbox" id="${idPrefix}-ac-enabled" ${enabled ? 'checked' : ''}>
-                <span>${escapeHtml(translate('Use additional context', 'STMemoryBooks_SidePromptUseAdditionalContext'))}</span>
-            </label>
-            <div id="${idPrefix}-ac-container" style="display:${enabled ? 'block' : 'none'}; margin-left:28px;">
-                <label for="${idPrefix}-ac-select">
-                    <h5 style="margin: 4px 0;">${escapeHtml(translate('Additional Context Source', 'STMemoryBooks_SidePromptAdditionalContextSource'))}</h5>
-                    <select id="${idPrefix}-ac-select" class="text_pole">
-                        ${buildAdditionalContextOptions(contextSettings, selectedValue)}
-                    </select>
-                </label>
-                <small class="opacity70p al-optional-help">${escapeHtml(translate("Follow chat uses this chat's Additional Context. Choosing a named context setting overrides it for this side prompt.", 'STMemoryBooks_SidePromptAdditionalContextHelp'))}</small>
-            </div>
-        </div>
-    `;
-}
-
-function attachAdditionalContextHandlers(dlg, idPrefix) {
-    const checkbox = dlg.querySelector(`#${idPrefix}-ac-enabled`);
-    const container = dlg.querySelector(`#${idPrefix}-ac-container`);
-    checkbox?.addEventListener('change', () => {
-        if (container) container.style.display = checkbox.checked ? 'block' : 'none';
-    });
-}
-
-function readAdditionalContextSettings(dlg, idPrefix) {
-    const enabled = !!dlg.querySelector(`#${idPrefix}-ac-enabled`)?.checked;
-    if (!enabled) return null;
-
-    const selectedValue = String(dlg.querySelector(`#${idPrefix}-ac-select`)?.value || SIDE_PROMPT_CONTEXT_FOLLOW_CHAT).trim();
-    if (!selectedValue || selectedValue === SIDE_PROMPT_CONTEXT_FOLLOW_CHAT) {
-        return {
-            enabled: true,
-            mode: 'followChat',
-        };
-    }
-
-    return {
-        enabled: true,
-        mode: 'fixed',
-        contextSettingKey: selectedValue,
-    };
 }
 
 async function promptLorebookTargetSaveScope() {
@@ -544,24 +422,11 @@ async function refreshList(popup, preserveKey = null) {
     const listContainer = popup?.dlg?.querySelector('#stmb-sp-list');
     if (!listContainer) return;
 
-    const searchTerm = (popup?.dlg?.querySelector('#stmb-sp-search')?.value || '').toLowerCase();
-
     const templates = await listTemplates();
-    const filtered = searchTerm
-        ? templates.filter(t => {
-            const nameMatch = t.name.toLowerCase().includes(searchTerm);
-            const trigStr = getTriggersSummary(t).join(' ').toLowerCase();
-            return nameMatch || trigStr.includes(searchTerm);
-        })
-        : templates;
-
-    listContainer.innerHTML = DOMPurify.sanitize(renderTemplatesTable(filtered));
-    try { applyLocale(listContainer); } catch (e) { /* no-op */ }
-    mountTableSort(listContainer.querySelector('table'), getPopupSort(popup, 'prompts'),
-        ['name', 'triggers', null], {
-            name: row => row.cells[0]?.textContent.trim(),
-            triggers: row => row.cells[1]?.textContent.trim(),
-        });
+    const scrollTop = listContainer.scrollTop;
+    listContainer.innerHTML = DOMPurify.sanitize(renderTemplatesTable(templates));
+    try { applyLocale(listContainer); } catch {}
+    listContainer.scrollTop = scrollTop;
 
     // Restore selection
     if (preserveKey) {
@@ -625,7 +490,7 @@ function renderSetsList(sets) {
 
     return `
         <div class="world_entry_form_control">
-            <h4>${escapeHtml(translate('Side Prompt Sets', 'STMemoryBooks_SidePromptSets'))}</h4>
+            <div class="al-side-heading"><h4>${escapeHtml(translate('Side Prompt Sets', 'STMemoryBooks_SidePromptSets'))}</h4><button id="stmb-sp-new-set" class="menu_button al-side-icon" title="${escapeHtml(translate('New Set', 'STMemoryBooks_NewSidePromptSet'))}" aria-label="${escapeHtml(translate('New Set', 'STMemoryBooks_NewSidePromptSet'))}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button></div>
             <small class="opacity70p al-optional-help">${escapeHtml(translate('Sets define which side prompts run instead of individually-enabled after-memory side prompts when a chat selects that set.', 'STMemoryBooks_SidePromptSetsHelp'))}</small>
             <div style="max-height: 220px; overflow-y: auto; margin-top: 8px;">
                 <table style="width: 100%; border-collapse: collapse;">
@@ -641,9 +506,7 @@ function renderSetsList(sets) {
                     </tbody>
                 </table>
             </div>
-            <div class="buttons_block justifyCenter gap10px whitespacenowrap" style="margin-top: 8px;">
-                <button id="stmb-sp-new-set" class="menu_button whitespacenowrap">${escapeHtml(translate('New Set', 'STMemoryBooks_NewSidePromptSet'))}</button>
-            </div>
+
         </div>
     `;
 }
@@ -859,45 +722,15 @@ async function openEditTemplate(parentPopup, key) {
             return;
         }
 
-        const currentEnabled = !!tpl.enabled;
         const s = tpl.settings || {};
         const trig = tpl.triggers || {};
 
         const intervalEnabled = !!(trig.onInterval && Number(trig.onInterval.visibleMessages) >= 1);
         const intervalVal = intervalEnabled ? Math.max(1, Number(trig.onInterval.visibleMessages)) : 50;
         const afterEnabled = !!(trig.onAfterMemory && trig.onAfterMemory.enabled);
-            const manualEnabled = Array.isArray(trig.commands)
-            ? trig.commands.some(c => String(c).toLowerCase() === 'sideprompt')
-            : false; // default to false for manual when not specified
 
-        // Per-template override controls
-        const profiles = extension_settings?.STMemoryBooks?.profiles || [];
-        let idx = Number.isFinite(s.overrideProfileIndex) ? Number(s.overrideProfileIndex) : (extension_settings?.STMemoryBooks?.defaultProfile ?? 0);
-        if (!(idx >= 0 && idx < profiles.length)) idx = 0;
-        const overrideEnabled = !!s.overrideProfileEnabled;
-        const options = profiles.map((p, i) =>
-            `<option value="${i}" ${i === idx ? 'selected' : ''}>${escapeHtml(p?.name || ('Profile ' + (i + 1)))}</option>`
-        ).join('');
-
-        const overrideHtml = `
-            <div class="world_entry_form_control">
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-sp-edit-override-enabled" ${overrideEnabled ? 'checked' : ''}>
-                    <span>${escapeHtml(translate('Override default memory profile', 'STMemoryBooks_OverrideDefaultMemoryProfile'))}</span>
-                </label>
-            </div>
-            <div class="world_entry_form_control" id="stmb-sp-edit-override-container" style="display: ${overrideEnabled ? 'block' : 'none'};">
-                <label for="stmb-sp-edit-override-index">
-                    <h4>${escapeHtml(translate('Connection Profile:', 'STMemoryBooks_ConnectionProfile'))}</h4>
-                    <select id="stmb-sp-edit-override-index" class="text_pole">
-                        ${options}
-                    </select>
-                </label>
-            </div>
-        `;
 
         // Lorebook entry settings (defaults with safe fallbacks)
-        const prevMemCount = Number.isFinite(s.previousMemoriesCount) ? Number(s.previousMemoriesCount) : 0;
         const lb = (s && s.lorebook) || {};
         const lbMode = lb.constVectMode || 'link';
         const lbPosition = Number.isFinite(lb.position) ? Number(lb.position) : 0;
@@ -906,32 +739,17 @@ async function openEditTemplate(parentPopup, key) {
         const lbPrevent = lb.preventRecursion !== false;
         const lbDelay = !!lb.delayUntilRecursion;
         const lbIgnoreBudget = !!lb.ignoreBudget;
-        const lbEntryTitleOverride = String(lb.entryTitleOverride || '');
         const lbEntryKeywords = String(lb.entryKeywords || '');
-        const contextSettings = await listContextSettings();
 
         const content = `
             <h3>${escapeHtml(translate('Edit Side Prompt', 'STMemoryBooks_EditSidePrompt'))}</h3>
-            <div class="world_entry_form_control">
-                <small>${escapeHtml(translate('Key:', 'STMemoryBooks_Key'))} <code>${escapeHtml(tpl.key)}</code></small>
-            </div>
+
             <div class="world_entry_form_control">
                 <label for="stmb-sp-edit-name">
-                    <h4>${escapeHtml(translate('Name:', 'STMemoryBooks_Name'))}</h4>
-                    <input type="text" id="stmb-sp-edit-name" class="text_pole" value="${escapeHtml(tpl.name)}" />
-                </label>
-            </div>
-            <div class="world_entry_form_control">
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-sp-edit-enabled" ${currentEnabled ? 'checked' : ''}>
-                    <span>${escapeHtml(translate('Enabled', 'STMemoryBooks_Enabled'))}</span>
+                    <input type="text" id="stmb-sp-edit-name" aria-label="${escapeHtml(translate('Name', 'STMemoryBooks_Name'))}" class="text_pole" value="${escapeHtml(tpl.name)}" />
                 </label>
             </div>
             ${sideSearchControl('stmb-sp-edit', s)}
-            <div class="world_entry_form_control">
-                <label class="checkbox_label"><input type="checkbox" id="stmb-sp-edit-save-all-versions" ${s.saveAllVersions === true ? 'checked' : ''}> <span>${escapeHtml(translate('Save all versions', 'STMemoryBooks_SaveAllSidePromptVersions'))}</span></label>
-                <small class="opacity70p al-optional-help">${escapeHtml(translate('Requires Enable sideprompt versioning in the Side Prompt Manager. Older versions are kept disabled.', 'STMemoryBooks_SidePromptVersioningTemplateHelp'))}</small>
-            </div>
             <div class="world_entry_form_control">
                 <h4>${escapeHtml(translate('Triggers:', 'STMemoryBooks_Triggers'))}</h4>
                 <label class="checkbox_label">
@@ -948,46 +766,27 @@ async function openEditTemplate(parentPopup, key) {
                     <input type="checkbox" id="stmb-sp-edit-trg-aftermem" ${afterEnabled ? 'checked' : ''}>
                     <span>${escapeHtml(translate('Run automatically after memory', 'STMemoryBooks_RunAutomaticallyAfterMemory'))}</span>
                 </label>
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-sp-edit-trg-manual" ${manualEnabled ? 'checked' : ''}>
-                    <span>${escapeHtml(translate('Allow manual run via /sideprompt', 'STMemoryBooks_AllowManualRunViaSideprompt'))}</span>
-                </label>
-            </div>
-
-            <div class="world_entry_form_control">
-                <label for="stmb-sp-edit-prev-mem-count">
-                    <h5>${escapeHtml(translate('Previous memories for context:', 'STMemoryBooks_PreviousMemoriesForContext'))}</h5>
-                    <input type="number" id="stmb-sp-edit-prev-mem-count" class="text_pole" min="0" max="7" step="1" value="${prevMemCount}">
-                </label>
-                <small class="opacity70p al-optional-help">${escapeHtml(translate('Number of previous memory entries to include before scene text (0 = none).', 'STMemoryBooks_PreviousMemoriesHelp'))}</small>
             </div>
 
             ${sideWriteModeControl('stmb-sp-edit', s)}
-            ${buildAdditionalContextBlock({ idPrefix: 'stmb-sp-edit', settings: s, contextSettings })}
+
 
             ${buildLorebookTargetBlock({ idPrefix: 'stmb-sp-edit-lb', tpl })}
 
             <div class="world_entry_form_control">
                 <label for="stmb-sp-edit-prompt">
-                    <h4>${escapeHtml(translate('Prompt:', 'STMemoryBooks_PromptTitle'))}</h4>
-                    <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stmb-sp-edit-prompt" title="Expand the editor" data-i18n="[title]STMemoryBooks_ExpandEditor"></i>
+                <div class="al-side-heading"><h4>${escapeHtml(translate('Prompt:', 'STMemoryBooks_PromptTitle'))}</h4><button type="button" class="editor_maximize menu_button al-side-icon" data-for="stmb-sp-edit-prompt" title="${escapeHtml(translate('Expand the editor', 'STMemoryBooks_ExpandEditor'))}" aria-label="${escapeHtml(translate('Expand the editor', 'STMemoryBooks_ExpandEditor'))}"><i class="fa-solid fa-expand" aria-hidden="true"></i></button></div>
                     <textarea id="stmb-sp-edit-prompt" class="text_pole textarea_compact" rows="10">${escapeHtml(tpl.prompt || '')}</textarea>
                 </label>
             </div>
             <div class="world_entry_form_control">
                 <label for="stmb-sp-edit-response-format">
-                    <h4>${escapeHtml(translate('Response Format (optional):', 'STMemoryBooks_ResponseFormatOptional'))}</h4>
-                    <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stmb-sp-edit-response-format" title="Expand the editor" data-i18n="[title]STMemoryBooks_ExpandEditor"></i>
+                <div class="al-side-heading"><h4>${escapeHtml(translate('Response Format (optional):', 'STMemoryBooks_ResponseFormatOptional'))}</h4><button type="button" class="editor_maximize menu_button al-side-icon" data-for="stmb-sp-edit-response-format" title="${escapeHtml(translate('Expand the editor', 'STMemoryBooks_ExpandEditor'))}" aria-label="${escapeHtml(translate('Expand the editor', 'STMemoryBooks_ExpandEditor'))}"><i class="fa-solid fa-expand" aria-hidden="true"></i></button></div>
                     <textarea id="stmb-sp-edit-response-format" class="text_pole textarea_compact" rows="6">${escapeHtml(tpl.responseFormat || '')}</textarea>
                 </label>
             </div>
             <div class="world_entry_form_control">
                 <h4 class="stmb-section-title">${escapeHtml(translate('Lorebook Entry Settings', 'STMemoryBooks_LorebookEntrySettings'))}</h4>
-                <label for="stmb-sp-edit-lb-entry-title-override">
-                    <h5 style="margin: 8px 0 4px 0;">${escapeHtml(translate('Lorebook Entry Title Override', 'STMemoryBooks_LorebookEntryTitleOverride'))}</h5>
-                    <small class="opacity70p al-optional-help">${escapeHtml(translate('Optional. Standard ST macros and required runtime macros are resolved here, and STMB still appends (STMB SidePrompt).', 'STMemoryBooks_LorebookEntryTitleOverrideHelp'))}</small>
-                    <input type="text" id="stmb-sp-edit-lb-entry-title-override" class="text_pole" value="${escapeHtml(lbEntryTitleOverride)}" placeholder="${escapeHtml(translate('Optional title template (e.g., NPC {{npcname}})', 'STMemoryBooks_LorebookEntryTitleOverridePlaceholder'))}">
-                </label>
                 <label for="stmb-sp-edit-lb-entry-keywords">
                     <h5 style="margin: 8px 0 4px 0;">${escapeHtml(translate('Lorebook Entry Keywords', 'STMemoryBooks_LorebookEntryKeywords'))}</h5>
                     <small class="opacity70p al-optional-help">${escapeHtml(translate('Optional. If filled in, these keywords are applied to the upserted lorebook entry. You may only use macros already present in Prompt or Response Format.', 'STMemoryBooks_LorebookEntryKeywordsHelp'))}</small>
@@ -995,7 +794,7 @@ async function openEditTemplate(parentPopup, key) {
                 </label>
             </div>
             <div class="world_entry_form_control">
-                <div class="flex-container" style="gap:12px; flex-wrap: wrap;">
+                <div class="al-side-fields">
                     <label>
                         <h5 style="margin: 0 0 4px 0;">${escapeHtml(translate('Activation Mode', 'STMemoryBooks_ActivationMode'))}</h5>
                         <select id="stmb-sp-edit-lb-mode" class="text_pole">
@@ -1007,7 +806,7 @@ async function openEditTemplate(parentPopup, key) {
                 </div>
             </div>
             <div class="world_entry_form_control">
-                <div class="flex-container" style="gap:12px; flex-wrap: wrap;">
+                <div class="al-side-fields">
                     <label>
                         <h5 style="margin: 12px 0 4px 0;">${escapeHtml(translate('Insertion Position:', 'STMemoryBooks_InsertionPosition'))}</h5>
                         <select id="stmb-sp-edit-lb-position" class="text_pole">
@@ -1061,11 +860,6 @@ async function openEditTemplate(parentPopup, key) {
                     </label>
                 </div>
             </div>
-
-            <div class="world_entry_form_control">
-                <h5>${escapeHtml(translate('Overrides:', 'STMemoryBooks_Overrides'))}</h5>
-                ${overrideHtml}
-            </div>
         `;
 
         const editPopup = new Popup(DOMPurify.sanitize(content), POPUP_TYPE.TEXT, '', withGoBackButton({
@@ -1087,13 +881,6 @@ async function openEditTemplate(parentPopup, key) {
                 if (intervalCont) intervalCont.style.display = cbInterval.checked ? 'block' : 'none';
                 if (cbInterval.checked) dlg.querySelector('#stmb-sp-edit-interval')?.focus();
             });
-
-            const cbOverride = dlg.querySelector('#stmb-sp-edit-override-enabled');
-            const overrideCont = dlg.querySelector('#stmb-sp-edit-override-container');
-            cbOverride?.addEventListener('change', () => {
-                if (overrideCont) overrideCont.style.display = cbOverride.checked ? 'block' : 'none';
-            });
-            attachAdditionalContextHandlers(dlg, 'stmb-sp-edit');
 
             // Lorebook order mode visibility
             const orderAuto = dlg.querySelector('#stmb-sp-edit-lb-order-auto');
@@ -1121,12 +908,12 @@ async function openEditTemplate(parentPopup, key) {
             const newName = dlg.querySelector('#stmb-sp-edit-name')?.value.trim() || '';
             const newPrompt = dlg.querySelector('#stmb-sp-edit-prompt')?.value.trim() || '';
             const newResponseFormat = dlg.querySelector('#stmb-sp-edit-response-format')?.value.trim() || '';
-            const lorebookEntryTitleOverride = dlg.querySelector('#stmb-sp-edit-lb-entry-title-override')?.value.trim() || '';
+            const lorebookEntryTitleOverride = String(lb.entryTitleOverride || ''); // Preserve existing history identity.
             const lorebookEntryKeywords = dlg.querySelector('#stmb-sp-edit-lb-entry-keywords')?.value.trim() || '';
             const lorebookTargetSelect = dlg.querySelector('#stmb-sp-edit-lb-target-select');
             const selectedLorebookTarget = lorebookTargetSelect?.value || '__memory__';
             const originalLorebookTarget = lorebookTargetSelect?.dataset?.originalValue || '__memory__';
-            const newEnabled = !!dlg.querySelector('#stmb-sp-edit-enabled')?.checked;
+            const newEnabled = tpl.enabled === true;
 
             if (!newPrompt) {
                 toastr.error(translate('Prompt cannot be empty', 'STMemoryBooks_PromptCannotBeEmpty'), translate('STMemoryBooks', 'index.toast.title'));
@@ -1145,7 +932,6 @@ async function openEditTemplate(parentPopup, key) {
             const triggers = {};
             const intervalOn = !!dlg.querySelector('#stmb-sp-edit-trg-interval')?.checked;
             const afterOn = !!dlg.querySelector('#stmb-sp-edit-trg-aftermem')?.checked;
-            const manualOn = !!dlg.querySelector('#stmb-sp-edit-trg-manual')?.checked;
 
             const validation = validateRuntimeMacroTriggerConfig({
                 name: effectiveName,
@@ -1155,7 +941,6 @@ async function openEditTemplate(parentPopup, key) {
                 intervalOn,
                 afterOn,
             });
-            const forceManual = validation.runtimeMacros.length > 0;
             const allowAutoTriggers = validation.runtimeMacros.length === 0;
 
             if (intervalOn && allowAutoTriggers) {
@@ -1166,22 +951,16 @@ async function openEditTemplate(parentPopup, key) {
             if (afterOn && allowAutoTriggers) {
                 triggers.onAfterMemory = { enabled: true };
             }
-            if (manualOn || forceManual) {
-                triggers.commands = ['sideprompt'];
-            }
+            triggers.commands = ['sideprompt'];
 
-            // Overrides in settings
+            // Keep unrelated settings; retired controls must not remain active.
             const settings = { ...(tpl.settings || {}) };
-            settings.saveAllVersions = !!dlg.querySelector('#stmb-sp-edit-save-all-versions')?.checked;
             if (globalThis.archiveLoreFork) settings.archiveLoreSearchEnabled = dlg.querySelector('#stmb-sp-edit-archive-search')?.checked !== false;
-            const overrideEnabled2 = !!dlg.querySelector('#stmb-sp-edit-override-enabled')?.checked;
-            settings.overrideProfileEnabled = overrideEnabled2;
-            if (overrideEnabled2) {
-                const oidx = parseInt(dlg.querySelector('#stmb-sp-edit-override-index')?.value ?? '', 10);
-                if (!isNaN(oidx)) settings.overrideProfileIndex = oidx;
-            } else {
-                delete settings.overrideProfileIndex;
-            }
+            delete settings.saveAllVersions;
+            delete settings.overrideProfileEnabled;
+            delete settings.overrideProfileIndex;
+            delete settings.additionalContext;
+            delete settings.previousMemoriesCount;
 
             // Lorebook settings
             const lbModeSel = dlg.querySelector('#stmb-sp-edit-lb-mode')?.value || 'link';
@@ -1194,14 +973,6 @@ async function openEditTemplate(parentPopup, key) {
             const outletNameVal = lbPosRaw === 7 ? (dlg.querySelector('#stmb-sp-edit-lb-outlet-name')?.value?.trim() || '') : '';
 
             settings.sideWriteMode = dlg.querySelector('#stmb-sp-edit-write-mode')?.value === 'refresh' ? 'refresh' : 'continue';
-            const prevCountRaw = parseInt(dlg.querySelector('#stmb-sp-edit-prev-mem-count')?.value ?? '0', 10);
-            settings.previousMemoriesCount = Number.isFinite(prevCountRaw) && prevCountRaw > 0 ? Math.min(prevCountRaw, 7) : 0;
-            const additionalContextSettings = readAdditionalContextSettings(dlg, 'stmb-sp-edit');
-            if (additionalContextSettings) {
-                settings.additionalContext = additionalContextSettings;
-            } else {
-                delete settings.additionalContext;
-            }
 
             let targetLorebookName = String(lb.targetLorebookName || '');
             if (selectedLorebookTarget !== originalLorebookTarget) {
@@ -1255,35 +1026,14 @@ async function openEditTemplate(parentPopup, key) {
  * @param {Popup} parentPopup
  */
 async function openNewTemplate(parentPopup) {
-    // Default triggers: manual enabled; others off
-    const profiles = extension_settings?.STMemoryBooks?.profiles || [];
-    let idx = Number(extension_settings?.STMemoryBooks?.defaultProfile ?? 0);
-    if (!(idx >= 0 && idx < profiles.length)) idx = 0;
-
-    const options = profiles.map((p, i) =>
-        `<option value="${i}" ${i === idx ? 'selected' : ''}>${escapeHtml(p?.name || ('Profile ' + (i + 1)))}</option>`
-    ).join('');
-    const contextSettings = await listContextSettings();
-
     const content = `
         <h3>${escapeHtml(translate('New Side Prompt', 'STMemoryBooks_NewSidePrompt'))}</h3>
         <div class="world_entry_form_control">
             <label for="stmb-sp-new-name">
-                <h4>${escapeHtml(translate('Name:', 'STMemoryBooks_Name'))}</h4>
-                <input type="text" id="stmb-sp-new-name" class="text_pole" placeholder="${escapeHtml(translate('My Side Prompt', 'STMemoryBooks_MySidePromptPlaceholder'))}" />
-            </label>
-        </div>
-        <div class="world_entry_form_control">
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-sp-new-enabled">
-                <span>${escapeHtml(translate('Enabled', 'STMemoryBooks_Enabled'))}</span>
+                <input type="text" id="stmb-sp-new-name" aria-label="${escapeHtml(translate('Name', 'STMemoryBooks_Name'))}" class="text_pole" placeholder="${escapeHtml(translate('My Side Prompt', 'STMemoryBooks_MySidePromptPlaceholder'))}" />
             </label>
         </div>
         ${sideSearchControl('stmb-sp-new', {})}
-        <div class="world_entry_form_control">
-            <label class="checkbox_label"><input type="checkbox" id="stmb-sp-new-save-all-versions"> <span>${escapeHtml(translate('Save all versions', 'STMemoryBooks_SaveAllSidePromptVersions'))}</span></label>
-            <small class="opacity70p al-optional-help">${escapeHtml(translate('Requires Enable sideprompt versioning in the Side Prompt Manager. Older versions are kept disabled.', 'STMemoryBooks_SidePromptVersioningTemplateHelp'))}</small>
-        </div>
         <div class="world_entry_form_control">
             <h4>${escapeHtml(translate('Triggers:', 'STMemoryBooks_Triggers'))}</h4>
             <label class="checkbox_label">
@@ -1300,39 +1050,28 @@ async function openNewTemplate(parentPopup) {
                 <input type="checkbox" id="stmb-sp-new-trg-aftermem">
                 <span>${escapeHtml(translate('Run automatically after memory', 'STMemoryBooks_RunAutomaticallyAfterMemory'))}</span>
             </label>
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-sp-new-trg-manual" checked>
-                <span>${escapeHtml(translate('Allow manual run via /sideprompt', 'STMemoryBooks_AllowManualRunViaSideprompt'))}</span>
-            </label>
         </div>
         <div class="world_entry_form_control">
             <label for="stmb-sp-new-prompt">
-                <h4>${escapeHtml(translate('Prompt:', 'STMemoryBooks_PromptTitle'))}</h4>
-                <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stmb-sp-new-prompt" title="Expand the editor" data-i18n="[title]STMemoryBooks_ExpandEditor"></i>
+                <div class="al-side-heading"><h4>${escapeHtml(translate('Prompt:', 'STMemoryBooks_PromptTitle'))}</h4><button type="button" class="editor_maximize menu_button al-side-icon" data-for="stmb-sp-new-prompt" title="${escapeHtml(translate('Expand the editor', 'STMemoryBooks_ExpandEditor'))}" aria-label="${escapeHtml(translate('Expand the editor', 'STMemoryBooks_ExpandEditor'))}"><i class="fa-solid fa-expand" aria-hidden="true"></i></button></div>
                 <textarea id="stmb-sp-new-prompt" class="text_pole textarea_compact" rows="8" placeholder="${escapeHtml(translate('Enter your prompt here...', 'STMemoryBooks_EnterPromptPlaceholder'))}"></textarea>
             </label>
         </div>
         <div class="world_entry_form_control">
             <label for="stmb-sp-new-response-format">
-                <h4>${escapeHtml(translate('Response Format (optional):', 'STMemoryBooks_ResponseFormatOptional'))}</h4>
-                <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stmb-sp-new-response-format" title="Expand the editor" data-i18n="[title]STMemoryBooks_ExpandEditor"></i>
+                <div class="al-side-heading"><h4>${escapeHtml(translate('Response Format (optional):', 'STMemoryBooks_ResponseFormatOptional'))}</h4><button type="button" class="editor_maximize menu_button al-side-icon" data-for="stmb-sp-new-response-format" title="${escapeHtml(translate('Expand the editor', 'STMemoryBooks_ExpandEditor'))}" aria-label="${escapeHtml(translate('Expand the editor', 'STMemoryBooks_ExpandEditor'))}"><i class="fa-solid fa-expand" aria-hidden="true"></i></button></div>
                 <textarea id="stmb-sp-new-response-format" class="text_pole textarea_compact" rows="6" placeholder="${escapeHtml(translate('Optional response format', 'STMemoryBooks_ResponseFormatPlaceholder'))}"></textarea>
             </label>
         </div>
         ${buildLorebookTargetBlock({ idPrefix: 'stmb-sp-new-lb' })}
         <div class="world_entry_form_control">
             <h4>${escapeHtml(translate('Lorebook Entry Settings', 'STMemoryBooks_LorebookEntrySettings'))}:</h4>
-            <label for="stmb-sp-new-lb-entry-title-override">
-                <h4 style="margin: 8px 0 4px 0;">${escapeHtml(translate('Lorebook Entry Title Override', 'STMemoryBooks_LorebookEntryTitleOverride'))}</h4>
-                <input type="text" id="stmb-sp-new-lb-entry-title-override" class="text_pole" placeholder="${escapeHtml(translate('Optional title template (e.g., NPC {{npcname}})', 'STMemoryBooks_LorebookEntryTitleOverridePlaceholder'))}">
-            </label>
-            <small class="opacity70p al-optional-help">${escapeHtml(translate('Optional. Standard ST macros and required runtime macros are resolved here, and STMB still appends (STMB SidePrompt).', 'STMemoryBooks_LorebookEntryTitleOverrideHelp'))}</small>
             <label for="stmb-sp-new-lb-entry-keywords">
                 <h4 style="margin: 8px 0 4px 0;">${escapeHtml(translate('Lorebook Entry Keywords', 'STMemoryBooks_LorebookEntryKeywords'))}</h4>
                 <input type="text" id="stmb-sp-new-lb-entry-keywords" class="text_pole" placeholder="${escapeHtml(translate('Optional comma-separated keywords', 'STMemoryBooks_LorebookEntryKeywordsPlaceholder'))}" title="${escapeHtml(translate('You can only use ST standard macros or macros already defined in Prompt or Response Format.', 'STMemoryBooks_LorebookEntryKeywordsTooltip'))}">
             </label>
             <small class="opacity70p al-optional-help">${escapeHtml(translate('Optional. If filled in, these keywords are applied to the upserted lorebook entry. You may only use macros already present in Prompt or Response Format.', 'STMemoryBooks_LorebookEntryKeywordsHelp'))}</small>
-            <div class="flex-container" style="gap:12px; flex-wrap: wrap;">
+            <div class="al-side-fields">
                 <label>
                     <h4 style="margin: 0 0 4px 0;">${escapeHtml(translate('Activation Mode', 'STMemoryBooks_ActivationMode'))}:</h4>
                     <select id="stmb-sp-new-lb-mode" class="text_pole">
@@ -1393,34 +1132,7 @@ async function openNewTemplate(parentPopup) {
             </div>
         </div>
 
-        <div class="world_entry_form_control">
-            <label for="stmb-sp-new-prev-mem-count">
-                <h4>${escapeHtml(translate('Previous memories for context:', 'STMemoryBooks_PreviousMemoriesForContext'))}</h4>
-<input type="number" id="stmb-sp-new-prev-mem-count" class="text_pole" min="0" max="7" step="1" value="0">
-            </label>
-            <small class="opacity70p al-optional-help">${escapeHtml(translate('Number of previous memory entries to include before scene text (0 = none).', 'STMemoryBooks_PreviousMemoriesHelp'))}</small>
-        </div>
-
         ${sideWriteModeControl('stmb-sp-new')}
-        ${buildAdditionalContextBlock({ idPrefix: 'stmb-sp-new', settings: {}, contextSettings })}
-
-        <div class="world_entry_form_control">
-            <h4>${escapeHtml(translate('Overrides:', 'STMemoryBooks_Overrides'))}</h4>
-            <div class="world_entry_form_control">
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-sp-new-override-enabled">
-                    <span>${escapeHtml(translate('Override default memory profile', 'STMemoryBooks_OverrideDefaultMemoryProfile'))}</span>
-                </label>
-            </div>
-            <div class="world_entry_form_control" id="stmb-sp-new-override-container" style="display: none;">
-                <label for="stmb-sp-new-override-index">
-                    <h4>${escapeHtml(translate('Connection Profile:', 'STMemoryBooks_ConnectionProfile'))}</h4>
-                    <select id="stmb-sp-new-override-index" class="text_pole">
-                        ${options}
-                    </select>
-                </label>
-            </div>
-        </div>
     `;
 
     const newPopup = new Popup(DOMPurify.sanitize(content), POPUP_TYPE.TEXT, '', withGoBackButton({
@@ -1440,13 +1152,6 @@ async function openNewTemplate(parentPopup) {
             if (intervalCont) intervalCont.style.display = cbInterval.checked ? 'block' : 'none';
             if (cbInterval.checked) dlg.querySelector('#stmb-sp-new-interval')?.focus();
         });
-
-        const cbOverride = dlg.querySelector('#stmb-sp-new-override-enabled');
-        const overrideCont = dlg.querySelector('#stmb-sp-new-override-container');
-        cbOverride?.addEventListener('change', () => {
-            if (overrideCont) overrideCont.style.display = cbOverride.checked ? 'block' : 'none';
-        });
-        attachAdditionalContextHandlers(dlg, 'stmb-sp-new');
 
         // Lorebook order mode visibility
         const orderAuto = dlg.querySelector('#stmb-sp-new-lb-order-auto');
@@ -1472,10 +1177,10 @@ async function openNewTemplate(parentPopup) {
     if (result === POPUP_RESULT.AFFIRMATIVE) {
         const dlg = newPopup.dlg;
         const name = dlg.querySelector('#stmb-sp-new-name')?.value.trim() || '';
-        const enabled = !!dlg.querySelector('#stmb-sp-new-enabled')?.checked;
+        const enabled = false;
         const prompt = dlg.querySelector('#stmb-sp-new-prompt')?.value.trim() || '';
         const responseFormat = dlg.querySelector('#stmb-sp-new-response-format')?.value.trim() || '';
-        const lorebookEntryTitleOverride = dlg.querySelector('#stmb-sp-new-lb-entry-title-override')?.value.trim() || '';
+        const lorebookEntryTitleOverride = '';
         const lorebookEntryKeywords = dlg.querySelector('#stmb-sp-new-lb-entry-keywords')?.value.trim() || '';
         const lorebookTargetSelect = dlg.querySelector('#stmb-sp-new-lb-target-select');
         const selectedLorebookTarget = lorebookTargetSelect?.value || '__memory__';
@@ -1498,7 +1203,6 @@ async function openNewTemplate(parentPopup) {
         const triggers = {};
         const intervalOn = !!dlg.querySelector('#stmb-sp-new-trg-interval')?.checked;
         const afterOn = !!dlg.querySelector('#stmb-sp-new-trg-aftermem')?.checked;
-        const manualOn = !!dlg.querySelector('#stmb-sp-new-trg-manual')?.checked;
 
         const validation = validateRuntimeMacroTriggerConfig({
             name: effectiveName,
@@ -1508,7 +1212,6 @@ async function openNewTemplate(parentPopup) {
             intervalOn,
             afterOn,
         });
-        const forceManual = validation.runtimeMacros.length > 0;
         const allowAutoTriggers = validation.runtimeMacros.length === 0;
 
         if (intervalOn && allowAutoTriggers) {
@@ -1519,20 +1222,11 @@ async function openNewTemplate(parentPopup) {
         if (afterOn && allowAutoTriggers) {
             triggers.onAfterMemory = { enabled: true };
         }
-        if (manualOn || forceManual) {
-            triggers.commands = ['sideprompt'];
-        }
+        triggers.commands = ['sideprompt'];
 
-        // Settings - overrides
+        // Side prompt settings
         const settings = {};
-        settings.saveAllVersions = !!dlg.querySelector('#stmb-sp-new-save-all-versions')?.checked;
         if (globalThis.archiveLoreFork) settings.archiveLoreSearchEnabled = dlg.querySelector('#stmb-sp-new-archive-search')?.checked !== false;
-        const overrideEnabled = !!dlg.querySelector('#stmb-sp-new-override-enabled')?.checked;
-        settings.overrideProfileEnabled = overrideEnabled;
-        if (overrideEnabled) {
-            const oidx = parseInt(dlg.querySelector('#stmb-sp-new-override-index')?.value ?? '', 10);
-            if (!isNaN(oidx)) settings.overrideProfileIndex = oidx;
-        }
 
         // Settings - lorebook
         const lbModeSel = dlg.querySelector('#stmb-sp-new-lb-mode')?.value || 'link';
@@ -1545,12 +1239,7 @@ async function openNewTemplate(parentPopup) {
         const outletNameVal = lbPosRaw === 7 ? (dlg.querySelector('#stmb-sp-new-lb-outlet-name')?.value?.trim() || '') : '';
 
         settings.sideWriteMode = dlg.querySelector('#stmb-sp-new-write-mode')?.value === 'refresh' ? 'refresh' : 'continue';
-        const prevCountRaw = parseInt(dlg.querySelector('#stmb-sp-new-prev-mem-count')?.value ?? '0', 10);
-        settings.previousMemoriesCount = Number.isFinite(prevCountRaw) && prevCountRaw > 0 ? Math.min(prevCountRaw, 7) : 0;
-        const additionalContextSettings = readAdditionalContextSettings(dlg, 'stmb-sp-new');
-        if (additionalContextSettings) {
-            settings.additionalContext = additionalContextSettings;
-        }
+
 
         let targetScope = null;
         const targetName = selectedLorebookTarget === '__memory__' ? '' : selectedLorebookTarget;
@@ -1653,30 +1342,16 @@ export async function showSidePromptsPopup() {
 
         content += '<div id="stmb-sp-set-controls"></div>';
 
-        content += `<div class="world_entry_form_control"><label class="checkbox_label"><input type="checkbox" id="stmb-sp-versioning-enabled" ${extension_settings?.STMemoryBooks?.moduleSettings?.sidePromptVersioningEnabled === true ? 'checked' : ''}> <span>${escapeHtml(translate('Enable sideprompt versioning', 'STMemoryBooks_EnableSidePromptVersioning'))}</span></label><small class="opacity70p al-optional-help">${escapeHtml(translate('Check this box to enable individual sideprompt versioning settings. If this box is unchecked, no new versions will be created; existing version history is retained and the latest output is updated.', 'STMemoryBooks_SidePromptVersioningHelp'))}</small></div>`;
-
-        // Search/filter box
-        content += '<div class="world_entry_form_control">';
-        content += '<input type="text" id="stmb-sp-search" class="text_pole" data-i18n="[placeholder]STMemoryBooks_SearchSidePrompts;[aria-label]STMemoryBooks_SearchSidePrompts" placeholder="Search side prompts..." aria-label="Search side prompts" />';
-        content += '</div>';
-
-        // Global setting: max concurrent side prompts
-        content += '<div class="world_entry_form_control">';
-        content += `<label for="stmb-sp-max-concurrent"><h4>${escapeHtml(translate('How many concurrent prompts to run at once', 'STMemoryBooks_SidePrompts_MaxConcurrentLabel'))}</h4></label>`;
-        content += '<input type="number" id="stmb-sp-max-concurrent" class="text_pole" min="1" max="10" step="1" value="2">';
-        content += `<small class="opacity70p al-optional-help">${escapeHtml(translate('Range 1–10. Defaults to 2.', 'STMemoryBooks_SidePrompts_MaxConcurrentHelp'))}</small>`;
-        content += '</div>';
+        content += `<div class="world_entry_form_control"><label class="checkbox_label"><input type="checkbox" id="stmb-sp-versioning-enabled" ${extension_settings?.STMemoryBooks?.moduleSettings?.sidePromptVersioningEnabled === true ? 'checked' : ''}> <span>${escapeHtml(translate('Create a new entry and disable previous entries', 'STMemoryBooks_EnableSidePromptVersioning'))}</span></label><small class="opacity70p al-optional-help">${escapeHtml(translate('Create a new entry for each run and disable previous versions. When off, update the latest entry without deleting saved history.', 'STMemoryBooks_SidePromptVersioningHelp'))}</small></div>`;
 
         // List container
         content += '<div id="stmb-sp-list" class="padding10 marginBot10" style="max-height: 400px; overflow-y: auto;"></div>';
 
         // Action buttons
         content += '<div class="buttons_block justifyCenter gap10px whitespacenowrap">';
-        content += `<button id="stmb-sp-new" class="menu_button whitespacenowrap">${escapeHtml(translate('New', 'STMemoryBooks_SidePrompts_New'))}</button>`;
-        content += `<button id="stmb-sp-review-entries" class="menu_button whitespacenowrap">${escapeHtml(translate('Compact / Review', 'STMemoryBooks_Clip_CompactReview'))}</button>`;
-        content += `<button id="stmb-sp-export" class="menu_button whitespacenowrap">${escapeHtml(translate('Export JSON', 'STMemoryBooks_SidePrompts_ExportJSON'))}</button>`;
-        content += `<button id="stmb-sp-import" class="menu_button whitespacenowrap">${escapeHtml(translate('Import JSON', 'STMemoryBooks_SidePrompts_ImportJSON'))}</button>`;
-        content += `<button id="stmb-sp-recreate-builtins" class="menu_button whitespacenowrap">${escapeHtml(translate('♻️ Recreate Built-in Side Prompts', 'STMemoryBooks_SidePrompts_RecreateBuiltIns'))}</button>`;
+        content += `<button id="stmb-sp-new" class="menu_button al-side-icon" title="${escapeHtml(translate('New', 'STMemoryBooks_SidePrompts_New'))}" aria-label="${escapeHtml(translate('New', 'STMemoryBooks_SidePrompts_New'))}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>`;
+        content += `<button id="stmb-sp-export" class="menu_button al-side-icon" title="${escapeHtml(translate('Export JSON', 'STMemoryBooks_SidePrompts_ExportJSON'))}" aria-label="${escapeHtml(translate('Export JSON', 'STMemoryBooks_SidePrompts_ExportJSON'))}"><i class="fa-solid fa-file-export" aria-hidden="true"></i></button>`;
+        content += `<button id="stmb-sp-import" class="menu_button al-side-icon" title="${escapeHtml(translate('Import JSON', 'STMemoryBooks_SidePrompts_ImportJSON'))}" aria-label="${escapeHtml(translate('Import JSON', 'STMemoryBooks_SidePrompts_ImportJSON'))}"><i class="fa-solid fa-file-import" aria-hidden="true"></i></button>`;
         content += '</div>';
 
         // Hidden file input for import
@@ -1697,42 +1372,17 @@ export async function showSidePromptsPopup() {
             const dlg = popup.dlg;
             if (!dlg) return;
 
-            // Max concurrent control
-            const spMaxInput = dlg.querySelector('#stmb-sp-max-concurrent');
             dlg.querySelector('#stmb-sp-versioning-enabled')?.addEventListener('change', (event) => {
                 if (!extension_settings.STMemoryBooks) extension_settings.STMemoryBooks = { moduleSettings: {} };
                 if (!extension_settings.STMemoryBooks.moduleSettings) extension_settings.STMemoryBooks.moduleSettings = {};
                 extension_settings.STMemoryBooks.moduleSettings.sidePromptVersioningEnabled = event.target.checked;
                 saveSettingsDebounced();
             });
-            if (spMaxInput) {
-                const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
-                const current = clamp(Number(extension_settings?.STMemoryBooks?.moduleSettings?.sidePromptsMaxConcurrent ?? 2), 1, 10);
-                spMaxInput.value = String(current);
-                const persist = () => {
-                    const raw = parseInt(spMaxInput.value, 10);
-                    const val = clamp(isNaN(raw) ? 2 : raw, 1, 10);
-                    spMaxInput.value = String(val);
-                    // Ensure settings objects exist
-                    if (!extension_settings.STMemoryBooks) extension_settings.STMemoryBooks = { moduleSettings: {} };
-                    if (!extension_settings.STMemoryBooks.moduleSettings) extension_settings.STMemoryBooks.moduleSettings = {};
-                    extension_settings.STMemoryBooks.moduleSettings.sidePromptsMaxConcurrent = val;
-                    saveSettingsDebounced();
-                };
-                spMaxInput.addEventListener('change', persist);
-            }
-
-            // Search
-            dlg.querySelector('#stmb-sp-search')?.addEventListener('input', () => refreshList(popup));
-
             refreshSetControls(popup);
 
             // Buttons
             dlg.querySelector('#stmb-sp-new')?.addEventListener('click', async () => {
                 await openNewTemplate(popup);
-            });
-            dlg.querySelector('#stmb-sp-review-entries')?.addEventListener('click', async () => {
-                await showStmbEntryReviewPopup({ showGoBack: true });
             });
             dlg.querySelector('#stmb-sp-export')?.addEventListener('click', async () => {
                 await exportTemplates();
@@ -1742,30 +1392,6 @@ export async function showSidePromptsPopup() {
             });
             dlg.querySelector('#stmb-sp-import-file')?.addEventListener('change', async (e) => {
                 await importTemplates(e, popup);
-            });
-
-            // Recreate built-in side prompts (localized to current locale)
-            dlg.querySelector('#stmb-sp-recreate-builtins')?.addEventListener('click', async () => {
-                const warning = `<div class="info_block">${escapeHtml(translate('This will overwrite the built-in Side Prompts (Plotpoints, Status, Cast of Characters, Assess, Memory Assistance) with the current versions. Custom/user-created prompts are not touched. This action cannot be undone.', 'STMemoryBooks_SidePrompts_RecreateWarning'))}</div>`;
-                const confirmPopup = new Popup(
-                    `<h3>${escapeHtml(translate('Recreate Built-in Side Prompts', 'STMemoryBooks_SidePrompts_RecreateTitle'))}</h3>${warning}`,
-                    POPUP_TYPE.CONFIRM,
-                    '',
-                    { okButton: translate('Recreate', 'STMemoryBooks_SidePrompts_RecreateOk'), cancelButton: translate('Cancel', 'STMemoryBooks_Cancel') }
-                );
-                const res = await confirmPopup.show();
-                if (res === POPUP_RESULT.AFFIRMATIVE) {
-                    try {
-                        const r = await recreateBuiltInSidePrompts('overwrite');
-                        const count = Number(r?.replaced || 0);
-                        toastr.success(tr('STMemoryBooks_SidePrompts_RecreateSuccess', 'Recreated {{count}} built-in side prompts from current locale', { count }), translate('STMemoryBooks', 'index.toast.title'));
-                        window.dispatchEvent(new CustomEvent('stmb-sideprompts-updated'));
-                        await refreshList(popup);
-                    } catch (err) {
-                        console.error('STMemoryBooks: Error recreating built-in side prompts:', err);
-                        toastr.error(translate('Failed to recreate built-in side prompts', 'STMemoryBooks_SidePrompts_RecreateFailed'), translate('STMemoryBooks', 'index.toast.title'));
-                    }
-                }
             });
 
             dlg.addEventListener('change', async (e) => {
@@ -1860,6 +1486,17 @@ export async function showSidePromptsPopup() {
                             delete actionBtn.dataset.pending;
                             console.error('STMemoryBooks: Error toggling side prompt:', err);
                             toastr.error(translate('Failed to change Side Prompt enabled state.', 'STMemoryBooks_FailedToToggleSidePrompt'), translate('STMemoryBooks', 'index.toast.title'));
+                        }
+                    } else if (actionBtn.classList.contains('stmb-sp-action-run')) {
+                        if (actionBtn.disabled) return;
+                        actionBtn.disabled = true;
+                        try {
+                            await runSidePrompt('', { templateKey: tplKey });
+                        } catch (error) {
+                            console.error('STMemoryBooks: Side prompt run failed:', error);
+                            toastr.error(String(error?.message || error), 'STMemoryBooks');
+                        } finally {
+                            if (actionBtn.isConnected) actionBtn.disabled = false;
                         }
                     } else if (actionBtn.classList.contains('stmb-sp-action-edit')) {
                         await openEditTemplate(popup, tplKey);

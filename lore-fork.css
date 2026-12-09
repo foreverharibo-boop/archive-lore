@@ -115,8 +115,13 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 .al-collection-completion .al-range-actions .menu_button {flex:0 0 auto;width:auto!important;min-width:0!important;min-height:28px;margin:0!important;padding:5px 6px!important;font-size:11px!important;line-height:1.4;white-space:nowrap;word-break:normal;}
 .al-feature-home #al-native-collect {justify-content:center;background:var(--SmartThemeQuoteColor, #53677e)!important;color:var(--SmartThemeBlurTintColor,#fff)!important;border-radius:9px;padding:12px!important;font-weight:600!important;}
 .al-home-pane .al-feature-card {padding:8px 0;}
-.al-fork-surface:has(#stmb-sp-list) {font-size:calc(var(--mainFontSize,16px) * .88);text-align:left;}
-.al-fork-surface:has(#stmb-sp-list) :is(h3,h4,small,input,select,button) {font-size:inherit;}
+.al-fork-surface:is(:has(#stmb-sp-list),:has(#stmb-sp-edit-name),:has(#stmb-sp-new-name)) {font-size:var(--mainFontSize,16px);}
+.al-fork-surface:has(#stmb-sp-list) {text-align:left;}
+.al-fork-surface:has(#stmb-sp-list) :is(input,select,button) {font-size:inherit;}
+.al-fork-surface:is(:has(#stmb-sp-list),:has(#stmb-sp-edit-name),:has(#stmb-sp-new-name)) h3 {font-size:calc(var(--mainFontSize,16px) * 1.4)!important;font-weight:700;line-height:1.35;margin:8px 0 18px;}
+.al-fork-surface:is(:has(#stmb-sp-list),:has(#stmb-sp-edit-name),:has(#stmb-sp-new-name)) h4 {font-size:calc(var(--mainFontSize,16px) * 1.15)!important;font-weight:650;line-height:1.4;}
+.al-fork-surface:is(:has(#stmb-sp-edit-name),:has(#stmb-sp-new-name)) h5 {font-size:var(--mainFontSize,16px)!important;}
+.al-fork-surface #stmb-sp-new-set.menu_button {box-sizing:border-box;width:44px!important;min-width:44px!important;height:26px!important;min-height:26px!important;max-height:26px!important;margin:0;padding:0 10px!important;line-height:1;align-self:center;}
 .al-fork-surface:has(#stmb-sp-list) small {font-size:.88em;line-height:1.5;}
 .al-fork-surface #stmb-sp-list {max-height:none!important;overflow:visible!important;padding:0!important;}
 .al-fork-surface #stmb-sp-set-controls table {table-layout:fixed;}
@@ -128,7 +133,7 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 .al-fork-surface #stmb-sp-list tr:has(.stmb-sp-special-mode) .al-setting-help {grid-row:2;margin-bottom:0;}
 .al-side-auto-toggle {margin:12px 0;text-align:left;}
 .al-side-auto-toggle label {display:flex;align-items:center;gap:8px;}
-.al-side-auto-toggle input {flex:0 0 auto;width:auto!important;}
+.al-side-auto-toggle input[type=checkbox] {box-sizing:border-box;flex:0 0 18px!important;width:18px!important;min-width:18px!important;max-width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important;margin:0!important;padding:0!important;accent-color:var(--al-fg,var(--SmartThemeBodyColor));}
 .al-side-auto-toggle small {display:block;margin-top:6px;opacity:.7;line-height:1.5;}
 .al-embedding-summary {display:grid;gap:10px;padding:14px;border:1px solid var(--SmartThemeBorderColor);border-radius:10px;margin:16px 0;text-align:left;}
 .al-embedding-summary progress {width:100%;height:6px;accent-color:var(--SmartThemeQuoteColor);}

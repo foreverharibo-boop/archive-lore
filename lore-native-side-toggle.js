@@ -5,6 +5,7 @@ export const sideAutoEnabled = markers => markers?.[SIDE_AUTO_KEY] !== false;
 export function mountSideAutoToggle(container, {markers, save, document:doc=globalThis.document}) {
     const box=doc.createElement('div');box.className='al-side-auto-toggle';
     const label=doc.createElement('label'),input=doc.createElement('input'),text=doc.createElement('span');
+    label.className='checkbox_label';
     input.type='checkbox';input.id='al-side-after-memory-enabled';input.checked=sideAutoEnabled(markers);
     text.textContent='기억 수집 후 사이드 프롬프트 자동 실행';label.append(input,text);
     const note=doc.createElement('small');note.className='al-optional-help';

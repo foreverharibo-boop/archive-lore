@@ -516,7 +516,6 @@ async function refreshSetControls(popup) {
     if (!container) return;
     const sets = await listSets();
     container.innerHTML = DOMPurify.sanitize(renderAfterMemorySetMode(sets) + renderSetsList(sets));
-    if (globalThis.archiveLoreFork) mountSideAutoToggle(container, {markers:getSceneMarkers(), save:saveMetadataForCurrentContext});
     try { applyLocale(container); } catch (e) { /* no-op */ }
     mountTableSort(container.querySelector('table'), getPopupSort(popup, 'sets'),
         ['name', 'items', null], {
@@ -1340,9 +1339,11 @@ export async function showSidePromptsPopup() {
         content += '<p class="opacity70p" data-i18n="STMemoryBooks_SidePrompts_Desc">Create and manage side prompts for trackers and other behind-the-scenes functions.</p>';
         content += '</div>';
 
-        content += '<div id="stmb-sp-set-controls"></div>';
+        content += '<div id="stmb-sp-run-controls">';
 
-        content += `<div class="world_entry_form_control"><label class="checkbox_label"><input type="checkbox" id="stmb-sp-versioning-enabled" ${extension_settings?.STMemoryBooks?.moduleSettings?.sidePromptVersioningEnabled === true ? 'checked' : ''}> <span>${escapeHtml(translate('Create a new entry and disable previous entries', 'STMemoryBooks_EnableSidePromptVersioning'))}</span></label><small class="opacity70p al-optional-help">${escapeHtml(translate('Create a new entry for each run and disable previous versions. When off, update the latest entry without deleting saved history.', 'STMemoryBooks_SidePromptVersioningHelp'))}</small></div>`;
+        content += `<div class="al-side-auto-toggle"><label class="checkbox_label"><input type="checkbox" id="stmb-sp-versioning-enabled" ${extension_settings?.STMemoryBooks?.moduleSettings?.sidePromptVersioningEnabled === true ? 'checked' : ''}> <span>${escapeHtml(translate('When generating side prompts, create a new entry and disable previous entries', 'STMemoryBooks_EnableSidePromptVersioning'))}</span></label><small class="opacity70p al-optional-help">${escapeHtml(translate('Create a new entry for each run and disable previous versions. When off, update the latest entry without deleting saved history.', 'STMemoryBooks_SidePromptVersioningHelp'))}</small></div>`;
+
+        content += '</div><div id="stmb-sp-set-controls"></div>';
 
         // List container
         content += '<div id="stmb-sp-list" class="padding10 marginBot10" style="max-height: 400px; overflow-y: auto;"></div>';
@@ -1372,6 +1373,9 @@ export async function showSidePromptsPopup() {
             const dlg = popup.dlg;
             if (!dlg) return;
 
+            if (globalThis.archiveLoreFork) {
+                mountSideAutoToggle(dlg.querySelector('#stmb-sp-run-controls'), { markers: getSceneMarkers(), save: saveMetadataForCurrentContext });
+            }
             dlg.querySelector('#stmb-sp-versioning-enabled')?.addEventListener('change', (event) => {
                 if (!extension_settings.STMemoryBooks) extension_settings.STMemoryBooks = { moduleSettings: {} };
                 if (!extension_settings.STMemoryBooks.moduleSettings) extension_settings.STMemoryBooks.moduleSettings = {};

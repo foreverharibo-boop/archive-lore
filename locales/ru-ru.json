@@ -573,6 +573,7 @@
   "STMemoryBooks_DefaultSoloSidePromptSet": "Стандарт для одиночных чатов",
   "STMemoryBooks_DefaultGroupSidePromptSet": "Стандарт для групповых чатов",
   "STMemoryBooks_SidePromptSets": "Наборы Боковых Промптов",
+  "STMemoryBooks_SidePromptList": "Список Боковых Промптов",
   "STMemoryBooks_SidePromptSetsHelp": "Наборы определяют, какие Боковые Промпты запускаются вместо отдельно включенных Боковых Промптов после памяти, когда чат выбирает этот набор.",
   "STMemoryBooks_NewSidePromptSet": "Новый набор",
   "STMemoryBooks_EditSidePromptSet": "Редактировать набор Боковых Промптов",

@@ -573,6 +573,7 @@
   "STMemoryBooks_DefaultSoloSidePromptSet": "Lalai untuk sembang solo",
   "STMemoryBooks_DefaultGroupSidePromptSet": "Lalai untuk sembang kumpulan",
   "STMemoryBooks_SidePromptSets": "Set Prom Sampingan",
+  "STMemoryBooks_SidePromptList": "Senarai Prom Sampingan",
   "STMemoryBooks_SidePromptSetsHelp": "Set mentakrifkan prom sampingan mana yang berjalan dan bukannya prom sampingan selepas memori yang didayakan secara individu apabila sembang memilih set tersebut.",
   "STMemoryBooks_NewSidePromptSet": "Set Baharu",
   "STMemoryBooks_EditSidePromptSet": "Edit Set Prom Sampingan",

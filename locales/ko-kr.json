@@ -569,6 +569,7 @@
   "STMemoryBooks_DefaultSoloSidePromptSet": "개별 채팅 기본값",
   "STMemoryBooks_DefaultGroupSidePromptSet": "그룹 채팅 기본값",
   "STMemoryBooks_SidePromptSets": "사이드 프롬프트 세트",
+  "STMemoryBooks_SidePromptList": "사이드 프롬프트 목록",
   "STMemoryBooks_SidePromptSetsHelp": "세트는 채팅이 해당 세트를 선택했을 때 개별 활성화된 메모리 후 사이드 프롬프트 대신 실행할 사이드 프롬프트를 정의합니다.",
   "STMemoryBooks_NewSidePromptSet": "새 세트",
   "STMemoryBooks_EditSidePromptSet": "사이드 프롬프트 세트 편집",

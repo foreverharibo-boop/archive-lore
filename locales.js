@@ -777,6 +777,7 @@ export const localeData_en = {
     'STMemoryBooks_DefaultSoloSidePromptSet': 'Default for solo chats',
     'STMemoryBooks_DefaultGroupSidePromptSet': 'Default for group chats',
     'STMemoryBooks_SidePromptSets': 'Side Prompt Sets',
+    'STMemoryBooks_SidePromptList': 'Side Prompt List',
     'STMemoryBooks_SidePromptSetsHelp': 'Sets define which side prompts run instead of individually-enabled after-memory side prompts when a chat selects that set.',
     'STMemoryBooks_NewSidePromptSet': 'New Set',
     'STMemoryBooks_EditSidePromptSet': 'Edit Side Prompt Set',

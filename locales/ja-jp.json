@@ -573,6 +573,7 @@
   "STMemoryBooks_DefaultSoloSidePromptSet": "個別チャットのデフォルト",
   "STMemoryBooks_DefaultGroupSidePromptSet": "グループチャットのデフォルト",
   "STMemoryBooks_SidePromptSets": "サイドプロンプトセット",
+  "STMemoryBooks_SidePromptList": "サイドプロンプト一覧",
   "STMemoryBooks_SidePromptSetsHelp": "セットは、チャットでそのセットを選択したときに、個別に有効化されたメモリ後サイドプロンプトの代わりに実行されるサイドプロンプトを定義します。",
   "STMemoryBooks_NewSidePromptSet": "新しいセット",
   "STMemoryBooks_EditSidePromptSet": "サイドプロンプトセットを編集",

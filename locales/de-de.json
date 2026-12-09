@@ -573,6 +573,7 @@
   "STMemoryBooks_DefaultSoloSidePromptSet": "Standard für Einzelchats",
   "STMemoryBooks_DefaultGroupSidePromptSet": "Standard für Gruppenchats",
   "STMemoryBooks_SidePromptSets": "Side-Prompt-Sets",
+  "STMemoryBooks_SidePromptList": "Side-Prompt-Liste",
   "STMemoryBooks_SidePromptSetsHelp": "Sets legen fest, welche Side-Prompts statt einzeln aktivierter Side-Prompts nach Erinnerungen ausgeführt werden, wenn ein Chat dieses Set auswählt.",
   "STMemoryBooks_NewSidePromptSet": "Neues Set",
   "STMemoryBooks_EditSidePromptSet": "Side-Prompt-Set bearbeiten",

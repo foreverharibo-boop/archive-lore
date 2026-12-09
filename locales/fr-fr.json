@@ -573,6 +573,7 @@
   "STMemoryBooks_DefaultSoloSidePromptSet": "Réglage par défaut des chats individuels",
   "STMemoryBooks_DefaultGroupSidePromptSet": "Réglage par défaut des chats de groupe",
   "STMemoryBooks_SidePromptSets": "Ensembles de Side Prompts",
+  "STMemoryBooks_SidePromptList": "Liste des Side Prompts",
   "STMemoryBooks_SidePromptSetsHelp": "Les ensembles définissent quels side prompts sont exécutés à la place des side prompts après mémoire activés individuellement lorsqu'un chat sélectionne cet ensemble.",
   "STMemoryBooks_NewSidePromptSet": "Nouvel ensemble",
   "STMemoryBooks_EditSidePromptSet": "Modifier l'ensemble de Side Prompts",

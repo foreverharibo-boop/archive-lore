@@ -127,7 +127,10 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 .al-fork-surface:has(#stmb-sp-list) .al-side-manager-title {margin-bottom:6px!important;}
 .al-fork-surface #stmb-sp-run-controls {display:flex;flex-direction:column;gap:6px;margin:0 0 20px;}
 .al-fork-surface #stmb-sp-run-controls .al-side-auto-toggle {margin:0;}
+.al-fork-surface #stmb-sp-run-controls .al-side-auto-toggle .checkbox_label,
+.al-fork-surface #stmb-sp-run-controls .al-side-auto-toggle .checkbox_label > span {font-size:calc(var(--mainFontSize,16px) * .82)!important;font-weight:400;line-height:1.5;}
 .al-fork-surface #stmb-sp-set-controls .al-side-sets {margin-top:24px;}
+.al-fork-surface .al-side-list-title {margin:24px 0 8px;}
 .al-fork-surface:has(#stmb-sp-list) small {font-size:.88em;line-height:1.5;}
 .al-fork-surface #stmb-sp-list {max-height:none!important;overflow:visible!important;padding:0!important;}
 .al-fork-surface #stmb-sp-set-controls table {table-layout:fixed;}

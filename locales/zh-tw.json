@@ -569,6 +569,7 @@
   "STMemoryBooks_DefaultSoloSidePromptSet": "單人聊天預設值",
   "STMemoryBooks_DefaultGroupSidePromptSet": "群組聊天預設值",
   "STMemoryBooks_SidePromptSets": "側邊提示集",
+  "STMemoryBooks_SidePromptList": "側邊提示列表",
   "STMemoryBooks_SidePromptSetsHelp": "提示集會定義聊天選擇該提示集時，要執行哪些側邊提示來取代個別啟用的記憶後側邊提示。",
   "STMemoryBooks_NewSidePromptSet": "新增提示集",
   "STMemoryBooks_EditSidePromptSet": "編輯側邊提示集",

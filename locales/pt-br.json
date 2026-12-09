@@ -649,6 +649,7 @@
   "STMemoryBooks_DefaultSoloSidePromptSet": "Padrão para chats individuais",
   "STMemoryBooks_DefaultGroupSidePromptSet": "Padrão para chats em grupo",
   "STMemoryBooks_SidePromptSets": "Conjuntos de Prompts Laterais",
+  "STMemoryBooks_SidePromptList": "Lista de Prompts Laterais",
   "STMemoryBooks_SidePromptSetsHelp": "Os conjuntos definem quais prompts laterais serão executados no lugar dos prompts laterais após a memória ativados individualmente quando um chat seleciona esse conjunto.",
   "STMemoryBooks_NewSidePromptSet": "Novo Conjunto",
   "STMemoryBooks_EditSidePromptSet": "Editar Conjunto de Prompts Laterais",

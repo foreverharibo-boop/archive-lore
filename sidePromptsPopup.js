@@ -1343,6 +1343,7 @@ export async function showSidePromptsPopup() {
         content += '</div><div id="stmb-sp-set-controls"></div>';
 
         // List container
+        content += `<h4 class="al-side-list-title">${escapeHtml(translate('Side Prompt List', 'STMemoryBooks_SidePromptList'))}</h4>`;
         content += '<div id="stmb-sp-list" class="padding10 marginBot10" style="max-height: 400px; overflow-y: auto;"></div>';
 
         // Action buttons

@@ -18,19 +18,21 @@ test('notification module can load with DOM, global toastr and observers unavail
 
 test('all Archive notification call sites use the private binding and old installer remains disconnected', () => {
     const root = new URL('./', import.meta.url);
-    let callers = 0;
+    const callers = new Set();
     for (const name of readdirSync(root)) {
         if (!name.endsWith('.js') || name.endsWith('.test.js') || name.endsWith('.build.js') || ['lore-scoped-toast.js','lore-toast-layer.js'].includes(name)) continue;
         const source = readFileSync(new URL(name,root),'utf8');
         assert(!source.includes('lore-toast-layer.js'), `${name} must not reinstall the retired global layer`);
         if (/\btoastr(?:\?|\.)/.test(source)) {
-            callers++;
+            callers.add(name);
             assert(source.includes("import { archiveToast as toastr } from './lore-scoped-toast.js';"),name);
             assert(!source.includes('globalThis.toastr'), `${name} bypasses the private binding`);
         }
         assert(!/from ['"]\.\.\/\.\.\/\.\.\/popup\.js/.test(source) || name==='lore-popup.js', `${name} bypasses the owned popup lifecycle`);
     }
-    assert(callers>=18, 'Audit must include settings, validation, generation and UI errors');
+    for (const name of ['index.js','clipManager.js','sidePrompts.js','profileManager.js']) {
+        assert(callers.has(name), `Notification audit must cover ${name}`);
+    }
 });
 
 test('standalone Memory Books mode retains host notification calls', async () => {

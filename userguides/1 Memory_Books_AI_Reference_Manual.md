@@ -1,6 +1,6 @@
 # Archive Lore 0.5.0 — Memory Books fork
 
-The active browser entry is `archive-lore-fork.js`. It loads the original Memory Books bundle (`index.build.js`) for collection, clips, side prompts, consolidation, compaction, regeneration, profiles, automatic collection, hiding and recovery. The Korean home has three tabs: 기억 수집, 저장된 기억, 설정. Only the active tab is shown. Existing actions retain short explanations, and original profile/detail controls are collapsed under 설정 → 고급 설정 · 원본 메모리북. The original duplicate footer actions are omitted in the fork home; scene clearing is available within the selected-range details. `archive-lore.js` runs as a search/embedding companion, with its former collection scheduler and dashboard disabled. Rebuild native changes with `npm install --ignore-scripts` and `npm run build:fork`.
+The active browser entry is `archive-lore-fork.js`. It loads the original Memory Books bundle (`index.build.js`) for collection, clips, side prompts, consolidation, compaction, regeneration, profiles, automatic collection, hiding and recovery. The Korean home has three tabs: 기억 수집, 저장된 기억, 설정. Only the active tab is shown. Archive Lore is the only main screen. The original-layout selector and 원본 메모리북 drawer have been removed. Storage/narrator controls appear under 설정 → 로어북 생성·인물 설정; profile import/export/delete and pending-save review remain accessible from the Archive tabs. The original duplicate footer actions are omitted in the fork home; scene clearing is available within the selected-range details. `archive-lore.js` runs as a search/embedding companion, with its former collection scheduler and dashboard disabled. Rebuild native changes with `npm install --ignore-scripts` and `npm run build:fork`.
 
 ## Manual memory compression
 
@@ -2975,13 +2975,11 @@ behavior still requires verification in the user's installation.
 The main wand menu now renders from settings, scene endpoints and saved progress.
 It does not await scene compilation/tokenization, preset-file initialization or
 manual-group filter reconciliation before displaying. The selected-scene token
-estimate is loaded when its section is expanded (after the initial paint when
-visible in Original mode). Preset text is loaded when View Prompt is expanded.
+estimate is loaded when its section is expanded. Profile instructions remain editable through the collection profile editor.
 Late detail responses are ignored after closing, switching chats/profiles or
 replacing the content. Collection still runs its full validation and compilation.
 
-Open **설정 → 로어북 연결·테마** in the Archive Lore home. In Original mode, use
-**아카이브 로어 추가 기능 → 로어북 연결·테마**. Choose **화면 구성** to switch screens immediately. Save destination/color changes
+Open **설정 → 로어북 연결·테마** in the Archive Lore home. Save destination/color changes
 with **적용**. These are persistent extension settings, not chat metadata:
 
 - **기존 메모리북 연결 방식** (default): preserves native chat/manual bindings,
@@ -3004,20 +3002,15 @@ explicit route. Destination changes are blocked during collection/search work.
 A shared book shares stored memories; each chat still has its own collection
 checkpoint. Existing memories are not moved or merged when changing this setting.
 
-**아카이브 로어** keeps the three-tab home. **오리지널 메모리북** renders the native
-Memory Books template, original controls/listeners and original footer buttons;
-Archive Lore collection shortcuts, retrieval and preferences are
-appended separately. The original template is not run through the custom layout
-or help-text transformations. Both layouts use the same settings and data.
+The three-tab Archive Lore home is the only available main layout. Old `archiveLoreLayout` values are ignored and cleared during settings validation. The storage destination, palette, profiles, chat progress and lorebook records are preserved.
 
 Archive Lore palettes: **실리태번 기본**, **로즈**, **라벤더**, **세이지**,
-**미드나잇**. Colors are scoped to extension popup surfaces. Original mode uses its own fixed
-classic palette and retains the selected Archive Lore palette for later.
+**미드나잇**. Colors are scoped to extension popups and notifications.
 Update the extension and reload the page for the rebuilt native bundle. This
 change requires no new server-plugin version.
 
 Validation covers persistent/character/chat routing, missing-book rejection,
-explicit member destinations, constant-time endpoint previews, original markup
+explicit member destinations, constant-time endpoint previews, relocated control
 and event preservation, palette persistence, mobile widths and stale lazy-load
 results. Browser checks use a host-style fixture; live provider/Termux latency is
 not simulated and no fixed opening time is promised.
@@ -3033,48 +3026,22 @@ text. Midnight keeps its dark surface, adds dark input backgrounds with light
 text, and uses blue action fills with dark text. Hover and keyboard focus remain
 visible; disabled controls retain their disabled state and subdued appearance.
 Text-only navigation remains transparent. Default ST continues inheriting the
-host theme; Original MemoryBooks preserves upstream styling as documented below.
+host theme.
 
 The browser regression fixture tests all four custom palettes against forced
 light and dark host control styles, including footer buttons, input text fill,
-hover, focus, disabled state, original/default isolation and at least 4.5:1 normal
+hover, focus, disabled state, default-theme isolation and at least 4.5:1 normal
 text contrast for the tested action and input pairs. Only extension CSS changes
 are required for this correction; update the extension and reload the page.
 
 
-#### Original MemoryBooks screen switching
+#### Archive-only home
 
-**화면 구성 → 오리지널 메모리북** now immediately saves the layout and opens a
-fresh native Memory Books home, including its original template and footer
-controls. This is separate from palette selection and does not need the shared
-Apply button. Switching screens does not submit unsaved lorebook destination
-choices. Original tools keep their listeners; Archive Lore additions remain in
-the appended extra-tools section. Selecting Archive Lore again restores its
-three-tab home and remembered palette. Dialog teardown is awaited, and a late
-preference callback cannot close an unrelated newly opened home.
+The screen selector, original-layout footer, extra-tools section, and 원본 메모리북 drawer are removed. Applying destination or palette changes still awaits popup teardown before reopening the Archive home. A late callback cannot close an unrelated home.
 
-`npm run test:fork:layout-switch` exercises the production preference/open/close
-functions with real templates and an asynchronous popup fixture: selecting each
-layout, native action/footer presence, repeated round trips, close/reopen
-persistence and unsaved routing isolation at mobile and desktop widths.
+Settings keeps the needed storage/manual/narrator controls under **로어북 생성·인물 설정**, and provides profile export/import/delete actions. **저장된 기억 → 대기 중인 저장 확인** retains pending-save review. The existing controls and handlers are reused; internal source controls stay hidden for shared settings persistence and never expose a second UI.
 
-
-#### Original layout: preserve upstream styling
-
-Original MemoryBooks retains its native template, controls and footer without an
-Archive Lore color palette. The previous fork-specific dark gray surface and
-orange controls have been removed: they were not the original extension's theme.
-The supplied Memory Books 9.4.0 source uses SillyTavern theme variables and mixes
-those values for individual panels. Original mode now leaves those values and
-styles intact. Its marker class remains for layout/help isolation, while its
-palette is `default`; custom color rules target only `.al-fork-surface`.
-
-Archive Lore's four custom palettes and saved palette selection are unchanged.
-Browser checks compare the original mode's computed panel, input and footer
-colors with the upstream stylesheet under opposing host styles, and verify that
-switching layouts restores the remembered Archive Lore palette. This restores
-source styling; a user's previous appearance can still depend on their installed
-SillyTavern theme or custom CSS.
+`npm run test:fork:layout-switch` now checks Archive-only startup with a saved original preference, relocated controls and listeners, repeated repaint, palette save, and close/reopen behavior at 320/390/1000 px.
 
 ### Archive Lore: event recall and pre-injection latency (2026-11-08)
 
@@ -3351,7 +3318,7 @@ live provider behavior are not claimed by these host-mocked tests.
 
 Archive Lore message-interval side prompts run independently when their configured visible-message threshold is reached. The message handler checks automatic memory creation first. Only overlapping work waits for the active memory to save; the after-memory dispatcher combines due interval rows with after-memory rows and runs each row once. Queued side work is not dispatched again before its checkpoint is saved. Deferred evaluation resumes once at job idle and is discarded on stop or a chat change. The chat's after-memory switch controls the after-memory trigger; interval and manual triggers remain independent.
 
-Overlapping intervals use the pre-hide snapshot of the originating memory, excluding later messages. They retain the 200-message dialogue input cap. Archive Lore side updates use only the current run's compiled dialogue and that side record's prior content. After-memory updates use the just-collected scene; independent interval updates use dialogue since that side's checkpoint. Saved story memories are not loaded or appended, including when a template has a legacy previous-memory count. Original Memory Books mode retains its configured previous-memory context. Existing explicit additional-context selections remain unchanged.
+Overlapping intervals use the pre-hide snapshot of the originating memory, excluding later messages. They retain the 200-message dialogue input cap. Archive Lore side updates use only the current run's compiled dialogue and that side record's prior content. After-memory updates use the just-collected scene; independent interval updates use dialogue since that side's checkpoint. Saved story memories are not loaded or appended, including when a template has a legacy previous-memory count. Existing explicit additional-context selections remain unchanged.
 
 The update prompt preserves existing facts and wording, applies only changes supported by the current scene, and returns the complete updated record. A fact's absence from the current scene is not grounds for removal. Manual side and side-set refreshes with no new dialogue use an empty scene and preserve the prior record rather than compiling an inverted range. Queued retries retain the captured dialogue; legacy saved-story attachments are ignored. Existing records change only after a successful generated response is saved.
 

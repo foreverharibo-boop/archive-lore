@@ -38,7 +38,7 @@ window.mountCollectionStatus=()=>{
  document.querySelector('#al-native-collect').addEventListener('click',finishCollection);
 };
 import {mountSideAutoToggle} from '/lore-native-side-toggle.js';
-import {nativePreferences,createNativePreferences,appendOriginalTools,applyNativeTheme,applySceneButtonVisibility,mountSceneButtonPreference} from '/lore-native-preferences.js';
+import {nativePreferences,createNativePreferences,applyNativeTheme,applySceneButtonVisibility,mountSceneButtonPreference} from '/lore-native-preferences.js';
 window.applySceneButtonVisibility=applySceneButtonVisibility;
 window.mountGeneral=()=>{
  window.Handlebars.registerHelper('eq',(a,b)=>a===b);
@@ -51,14 +51,6 @@ window.prefsSettings={moduleSettings:{}};
 window.mountPreferences=()=>{
  const host=document.querySelector('#content');host.replaceChildren();applyNativeTheme(host,prefsSettings);
  host.append(createNativePreferences({settings:prefsSettings,books:['공용 기억','캐릭터 기억'],activeBook:'공용 기억',save:patch=>{Object.assign(prefsSettings.moduleSettings,patch);applyNativeTheme(host,prefsSettings);}}));
-};
-window.mountOriginal=()=>{
- const host=document.querySelector('#content');prefsSettings.moduleSettings.archiveLoreLayout='original';applyNativeTheme(host,prefsSettings);
- host.innerHTML=settingsTemplate({profiles:[{name:'Native Profile',isDefault:true}],selectedProfile:{connection:{api:'Native API',model:'Native Model'},effectivePrompt:'Native prompt'},currentLorebookName:'공용 기억'});
- for(const id of ['stmb-profile-buttons','stmb-extra-function-buttons']){const b=document.createElement('button');b.textContent='Native action';b.onclick=()=>window.originalClicks=(window.originalClicks||0)+1;host.querySelector('#'+id).append(b);}
- window.originalMarkup=[...host.children].map(el=>el.outerHTML).join('');
- const actions={'al-native-recover':()=>window.recoveryClicks=(window.recoveryClicks||0)+1,'al-preferences':()=>window.preferenceClicks=(window.preferenceClicks||0)+1,'al-search-tools':()=>window.searchClicks=(window.searchClicks||0)+1};
- appendOriginalTools(host,actions,host);appendOriginalTools(host,actions,host);
 };
 window.mountLazy=()=>{
  const host=document.querySelector('#content');host.innerHTML='<details id="lazy-prompt"><summary>Prompt</summary><code id="stmb-summary-prompt"></code></details><details id="lazy-scene"><summary>Scene</summary><span data-al-scene-tokens>…</span></details>';
@@ -110,15 +102,15 @@ try{
         assert.equal(await page.evaluate(()=>collectionSettings.defaultProfile),1);
         await page.locator('#al-quick-profile').selectOption('0');
         await page.getByRole('button',{name:'저장된 기억',exact:true}).click();
-        assert.equal(await page.locator('.al-feature-card').count(),18);
+        assert.equal(await page.locator('.al-native-advanced').count(),0);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-        await page.getByRole('button',{name:'기억 압축',exact:true}).click();
+        await page.getByRole('button',{name:'개별 기억 압축',exact:true}).click();
         assert.equal(await page.evaluate(()=>clicks.at(-1)),'stmb-compact-review');
         await page.evaluate(()=>paint());
         assert.equal(await page.locator('#stmb-profile-select').count(),1);
         assert.equal(await page.locator('.al-feature-home').getAttribute('data-tab'),'records');
         assert.equal(await page.locator('#stmb-compact-review').count(),1);
-        await page.getByRole('button',{name:'기억 압축',exact:true}).focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>clicks.length),3);
+        await page.getByRole('button',{name:'개별 기억 압축',exact:true}).focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>clicks.length),3);
         await page.locator('[data-home-tab=settings]').click();
         assert(await page.locator('#al-home-connection').isVisible());
         assert(await page.locator('.al-home-pane[data-home-pane=settings] [data-al-help-toggle]').isVisible());
@@ -203,40 +195,14 @@ try{
         await page.mouse.move(0,0);
         if(host==='host-light')await page.screenshot({path:'/tmp/archive-lore-palette-'+palette+'.png',fullPage:true});
     }
-    // Original preserves the same host/upstream styling as the unmodified MemoryBooks UI.
-    for(const layout of ['archive','original']){
-        await page.evaluate(layout=>{prefsSettings={moduleSettings:{archiveLoreLayout:layout,archiveLorePalette:layout==='original'?'midnight':'default'}};mountPreferences();},layout);
-        assert.equal(await page.locator('#al-layout').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(16, 18, 24)');
-    }
-    const originalColors=[];
-    for(const host of ['host-light','host-dark']){
-        await page.evaluate(host=>{
-            document.body.className=host;mountOriginal();
-            const scene=document.createElement('div');scene.id='stmb-scene';scene.innerHTML='<div class="stmb-box"><pre id="stmb-scene-block">Scene excerpt</pre></div>';
-            const footer=document.createElement('div');footer.className='popup-controls';footer.innerHTML='<button class="menu_button">닫기</button>';
-            document.querySelector('#content').append(scene,footer);
-            document.documentElement.style.setProperty('--SmartThemeChatTintColor',host==='host-light'?'#fff':'#ff00ff');
-            document.documentElement.style.setProperty('--SmartThemeEmColor',host==='host-light'?'#0f0':'#f00');
-        },host);
-        const colors=await page.evaluate(()=>Object.fromEntries(['#content','#stmb-scene','.stmb-box','#stmb-scene-block','#stmb-profile-select','.popup-controls .menu_button'].map(selector=>{const s=getComputedStyle(document.querySelector(selector));return [selector,{background:s.backgroundColor,color:s.color}];})));
-        originalColors.push(colors);
-        // Remove all fork CSS and compare the same nodes against the upstream stylesheet.
-        await page.evaluate(()=>new Promise(resolve=>{const link=document.querySelector('link[href="/lore-fork.css"]');link.onload=resolve;link.href='/style.build.css';}));
-        const upstreamColors=await page.evaluate(()=>Object.fromEntries(['#content','#stmb-scene','.stmb-box','#stmb-scene-block','#stmb-profile-select','.popup-controls .menu_button'].map(selector=>{const s=getComputedStyle(document.querySelector(selector));return [selector,{background:s.backgroundColor,color:s.color}];})));
-        assert.deepEqual(colors,upstreamColors,'original mode must preserve upstream panel, input and footer colors');
-        await page.evaluate(()=>new Promise(resolve=>{const link=document.querySelector('link[href="/style.build.css"]');link.onload=resolve;link.href='/lore-fork.css';}));
-    }
-    assert.notDeepEqual(originalColors[0],originalColors[1],'native styles must retain upstream theme-variable behavior');
-    await page.evaluate(()=>{document.documentElement.style.removeProperty('--SmartThemeChatTintColor');document.documentElement.style.removeProperty('--SmartThemeEmColor');});
-    await page.evaluate(()=>{document.body.className='';prefsSettings={moduleSettings:{}};});
-    // Persistent destination and palettes, then untouched original template/actions.
+    // Persistent destination and palettes in the Archive-only settings.
     for(const width of [320,1000]){
         await page.setViewportSize({width,height:900});await page.evaluate(()=>mountPreferences());
         await page.locator('#al-book-mode').selectOption('fixed');
         await page.getByRole('button',{name:'적용',exact:true}).click();
         assert(await page.getByText('사용할 로어북을 선택해 주세요.',{exact:true}).isVisible());
         await page.locator('#al-fixed-book').selectOption('공용 기억');
-        await page.locator('#al-layout').selectOption('archive');
+        assert.equal(await page.locator('#al-layout').count(),0);
         for(const palette of ['rose','lavender','sage','midnight','default']){
             await page.locator('#al-palette').selectOption(palette);await page.getByRole('button',{name:'적용',exact:true}).click();
             assert.equal(await page.locator('#content').getAttribute('data-al-palette'),palette);
@@ -246,15 +212,6 @@ try{
         assert.equal(await page.locator('#al-palette').inputValue(),'rose');
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.screenshot({path:'/tmp/archive-lore-preferences-'+width+'.png',fullPage:true});
-        await page.evaluate(()=>mountOriginal());
-        assert.equal(await page.locator('.al-feature-home').count(),0);assert.equal(await page.locator('.al-original-addons').count(),1);
-        assert.equal(await page.locator('#content').getAttribute('data-al-palette'),'default');
-        assert(await page.getByRole('heading',{name:'📕 Memory Books',exact:true}).isVisible());
-        await page.locator('#stmb-profile-buttons button').click();assert((await page.evaluate(()=>originalClicks))>0);
-        await page.locator('#al-preferences').click();assert((await page.evaluate(()=>preferenceClicks))>0);
-        await page.locator('#al-native-recover').click();assert((await page.evaluate(()=>recoveryClicks))>0);
-        assert(await page.evaluate(()=>[...document.querySelector('#content').children].filter(el=>!el.matches('.al-original-addons')).map(el=>el.outerHTML).join('')===originalMarkup));
-        await page.screenshot({path:'/tmp/archive-lore-original-'+width+'.png',fullPage:true});
         await page.evaluate(()=>prefsSettings={moduleSettings:{}});
     }
     await page.evaluate(()=>mountLazy());

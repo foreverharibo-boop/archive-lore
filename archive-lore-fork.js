@@ -12,7 +12,7 @@ import { createDateCollectionEditor } from './lore-date-collection-ui.js';
 import { nextCollectionRange } from './lore-native-progress.js';
 import { shouldIndexBookUpdate } from './lore-automation.js';
 import { createSearchToolsPanel } from './lore-native-tools.js';
-import { applyNativeTheme, applySceneButtonVisibility, nativePreferences } from './lore-native-preferences.js';
+import { applyNativeTheme, nativePreferences } from './lore-native-preferences.js';
 import { installSettingsHelp } from './lore-help.js';
 import { createCollectionResultPopup, createCollectionCompletionNotifier } from './lore-collection-status.js';
 import { linkedTranslation } from './lore-translations.js';
@@ -20,11 +20,10 @@ import { createInjectionView, mountInjectionMenu } from './lore-injection-view.j
 
 globalThis.archiveLoreFork=true;
 configureArchiveToastTheme(() => nativePreferences(extension_settings.STMemoryBooks));
-await import('./index.build.js?v=settings-cleanup-20261210');
+await import('./index.build.js?v=remove-scene-buttons-20261211');
 await globalThis.archiveLoreMemoryBooks.initialize();
 await import('./archive-lore.js');
 const native=globalThis.archiveLoreMemoryBooks;
-applySceneButtonVisibility(native.settings());
 const search=()=>globalThis.archiveLoreSearch;
 installSettingsHelp({
     read:()=>extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreDetailedHelp,

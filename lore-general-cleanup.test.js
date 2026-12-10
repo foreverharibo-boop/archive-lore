@@ -39,7 +39,7 @@ test('retired saved switches are discarded while previews, branch copying and st
     const start = source.indexOf('  // Discard retired preferences;');
     const end = source.indexOf('  if (settings.moduleSettings.showConsolidationPreviews', start);
     assert(start >= 0 && end > start);
-    const retired = ['showNotifications', 'refreshEditor', 'showFloatingClipButton', 'memoryBoundaryMode',
+    const retired = ['archiveLoreShowSceneButtons', 'showNotifications', 'refreshEditor', 'showFloatingClipButton', 'memoryBoundaryMode',
         'manualModeEnabled', 'allowSceneOverlap', 'unhideBeforeMemory', 'autoRollbackEnabled'];
     const settings = { moduleSettings: { ...Object.fromEntries(retired.map(key => [key, true])),
         showMemoryPreviews: true, showConsolidationPreviews: true, copyMemoryBooksOnBranch: true },

@@ -298,14 +298,14 @@ test('collection persists six side entries and advances story dates without dupl
     assert.equal(relation().uid,uid);assert.equal(relation().content,'Ex-partners · D+1 since breakup');
     assert.equal(Object.keys(f.book.entries).length,6);assert.equal(f.book[NS].receipts.length,3);
 });
-test('automatic collection uses one request for memory and enabled custom sides; disabled categories remain unchanged',async()=>{
+test('manual collection uses one request for memory and enabled custom sides; disabled categories remain unchanged',async()=>{
     const f=fixture();f.config={enabled:true,autoCollect:true,autoMessages:2,sideTemplates:[{id:'inventory',title:'Inventory',prompt:'Track acquired objects',enabled:true}]};
     f.replies.push(JSON.stringify({entries:JSON.parse(memory()).entries,sideChanges:[{op:'add',category:'inventory',text:'A hospital invitation',evidence:{message:0,quote:'병원'}}]}));
-    assert.equal(await f.controller.maybeAutoCollect(),true);
+    await f.controller.collect();
     assert.equal(f.calls.filter(c=>typeof c==='object').length,1);
     assert.equal(Object.values(f.book.entries).filter(e=>e[NS]?.sideCategory==='inventory').length,1);
-    assert.equal(await f.controller.maybeAutoCollect(),false);
-    f.messages.push({mes:'새 대화'});assert.equal(await f.controller.maybeAutoCollect(),false);
+    assert.equal(f.controller.maybeAutoCollect,undefined);
+    f.messages.push({mes:'새 대화'});assert.equal(f.controller.maybeAutoCollect,undefined);
 });
 test('disabled side output rejects entire collection instead of updating a disabled record',async()=>{
     const f=fixture();f.config={sideTemplates:[]};
@@ -323,10 +323,9 @@ test('catch-up batches every message including newest without buffer; hiding occ
     await assert.rejects(g.controller.collect(),/embed failed/);
     g.failEmbed=false;let didHide=false;g.host.hideRange=async()=>{didHide=true;};await g.controller.collect();assert(didHide);
 });
-test('catch-up rejects invalid batch size; automatic collection waits for RP and current chat',async()=>{
+test('catch-up rejects invalid batch size; stale automation cannot call a collection method',async()=>{
     const f=fixture();await assert.rejects(f.controller.collect({batchSize:0}),/분할 개수/);
-    f.config={autoCollect:true,autoMessages:1};f.host.generating=()=>true;assert.equal(await f.controller.maybeAutoCollect(),false);
-    f.host.generating=()=>false;const load=f.host.loadBook;f.host.loadBook=async()=>{f.key='other';return load();};assert.equal(await f.controller.maybeAutoCollect(),false);
+    assert.equal(f.controller.maybeAutoCollect,undefined);
 });
 const draftReply=JSON.stringify({title:'Hospital arc',content:'They planned and completed a hospital visit.'});
 function twoMemories(f){f.book={entries:{0:{uid:0,comment:'Plan',content:'They planned a visit.',[NS]:{source:sourceRange(f.messages,0,0)}},1:{uid:1,comment:'Visit',content:'They visited.',[NS]:{source:sourceRange(f.messages,1,1)}}}};}

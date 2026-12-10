@@ -1,4 +1,5 @@
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
+import { retireStockProfilePrompts } from './lore-retired-prompts.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { validateDateRanges, dateCollectionSource, runDateCollection } from './lore-date-collection.js';
 import { mountCollectionPreferences } from './lore-collection-options.js';
@@ -6,7 +7,7 @@ import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
 import { mountInjectionPreference } from './lore-injection-view.js';
 import { applyAutoHideRanges } from './lore-auto-hide.js';
 import { captureIntervalScene } from './lore-side-after-memory.js';
-import { nativePreferences, resolveBookPreference, createNativePreferences, mountSceneButtonPreference, BOOK_MODES } from './lore-native-preferences.js';
+import { nativePreferences, applyNativeTheme, resolveBookPreference, createNativePreferences, mountSceneButtonPreference, BOOK_MODES } from './lore-native-preferences.js';
 import { resolveSearchBooks } from './lore-book-sources.js';
 import { scenePreview, mountLazyDetails } from './lore-native-lazy.js';
 import { getArchiveLoreBookRoute } from './utils.js';
@@ -24,7 +25,6 @@ import { generateProfileKey } from './utils.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { MEMORY_REMINDER_DEFAULTS, normalizeReminderInterval, createMemoryReminderController } from './memoryReminders.js';
 
 import {
   eventSource,
@@ -85,22 +85,9 @@ import {
 } from "./addlore.js";
 import { autoCreateLorebook } from "./autocreate.js";
 import { createBranchLorebookController } from "./branchLorebooks.js";
-import {
-  initializePendingProgress, progressChatLoaded, captureProgressSource, buildProgressOrigin,
-  guardPendingProgress, hasPendingProgress, invalidatePendingProgress, discardPendingCollectionProgress, showPendingProgress, pendingProgressLabel,
-} from "./stmbProgress.js";
-import {
-  handleAutoSummaryMessageReceived,
-  clearAutoSummaryState,
-  retryAutoSummaryAfterJobIdle,
-} from "./autosummary.js";
-import {
-  editProfile,
-  newProfile,
-  exportProfiles,
-  importProfiles,
-  validateAndFixProfiles,
-} from "./profileManager.js";
+import { initializePendingProgress, progressChatLoaded, captureProgressSource, buildProgressOrigin, guardPendingProgress, hasPendingProgress, hasAnyPendingProgress, invalidatePendingProgress, discardPendingCollectionProgress, showPendingProgress, pendingProgressLabel } from "./stmbProgress.js";
+
+import { editProfile, newProfile, validateAndFixProfiles } from "./profileManager.js";
 import {
   getSceneMarkers,
   setSceneRange,
@@ -116,55 +103,13 @@ import {
   saveMetadataForCurrentContext,
   getHighestMemoryProcessed
 } from "./sceneManager.js";
-import {
-  automaticMemoriesSettingsTemplate,
-  generalSettingsTemplate,
-  settingsTemplate,
-} from "./templates.js";
-import {
-  showConfirmationPopup,
-  fetchPreviousSummaries,
-  showMemoryPreviewPopup,
-  showConsolidationPreviewPopup,
-  showRegenerationReviewPopup,
-  closeActiveMemoryPreviewPopups,
-} from "./confirmationPopup.js";
-import {
-  getDefaultPrompt,
-  deepClone,
-  getUIModelSettings,
-  getCurrentApiInfo,
-  SELECTORS,
-  getCurrentMemoryBooksContext,
-  getCurrentGroupLorebookMembers,
-  getCurrentManualLorebookResolution,
-  getEffectiveLorebookName,
-  showLorebookSelectionPopup,
-  readIntInput,
-  clampInt,
-  createStmbInFlightTask,
-  stmbStopAllInFlight,
-  getStmbInFlightCount,
-  getStmbStopEpoch,
-  isStmbStopError,
-  markStmbPopup,
-  throwIfStmbStopped,
-  withGoBackButton,
-} from "./utils.js";
+import { generalSettingsTemplate, settingsTemplate } from "./templates.js";
+import { fetchPreviousSummaries, showMemoryPreviewPopup, showConsolidationPreviewPopup, showRegenerationReviewPopup, closeActiveMemoryPreviewPopups } from "./confirmationPopup.js";
+import { getDefaultPrompt, deepClone, getUIModelSettings, getCurrentApiInfo, SELECTORS, getCurrentMemoryBooksContext, getCurrentManualLorebookResolution, getEffectiveLorebookName, showLorebookSelectionPopup, readIntInput, clampInt, createStmbInFlightTask, stmbStopAllInFlight, getStmbInFlightCount, getStmbStopEpoch, isStmbStopError, markStmbPopup, throwIfStmbStopped, withGoBackButton } from "./utils.js";
 import * as SummaryPromptManager from "./summaryPromptManager.js";
-import {
-  CONSOLIDATION_REGENERATION_PRESET_KEY,
-  GROUP_CHAT_CONSOLIDATION_PRESET_KEY,
-  MEMORY_TIER_CACHE_REFRESH_EVENT,
-  MEMORY_GENERATION,
-  SCENE_MANAGEMENT,
-  UI_SETTINGS,
-} from "./constants.js";
-import {
-  buildConsolidationWorkItemOptions,
-  hasGroupAndCharacterConsolidationTopology,
-} from "./consolidationWorkItemPolicy.js";
-import { getGroupParticipantConfirmationPolicy } from "./groupParticipantPolicy.js";
+import { CONSOLIDATION_REGENERATION_PRESET_KEY, MEMORY_TIER_CACHE_REFRESH_EVENT, MEMORY_GENERATION, SCENE_MANAGEMENT, UI_SETTINGS } from "./constants.js";
+import { buildConsolidationWorkItemOptions } from "./consolidationWorkItemPolicy.js";
+
 import {
   evaluateTrackers,
   generateSidePromptFromSnapshot,
@@ -190,19 +135,8 @@ import {
   normalizeDefaultSidePromptSetKeys,
   normalizeSidePromptSetKey,
 } from "./sidePromptSetDefaults.js";
-import {
-  CONTEXT_NONE_KEY,
-  getContextSetting,
-  migrateProfileAdditionalContext,
-  resolveContextSettingEntries,
-  resolveContextSettingEntriesFromRefs,
-} from "./contextSettingsManager.js";
-import {
-  clearChatContextSettingKey,
-  getChatContextSettingKey,
-  hasValidChatContextSettingSelection,
-  maybePromptForMigratedContextSetting,
-} from "./contextSettingsPopup.js";
+
+
 import {
   runSummaryAnalysisSequential,
   formatSummaryTitle,
@@ -298,25 +232,13 @@ import {
   formatQuotedSidePromptName,
   parseSidePromptCommandInput,
 } from "./sidePromptMacros.js";
-import {
-  applyStloCharacterFilters,
-  collectStloCharacterFilterTargets,
-} from "./stloCharacterFilters.js";
+import { applyStloCharacterFilters } from "./stloCharacterFilters.js";
 import {
   buildManualGroupRoleMetadata,
   filterManualGroupEntriesForRole,
   getEntrySourceCanonicalNumbers,
 } from "./manualGroupLorebookPolicy.js";
-import {
-  ensureCharacterMemoryBookLocks,
-  getCharacterMemoryBookLock,
-  getCharacterMemoryBookLockStatus,
-  moveCharacterMemoryBookLock,
-  refreshCharacterMemoryBookLockName,
-  removeCharacterMemoryBookLock,
-  resolveManualGroupCharacterBindings,
-  setCharacterMemoryBookLock,
-} from "./characterMemoryBookLocks.js";
+import { ensureCharacterMemoryBookLocks, getCharacterMemoryBookLock, getCharacterMemoryBookLockStatus, moveCharacterMemoryBookLock, refreshCharacterMemoryBookLockName, removeCharacterMemoryBookLock, setCharacterMemoryBookLock } from "./characterMemoryBookLocks.js";
 import {
   buildNarratorCopyTargets,
   createNarratorMember,
@@ -333,7 +255,7 @@ import {
 } from "./narratorMode.js";
 import { createNarratorGenerationState } from "./narratorGenerationState.js";
 import "../../../../lib/select2.min.js";
-import { applyGroupMemoryPolicy, getGroupMemoryProfile, isCharacterAwarenessDisabled } from "./groupChatPolicy.js";
+
 
 const summaryPromptViewSort = createViewSort();
 const consolidationPromptViewSort = createViewSort();
@@ -342,52 +264,13 @@ const consolidationPromptViewSort = createViewSort();
  * Async effective prompt that respects Summary Prompt Manager overrides
  */
 async function getEffectivePromptAsync(profile, targetKind = "") {
-  try {
-    const normalizedTarget = String(targetKind || profile?.stmbPromptTarget || "").trim().toLowerCase();
-    if (profile?.useGroupSpecificPrompts && normalizedTarget) {
-      if (normalizedTarget === "group") {
-        if (typeof profile.groupPrompt === "string" && profile.groupPrompt.trim()) {
-          return profile.groupPrompt;
-        }
-        return await SummaryPromptManager.getPrompt(profile.groupPreset || "group");
-      }
-      if (normalizedTarget === "character" || normalizedTarget === "char") {
-        if (typeof profile.characterPrompt === "string" && profile.characterPrompt.trim()) {
-          return profile.characterPrompt;
-        }
-        return await SummaryPromptManager.getPrompt(profile.characterPreset || "char");
-      }
-    }
-    if (profile?.prompt && String(profile.prompt).trim()) {
-      return profile.prompt;
-    }
-    if (profile?.preset) {
-      return await SummaryPromptManager.getPrompt(profile.preset);
-    }
-  } catch (e) {
-    console.warn(
-      translate(
-        "STMemoryBooks: getEffectivePromptAsync fallback due to error:",
-        "index.warn.getEffectivePromptAsync",
-      ),
-      e,
-    );
-  }
-  return getDefaultPrompt();
+  if (profile?.prompt?.trim()) return profile.prompt;
+  return profile?.preset ? await SummaryPromptManager.getPrompt(profile.preset) : '';
 }
 
 async function snapshotProfilePrompts(profile, context = getCurrentMemoryBooksContext()) {
-  const snapshot = deepClone(profile ? getGroupMemoryProfile(profile, {}, context) : null);
-  if (!snapshot) return snapshot;
-
-  if (snapshot.useGroupSpecificPrompts) {
-    snapshot.groupPrompt = await getEffectivePromptAsync(snapshot, "group");
-    snapshot.characterPrompt = await getEffectivePromptAsync(snapshot, "character");
-    delete snapshot.prompt;
-  } else {
-    snapshot.prompt = await getEffectivePromptAsync(snapshot);
-  }
-
+  const snapshot = deepClone(profile);
+  if (snapshot) snapshot.prompt = await getEffectivePromptAsync(snapshot);
   return snapshot;
 }
 
@@ -547,7 +430,7 @@ function getAIReferenceManualData() {
 let hasBeenInitialized = false;
 let branchLorebookController = null;
 const deferredQueuedAutoHideRanges = new Map();
-let autoSummaryJobRetryInFlight = false;
+
 let archiveSideIntervalRetry = null;
 
 // Supported Chat Completion sources
@@ -601,7 +484,6 @@ const MEMORY_BOUNDARY_BUTTON_DEFAULT_RIGHT = 18;
 
 const defaultSettings = {
   moduleSettings: {
-    alwaysUseDefault: true,
     showMemoryPreviews: false,
     showConsolidationPreviews: false,
     showNotifications: true,
@@ -620,15 +502,9 @@ const defaultSettings = {
     allowSceneOverlap: false,
     autoHideMode: "all",
     unhiddenEntriesCount: 2,
-    ...MEMORY_REMINDER_DEFAULTS,
-    autoSummaryEnabled: false,
-    autoSummaryInterval: 50,
-    autoSummaryTriggerMode: 'messages',
-    autoSummaryTokenThreshold: 4000,
-    autoSummaryBuffer: 2,
+
     autoCreateLorebook: false,
     copyMemoryBooksOnBranch: true,
-    autoAcceptGroupParticipants: false,
     characterAwareMemories: true,
     useSeparateGroupSidePrompts: true,
     autoRollbackEnabled: false,
@@ -690,21 +566,7 @@ function getBranchLorebookController() {
       const resolution = getCurrentManualLorebookResolution({ settings: initializeSettings() });
       return resolution.source === "character-lock" ? resolution.lorebookName : "";
     },
-    getLockedCharacterBindingKeys: () => {
-      const settings = initializeSettings();
-      if (
-        !settings.moduleSettings?.manualModeEnabled ||
-        !getCurrentMemoryBooksContext()?.isGroupChat
-      ) {
-        return [];
-      }
-      return getValidManualGroupMembers()
-        .filter(member => getCharacterMemoryBookLock(
-          settings.characterMemoryBookLocks,
-          member.avatar || member.key,
-        ))
-        .map(member => member.key);
-    },
+    getLockedCharacterBindingKeys: () => [],
     translate,
     notify: (level, message, options) => {
       const method = level === "error"
@@ -731,7 +593,19 @@ function notifyCollectionCompletion(){
   try{globalThis.archiveLoreMemoryBooks?.collectionUpdated?.();}
   catch(error){console.warn('Collection completion display failed',error);}
 }
+function refreshRecoveryActions(){
+  const root = currentPopupInstance?.dlg;
+  if (!root) return;
+  for (const [id, available] of [
+    ['stmb-consolidation-recovery', getUnfinishedConsolidationCheckpoints().length > 0],
+    ['stmb-pending-progress', hasAnyPendingProgress()],
+  ]) {
+    const button = root.querySelector('#' + id);
+    if (button) { button.hidden = !available; (button.closest('.al-feature-card') || button).hidden = !available; }
+  }
+}
 function refreshCollectionStatus(){
+  refreshRecoveryActions();
   collectionStatusPanel?.refresh();
   notifyCollectionCompletion();
 }
@@ -1268,35 +1142,9 @@ function refreshMemoryBoundaryButton() {
   memoryBoundaryButton.style.display = "inline-flex";
 }
 
-let memoryReminderController;
-function getMemoryReminderController() {
-  return memoryReminderController ??= createMemoryReminderController({
-    current: () => ({
-      chatKey: getStmbChatKey(),
-      markers: getSceneMarkers(),
-      count: chat.length,
-      settings: extension_settings[MODULE_NAME]?.moduleSettings || {},
-      busy: isMemoryProcessing() || hasPendingProgress(),
-    }),
-    save: () => saveMetadataForCurrentContext(),
-    clear: toast => {
-      toast.stop(true, true);
-      toastr.clear(toast, { force: true });
-      // toastr.clear uses the global animation duration, not this toast's override.
-      toast.stop(true, true);
-    },
-    show: (mode, count, onHidden) => toastr.info(
-      mode === 'automatic'
-        ? tr('STMemoryBooks_Reminder_AutomaticToast', 'Automatic memory summaries are overdue: {{count}} unprocessed messages. Check your automatic memory settings or create a memory.', { count })
-        : tr('STMemoryBooks_Reminder_ManualToast', 'You have {{count}} messages since your last memory summary. Consider creating a memory.', { count }),
-      'STMemoryBooks',
-      { timeOut: 0, extendedTimeOut: 0, closeButton: true, tapToDismiss: false, hideDuration: 0, closeDuration: 0, preventDuplicates: false, onHidden },
-    ),
-  });
-}
 
 function refreshMemoryBoundaryUi() {
-  getMemoryReminderController().check();
+
   refreshMemoryBoundaryDivider();
   refreshMemoryBoundaryButton();
 }
@@ -1456,46 +1304,17 @@ function cleanupChatObserver() {
 }
 
 let lastContextPromptChatKey = null;
-let contextPromptInFlightChatKey = null;
 
-async function maybePromptContextSettingForChatOpen() {
-  let chatKey = null;
-  try {
-    chatKey = getStmbChatKeySafe();
-    if (
-      !chatKey ||
-      lastContextPromptChatKey === chatKey ||
-      contextPromptInFlightChatKey === chatKey
-    ) return;
-    contextPromptInFlightChatKey = chatKey;
-
-    if (await hasValidChatContextSettingSelection()) {
-      lastContextPromptChatKey = chatKey;
-      return;
-    }
-    const settings = initializeSettings();
-    const profile = settings.profiles?.[settings.defaultProfile] || null;
-    if (!profile) return;
-    await maybePromptForMigratedContextSetting(profile, { blocking: false });
-    lastContextPromptChatKey = chatKey;
-  } catch (error) {
-    console.warn("STMemoryBooks: Context setting chat-open prompt failed:", error);
-  } finally {
-    if (contextPromptInFlightChatKey === chatKey) {
-      contextPromptInFlightChatKey = null;
-    }
-  }
-}
 
 async function handleChatChanged(chatId) {
-  getMemoryReminderController().dismiss();
+
   if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) {
     hideFloatingClipButton();
     narratorGenerationSnapshot = null;
     narratorResponseGeneration.clear();
     refreshNarratorCastDrawer();
     refreshMemoryBoundaryUi();
-    clearAutoSummaryState();
+
     return;
   }
   progressChatLoaded();
@@ -1522,11 +1341,11 @@ async function handleChatChanged(chatId) {
   refreshNarratorCastDrawer();
   refreshMemoryBoundaryUi();
   updateSceneStateCache();
-  validateAndCleanupSceneMarkers();
+
   memoryRollbackDeletionTracker.snapshot(getStmbChatKey(), chat);
   queueDeletedMessageRollbackUnhideRecovery(getStmbChatKey(), getMemoryRollbackChatId());
   void refreshMemoryTierMacroCache();
-  void maybePromptContextSettingForChatOpen();
+
 
   setTimeout(() => {
     try {
@@ -1550,25 +1369,7 @@ async function handleChatChanged(chatId) {
 /**
  * Validate and clean up orphaned scene markers
  */
-function validateAndCleanupSceneMarkers() {
-  const stmbData = getSceneMarkers() || {};
-  const { sceneStart, sceneEnd } = stmbData;
 
-  // Check if we have orphaned scene markers (scene markers without active memory creation)
-  if (sceneStart !== null || sceneEnd !== null) {
-    console.log(
-      __st_t_tag`Found orphaned scene markers: start=${sceneStart}, end=${sceneEnd}`,
-    );
-
-    // Check if memory creation is actually in progress
-    if (
-      !isProcessingMemory &&
-      extension_settings[MODULE_NAME].moduleSettings.autoSummaryEnabled
-    ) {
-      clearScene();
-    }
-  }
-}
 
 async function handleMessageReceived() {
   if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
@@ -1577,8 +1378,8 @@ async function handleMessageReceived() {
   try {
     setTimeout(validateSceneMarkers, SCENE_MANAGEMENT.VALIDATION_DELAY_MS);
     setTimeout(refreshMemoryBoundaryUi, SCENE_MANAGEMENT.VALIDATION_DELAY_MS);
-    await handleAutoSummaryMessageReceived();
-    if (getStmbChatKey() === reminderChatKey) getMemoryReminderController().check({ notify: true });
+
+
     if (getStmbChatKey() === reminderChatKey && getStmbStopEpoch() === intervalEpoch) {
       if (globalThis.archiveLoreFork && isMemoryProcessing()) {
         archiveSideIntervalRetry = { chatKey: reminderChatKey, epoch: intervalEpoch };
@@ -1598,32 +1399,15 @@ async function handleMessageReceived() {
   }
 }
 
-function handleStmbJobStateChanged() {
-  if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
+async function handleStmbJobStateChanged() {
+  if (isGroupChatContext(getContext())) return;
   notifyCollectionCompletion();
-  if (autoSummaryJobRetryInFlight) return;
-  if (hasPendingProgress()) return;
-  if (hasActiveStmbJobs(getStmbChatKey())) return;
-
-  autoSummaryJobRetryInFlight = true;
-  const reminderChatKey = getStmbChatKey();
-  retryAutoSummaryAfterJobIdle()
-    .then(async () => {
-      if (getStmbChatKey() === reminderChatKey) {
-        getMemoryReminderController().check({ notify: true });
-        const pending = archiveSideIntervalRetry;
-        if (pending?.chatKey === reminderChatKey && !isMemoryProcessing()) {
-          archiveSideIntervalRetry = null;
-          if (pending.epoch === getStmbStopEpoch()) await evaluateTrackers();
-        }
-      }
-    })
-    .catch((error) => {
-      console.warn("STMemoryBooks: auto-summary retry after job idle failed:", error);
-    })
-    .finally(() => {
-      autoSummaryJobRetryInFlight = false;
-    });
+  if (hasPendingProgress() || hasActiveStmbJobs(getStmbChatKey())) return;
+  const pending=archiveSideIntervalRetry;
+  if (pending?.chatKey!==getStmbChatKey() || isMemoryProcessing()) return;
+  archiveSideIntervalRetry=null;
+  try { if(pending.epoch===getStmbStopEpoch())await evaluateTrackers(); }
+  catch(error){console.warn('Archive Lore: side interval retry failed',error);}
 }
 
 /**
@@ -1853,12 +1637,6 @@ function compileSceneForCatchupPreflight(sceneRequest, unhideBeforeMemory) {
 async function validateStmbCatchupNonInteractive(settings, chunks) {
   const moduleSettings = settings?.moduleSettings || {};
 
-  if (!moduleSettings.alwaysUseDefault) {
-    return translate(
-      "/stmb-catchup is non-interactive. Enable 'Always use default profile' before running it.",
-      "STMemoryBooks_CatchupRequiresAlwaysUseDefault",
-    );
-  }
 
   if (moduleSettings.showMemoryPreviews) {
     return translate(
@@ -2657,7 +2435,7 @@ function initializeSettings() {
         connection: {
           api: "current_st",
         },
-        preset: "summary",
+        preset: "",
         constVectMode: "link",
         position: 1,
         orderMode: "auto",
@@ -2694,7 +2472,7 @@ function initializeSettings() {
       connection: {
         api: "current_st",
       },
-      preset: "summary",
+      preset: "",
       constVectMode: "link",
       position: 1,
       orderMode: "auto",
@@ -2772,25 +2550,14 @@ function validateSettings(settings) {
     settings.moduleSettings.unhiddenEntriesCount = 2;
   }
 
-  // Validate auto-summary settings
-  for (const [key, fallback] of Object.entries(MEMORY_REMINDER_DEFAULTS)) {
-    settings.moduleSettings[key] = typeof fallback === 'boolean'
-      ? settings.moduleSettings[key] === true
-      : normalizeReminderInterval(settings.moduleSettings[key], fallback);
+  // Discard retired preferences; collection is always explicitly requested.
+  let retiredSettingsChanged = false;
+  for (const key of ['alwaysUseDefault','autoSummaryEnabled','autoSummaryInterval','autoSummaryTriggerMode','autoSummaryTokenThreshold','autoSummaryBuffer','automaticMemoryReminders','automaticMemoryReminderInterval','manualMemoryReminders','manualMemoryReminderInterval','autoAcceptGroupParticipants','characterAwareMemories','useSeparateGroupSidePrompts']) {
+    if (Object.hasOwn(settings.moduleSettings, key)) { delete settings.moduleSettings[key]; retiredSettingsChanged = true; }
   }
-  if (settings.moduleSettings.autoSummaryEnabled === undefined) {
-    settings.moduleSettings.autoSummaryEnabled = false;
-  }
-  if (
-    settings.moduleSettings.autoSummaryInterval === undefined ||
-    settings.moduleSettings.autoSummaryInterval < 5
-  ) {
-    settings.moduleSettings.autoSummaryInterval = 100;
-  }
+  if (retiredSettingsChanged) saveSettingsDebounced();
 
-  settings.moduleSettings.autoSummaryBuffer = clampInt(settings.moduleSettings.autoSummaryBuffer ?? 0, 0, 50);
-  settings.moduleSettings.autoSummaryTriggerMode = settings.moduleSettings.autoSummaryTriggerMode === 'tokens' ? 'tokens' : 'messages';
-  settings.moduleSettings.autoSummaryTokenThreshold = clampInt(settings.moduleSettings.autoSummaryTokenThreshold ?? 4000, 1, 1000000);
+
   if (settings.moduleSettings.showConsolidationPreviews === undefined) {
     settings.moduleSettings.showConsolidationPreviews = false;
   }
@@ -2831,9 +2598,7 @@ function validateSettings(settings) {
   if (settings.moduleSettings.copyMemoryBooksOnBranch === undefined) {
     settings.moduleSettings.copyMemoryBooksOnBranch = true;
   }
-  if (settings.moduleSettings.autoAcceptGroupParticipants === undefined) {
-    settings.moduleSettings.autoAcceptGroupParticipants = false;
-  }
+
   for (const key of ["characterAwareMemories", "useSeparateGroupSidePrompts"]) {
     if (settings.moduleSettings[key] === undefined) settings.moduleSettings[key] = true;
   }
@@ -2965,14 +2730,7 @@ function validateSettings(settings) {
     );
     settings.migrationVersion = 2;
     // Update any old tool-based prompts to JSON prompts
-    settings.profiles.forEach((profile) => {
-      if (profile.prompt && profile.prompt.includes("createMemory")) {
-        console.log(
-          __st_t_tag`${MODULE_NAME}: Updating profile "${profile.name}" to use JSON output`,
-        );
-        profile.prompt = getDefaultPrompt(); // Reset to new JSON-based default
-      }
-    });
+
   }
 
   return settings;
@@ -2988,42 +2746,6 @@ export async function validateLorebook(skipAutoCreate = false) {
   });
 }
 
-function getManualCharacterLorebookBindings(stmbData = null) {
-  const source = stmbData || getSceneMarkers() || {};
-  if (
-    !source.manualCharacterLorebooks ||
-    typeof source.manualCharacterLorebooks !== "object" ||
-    Array.isArray(source.manualCharacterLorebooks)
-  ) {
-    source.manualCharacterLorebooks = {};
-  }
-
-  return source.manualCharacterLorebooks;
-}
-
-function getValidManualGroupMembers() {
-  return getCurrentGroupLorebookMembers().filter(
-    (member) => member?.key && member.characterFilterName,
-  );
-}
-
-function createManualGroupLorebookBindingSnapshot(stmbData = null) {
-  const source = stmbData || getSceneMarkers() || {};
-  const members = getValidManualGroupMembers();
-  const localBindings = getManualCharacterLorebookBindings(source);
-  const resolved = resolveManualGroupCharacterBindings({
-    manualModeEnabled: true,
-    members,
-    chatBindings: localBindings,
-    locks: extension_settings.STMemoryBooks?.characterMemoryBookLocks,
-  });
-  return {
-    members: deepClone(members),
-    bindings: deepClone(resolved.bindings),
-    locksByMemberKey: deepClone(resolved.locksByMemberKey),
-    canonicalLorebookName: String(source.manualLorebook || "").trim(),
-  };
-}
 
 function normalizeCharacterFilterNamesForGroup(value) {
   const seen = new Set();
@@ -3041,7 +2763,7 @@ function normalizeCharacterFilterNamesForGroup(value) {
 
 function getAllManualGroupCharacterFilterNames(manualGroupLorebooks = null) {
   return normalizeCharacterFilterNamesForGroup(
-    (manualGroupLorebooks?.members || getValidManualGroupMembers())
+    (manualGroupLorebooks?.members || [])
       .map((member) => member?.characterFilterName),
   );
 }
@@ -3104,125 +2826,6 @@ function getCanonicalMemoryCopyMetadata({ inclusionGroup, canonicalLorebookName,
   };
 }
 
-function applyGroupMemoryParticipantFilters(compiledScene, names) {
-  if (!compiledScene || typeof compiledScene !== "object") {
-    return [];
-  }
-  const characterFilterNames = normalizeCharacterFilterNamesForGroup(names);
-  compiledScene.metadata = {
-    ...(compiledScene.metadata || {}),
-    characterFilterNames,
-  };
-  return characterFilterNames;
-}
-
-function getAutomaticGroupMemoryAddOptions(memoryResult, compiledScene, context) {
-  const policyContext = compiledScene?.metadata?.groupChatPolicy ? compiledScene.metadata : context;
-  if (isCharacterAwarenessDisabled({}, policyContext)) {
-    return { characterFilterNames: [], applyCharacterFilters: false };
-  }
-  if (!context?.isGroupChat) {
-    return {};
-  }
-
-  const characterFilterNames = normalizeCharacterFilterNamesForGroup(
-    compiledScene?.metadata?.characterFilterNames ||
-    memoryResult?.metadata?.characterFilterNames,
-  );
-  if (characterFilterNames.length === 0) {
-    return {};
-  }
-
-  return { characterFilterNames };
-}
-
-async function confirmGroupMemoryParticipants(compiledScene, settings, manualGroupLorebooks) {
-  if (isCharacterAwarenessDisabled(settings?.moduleSettings, compiledScene?.metadata)) return true;
-  if (
-    !settings?.moduleSettings?.manualModeEnabled ||
-    !manualGroupLorebooks?.valid ||
-    !Array.isArray(manualGroupLorebooks.members) ||
-    manualGroupLorebooks.members.length === 0
-  ) {
-    return true;
-  }
-
-  const allNames = getAllManualGroupCharacterFilterNames(manualGroupLorebooks);
-  if (allNames.length === 0) {
-    return true;
-  }
-
-  const detected = normalizeCharacterFilterNamesForGroup(
-    compiledScene?.metadata?.characterFilterNames,
-  ).filter((name) => allNames.includes(name));
-  const participantPolicy = getGroupParticipantConfirmationPolicy(
-    detected,
-    allNames,
-    settings.moduleSettings.autoAcceptGroupParticipants,
-  );
-  const selected = new Set(participantPolicy.selectedNames);
-
-  if (!participantPolicy.requiresConfirmation) {
-    applyGroupMemoryParticipantFilters(compiledScene, Array.from(selected));
-    return true;
-  }
-
-  const rows = manualGroupLorebooks.members.map((member) => {
-    const name = String(member?.characterFilterName || "").trim();
-    if (!name) return "";
-    const checked = selected.has(name) ? " checked" : "";
-    const label = String(member?.name || name);
-    return `<label class="checkbox_label"><input type="checkbox" class="stmb-group-participant" value="${escapeHtml(name)}"${checked}> <span>${escapeHtml(label)}</span></label>`;
-  }).join("");
-
-  const detectionWarning = participantPolicy.detectionFailed
-    ? `<div class="info-block warning">${escapeHtml(translate(
-        "Automatic participant detection failed for this scene. Confirm which group characters were present before proceeding.",
-        "STMemoryBooks_GroupParticipants_DetectionFailed",
-      ))}</div>`
-    : "";
-  const autoAcceptControl = settings.moduleSettings.autoAcceptGroupParticipants
-    ? ""
-    : `
-    <label class="checkbox_label">
-      <input type="checkbox" id="stmb-group-participants-auto">
-      <span>${escapeHtml(translate("Automatically accept detected participants in future", "STMemoryBooks_GroupParticipants_AutoAccept"))}</span>
-    </label>`;
-  const content = `
-    <h3>${escapeHtml(translate("Confirm memory participants", "STMemoryBooks_GroupParticipants_Title"))}</h3>
-    ${detectionWarning}
-    <p>${escapeHtml(translate("Select the characters this memory applies to. If none are selected, it will apply to every group character.", "STMemoryBooks_GroupParticipants_Desc"))}</p>
-    <div class="world_entry_form_control stmb-group-participants-list">
-      <div class="flex-container flexFlowColumn">${rows}</div>
-    </div>
-    ${autoAcceptControl}
-  `;
-
-  const popup = new Popup(DOMPurify.sanitize(content), POPUP_TYPE.CONFIRM, "", {
-    okButton: translate("Save", "STMemoryBooks_Save"),
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
-  });
-  const result = await popup.show();
-  if (result !== POPUP_RESULT.AFFIRMATIVE) {
-    return false;
-  }
-
-  const chosen = Array.from(popup.dlg.querySelectorAll(".stmb-group-participant"))
-    .filter((checkbox) => checkbox.checked)
-    .map((checkbox) => checkbox.value);
-  applyGroupMemoryParticipantFilters(
-    compiledScene,
-    chosen.length > 0 ? chosen : allNames,
-  );
-
-  if (popup.dlg.querySelector("#stmb-group-participants-auto")?.checked) {
-    settings.moduleSettings.autoAcceptGroupParticipants = true;
-    extension_settings.STMemoryBooks.moduleSettings.autoAcceptGroupParticipants = true;
-    saveSettingsDebounced();
-  }
-
-  return true;
-}
 
 function applyNarratorSceneMetadata(compiledScene, context = getCurrentMemoryBooksContext()) {
   if (!context?.isNarratorMode || !compiledScene?.metadata) return null;
@@ -3380,80 +2983,6 @@ function getStloExtensionState() {
   };
 }
 
-function isStloAvailableForManualGroupLorebooks() {
-  const state = getStloExtensionState();
-  return state.installed && state.enabled;
-}
-
-function getManualGroupBindingIssues(stmbData = null, snapshot = null) {
-  const members = Array.isArray(snapshot?.members)
-    ? snapshot.members
-    : getValidManualGroupMembers();
-  const snapshotBindings =
-    snapshot?.bindings && typeof snapshot.bindings === "object" && !Array.isArray(snapshot.bindings)
-      ? snapshot.bindings
-      : null;
-  const resolved = snapshotBindings
-    ? { bindings: snapshotBindings, locksByMemberKey: snapshot?.locksByMemberKey || {} }
-    : resolveManualGroupCharacterBindings({
-        manualModeEnabled: true,
-        members,
-        chatBindings: getManualCharacterLorebookBindings(stmbData),
-        locks: extension_settings.STMemoryBooks?.characterMemoryBookLocks,
-      });
-  const bindings = resolved.bindings;
-  const canonicalLorebookName = String(
-    snapshot?.canonicalLorebookName || stmbData?.manualLorebook || "",
-  ).trim();
-  const issues = [];
-
-  for (const member of members) {
-    const lorebookName = String(bindings[member.key] || "").trim();
-    const isLocked = !!resolved.locksByMemberKey?.[member.key];
-    if (!lorebookName) {
-      issues.push({ member, reason: "missing" });
-    } else if (!Array.isArray(world_names) || !world_names.includes(lorebookName)) {
-      issues.push({
-        member,
-        reason: isLocked ? "locked-deleted" : "deleted",
-        lorebookName,
-        locked: isLocked,
-      });
-    }
-  }
-
-  return {
-    members,
-    bindings,
-    locksByMemberKey: resolved.locksByMemberKey,
-    canonicalLorebookName,
-    issues,
-  };
-}
-
-function formatManualGroupBindingIssue(issue) {
-  if (issue.reason === "deleted") {
-    return tr(
-      "STMemoryBooks_GroupManualLorebookDeleted",
-      '{{name}}: "{{lorebookName}}" not found',
-      { name: issue.member.name, lorebookName: issue.lorebookName },
-    );
-  }
-
-  if (issue.reason === "locked-deleted") {
-    return tr(
-      "STMemoryBooks_GroupLockedCharacterLorebookDeleted",
-      '{{name}}: locked Memory Book "{{lorebookName}}" not found; unlock and repair this assignment',
-      { name: issue.member.name, lorebookName: issue.lorebookName },
-    );
-  }
-
-  return tr(
-    "STMemoryBooks_GroupManualLorebookMissing",
-    "{{name}}: no lorebook selected",
-    { name: issue.member.name },
-  );
-}
 
 async function syncStloCharacterFilterTargets(targets) {
   const safeTargets = Array.isArray(targets) ? targets : [];
@@ -3497,85 +3026,6 @@ async function syncStloCharacterFilterTargets(targets) {
   });
 }
 
-async function syncManualGroupStloCharacterFilters({
-  members,
-  bindings,
-  canonicalLorebookName,
-}) {
-  const collected = collectStloCharacterFilterTargets(members, bindings, {
-    canonicalLorebookName,
-  });
-  const results = await syncStloCharacterFilterTargets(collected.targets);
-  return { ...collected, results };
-}
-
-
-async function validateManualGroupLorebookBindingsForMemory(settings, context) {
-  if (
-    !shouldUseManualGroupCharacterLorebooks(settings, context)
-  ) {
-    return { valid: true, members: [], bindings: {} };
-  }
-
-  const snapshot = context?.manualGroupLorebookBindings || null;
-  const stmbData = snapshot ? null : getSceneMarkers() || {};
-  const { members, bindings, locksByMemberKey, canonicalLorebookName, issues } =
-    getManualGroupBindingIssues(stmbData, snapshot);
-
-  if (members.length === 0) {
-    return {
-      valid: false,
-      handled: true,
-      error: translate(
-        "No group members are available for manual lorebook setup.",
-        "STMemoryBooks_GroupLorebooksNoMembers",
-      ),
-    };
-  }
-
-  if (issues.length > 0) {
-    const details = issues.map(formatManualGroupBindingIssue).join("; ");
-    return {
-      valid: false,
-      handled: true,
-      error: tr(
-        "STMemoryBooks_GroupManualLorebooksIncomplete",
-        "Group manual lorebooks are incomplete: {{details}}",
-        { details },
-      ),
-    };
-  }
-
-  if (isStloAvailableForManualGroupLorebooks()) {
-    try {
-      await syncManualGroupStloCharacterFilters({
-        members,
-        bindings,
-        canonicalLorebookName,
-      });
-    } catch (error) {
-      return {
-        valid: false,
-        handled: true,
-        error: error?.message || String(error),
-      };
-    }
-  }
-
-  return {
-    valid: true,
-    members,
-    bindings,
-    locksByMemberKey,
-    manualGroupLorebookBindings: {
-      members: deepClone(members),
-      bindings: deepClone(bindings),
-      locksByMemberKey: deepClone(locksByMemberKey),
-      canonicalLorebookName,
-    },
-    memoryBooksContext: deepClone(context),
-  };
-}
 
 function removeLorebookEntryByUid(lorebookData, uid) {
   if (!lorebookData?.entries || uid === undefined || uid === null) {
@@ -4104,65 +3554,6 @@ async function addMemoryToManualGroupLorebooks(memoryResult, lorebookValidation,
   };
 }
 
-function shouldGenerateCharacterFocusedManualGroupMemories(settings, context, profileSettings) {
-  return !!(
-    profileSettings?.useGroupSpecificPrompts &&
-    (context?.isNarratorMode || shouldUseManualGroupCharacterLorebooks(settings, context))
-  );
-}
-
-async function generateCharacterFocusedManualGroupMemories({
-  compiledScene,
-  groupMemoryResult,
-  profileSettings,
-  manualGroupLorebooks,
-  tokenThreshold,
-  signal = null,
-  copyTargets = null,
-  applyNativeCharacterFilters = true,
-}) {
-  copyTargets = Array.isArray(copyTargets)
-    ? copyTargets
-    : getManualGroupCopyTargets(groupMemoryResult, manualGroupLorebooks);
-  const characterMemoryResultsByLorebookName = new Map();
-  if (!Array.isArray(copyTargets) || copyTargets.length === 0) {
-    return { copyTargets, characterMemoryResultsByLorebookName };
-  }
-
-  for (const target of copyTargets) {
-    const targetSpeakerNames = getManualGroupCopyTargetSpeakerNames(target);
-    if (targetSpeakerNames.length !== 1) {
-      continue;
-    }
-
-    const speakerName = targetSpeakerNames[0];
-    const member = getManualGroupCopyTargetMembers(target)[0] || target?.member;
-    const characterName = String(member?.name || speakerName || member?.characterFilterName || "").trim();
-    if (!characterName || !target?.lorebookName) {
-      continue;
-    }
-
-    const characterScene = deepClone(compiledScene);
-    characterScene.metadata = {
-      ...(characterScene.metadata || {}),
-      characterName,
-      stmbPromptTarget: "character",
-      characterFilterNames: applyNativeCharacterFilters ? [speakerName] : undefined,
-      narratorParticipantIds: applyNativeCharacterFilters ? undefined : [speakerName],
-    };
-
-    const characterMemory = await createMemory(characterScene, profileSettings, {
-      tokenWarningThreshold: tokenThreshold,
-      signal,
-    });
-    if (applyNativeCharacterFilters) {
-      ensureGroupMemoryParticipantFilters(characterMemory, { characterFilterNames: [speakerName] });
-    }
-    characterMemoryResultsByLorebookName.set(target.lorebookName, characterMemory);
-  }
-
-  return { copyTargets, characterMemoryResultsByLorebookName };
-}
 
 /**
  * Extract and validate settings from confirmation popup or defaults
@@ -4175,32 +3566,11 @@ async function showAndGetMemorySettings(
 ) {
   const settings = initializeSettings();
   const tokenThreshold = settings.moduleSettings.tokenWarningThreshold ?? 30000;
-  const shouldShowConfirmation = !settings.moduleSettings.alwaysUseDefault || sceneData.estimatedTokens > tokenThreshold;
+
 
   let confirmationResult = null;
 
-  if (shouldShowConfirmation) {
-    // Use the passed profile index, or fall back to default
-    const profileIndex =
-      selectedProfileIndex !== null
-        ? selectedProfileIndex
-        : settings.defaultProfile;
 
-    // Show simplified confirmation popup with selected profile
-    confirmationResult = await showConfirmationPopup(
-      sceneData,
-      settings,
-      getUIModelSettings(),
-      getCurrentApiInfo(),
-      chat_metadata,
-      profileIndex,
-      options,
-    );
-
-    if (!confirmationResult.confirmed) {
-      return null; // User cancelled
-    }
-  } else {
     // Use the selected profile when provided; otherwise use the default profile without confirmation.
     const profileIndex =
       selectedProfileIndex !== null
@@ -4218,7 +3588,7 @@ async function showAndGetMemorySettings(
         overrideSettings: false,
       },
     };
-  }
+
 
   // Build effective connection settings
   const { profileSettings, advancedOptions } = confirmationResult;
@@ -4309,38 +3679,10 @@ async function validateNarratorLorebookBindingsForMemory(context) {
   };
 }
 
-function hasManualGroupCharacterLorebookBindings(context) {
-  const snapshotBindings = context?.manualGroupLorebookBindings?.bindings;
-  const bindings = snapshotBindings && typeof snapshotBindings === "object"
-    ? snapshotBindings
-    : createManualGroupLorebookBindingSnapshot().bindings;
-  return Object.values(bindings || {}).some(value => String(value || "").trim());
-}
 
-function shouldUseManualGroupCharacterLorebooks(settings, context) {
-  return !!(
-    !isCharacterAwarenessDisabled(settings?.moduleSettings, context) &&
-    settings?.moduleSettings?.manualModeEnabled &&
-    context?.isGroupChat &&
-    (
-      isStloAvailableForManualGroupLorebooks() ||
-      hasManualGroupCharacterLorebookBindings(context)
-    )
-  );
-}
+function shouldWriteMultiCharacterLorebooks(settings, context) { return !!context?.isNarratorMode; }
 
-function shouldWriteMultiCharacterLorebooks(settings, context) {
-  return !!(
-    context?.isNarratorMode ||
-    shouldUseManualGroupCharacterLorebooks(settings, context)
-  );
-}
-
-function getMultiCharacterCopyTargets(memoryResult, validation, context) {
-  return context?.isNarratorMode
-    ? buildNarratorCopyTargets(validation?.config, memoryResult?.metadata?.narratorParticipantIds)
-    : getManualGroupCopyTargets(memoryResult, validation);
-}
+function getMultiCharacterCopyTargets(memoryResult, validation, context) { return context?.isNarratorMode ? buildNarratorCopyTargets(validation?.config, memoryResult?.metadata?.narratorParticipantIds) : []; }
 
 function getMultiCharacterWriteOptions(validation, memoryResult, context, extra = {}) {
   return {
@@ -4353,11 +3695,7 @@ function getMultiCharacterWriteOptions(validation, memoryResult, context, extra 
   };
 }
 
-async function validateMultiCharacterLorebookBindingsForMemory(settings, context) {
-  return context?.isNarratorMode
-    ? await validateNarratorLorebookBindingsForMemory(context)
-    : await validateManualGroupLorebookBindingsForMemory(settings, context);
-}
+async function validateMultiCharacterLorebookBindingsForMemory(settings, context) { return context?.isNarratorMode ? await validateNarratorLorebookBindingsForMemory(context) : { valid: true }; }
 
 function getCurrentLorebookEditorName() {
   const index = Number($("#world_editor_select").val());
@@ -4544,7 +3882,7 @@ function getCurrentChatLorebookNames(settings, route = getArchiveLoreBookRoute()
   const markers = getSceneMarkers() || {};
   if (settings?.moduleSettings?.manualModeEnabled) {
     if(!route)add(getCurrentManualLorebookResolution({ settings, markers }).lorebookName);
-    const groupSnapshot = createManualGroupLorebookBindingSnapshot(markers);
+    const groupSnapshot = ({ bindings: {} });
     Object.values(groupSnapshot.bindings || {}).forEach(add);
   }
   const context = getCurrentMemoryBooksContext();
@@ -4558,7 +3896,7 @@ async function findLinkedManualGroupEntries(lorebookName, entry) {
   if (!hasLinkedManualGroupMetadata(entry)) return [];
 
   const markers = getSceneMarkers() || {};
-  const groupSnapshot = createManualGroupLorebookBindingSnapshot(markers);
+  const groupSnapshot = ({ bindings: {} });
   const narratorBooks = getCurrentMemoryBooksContext().isNarratorMode
     ? getCurrentNarratorConfig().members.map(member => member.lorebookName)
     : [];
@@ -4713,7 +4051,7 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
     : profileSettings;
   const fallbackTitleFormat = effectiveSettings.titleFormat || effectiveSettings.settings?.titleFormat;
   const context = options.memoryBooksContext || getCurrentMemoryBooksContext();
-  const characterNames = !isCharacterAwarenessDisabled({}, context) && Array.isArray(entry?.characterFilter?.names)
+  const characterNames = Array.isArray(entry?.characterFilter?.names)
     ? entry.characterFilter.names.filter(Boolean)
     : [];
   const narratorOwnerIds = Array.isArray(entry?.STMB_narratorOwnerIds)
@@ -4735,12 +4073,8 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
       presentCharacterNames: getNarratorParticipantNames(narratorConfig, narratorParticipantIds),
     } : {}),
   };
-  const additionalContext = await resolveAdditionalContextSnapshot(profileSettings, {
-    blockingPrompt: true,
-  });
-  if (additionalContext.cancelled) return null;
-  compiledScene.additionalContextEntries = additionalContext.entries;
-  applyGroupMemoryPolicy(compiledScene, {}, context);
+
+
   compiledScene.previousSummariesContext = selectPreviousMemoryContext(
     lorebookData,
     entry.uid,
@@ -4992,7 +4326,7 @@ async function prepareLorebookRegenerationDraft(lorebookName, lorebookData, entr
     prepared = await prepareConsolidationRegenerationDraft(lorebookData, eligibility, options);
   }
   if (prepared) prepared.removeCharacterFilter = eligibility.kind !== "sidePrompt"
-    && isCharacterAwarenessDisabled({}, options.memoryBooksContext);
+    && false;
   return prepared;
 }
 
@@ -5179,7 +4513,7 @@ async function handleLorebookEntryRegeneration(button) {
 
     let linkedEntries = [];
     let regenerationScope = "entry";
-    if (!isCharacterAwarenessDisabled({}, memoryBooksContext) && hasLinkedManualGroupMetadata(entry)) {
+    if (hasLinkedManualGroupMetadata(entry)) {
       linkedEntries = await findLinkedManualGroupEntries(lorebookName, entry);
       if (linkedEntries.length > 0 && isCanonicalLinkedGroupMemory(entry, lorebookName)) {
         regenerationScope = await showGroupRegenerationScopePopup(linkedEntries);
@@ -5374,7 +4708,7 @@ async function handleLorebookEntryRegeneration(button) {
     isProcessingMemory = false;
     isProcessingArc = false;
     task.finish();
-    if (getStmbChatKey() === reminderChatKey) getMemoryReminderController().check({ notify: true });
+
     button.disabled = false;
     if (buttonLabel) {
       buttonLabel.textContent = entryKind === "sidePrompt"
@@ -5597,7 +4931,7 @@ async function executeMemoryGeneration(
       stmbPromptTarget: promptContext?.isMultiCharacter ? "group" : "character",
     };
     applyNarratorSceneMetadata(compiledScene, promptContext);
-    applyGroupMemoryPolicy(compiledScene, settings.moduleSettings, promptContext);
+
 
     // Validate compiled scene
     const validation = validateCompiledScene(compiledScene);
@@ -5607,30 +4941,7 @@ async function executeMemoryGeneration(
       );
     }
 
-    if (
-      manualGroupLorebookValidation?.valid &&
-      settings?.moduleSettings?.manualModeEnabled &&
-      getCurrentMemoryBooksContext().isGroupChat
-    ) {
-      if (Array.isArray(generationRetryState.characterFilterNames)) {
-        applyGroupMemoryParticipantFilters(
-          compiledScene,
-          generationRetryState.characterFilterNames,
-        );
-      } else {
-        const participantsConfirmed = await confirmGroupMemoryParticipants(
-          compiledScene,
-          settings,
-          manualGroupLorebookValidation,
-        );
-        if (!participantsConfirmed) {
-          return false;
-        }
-        generationRetryState.characterFilterNames = normalizeCharacterFilterNamesForGroup(
-          compiledScene?.metadata?.characterFilterNames,
-        );
-      }
-    }
+
     if (
       promptContext?.isNarratorMode &&
       !await confirmNarratorSceneParticipants(compiledScene, manualGroupLorebookValidation)
@@ -5638,13 +4949,6 @@ async function executeMemoryGeneration(
       return false;
     }
 
-    const additionalContextSnapshot = await resolveAdditionalContextSnapshot(profileSettings, {
-      blockingPrompt: true,
-    });
-    if (additionalContextSnapshot.cancelled) {
-      return false;
-    }
-    compiledScene.additionalContextEntries = additionalContextSnapshot.entries;
 
     // Fetch previous memories if requested
     let previousMemories = [];
@@ -5823,23 +5127,11 @@ async function executeMemoryGeneration(
     const shouldWriteManualGroupLorebooks = shouldWriteMultiCharacterLorebooks(settings, saveContext);
     const automaticGroupAddOptions = shouldWriteManualGroupLorebooks
       ? {}
-      : getAutomaticGroupMemoryAddOptions(finalMemoryResult, compiledScene, saveContext);
+      : {};
     const copyTargets = shouldWriteManualGroupLorebooks
       ? getMultiCharacterCopyTargets(finalMemoryResult, resolvedManualGroupLorebooks, saveContext)
       : [];
-    const characterFocusedMemories = shouldWriteManualGroupLorebooks &&
-      shouldGenerateCharacterFocusedManualGroupMemories(settings, saveContext, profileSettings)
-        ? await generateCharacterFocusedManualGroupMemories({
-            compiledScene,
-            groupMemoryResult: finalMemoryResult,
-            profileSettings,
-            manualGroupLorebooks: resolvedManualGroupLorebooks,
-            tokenThreshold,
-            signal: stmbTask.signal,
-            copyTargets,
-            applyNativeCharacterFilters: !saveContext.isNarratorMode,
-          })
-        : null;
+    const characterFocusedMemories = null;
 
     const addResult = effectiveSettings.dateCollection
       ? await saveArchiveDateMemories({memoryResult:finalMemoryResult,lorebookValidation,settings,sceneData,
@@ -5912,7 +5204,7 @@ async function executeMemoryGeneration(
     throwIfStmbStopped(runEpoch);
     effectiveSettings.dateCollection?.assertCurrent();
 
-    // Update auto-summary baseline so the next trigger starts after this scene
+    // Advance the next manual collection boundary after the committed scene.
     try {
       const stmbData = getSceneMarkers() || {};
       if (globalThis.archiveLoreFork) advanceCollectionCheckpoint(stmbData, sceneData.sceneEnd);
@@ -5927,8 +5219,8 @@ async function executeMemoryGeneration(
       );
     }
 
-    // Clear auto-summary state after successful memory creation
-    clearAutoSummaryState();
+
+
 
     // Success notification
     const contextMsg =
@@ -6086,88 +5378,6 @@ async function executeMemoryGeneration(
   }
 }
 
-function showSkippedAdditionalContextWarning(skipped = []) {
-  if (!Array.isArray(skipped) || skipped.length === 0) return;
-  toastr.warning(
-    translate(
-      "Some additional context entries could not be loaded and were skipped.",
-      "STMemoryBooks_Profile_AlsoIncludeSkipped",
-    ),
-    "STMemoryBooks",
-    { preventDuplicates: true },
-  );
-}
-
-async function resolveAdditionalContextSnapshot(profileSettings, options = {}) {
-  const selectedKey = getChatContextSettingKey();
-  let missingSelectedKey = false;
-  if (selectedKey) {
-    if (selectedKey === CONTEXT_NONE_KEY) {
-      return { cancelled: false, entries: [], source: "none" };
-    }
-
-    const setting = await getContextSetting(selectedKey);
-    if (!setting) {
-      clearChatContextSettingKey(selectedKey);
-      missingSelectedKey = true;
-    } else {
-      const resolved = await resolveContextSettingEntries(setting);
-      showSkippedAdditionalContextWarning(resolved.skipped);
-      return { cancelled: false, entries: resolved.entries, source: "context-setting" };
-    }
-  }
-
-  const promptResult = await maybePromptForMigratedContextSetting(profileSettings, {
-    blocking: !!options.blockingPrompt,
-  });
-  if (!promptResult?.proceed) {
-    return { cancelled: true, entries: [], source: "cancelled" };
-  }
-
-  const selectedAfterPrompt = getChatContextSettingKey();
-  if (selectedAfterPrompt) {
-    return await resolveAdditionalContextSnapshot(profileSettings, {
-      ...options,
-      blockingPrompt: false,
-    });
-  }
-
-  if (Array.isArray(profileSettings?.additionalContextEntries) && profileSettings.additionalContextEntries.length > 0) {
-    toastr.warning(
-      translate(
-        "Using legacy profile Additional Context for this run. It will be migrated to Context Settings when possible.",
-        "STMemoryBooks_ContextSettings_LegacyProfileWarning",
-      ),
-      "STMemoryBooks",
-      { preventDuplicates: true },
-    );
-    try {
-      const settings = initializeSettings();
-      const migrationResult = await migrateProfileAdditionalContext(settings);
-      if (migrationResult.removedLegacy > 0) {
-        saveSettingsDebounced();
-      }
-    } catch (error) {
-      console.warn("STMemoryBooks: Legacy Additional Context migration attempt failed:", error);
-    }
-    const resolved = await resolveContextSettingEntriesFromRefs(profileSettings.additionalContextEntries);
-    showSkippedAdditionalContextWarning(resolved.skipped);
-    return { cancelled: false, entries: resolved.entries, source: "legacy-profile" };
-  }
-
-  if (missingSelectedKey) {
-    toastr.warning(
-      translate(
-        "Selected context setting was not found. Continuing without Additional Context.",
-        "STMemoryBooks_ContextSettings_MissingSelectedWarning",
-      ),
-      "STMemoryBooks",
-      { preventDuplicates: true },
-    );
-  }
-
-  return { cancelled: false, entries: [], source: "none" };
-}
 
 async function buildQueuedMemoryJob(
   sceneData,
@@ -6190,9 +5400,7 @@ async function buildQueuedMemoryJob(
   const manualGroupLorebookBindings =
     manualGroupLorebookValidation?.manualGroupLorebookBindings ||
     (
-      shouldUseManualGroupCharacterLorebooks(settings, memoryBooksContext)
-        ? createManualGroupLorebookBindingSnapshot(originSnapshot.sceneMarkers)
-        : null
+      null
     );
   const sceneRequest = createSceneRequest(sceneData.sceneStart, sceneData.sceneEnd);
   const compiledScene = compileScene(sceneRequest);
@@ -6204,26 +5412,13 @@ async function buildQueuedMemoryJob(
     stmbPromptTarget: promptContext?.isMultiCharacter ? "group" : "character",
   };
   applyNarratorSceneMetadata(compiledScene, promptContext);
-  applyGroupMemoryPolicy(compiledScene, settings.moduleSettings, promptContext);
+
   const validation = validateCompiledScene(compiledScene);
   if (!validation.valid) {
     throw new Error(`Scene compilation failed: ${validation.errors.join(", ")}`);
   }
 
-  if (
-    manualGroupLorebookValidation?.valid &&
-    settings?.moduleSettings?.manualModeEnabled &&
-    originSnapshot.sceneContext?.isGroupChat
-  ) {
-    const participantsConfirmed = await confirmGroupMemoryParticipants(
-      compiledScene,
-      settings,
-      manualGroupLorebookValidation,
-    );
-    if (!participantsConfirmed) {
-      return null;
-    }
-  }
+
   if (
     promptContext?.isNarratorMode &&
     !await confirmNarratorSceneParticipants(compiledScene, manualGroupLorebookValidation)
@@ -6240,13 +5435,8 @@ async function buildQueuedMemoryJob(
     : [];
 
   const profileSnapshot = await snapshotProfilePrompts(profileSettings, promptContext);
-  const additionalContextSnapshot = await resolveAdditionalContextSnapshot(profileSnapshot, {
-    blockingPrompt: true,
-  });
-  if (additionalContextSnapshot.cancelled) {
-    return null;
-  }
-  compiledScene.additionalContextEntries = deepClone(additionalContextSnapshot.entries);
+
+
   const lorebookName = String(lorebookValidation?.name || "").trim();
 
   return {
@@ -6437,7 +5627,7 @@ async function completeQueuedMemoryPostSave({
 
   jobContext.throwIfCancelled();
   if (isStmbJobChatCurrent(job.chatRef)) {
-    clearAutoSummaryState();
+
   }
 }
 
@@ -6532,26 +5722,11 @@ async function executeQueuedMemoryJob(job, jobContext) {
   const shouldWriteManualGroupLorebooks = shouldWriteMultiCharacterLorebooks(settings, queuedContext);
   const automaticGroupAddOptions = shouldWriteManualGroupLorebooks
     ? {}
-    : getAutomaticGroupMemoryAddOptions(finalMemoryResult, compiledScene, queuedContext);
+    : {};
   const manualGroupCopyTargets = shouldWriteManualGroupLorebooks
     ? getMultiCharacterCopyTargets(finalMemoryResult, manualGroupLorebooks, queuedContext)
     : [];
-  const characterFocusedMemories = shouldWriteManualGroupLorebooks &&
-    shouldGenerateCharacterFocusedManualGroupMemories(settings, queuedContext, profileSettings)
-      ? await generateCharacterFocusedManualGroupMemories({
-          compiledScene,
-          groupMemoryResult: finalMemoryResult,
-          profileSettings,
-          manualGroupLorebooks: {
-            ...manualGroupLorebooks,
-            copyTargets: manualGroupCopyTargets,
-          },
-          tokenThreshold: payload.tokenThreshold,
-          signal: jobContext.signal,
-          copyTargets: manualGroupCopyTargets,
-          applyNativeCharacterFilters: !queuedContext.isNarratorMode,
-        })
-      : null;
+  const characterFocusedMemories = null;
   const lorebookWriteLaneNames = shouldWriteManualGroupLorebooks
     ? getManualGroupTouchedLorebookNames(lorebookName, manualGroupCopyTargets)
     : [lorebookName];
@@ -7311,7 +6486,7 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
     // ALWAYS reset the flag, no matter how we exit
     isProcessingMemory = false;
     refreshCollectionStatus();
-    if (getStmbChatKey() === reminderChatKey) getMemoryReminderController().check({ notify: true });
+
   }
 }
 
@@ -7583,124 +6758,7 @@ function populateInlineButtons() {
   );
 
   // Populate manual lorebook buttons if container exists and manual mode is enabled
-  if (manualLorebookContainer && settings.moduleSettings.manualModeEnabled) {
-    const hasManualLorebook = stmbData.manualLorebook ?? null;
-    const context = getCurrentMemoryBooksContext();
-    const character = !context.isGroupChat ? characters?.[this_chid] : null;
-    const characterLock = getCharacterMemoryBookLock(
-      settings.characterMemoryBookLocks,
-      character?.avatar,
-    );
-
-    const manualLorebookButtons = [
-      {
-        text:
-          `📕 ${hasManualLorebook ? translate("Change", "STMemoryBooks_ChangeManualLorebook") : translate("Select", "STMemoryBooks_SelectManualLorebook")} ` +
-          translate("Manual Lorebook", "STMemoryBooks_ManualLorebook"),
-        id: "stmb-select-manual-lorebook",
-        disabled: !!characterLock,
-        action: async () => {
-          try {
-            // Use the dedicated selection popup that always shows options
-            const selectedLorebook = await showLorebookSelectionPopup(
-              hasManualLorebook ? stmbData.manualLorebook : null,
-            );
-            if (selectedLorebook) {
-              // Refresh the popup content to reflect the new selection
-              refreshPopupContent();
-            }
-          } catch (error) {
-            console.error(
-              "STMemoryBooks: Error selecting manual lorebook:",
-              error,
-            );
-            toastr.error(
-              translate(
-                "Failed to select manual lorebook",
-                "STMemoryBooks_FailedToSelectManualLorebook",
-              ),
-              "STMemoryBooks",
-            );
-          }
-        },
-      },
-    ];
-
-    // Add clear button if manual lorebook is set
-    if (hasManualLorebook) {
-      manualLorebookButtons.push({
-        text:
-          "❌ " +
-          translate(
-            "Clear Manual Lorebook",
-            "STMemoryBooks_ClearManualLorebook",
-          ),
-        id: "stmb-clear-manual-lorebook",
-        disabled: !!characterLock,
-        action: () => {
-          try {
-            const stmbData = getSceneMarkers() || {};
-            delete stmbData.manualLorebook;
-            saveMetadataForCurrentContext();
-            void refreshMemoryTierMacroCache();
-
-            // Refresh the popup content
-            refreshPopupContent();
-            toastr.success(
-              translate(
-                "Manual lorebook cleared",
-                "STMemoryBooks_ManualLorebookCleared",
-              ),
-              "STMemoryBooks",
-            );
-          } catch (error) {
-            console.error(
-              "STMemoryBooks: Error clearing manual lorebook:",
-              error,
-            );
-            toastr.error(
-              translate(
-                "Failed to clear manual lorebook",
-                "STMemoryBooks_FailedToClearManualLorebook",
-              ),
-              "STMemoryBooks",
-            );
-          }
-        },
-      });
-    }
-
-    // Clear container and populate with buttons
-    manualLorebookContainer.innerHTML = "";
-    manualLorebookButtons.forEach((buttonConfig) => {
-      const button = document.createElement("div");
-      button.className = "menu_button interactable whitespacenowrap";
-      button.id = buttonConfig.id;
-      button.textContent = buttonConfig.text;
-      if (buttonConfig.disabled) {
-        button.classList.add("disabled");
-        button.setAttribute("aria-disabled", "true");
-        button.title = translate(
-          "Unlock this character before changing their manual Memory Book.",
-          "STMemoryBooks_CharacterMemoryBookUnlockBeforeChange",
-        );
-      } else {
-        button.addEventListener("click", buttonConfig.action);
-      }
-      manualLorebookContainer.appendChild(button);
-    });
-
-    if (character?.avatar) {
-      manualLorebookContainer.appendChild(createCharacterMemoryBookLockButton({
-        settings,
-        characterKey: character.avatar,
-        characterName: character.name,
-        selectedLorebook: String(hasManualLorebook || "").trim(),
-        onChanged: refreshPopupContent,
-      }));
-    }
-
-  }
+  populateManualLorebookButtons(currentPopupInstance);
 
   if (!profileButtonsContainer || !extraFunctionContainer) return;
 
@@ -7722,12 +6780,7 @@ function populateInlineButtons() {
 
         settings.defaultProfile = selectedIndex;
         saveSettingsDebounced();
-        const displayName = settings.profiles[selectedIndex]?.isBuiltinCurrentST
-          ? translate(
-              "Current SillyTavern Settings",
-              "STMemoryBooks_Profile_CurrentST",
-            )
-          : settings.profiles[selectedIndex].name;
+        const displayName = settings.profiles[selectedIndex].name;
         toastr.success(
           __st_t_tag`"${displayName}" is now the default profile.`,
           "STMemoryBooks",
@@ -7790,39 +6843,7 @@ function populateInlineButtons() {
   ];
 
   // Create additional function buttons
-  const extraFunctionButtons = [
-    {
-      text:
-        "📤 " + translate("Export Profiles", "STMemoryBooks_ExportProfiles"),
-      id: "stmb-export-profiles",
-      action: () => {
-        try {
-          exportProfiles(settings);
-        } catch (error) {
-          console.error(`${MODULE_NAME}: Error in export profiles:`, error);
-          toastr.error(
-            translate(
-              "Failed to export profiles",
-              "STMemoryBooks_FailedToExportProfiles",
-            ),
-            "STMemoryBooks",
-          );
-        }
-      },
-    },
-    {
-      text:
-        "📥 " + translate("Import Profiles", "STMemoryBooks_ImportProfiles"),
-      id: "stmb-import-profiles",
-      action: () => {
-        const importFile =
-          currentPopupInstance?.dlg?.querySelector("#stmb-import-file");
-        if (importFile) {
-          importFile.click();
-        }
-      },
-    },
-  ];
+  const extraFunctionButtons = [];
 
   // Create additional function buttons
   const promptManagerButtons = [
@@ -7840,11 +6861,6 @@ function populateInlineButtons() {
       action: showGeneralSettingsPopup,
     },
     {
-      text: "⏱️ " + translate("Automatic Memories", "STMemoryBooks_AutoMemory"),
-      id: "stmb-automatic-memories-settings",
-      action: showAutomaticMemoriesSettingsPopup,
-    },
-    {
       text:
         "🧩 " +
         translate(
@@ -7855,6 +6871,7 @@ function populateInlineButtons() {
       action: async () => {
         try {
           await showPromptManagerPopup();
+          await refreshPopupContent();
         } catch (error) {
           console.error(`${MODULE_NAME}: Error opening prompt manager:`, error);
           toastr.error(
@@ -7878,6 +6895,7 @@ function populateInlineButtons() {
       action: async () => {
         try {
           await showArcPromptManagerPopup();
+          await refreshPopupContent();
         } catch (error) {
           console.error(
             `${MODULE_NAME}: Error opening Consolidation Prompt Manager:`,
@@ -8012,6 +7030,7 @@ function populateInlineButtons() {
     'al-native-clear': () => {clearScene();return refreshPopupContent();},
   };
   organizeMemoryBooks(currentPopupInstance.dlg,actions,currentPopupInstance.content);
+  refreshRecoveryActions();
   }
 
 
@@ -8051,19 +7070,15 @@ async function showPromptManagerPopup() {
     content +=
       '<div class="buttons_block justifyCenter gap10px whitespacenowrap">';
     content +=
-      '<button id="stmb-pm-new" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_PromptManager_New">➕ New Preset</button>';
+      '<button type="button" id="stmb-pm-new" class="menu_button" title="새 프롬프트" aria-label="새 프롬프트"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>';
     content +=
-      '<button id="stmb-pm-export" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_PromptManager_Export">📤 Export JSON</button>';
+      '<button type="button" id="stmb-pm-export" class="menu_button" title="JSON 내보내기" aria-label="JSON 내보내기"><i class="fa-solid fa-file-export" aria-hidden="true"></i></button>';
     content +=
-      '<button id="stmb-pm-import" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_PromptManager_Import">📥 Import JSON</button>';
-    content +=
-      '<button id="stmb-pm-recreate-builtins" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_PromptManager_RecreateBuiltins">♻️ Recreate Built-in Prompts</button>';
+      '<button type="button" id="stmb-pm-import" class="menu_button" title="JSON 가져오기" aria-label="JSON 가져오기"><i class="fa-solid fa-file-import" aria-hidden="true"></i></button>';
+
     content +=
       '<button id="stmb-pm-apply" class="menu_button whitespacenowrap" disabled data-i18n="STMemoryBooks_PromptManager_ApplyToProfile">✅ Apply to Selected Profile</button>';
     content += "</div>";
-
-    // Hint re: prompting
-    content += `<small>${translate('💡 When creating a new prompt, copy one of the other built-in prompts and then amend it. Don\'t change the "respond with JSON" instructions, 📕Memory Books uses that to process the returned result from the AI.', "STMemoryBooks_PromptManager_Hint")}</small>`;
 
     // Hidden file input for import
     content +=
@@ -8222,56 +7237,8 @@ function setupPromptManagerEventHandlers(popup) {
       await importPrompts(e, popup);
     });
 
-  // Recreate built-in prompts (destructive; no preservation)
-  dlg
-    .querySelector("#stmb-pm-recreate-builtins")
-    ?.addEventListener("click", async () => {
-      try {
-        const content = `
-                <h3>${escapeHtml(translate("Recreate Built-in Prompts", "STMemoryBooks_RecreateBuiltinsTitle"))}</h3>
-                <div class="info-block warning">
-                    ${escapeHtml(
-                      translate(
-                        "This will remove overrides for all built-in presets (summary, group, char, summarize, synopsis, sumup, minimal, northgate, aelemar, comprehensive). Any customizations to these built-ins will be lost. After this, built-ins will follow the current app locale.",
-                        "STMemoryBooks_RecreateBuiltinsWarning",
-                      ),
-                    )}
-                </div>
-                <p class="opacity70p">${escapeHtml(translate("This does not affect your other custom presets.", "STMemoryBooks_RecreateBuiltinsDoesNotAffectCustom"))}</p>
-            `;
-        const confirmPopup = new Popup(content, POPUP_TYPE.CONFIRM, "", {
-          okButton: translate(
-            "Overwrite",
-            "STMemoryBooks_RecreateBuiltinsOverwrite",
-          ),
-          cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
-        });
-        const res = await confirmPopup.show();
-        if (res === POPUP_RESULT.AFFIRMATIVE) {
-          const result =
-            await SummaryPromptManager.recreateBuiltInPrompts("overwrite");
-          toastr.success(
-            __st_t_tag`Removed ${result?.removed || 0} built-in overrides`,
-            translate("STMemoryBooks", "index.toast.title"),
-          );
-          // Refresh the manager popup
-          popup.completeAffirmative();
-          await showPromptManagerPopup();
-        }
-      } catch (error) {
-        console.error(
-          "STMemoryBooks: Error recreating built-in prompts:",
-          error,
-        );
-        toastr.error(
-          translate(
-            "Failed to recreate built-in prompts",
-            "STMemoryBooks_FailedToRecreateBuiltins",
-          ),
-          translate("STMemoryBooks", "index.toast.title"),
-        );
-      }
-    });
+
+
 
   // Apply selected preset to current profile
   dlg.querySelector("#stmb-pm-apply")?.addEventListener("click", async () => {
@@ -8707,13 +7674,12 @@ async function showArcPromptManagerPopup() {
     content +=
       '<div class="buttons_block justifyCenter gap10px whitespacenowrap">';
     content +=
-      '<button id="stmb-apm-new" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_ArcPromptManager_New">➕ New Consolidation Preset</button>';
+      '<button type="button" id="stmb-apm-new" class="menu_button" title="새 통합 프롬프트" aria-label="새 통합 프롬프트"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>';
     content +=
-      '<button id="stmb-apm-export" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_ArcPromptManager_Export">📤 Export JSON</button>';
+      '<button type="button" id="stmb-apm-export" class="menu_button" title="JSON 내보내기" aria-label="JSON 내보내기"><i class="fa-solid fa-file-export" aria-hidden="true"></i></button>';
     content +=
-      '<button id="stmb-apm-import" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_ArcPromptManager_Import">📥 Import JSON</button>';
-    content +=
-      '<button id="stmb-apm-recreate-builtins" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_ArcPromptManager_RecreateBuiltins">♻️ Recreate Built-in Consolidation Prompts</button>';
+      '<button type="button" id="stmb-apm-import" class="menu_button" title="JSON 가져오기" aria-label="JSON 가져오기"><i class="fa-solid fa-file-import" aria-hidden="true"></i></button>';
+
     content += "</div>";
 
     // Hidden file input for import
@@ -8879,59 +7845,7 @@ function setupArcPromptManagerEventHandlers(popup) {
     });
 
   // Recreate built-ins (remove overrides for built-in keys)
-  dlg
-    .querySelector("#stmb-apm-recreate-builtins")
-    ?.addEventListener("click", async () => {
-      try {
-        const content = `
-                <h3>${escapeHtml(translate("Recreate Built-in Prompts", "STMemoryBooks_RecreateBuiltinsTitle"))}</h3>
-                <div class="info-block warning">
-                    ${escapeHtml(
-                      translate(
-                        "This will remove overrides for all built‑in presets (multi-arc, single, tiny, regenerate). Any customizations to these built-ins will be lost. After this, built-ins will follow the current app locale.",
-                        "STMemoryBooks_RecreateArcBuiltinsWarning",
-                      ),
-                    )}
-                </div>
-                <p class="opacity70p">${escapeHtml(translate("This does not affect your other custom presets.", "STMemoryBooks_RecreateBuiltinsDoesNotAffectCustom"))}</p>
-            `;
-        const confirmPopup = new Popup(content, POPUP_TYPE.CONFIRM, "", {
-          okButton: translate(
-            "Overwrite",
-            "STMemoryBooks_RecreateBuiltinsOverwrite",
-          ),
-          cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
-        });
-        const res = await confirmPopup.show();
-        if (res === POPUP_RESULT.AFFIRMATIVE) {
-          const result = await ArcPrompts.recreateBuiltInPrompts("overwrite");
-          try {
-            window.dispatchEvent(new CustomEvent("stmb-arc-presets-updated"));
-          } catch (e) {
-            /* noop */
-          }
-          toastr.success(
-            __st_t_tag`Removed ${result?.removed || 0} built-in overrides`,
-            translate("STMemoryBooks", "index.toast.title"),
-          );
-          // Refresh the manager popup
-          popup.completeAffirmative();
-          await showArcPromptManagerPopup();
-        }
-      } catch (error) {
-        console.error(
-          "STMemoryBooks: Error recreating built-in arc prompts:",
-          error,
-        );
-        toastr.error(
-          translate(
-            "Failed to recreate built-in prompts",
-            "STMemoryBooks_FailedToRecreateBuiltins",
-          ),
-          translate("STMemoryBooks", "index.toast.title"),
-        );
-      }
-    });
+
 }
 
 /**
@@ -9216,7 +8130,7 @@ async function runPostConsolidationCommitFlow({
  */
 async function showSummaryConsolidationPopup(popupOptions = {}) {
   const memoryBooksContext = getCurrentMemoryBooksContext();
-  const applyCharacterFilters = !isCharacterAwarenessDisabled({}, memoryBooksContext);
+  const applyCharacterFilters = true;
   let compressionProgressToast = null;
   try {
     // Do not auto-create a lorebook for this path; allow UI to render
@@ -9767,13 +8681,13 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       role: "group",
       entryMetadata: applyCharacterFilters ? buildManualGroupRoleMetadata("group") : null,
     }];
-    let useGroupChatPrompt = false;
+
 
     try {
       const boundLorebooks = lorebookName === configuredLorebookName
         ? await getManualGroupConsolidationLorebooks(lorebookName, lorebookData, null, memoryBooksContext)
         : [{ role: "group", lorebookName, lorebookData, member: null, members: [] }];
-      useGroupChatPrompt = hasGroupAndCharacterConsolidationTopology(boundLorebooks);
+
       if (boundLorebooks.length > 1) {
         const readyItems = [];
         const skippedItems = [];
@@ -9828,18 +8742,15 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     }
 
     const selectedPromptText = await ArcPrompts.getPrompt(presetKey);
-    const groupChatPromptText = useGroupChatPrompt
-      ? await ArcPrompts.getPrompt(GROUP_CHAT_CONSOLIDATION_PRESET_KEY)
-      : "";
+
     consolidationWorkItems = consolidationWorkItems.map((workItem) => ({
       ...workItem,
       analysisOptions: buildConsolidationWorkItemOptions(
         workItem,
         options,
         {
-          useGroupChatPrompt,
           selectedPromptText,
-          groupChatPromptText,
+
         },
       ),
     }));
@@ -10420,7 +9331,6 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
     hasHighestMemoryProcessed: Number.isFinite(sceneMarkers?.highestMemoryProcessed),
     highestMemoryProcessedManuallySet:
       !!sceneMarkers?.highestMemoryProcessedManuallySet,
-    alwaysUseDefault: settings.moduleSettings.alwaysUseDefault,
     autoRollbackEnabled: settings.moduleSettings.autoRollbackEnabled === true,
     autoRollbackApplyToBranches: settings.moduleSettings.autoRollbackApplyToBranches === true,
     autoRollbackUpdateLastProcessed:
@@ -10435,7 +9345,7 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
     showFloatingClipButton: settings.moduleSettings.showFloatingClipButton !== false,
     memoryBoundaryMode: normalizeMemoryBoundaryMode(settings.moduleSettings.memoryBoundaryMode),
     memoryBoundaryModeOptions: getMemoryBoundaryModeOptions(settings.moduleSettings.memoryBoundaryMode),
-    unhideBeforeMemory: settings.moduleSettings.unhideBeforeMemory || false,
+    unhideBeforeMemory: settings.moduleSettings.unhideBeforeMemory,
     refreshEditor: settings.moduleSettings.refreshEditor,
     allowSceneOverlap: settings.moduleSettings.allowSceneOverlap,
     manualModeEnabled: settings.moduleSettings.manualModeEnabled,
@@ -10459,14 +9369,7 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
     defaultSoloSidePromptSetOptions: buildDefaultSidePromptSetOptions(
       settings.moduleSettings.defaultSoloSidePromptSetKey,
     ),
-    ...Object.fromEntries(Object.keys(MEMORY_REMINDER_DEFAULTS).map(key => [key, settings.moduleSettings[key]])),
-    autoSummaryEnabled: settings.moduleSettings.autoSummaryEnabled ?? false,
-    autoSummaryInterval: settings.moduleSettings.autoSummaryInterval ?? 50,
-    autoSummaryTriggerMode: settings.moduleSettings.autoSummaryTriggerMode ?? 'messages',
-    autoSummaryTriggerMessages: (settings.moduleSettings.autoSummaryTriggerMode ?? 'messages') === 'messages',
-    autoSummaryTriggerTokens: (settings.moduleSettings.autoSummaryTriggerMode ?? 'messages') === 'tokens',
-    autoSummaryTokenThreshold: settings.moduleSettings.autoSummaryTokenThreshold ?? 4000,
-    autoSummaryBuffer: settings.moduleSettings.autoSummaryBuffer ?? 2,
+
     autoCreateLorebook: settings.moduleSettings.autoCreateLorebook ?? false,
     copyMemoryBooksOnBranch:
       settings.moduleSettings.copyMemoryBooksOnBranch !== false,
@@ -10476,17 +9379,12 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
     profiles: settings.profiles.map((profile, index) => ({
       ...profile,
       name:
-        profile?.isBuiltinCurrentST
-          ? translate(
-              "Current SillyTavern Settings",
-              "STMemoryBooks_Profile_CurrentST",
-            )
-          : profile.name,
+        profile.name,
       isDefault: index === settings.defaultProfile,
     })),
     titleFormat: defaultProfileTitleFormat,
     // Regex selection UI
-    useRegex: settings.moduleSettings.useRegex || false,
+    useRegex: settings.moduleSettings.useRegex,
     regexOptions,
     selectedRegexOutgoing,
     selectedRegexIncoming,
@@ -10556,13 +9454,7 @@ async function showArchiveLorePreferences() {
   const search=globalThis.archiveLoreSearch,sourceKey=search?.context().key;
   const sourceContext=()=>search?.additionalBooks?{chatBook:chat_metadata?.[METADATA_KEY] || '',characterBook:characters?.[this_chid]?.data?.extensions?.world || '',isGroup:!!getContext().groupId}:null;
   const sourceBooks=patch=>[...getCurrentChatLorebookNames(settings,resolveBookPreference({moduleSettings:{...settings.moduleSettings,...patch}},sourceContext()))];
-  const reopenHome=async()=>{
-    await popup.complete(POPUP_RESULT.CANCELLED);
-    // A late callback must not close a different home opened in the meantime.
-    if(!main || currentPopupInstance!==main)return;
-    await main.complete(POPUP_RESULT.CANCELLED);
-    if(!currentPopupInstance)void showSettingsPopup();
-  };
+
   const panel=createNativePreferences({settings,books:[...world_names],activeBook:getCurrentCanonicalLorebookName(),translate,
     changeLegacyBook:async()=>{
       if(search && search.context().key!==sourceKey)throw new Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
@@ -10599,7 +9491,9 @@ async function showArchiveLorePreferences() {
       void refreshMemoryTierMacroCache();
     }
     if(routeChanged || sourcesChanged)search?.sourcesChanged?.();
-    await reopenHome();
+    for(const surface of document.querySelectorAll('.al-fork-surface'))applyNativeTheme(surface,settings);
+    await refreshPopupContent();
+    return getCurrentCanonicalLorebookName();
   }});
   popup=markStmbPopup(new Popup(panel,POPUP_TYPE.TEXT,'',{wide:true,allowVerticalScrolling:true,okButton:false,cancelButton:translate('Close','STMemoryBooks_Close')}));
   await popup.show();
@@ -10671,41 +9565,16 @@ async function showGeneralSettingsPopup(options = {}) {
         focusRegenerationSetting(popup.dlg, options.focusControlId);
       }, 100);
     }
-    await popup.show();
+    const closed=popup.show();
+    populateManualLorebookButtons(popup);
+    updateLorebookStatusDisplay();
+    await closed;
   } catch (error) {
     console.error("STMemoryBooks: Error showing general settings popup:", error);
     toastr.error(
       translate(
         "Failed to open settings",
         "STMemoryBooks_FailedToOpenSettings",
-      ),
-      "STMemoryBooks",
-    );
-  }
-}
-
-async function showAutomaticMemoriesSettingsPopup() {
-  try {
-    const templateData = await buildSettingsTemplateData();
-    const content = DOMPurify.sanitize(automaticMemoriesSettingsTemplate(templateData));
-    const popup = new Popup(content, POPUP_TYPE.TEXT, "", {
-      wide: true,
-      large: true,
-      allowVerticalScrolling: true,
-      cancelButton: translate("Close", "STMemoryBooks_Close"),
-      okButton: false,
-      onClose: handleSettingsFormPopupClose,
-    });
-    markStmbPopup(popup);
-    setupSettingsEventListeners(popup);
-    captureSettingsForm(popup.dlg);
-    await popup.show();
-  } catch (error) {
-    console.error("STMemoryBooks: Error showing automatic memories settings popup:", error);
-    toastr.error(
-      translate(
-        "Failed to open Automatic Memories settings",
-        "STMemoryBooks_FailedToOpenAutomaticMemoriesSettings",
       ),
       "STMemoryBooks",
     );
@@ -10829,11 +9698,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
     }
 
 
-    if (e.target.matches("#stmb-always-use-default")) {
-      settings.moduleSettings.alwaysUseDefault = e.target.checked;
-      saveSettingsDebounced();
-      return;
-    }
+
 
 
     if (e.target.matches("#stmb-auto-rollback-enabled")) {
@@ -10948,21 +9813,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-import-file")) {
-      try {
-        importProfiles(e, settings, refreshPopupContent);
-      } catch (error) {
-        console.error(`${MODULE_NAME}: Error in import profiles:`, error);
-        toastr.error(
-          translate(
-            "Failed to import profiles",
-            "STMemoryBooks_FailedToImportProfiles",
-          ),
-          "STMemoryBooks",
-        );
-      }
-      return;
-    }
 
     if (e.target.matches("#stmb-allow-scene-overlap")) {
       settings.moduleSettings.allowSceneOverlap = e.target.checked;
@@ -11028,22 +9878,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
           : null;
 
         if (!stmbData.manualLorebook && !soloCharacterLock) {
-          if (context.isGroupChat) {
-            toastr.info(
-              translate(
-                "Please select a group lorebook for manual mode",
-                "STMemoryBooks_PleaseSelectGroupLorebookForManualMode",
-              ),
-              "STMemoryBooks",
-            );
-            const selectedLorebook = await showLorebookSelectionPopup();
-            if (!selectedLorebook) {
-              e.target.checked = false;
-              return;
-            }
-          }
-          // If there's a chat-bound lorebook, suggest using it or selecting a different one
-          else if (chatBoundLorebook) {
+          if (chatBoundLorebook) {
             const popupContent = `
                             <h4 data-i18n="STMemoryBooks_ManualLorebookSetupTitle">Manual Lorebook Setup</h4>
                             <div class="world_entry_form_control">
@@ -11107,7 +9942,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       void refreshMemoryTierMacroCache();
       saveSettingsDebounced();
       updateLorebookStatusDisplay();
-      populateInlineButtons();
+      populateManualLorebookButtons(popupInstance);
       return;
     }
 
@@ -11208,19 +10043,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches('[data-memory-reminder]')) {
-      if (persistMemoryReminderControls(changedSettingsForm(popupElement), settings.moduleSettings)) saveSettingsDebounced();
-      for (const control of popupElement.querySelectorAll('[data-memory-reminder]')) acknowledgeSettingsControl(popupElement, control);
-      getMemoryReminderController().check();
-      return;
-    }
-
-    if (e.target.matches("#stmb-auto-summary-enabled")) {
-      settings.moduleSettings.autoSummaryEnabled = e.target.checked;
-      getMemoryReminderController().check();
-      saveSettingsDebounced();
-      return;
-    }
 
     if (e.target.matches("#stmb-auto-create-lorebook")) {
       const isEnabling = e.target.checked;
@@ -11251,39 +10073,10 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       settings.moduleSettings.autoCreateLorebook = e.target.checked;
       saveSettingsDebounced();
       updateLorebookStatusDisplay();
-      populateInlineButtons();
+      populateManualLorebookButtons(popupInstance);
       return;
     }
 
-    if (e.target.matches("#stmb-auto-summary-interval")) {
-      const value = parseInt(e.target.value);
-      if (!isNaN(value) && value >= 5 && value <= 200) {
-        settings.moduleSettings.autoSummaryInterval = value;
-        getMemoryReminderController().check();
-        saveSettingsDebounced();
-      }
-      return;
-    }
-
-    if (e.target.matches("#stmb-auto-summary-trigger-mode")) {
-      settings.moduleSettings.autoSummaryTriggerMode = e.target.value === 'tokens' ? 'tokens' : 'messages';
-      saveSettingsDebounced();
-      return;
-    }
-
-    if (e.target.matches("#stmb-auto-summary-token-threshold")) {
-      settings.moduleSettings.autoSummaryTokenThreshold = clampInt(readIntInput(e.target) ?? 4000, 1, 1000000);
-      saveSettingsDebounced();
-      return;
-    }
-
-    if (e.target.matches("#stmb-auto-summary-buffer")) {
-      const value = readIntInput(e.target);
-      settings.moduleSettings.autoSummaryBuffer = clampInt(value ?? 0, 0, 50);
-      getMemoryReminderController().check();
-      saveSettingsDebounced();
-      return;
-    }
 
     if (e.target.matches("#stmb-max-tokens")) {
       const value = readIntInput(e.target, DEFAULT_MAX_TOKENS);
@@ -11365,19 +10158,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
   });
 }
 
-/** Persist the shared reminder controls from either settings popup. */
-function persistMemoryReminderControls(popupElement, settings) {
-  let changed = false;
-  for (const [key, fallback] of Object.entries(MEMORY_REMINDER_DEFAULTS)) {
-    const control = popupElement.querySelector('[data-memory-reminder="' + key + '"]');
-    if (!control) continue;
-    const value = typeof fallback === 'boolean' ? control.checked
-      : normalizeReminderInterval(control.value, settings[key] ?? fallback);
-    if (typeof fallback !== 'boolean') control.value = String(value);
-    if (settings[key] !== value) { settings[key] = value; changed = true; }
-  }
-  return changed;
-}
 
 /** Persist all main popup settings currently present in the DOM. */
 function persistMainPopupSettings(popupElement) {
@@ -11388,11 +10168,9 @@ function persistMainPopupSettings(popupElement) {
   const sourceElement = popupElement;
   popupElement = changedSettingsForm(sourceElement);
   const settings = initializeSettings();
-  let hasChanges = persistMemoryReminderControls(popupElement, settings.moduleSettings);
+  let hasChanges = false;
 
-  const alwaysUseDefault =
-    popupElement.querySelector("#stmb-always-use-default")?.checked ??
-    settings.moduleSettings.alwaysUseDefault;
+
   const autoRollbackValues = {
     autoRollbackEnabled:
       popupElement.querySelector("#stmb-auto-rollback-enabled")?.checked ??
@@ -11442,9 +10220,7 @@ function persistMainPopupSettings(popupElement) {
   const manualModeEnabled =
     popupElement.querySelector("#stmb-manual-mode-enabled")?.checked ??
     settings.moduleSettings.manualModeEnabled;
-  const autoSummaryEnabled =
-    popupElement.querySelector("#stmb-auto-summary-enabled")?.checked ??
-    settings.moduleSettings.autoSummaryEnabled;
+
   const autoCreateLorebook =
     popupElement.querySelector("#stmb-auto-create-lorebook")?.checked ??
     settings.moduleSettings.autoCreateLorebook;
@@ -11473,22 +10249,8 @@ function persistMainPopupSettings(popupElement) {
     popupElement.querySelector("#stmb-unhidden-entries-count"),
     settings.moduleSettings.unhiddenEntriesCount ?? 0,
   );
-  const autoSummaryInterval = readIntInput(
-    popupElement.querySelector("#stmb-auto-summary-interval"),
-    settings.moduleSettings.autoSummaryInterval ?? 50,
-  );
-  const autoSummaryTriggerMode =
-    popupElement.querySelector("#stmb-auto-summary-trigger-mode")?.value ??
-    settings.moduleSettings.autoSummaryTriggerMode ?? 'messages';
-  const autoSummaryTokenThreshold = clampInt(readIntInput(popupElement.querySelector("#stmb-auto-summary-token-threshold"), settings.moduleSettings.autoSummaryTokenThreshold ?? 4000), 1, 1000000);
-  const autoSummaryBuffer = clampInt(
-    readIntInput(
-      popupElement.querySelector("#stmb-auto-summary-buffer"),
-      settings.moduleSettings.autoSummaryBuffer ?? 0,
-    ),
-    0,
-    50,
-  );
+
+
   const maxTokens = readIntInput(
     popupElement.querySelector("#stmb-max-tokens"),
     settings.moduleSettings.maxTokens ?? DEFAULT_MAX_TOKENS,
@@ -11496,10 +10258,7 @@ function persistMainPopupSettings(popupElement) {
   const maxTokensNormalized =
     Number.isFinite(maxTokens) && maxTokens >= 0 ? maxTokens : DEFAULT_MAX_TOKENS;
 
-  if (alwaysUseDefault !== settings.moduleSettings.alwaysUseDefault) {
-    settings.moduleSettings.alwaysUseDefault = alwaysUseDefault;
-    hasChanges = true;
-  }
+
 
   for (const [key, value] of Object.entries(autoRollbackValues)) {
     if (value === settings.moduleSettings[key]) continue;
@@ -11567,10 +10326,6 @@ function persistMainPopupSettings(popupElement) {
     hasChanges = true;
   }
 
-  if (autoSummaryEnabled !== settings.moduleSettings.autoSummaryEnabled) {
-    settings.moduleSettings.autoSummaryEnabled = autoSummaryEnabled;
-    hasChanges = true;
-  }
 
   if (autoCreateLorebook !== settings.moduleSettings.autoCreateLorebook) {
     settings.moduleSettings.autoCreateLorebook = autoCreateLorebook;
@@ -11618,23 +10373,6 @@ function persistMainPopupSettings(popupElement) {
     hasChanges = true;
   }
 
-  if (autoSummaryInterval !== settings.moduleSettings.autoSummaryInterval) {
-    settings.moduleSettings.autoSummaryInterval = autoSummaryInterval;
-    hasChanges = true;
-  }
-  if (autoSummaryTriggerMode !== settings.moduleSettings.autoSummaryTriggerMode) {
-    settings.moduleSettings.autoSummaryTriggerMode = autoSummaryTriggerMode;
-    hasChanges = true;
-  }
-  if (autoSummaryTokenThreshold !== settings.moduleSettings.autoSummaryTokenThreshold) {
-    settings.moduleSettings.autoSummaryTokenThreshold = autoSummaryTokenThreshold;
-    hasChanges = true;
-  }
-
-  if (autoSummaryBuffer !== settings.moduleSettings.autoSummaryBuffer) {
-    settings.moduleSettings.autoSummaryBuffer = autoSummaryBuffer;
-    hasChanges = true;
-  }
 
   if (
     maxTokensNormalized !==
@@ -11670,7 +10408,7 @@ function persistMainPopupSettings(popupElement) {
   }
 
   captureSettingsForm(sourceElement);
-  getMemoryReminderController().check();
+
   return hasChanges;
 }
 
@@ -12112,7 +10850,7 @@ async function finishArchiveCollectionReset(receipt,search,context,markers,asser
     }
     await saveCollectionUndo(cleanup,{load:search.loadBook,save:search.saveBook,assertCurrent:check});
   });
-  check();clearAutoSummaryState();refreshMemoryBoundaryUi();dismissCollectionResult(receipt.chatKey);
+  check();refreshMemoryBoundaryUi();dismissCollectionResult(receipt.chatKey);
   search.controller.clearRecall();search.clearPrompts();search.controller.invalidateEmbeddingCounts?.();
   for(const name of receipt.books)try{await reloadEditor(name);}catch(error){console.warn('Archive Lore: reset editor refresh failed',error);}
   toastr.success('선택한 항목의 복구·초기화를 완료했어. 다시 수집하려면 저장할 로어북과 수집 범위를 확인해 줘.','Archive Lore');
@@ -12257,7 +10995,7 @@ async function undoLastArchiveCollection() {
     });
     assertCurrent();
     search.controller.clearRecall();search.clearPrompts();search.controller.invalidateEmbeddingCounts?.();
-    clearAutoSummaryState();refreshMemoryBoundaryUi();
+    refreshMemoryBoundaryUi();
     for(const name of receipt.books)try{await reloadEditor(name);}catch(e){console.warn('Archive Lore: undo editor refresh failed',e);}
     toastr.success('직전 수집을 되돌렸어. 로어북과 수집 위치에 반영했어.','Archive Lore');
     if(globalThis.archiveLoreFork)dismissCollectionResult(chatKey);
@@ -12971,7 +11709,7 @@ function setupEventListeners() {
   // Track dry-run state for generation events
   eventSource.on(event_types.GENERATION_STARTED, (type, options, dryRun) => {
     if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
-    isDryRun = dryRun || false;
+    isDryRun = dryRun;
     // Clear any prior persistent failure toast and error when a new generation starts
     try {
       if (lastFailureToast) {
@@ -13117,7 +11855,7 @@ async function applyManualFixedJson(correctedRaw) {
     // even if an error/exception occurs before the try body completes. The trade-off is a very
     // small window between the initial guard and this assignment where a race could occur.
     isProcessingMemory = true;
-    const context = lastFailedAIContext; 
+    const context = lastFailedAIContext;
     if (
       !context?.compiledScene ||
       !context?.profileSettings ||
@@ -13230,7 +11968,6 @@ async function applyManualFixedJson(correctedRaw) {
         groupName: compiledScene.metadata?.groupName,
         userName: compiledScene.metadata?.userName,
         chatId: compiledScene.metadata?.chatId,
-        groupChatPolicy: compiledScene.metadata?.groupChatPolicy,
         characterFilterNames: Array.isArray(compiledScene.metadata?.characterFilterNames)
           ? [...compiledScene.metadata.characterFilterNames]
           : undefined,
@@ -13293,7 +12030,7 @@ async function applyManualFixedJson(correctedRaw) {
     const shouldWriteManualGroupLorebooks = shouldWriteMultiCharacterLorebooks(settings, saveContext);
     const automaticGroupAddOptions = shouldWriteManualGroupLorebooks
       ? {}
-      : getAutomaticGroupMemoryAddOptions(memoryResult, compiledScene, saveContext);
+      : {};
     const addResult =
       shouldWriteManualGroupLorebooks
         ? await addMemoryToManualGroupLorebooks(
@@ -13355,7 +12092,6 @@ async function applyManualFixedJson(correctedRaw) {
       );
     }
 
-    clearAutoSummaryState();
 
     const contextMsg =
       context.memoryFetchResult?.actualCount > 0
@@ -13370,7 +12106,7 @@ async function applyManualFixedJson(correctedRaw) {
       __st_t_tag`Memory "${addResult.entryTitle}" created successfully${contextMsg}!`,
       "STMemoryBooks",
     );
-  
+
   } catch (error) {
     if (isStmbStopError(error)) {
       return;
@@ -13386,7 +12122,7 @@ async function applyManualFixedJson(correctedRaw) {
     // This clears the `isProcessingMemory` flag set inside the try block above.
     isProcessingMemory = false;
     if(collectionReceipt){collectionReceipt.complete=true;refreshCollectionStatus();}
-    if (getStmbChatKey() === reminderChatKey) getMemoryReminderController().check({ notify: true });
+
   }
 }
 
@@ -14050,6 +12786,7 @@ async function init() {
   if (getUnfinishedConsolidationCheckpoints().length > 0) {
     setTimeout(() => { void showConsolidationRecoveryPopup(); }, 1000);
   }
+  if (await retireStockProfilePrompts(settings)) saveSettingsDebounced();
   const profileValidation = validateAndFixProfiles(settings);
   initializePendingProgress({
     getChatRef: getCurrentStmbChatRef,
@@ -14057,11 +12794,10 @@ async function init() {
     resolved: (chatKey) => {
       if (getStmbChatKey() !== chatKey) return;
       refreshMemoryBoundaryUi();
-      if (!hasPendingProgress()) void handleAutoSummaryMessageReceived().then(() => {
-        if (getStmbChatKey() === chatKey) getMemoryReminderController().check({ notify: true });
-      });
+      refreshCollectionStatus();
     },
   });
+
 
   if (!profileValidation.valid) {
     console.warn(
@@ -14073,21 +12809,10 @@ async function init() {
     }
   }
 
-  try {
-    const migrationResult = await migrateProfileAdditionalContext(settings);
-    if (migrationResult.removedLegacy > 0) {
-      saveSettingsDebounced();
-    }
-    if (migrationResult.migrated > 0) {
-      console.log("STMemoryBooks: Migrated profile Additional Context into context settings:", migrationResult);
-    }
-  } catch (error) {
-    console.warn("STMemoryBooks: Failed to migrate Additional Context into context settings; legacy profile entries remain available.", error);
-  }
 
   // Initialize scene state
   updateSceneStateCache();
-  validateAndCleanupSceneMarkers();
+
   initializeFloatingClipButton();
 
   // Initialize chat observer
@@ -14129,7 +12854,7 @@ async function init() {
   try {
     progressChatLoaded();
     processExistingMessages();
-    void maybePromptContextSettingForChatOpen();
+
     console.log(
       "STMemoryBooks: Processed existing messages during initialization",
     );
@@ -14306,3 +13031,129 @@ if (globalThis.archiveLoreFork) globalThis.archiveLoreMemoryBooks = {
   collectionKey:getStmbChatKey,
   subscribeJobs:subscribeToStmbJobs,
 };
+
+function populateManualLorebookButtons(popupInstance) {
+  const settings=initializeSettings(),stmbData=getSceneMarkers() || {};
+  const manualLorebookContainer=popupInstance?.dlg?.querySelector('#stmb-manual-lorebook-buttons');
+  if (!manualLorebookContainer) return;
+  manualLorebookContainer.replaceChildren();
+  const refreshManualControls=()=>{ updateLorebookStatusDisplay(); populateManualLorebookButtons(popupInstance); void refreshPopupContent(); };
+  if (manualLorebookContainer && settings.moduleSettings.manualModeEnabled) {
+    const hasManualLorebook = stmbData.manualLorebook ?? null;
+    const context = getCurrentMemoryBooksContext();
+    const character = !context.isGroupChat ? characters?.[this_chid] : null;
+    const characterLock = getCharacterMemoryBookLock(
+      settings.characterMemoryBookLocks,
+      character?.avatar,
+    );
+
+    const manualLorebookButtons = [
+      {
+        text:
+          `📕 ${hasManualLorebook ? translate("Change", "STMemoryBooks_ChangeManualLorebook") : translate("Select", "STMemoryBooks_SelectManualLorebook")} ` +
+          translate("Manual Lorebook", "STMemoryBooks_ManualLorebook"),
+        id: "stmb-select-manual-lorebook",
+        disabled: !!characterLock,
+        action: async () => {
+          try {
+            // Use the dedicated selection popup that always shows options
+            const selectedLorebook = await showLorebookSelectionPopup(
+              hasManualLorebook ? stmbData.manualLorebook : null,
+            );
+            if (selectedLorebook) {
+              // Refresh the popup content to reflect the new selection
+              refreshManualControls();
+            }
+          } catch (error) {
+            console.error(
+              "STMemoryBooks: Error selecting manual lorebook:",
+              error,
+            );
+            toastr.error(
+              translate(
+                "Failed to select manual lorebook",
+                "STMemoryBooks_FailedToSelectManualLorebook",
+              ),
+              "STMemoryBooks",
+            );
+          }
+        },
+      },
+    ];
+
+    // Add clear button if manual lorebook is set
+    if (hasManualLorebook) {
+      manualLorebookButtons.push({
+        text:
+          "❌ " +
+          translate(
+            "Clear Manual Lorebook",
+            "STMemoryBooks_ClearManualLorebook",
+          ),
+        id: "stmb-clear-manual-lorebook",
+        disabled: !!characterLock,
+        action: () => {
+          try {
+            const stmbData = getSceneMarkers() || {};
+            delete stmbData.manualLorebook;
+            saveMetadataForCurrentContext();
+            void refreshMemoryTierMacroCache();
+
+            // Refresh the popup content
+            refreshManualControls();
+            toastr.success(
+              translate(
+                "Manual lorebook cleared",
+                "STMemoryBooks_ManualLorebookCleared",
+              ),
+              "STMemoryBooks",
+            );
+          } catch (error) {
+            console.error(
+              "STMemoryBooks: Error clearing manual lorebook:",
+              error,
+            );
+            toastr.error(
+              translate(
+                "Failed to clear manual lorebook",
+                "STMemoryBooks_FailedToClearManualLorebook",
+              ),
+              "STMemoryBooks",
+            );
+          }
+        },
+      });
+    }
+
+    // Clear container and populate with buttons
+    manualLorebookContainer.innerHTML = "";
+    manualLorebookButtons.forEach((buttonConfig) => {
+      const button = document.createElement("div");
+      button.className = "menu_button interactable whitespacenowrap";
+      button.id = buttonConfig.id;
+      button.textContent = buttonConfig.text;
+      if (buttonConfig.disabled) {
+        button.classList.add("disabled");
+        button.setAttribute("aria-disabled", "true");
+        button.title = translate(
+          "Unlock this character before changing their manual Memory Book.",
+          "STMemoryBooks_CharacterMemoryBookUnlockBeforeChange",
+        );
+      } else {
+        button.addEventListener("click", buttonConfig.action);
+      }
+      manualLorebookContainer.appendChild(button);
+    });
+
+    if (character?.avatar) {
+      manualLorebookContainer.appendChild(createCharacterMemoryBookLockButton({
+        settings,
+        characterKey: character.avatar,
+        characterName: character.name,
+        selectedLorebook: String(hasManualLorebook || "").trim(),
+        onChanged: refreshManualControls,
+      }));
+    }
+
+  }
+}

@@ -14,7 +14,8 @@ const fn=(source,name)=>{
 const template=profile.slice(profile.indexOf('const profileEditTemplate ='),profile.indexOf('`);',profile.indexOf('const profileEditTemplate ='))+3);
 const manager=(await fs.readFile(root+'summaryPromptManager.js','utf8')).replace(/^import .*;\r?\n/gm,'');
 const managerModule=`
-const migrateUneditedDefaults=()=>null,getRequestHeaders=()=>({}),translate=x=>x;
+import {retireStockPromptOverrides} from '/lore-retired-prompts.js';
+const getRequestHeaders=()=>({}),translate=x=>x;
 const getBuiltInPresetPrompts=()=>({summary:'summary text',group:'group text'}),getDefaultPrompt=()=> 'summary text';
 const FILE_NAMES={PROMPTS_FILE:'prompts.json'},SCHEMA={CURRENT_VERSION:1},DISPLAY_NAME_DEFAULTS={summary:'Summary'},DISPLAY_NAME_I18N_KEYS={summary:'summary'};
 ${manager}`;
@@ -47,7 +48,7 @@ class Popup {
  completeCancelled(){this.complete(null);}
 }
 Handlebars.registerHelper('eq',(a,b)=>a===b);
-${['parseTemperature','parseBooleanFlag','clampInt','readIntInput','generateProfileKey','normalizeAdditionalContextEntries','createProfileObject'].map(n=>fn(utils,n)).join('\n')}
+${['parseTemperature','parseBooleanFlag','clampInt','readIntInput','generateProfileKey','createProfileObject'].map(n=>fn(utils,n)).join('\n')}
 ${template}
 ${['buildProfileFromForm','setupProfileEditEventHandlers','mountProfileDeleteButton','deleteProfile','newProfile','editProfile'].map(n=>fn(profile,n)).join('\n')}
 window.settings={profiles:[],moduleSettings:{},defaultProfile:0};
@@ -96,6 +97,12 @@ try{
   await page.evaluate(()=>active.complete(1));await page.waitForFunction(()=>done);
   assert.deepEqual(await page.evaluate(()=>settings.profiles[0].connection),{api:'full-manual',endpoint:'https://example.invalid',apiKey:'test-only',model:'legacy-model',temperature:.25});
   assert.equal(await page.locator('#profiles option').textContent(),'이름 수정');assert.deepEqual(errors,[]);
+  await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());settings.profiles[0].isBuiltinCurrentST=true;settings.profiles[0].connection.api='current_st';openEdit();});
+  await page.locator('#stmb-profile-name').waitFor();assert.equal(await page.locator('#stmb-profile-name').isEditable(),true);
+  await page.fill('#stmb-profile-name','기본 프로필 새 이름');await page.evaluate(()=>active.complete(1));await page.waitForFunction(()=>done);
+  assert.equal(await page.evaluate(()=>settings.profiles[0].name),'기본 프로필 새 이름');
+  await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());openEdit();});await page.locator('#stmb-profile-name').waitFor();assert.equal(await page.inputValue('#stmb-profile-name'),'기본 프로필 새 이름');
+  await page.evaluate(()=>{active.complete(null);delete settings.profiles[0].isBuiltinCurrentST;});await page.waitForFunction(()=>done);
   // The footer action deletes the edited profile, not its saved AI connection.
   await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());settings.profiles.push({name:'Keep',profileKey:'keep',connection:{api:'current_st'}});openEdit();});
   await page.locator('dialog[open] .al-profile-delete').waitFor();

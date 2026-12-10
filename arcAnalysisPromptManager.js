@@ -1,4 +1,5 @@
-import { migrateUneditedDefaults } from './lore-native-defaults.js';
+import { retireStockPromptOverrides } from './lore-retired-prompts.js';
+
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
@@ -160,50 +161,32 @@ async function loadOverrides(settings = null) {
   let mustWrite = false;
   let data = null;
 
-  try {
-    const response = await fetch(`/user/files/${PROMPTS_FILE}`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: getRequestHeaders(),
-    });
-    if (!response.ok) {
-      mustWrite = true;
-    } else {
-      const text = await response.text();
-      data = JSON.parse(text);
-      if (!validatePromptsFile(data)) {
-        mustWrite = true;
-      }
+  const response = await fetch(`/user/files/${PROMPTS_FILE}`, { method: 'GET', credentials: 'include', headers: getRequestHeaders() });
+    if (response.status === 404) mustWrite = true;
+    else {
+      if (!response.ok) throw new Error('프롬프트 파일을 불러오지 못했습니다: ' + response.status);
+      data = JSON.parse(await response.text());
+      if (!validatePromptsFile(data)) throw new Error('프롬프트 파일 형식이 올바르지 않습니다. 기존 파일은 변경하지 않았습니다.');
     }
-  } catch {
-    mustWrite = true;
-  }
 
   if (mustWrite) {
     const overrides = {};
     const now = new Date().toISOString();
     const builtIns = getBuiltInArcPrompts() || {};
     // Seed all built-ins as overridable entries for consistent UX
-    for (const [key, prompt] of Object.entries(builtIns)) {
-      overrides[key] = {
-        displayName: getBuiltInDisplayName(key, prompt),
-        prompt,
-        createdAt: now,
-      };
-    }
+
 
     data = {
       version: SCHEMA.CURRENT_VERSION,
-      defaultPresetKey: 'arc_default',
+      defaultPresetKey: '',
       overrides,
     };
     await saveOverrides(data);
   }
 
-    if (globalThis.archiveLoreFork) {
-        const migrated = migrateUneditedDefaults(data, getBuiltInArcPrompts(true), getBuiltInArcPrompts(false));
-        if (migrated) { await saveOverrides(migrated); data = migrated; }
-    }
+
+  const retired=await retireStockPromptOverrides(data);
+  if(retired){await saveOverrides(retired);data=retired;}
   cachedOverrides = data;
   return cachedOverrides;
 }
@@ -214,6 +197,7 @@ async function loadOverrides(settings = null) {
  * @returns {Promise<void>}
  */
 async function saveOverrides(doc) {
+    doc=await retireStockPromptOverrides(doc) || doc;
   const json = JSON.stringify(doc, null, 2);
   const base64 = btoa(unescape(encodeURIComponent(json)));
   const response = await fetch('/api/files/upload', {
@@ -230,6 +214,7 @@ async function saveOverrides(doc) {
     throw new Error(`${msg}: ${response.statusText}`);
   }
   cachedOverrides = doc;
+  globalThis.window?.dispatchEvent(new CustomEvent("stmb-presets-updated"));
   console.log(`${MODULE_NAME}: Consolidation prompts saved`);
 }
 
@@ -274,17 +259,7 @@ export async function listPresets(settings = null) {
 
   // Include any built-ins not overridden
   const builtIns = getBuiltInArcPrompts() || {};
-  for (const key of Object.keys(builtIns)) {
-    if (!(key in data.overrides)) {
-      presets.push({
-        key,
-        displayName: getBuiltInDisplayName(key, builtIns[key]),
-        createdAt: null,
-        groupChatOnly: isGroupChatOnlyPreset(key),
-        regenerationOnly: isRegenerationOnlyPreset(key),
-      });
-    }
-  }
+
 
   // Newest first
   presets.sort((a, b) => {
@@ -325,7 +300,7 @@ export async function getDefaultPresetKey(settings = null) {
  * @returns {Promise<string>}
  */
 export async function setDefaultPresetKey(key) {
-  const data = await loadOverrides();
+  const data = structuredClone(await loadOverrides());
   const normalizedKey = String(key || '').trim();
   const builtIns = getBuiltInArcPrompts() || {};
   if (!isOrdinaryConsolidationPreset(normalizedKey)) {
@@ -371,7 +346,7 @@ export async function isValid(key, settings = null) {
  * @returns {Promise<string>} key used
  */
 export async function upsertPreset(key, prompt, displayName) {
-  const data = await loadOverrides();
+  const data = structuredClone(await loadOverrides());
   const now = new Date().toISOString();
 
   let actualKey = key;
@@ -404,7 +379,7 @@ export async function duplicatePreset(sourceKey) {
   if (isRegenerationOnlyPreset(sourceKey)) {
     throw new Error('The consolidation regeneration preset cannot be duplicated.');
   }
-  const data = await loadOverrides();
+  const data = structuredClone(await loadOverrides());
   const builtIns = getBuiltInArcPrompts() || {};
   const builtInPrompt = builtIns[sourceKey];
   const src = data.overrides[sourceKey] || (
@@ -434,7 +409,7 @@ export async function duplicatePreset(sourceKey) {
  * @returns {Promise<void>}
  */
 export async function removePreset(key) {
-  const data = await loadOverrides();
+  const data = structuredClone(await loadOverrides());
   const builtIns = getBuiltInArcPrompts() || {};
   if (!data.overrides[key]) {
     if (builtIns[key]) return;
@@ -480,112 +455,4 @@ export async function importFromJSON(jsonString) {
  */
 export function clearCache() {
   cachedOverrides = null;
-}
-
-/**
- * Recreate built-in prompts by removing overrides with the same keys
- * @param {'overwrite'} mode
- * @returns {Promise<{ removed: number }>}
- */
-export async function recreateBuiltInPrompts(mode = 'overwrite') {
-  if (mode !== 'overwrite') {
-    console.warn(`${MODULE_NAME}: Unsupported mode "${mode}", defaulting to overwrite`);
-  }
-  const data = await loadOverrides();
-  const builtIns = getBuiltInArcPrompts() || {};
-  const keys = Object.keys(builtIns);
-  let removed = 0;
-  if (data && data.overrides && typeof data.overrides === 'object') {
-    for (const k of keys) {
-      if (k in data.overrides) {
-        delete data.overrides[k];
-        removed++;
-      }
-    }
-  }
-  data.defaultPresetKey = getFallbackDefaultPresetKey(data);
-  await saveOverrides(data);
-  cachedOverrides = data;
-  console.log(`${MODULE_NAME}: Recreated arc built-ins (removed ${removed} overrides)`);
-  return { removed };
-}
-
-/**
- * Rebuild prompts file to exactly match current built-ins.
- * Creates optional timestamped backup of existing overrides file.
- * @param {{backup?: boolean}} options
- * @returns {Promise<{count:number, backupName?:string}>}
- */
-export async function rebuildFromBuiltIns(options = {}) {
-  const backup = options.backup !== false;
-  const builtIns = getBuiltInArcPrompts() || {};
-  const now = new Date().toISOString();
-  const overrides = {};
-  for (const [key, prompt] of Object.entries(builtIns)) {
-    overrides[key] = {
-      displayName: getBuiltInDisplayName(key, prompt),
-      prompt,
-      createdAt: now,
-    };
-  }
-
-  // Optional backup of existing file (using current persisted doc)
-  let backupName;
-  let existing = null;
-  try {
-    existing = await loadOverrides();
-    if (backup && existing) {
-      const base = String(PROMPTS_FILE || 'stmb-arc-prompts.json').replace(/\.json$/i, '');
-      const ts = now.replace(/[:.]/g, '-');
-      backupName = `${base}.backup-${ts}.json`;
-
-      const backupJson = JSON.stringify(existing, null, 2);
-      const backupB64 = btoa(unescape(encodeURIComponent(backupJson)));
-      const resp = await fetch('/api/files/upload', {
-        method: 'POST',
-        credentials: 'include',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({ name: backupName, data: backupB64 }),
-      });
-      if (!resp.ok) {
-        console.warn(`${MODULE_NAME}: Failed to write backup "${backupName}": ${resp.statusText}`);
-      }
-    }
-  } catch (e) {
-    console.warn(`${MODULE_NAME}: Backup step failed:`, e);
-  }
-
-  const doc = {
-    version: SCHEMA.CURRENT_VERSION,
-    defaultPresetKey: getFallbackDefaultPresetKey({
-      defaultPresetKey: existing?.defaultPresetKey,
-      overrides,
-    }),
-    overrides,
-  };
-  await saveOverrides(doc);
-  cachedOverrides = doc;
-
-  // Notify listeners that consolidation presets changed
-  try {
-    window.dispatchEvent(new CustomEvent('stmb-arc-presets-updated'));
-  } catch {
-    /* noop */
-  }
-
-  return { count: Object.keys(overrides).length, backupName };
-}
-
-/** Restore only the shipped default; keep every other preset untouched. */
-export async function restoreDefaultPreset() {
-  const data = structuredClone(await loadOverrides());
-  const prompt = getBuiltInArcPrompts().arc_default;
-  if (!prompt) throw new Error('기본 통합 프롬프트를 찾을 수 없습니다.');
-  data.overrides.arc_default = {
-    displayName: getBuiltInDisplayName('arc_default', prompt), prompt,
-    createdAt: data.overrides.arc_default?.createdAt || new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-  data.defaultPresetKey = 'arc_default';
-  await saveOverrides(data);
 }

@@ -44,7 +44,7 @@ export function createLoreUI(api) {
         const s = normalizeSettings(api.settings());
         const profiles = [['', '현재 연결 프로필'], ...api.profiles().map(p => [p.id, p.name])];
         return `<div class="al-root al-settings">
-            <div class="al-settings-top">${check('enabled','아카이브 로어 활성화',s.enabled)}${button('open',loreIcon('book')+'열기')}</div>
+            <div class="al-settings-top">${check('enabled','아카이브 로어 활성화',s.enabled)}${api.retrievalOnly?'':button('open',loreIcon('book')+'열기')}</div>
             <nav class="al-tabs al-settings-tabs" aria-label="설정 분류">${[['connection','연결'],['collection','수집·검색'],['prompts','프롬프트'],['server','서버']].map(([id,label])=>button('settings-tab',label,`data-settings-tab="${id}" aria-pressed="${id==='connection'}"`)).join('')}</nav>
             <section data-settings-pane="server" hidden>
             <p class="al-muted">${translate('업데이트된 서버 플러그인이 있으면 임베딩은 사용자별 archive-lore-embeddings 폴더에 자동 보관됩니다. 서버 실행을 꺼도 저장 위치는 유지됩니다. 브라우저에만 있던 임베딩은 해당 브라우저에서 접속하면 이전되며 원본은 남습니다. 플러그인이 없는 기존 사용자는 브라우저 저장을 유지합니다.','ArchiveLore_SharedEmbeddingHelp')}</p>
@@ -87,13 +87,8 @@ export function createLoreUI(api) {
             <fieldset class="al-selection-focus" aria-label="기억 선별 중점" ${s.mode==='embedding'?'disabled':''}>
             ${SELECTION_FOCUS.map(item=>check('selectionFocus.'+item.id,item.label,s.selectionFocus.includes(item.id))).join('')}
             </fieldset><small data-selection-focus-status role="status">${s.mode==='embedding'?'일반 임베딩에서는 AI 선별을 사용하지 않아 적용되지 않습니다.':'여러 개 선택 가능 · 선택하지 않으면 기존 자동 선별'}</small></details>
-            <details><summary>자동 수집·숨기기</summary>
-            ${check('autoCollect','새 대화 자동 수집',s.autoCollect)}
-            ${field('수집 기준',select('autoMode',[['messages','메시지 개수'],['tokens','대화 토큰 수']],s.autoMode))}
-            ${field('메시지 기준',input('autoMessages',s.autoMessages,'number','min="1" max="1000"'))}
-            ${field('토큰 기준 · 추정값',input('autoTokens',s.autoTokens,'number','min="100" max="100000"'))}
-            ${field('수집 후 남길 메시지',input('keepMessages',s.keepMessages,'number','min="0" max="1000"'))}
-            </details>
+            
+            ${api.retrievalOnly?'':field('수집 후 남길 메시지',input('keepMessages',s.keepMessages,'number','min="0" max="1000"'))}
             </section><section data-settings-pane="prompts" hidden><details data-side-settings><summary>사이드 항목 편집</summary>
             ${s.sideTemplates.map(row=>`<details class="al-card" data-side="${escape(row.id)}"><summary>${escape(row.label)}</summary>
                 <label class="al-check"><input type="checkbox" data-side-field="enabled" ${row.enabled?'checked':''}><span>수집할 때 함께 갱신</span></label>
@@ -133,7 +128,6 @@ export function createLoreUI(api) {
             const tab=container.querySelector('[data-settings-tab="collection"]');if(tab)tab.textContent='검색·주입';
             const enabled=container.querySelector('[name="enabled"]')?.closest('label')?.querySelector('span');if(enabled)enabled.textContent='아카이브 검색·주입 활성화';
             for(const name of ['batchSize','sideEnabled'])container.querySelector(`[name="${name}"]`)?.closest('label')?.remove();
-            container.querySelector('[name="autoCollect"]')?.closest('details')?.remove();
             container.querySelector('[data-side-settings]')?.remove();
             for(const key of ['collect','sides'])container.querySelector(`[name="prompt.${key}"]`)?.closest('details')?.remove();
             const profile=container.querySelector('[name="profile"]')?.closest('label')?.querySelector('span');if(profile)profile.textContent='기본 검색 AI 프로필';
@@ -143,7 +137,7 @@ export function createLoreUI(api) {
             const heading=pane.querySelector('summary');if(heading)heading.textContent='검색·주입 설정';
             const auto=document.createElement('div');auto.innerHTML=check('autoEmbed','기억 저장·수정 후 자동 임베딩',api.settings().autoEmbed!==false);pane.append(auto);
             const note=document.createElement('p');note.textContent='서버 실행은 검색·선별·임베딩에 적용됩니다. 메모리북 수집·사이드 작업은 브라우저에서 실행됩니다.';container.querySelector('[data-settings-pane="server"]').append(note);
-            const top=container.querySelector('[data-action="open"]');if(top)top.textContent='메모리북 열기';
+
         }
         void loadDebugLog(container);
     }

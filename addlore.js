@@ -9,7 +9,7 @@ import { applyAutoHideRanges } from './lore-auto-hide.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { getContext } from '../../../extensions.js';
-import { isCharacterAwarenessDisabled } from './groupChatPolicy.js';
+
 import {
     METADATA_KEY,
     loadWorldInfo,
@@ -152,7 +152,7 @@ function getAutoHideMode(moduleSettings = {}) {
     if (moduleSettings.autoHideMode) {
         return moduleSettings.autoHideMode;
     }
-    
+
     // Convert from old boolean format for backward compatibility
     if (moduleSettings.autoHideAllMessages) {
         return 'all';
@@ -633,7 +633,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
                 newEntry[key] = value;
             }
         }
-        if (options.applyCharacterFilters === false || isCharacterAwarenessDisabled({}, effectiveMemoryResult.metadata)) {
+        if (options.applyCharacterFilters === false) {
             delete newEntry.characterFilter;
         }
         if(globalThis.archiveLoreFork) {
@@ -660,7 +660,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
                 i18n('addlore.toast.title', 'STMemoryBooks')
             );
         }
-        
+
         if (refreshEditor) {
             try {
                 await Promise.resolve(reloadEditor(lorebookValidation.name));
@@ -668,7 +668,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
                 console.warn(i18n('addlore.warn.refreshEditorFailed', `${MODULE_NAME}: reloadEditor failed:`), e);
             }
         }
-        
+
         let autoHideResult = null;
         if (options.autoHide !== false) {
             await applySavedMemoryAutoHide(effectiveMemoryResult, settings.moduleSettings, originChat, result => { autoHideResult = result; });
@@ -683,17 +683,17 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
             keywordCount: newEntry.key?.length || 0,
             message: i18n('addlore.result.added', 'Memory successfully added to "{{lorebookName}}"', { lorebookName: lorebookValidation.name })
         };
-        
+
     } catch (error) {
         console.error(i18n('addlore.log.addFailed', `${MODULE_NAME}: Failed to add memory to lorebook:`), error);
-        
+
         if (globalThis.archiveLoreFork || extension_settings.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
             toastr.error(
                 i18n('addlore.toast.addFailed', 'Failed to add memory: {{message}}', { message: error.message }),
                 i18n('addlore.toast.title', 'STMemoryBooks')
             );
         }
-        
+
         return {
             success: false,
             error: error.message,
@@ -717,7 +717,7 @@ function populateLorebookEntry(entry, memoryResult, entryTitle, lorebookSettings
     else delete entry[EVENT_FIELD];
     entry.key = memoryResult.suggestedKeys || [];
     entry.comment = entryTitle;
-    
+
     // Extract order number from title for auto-numbering
     const orderNumber = entry.STMB_memoryNumber ?? (extractNumberFromTitle(entryTitle) || 1);
     applyLorebookEntrySettings(entry, lorebookSettings, {
@@ -740,14 +740,11 @@ function populateLorebookEntry(entry, memoryResult, entryTitle, lorebookSettings
     ) {
         entry.STMB_chatId = String(memoryResult.metadata.chatId);
     }
-    
+
 }
 
 function applyMemoryCharacterFilter(entry, memoryResult) {
-    if (isCharacterAwarenessDisabled({}, memoryResult?.metadata)) {
-        delete entry.characterFilter;
-        return;
-    }
+    
     const names = normalizeCharacterFilterNames(memoryResult?.metadata?.characterFilterNames);
     if (names.length === 0) {
         return;
@@ -784,7 +781,7 @@ function normalizeCharacterFilterNames(value) {
  * Determines if an entry is a memory entry using the STMemoryBooks flag system.
  * NO FALLBACK - Only entries with the explicit flag are considered memories.
  * This forces users to convert their lorebooks for proper memory detection.
- * 
+ *
  * @param {Object} entry - The lorebook entry to check
  * @returns {boolean} Whether this entry is a confirmed STMemoryBooks memory
  */
@@ -841,7 +838,7 @@ export function generateEntryTitleAtNumber(titleFormat, memoryResult, sequenceNu
         '{{date}}': moment().format('YYYY-MM-DD'),
         '{{time}}': moment().format('HH:mm:ss')
     };
-    
+
     // Apply substitutions
     Object.entries(substitutions).forEach(([placeholder, value]) => {
         title = title.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), value);
@@ -956,12 +953,12 @@ function escapeRegex(string) {
  * Safely extracts number from title using comprehensive pattern matching.
  * Supports ALL numbering formats the extension can generate:
  * - [001], [01], [1] (square brackets)
- * - (001), (01), (1) (parentheses) 
+ * - (001), (01), (1) (parentheses)
  * - {001}, {01}, {1} (curly braces)
  * - #01, #5, #7-8 (hash prefix with ranges)
  * - 001 - Title, 1 - Title (start of string)
  * - Numbers anywhere in title as fallback
- * 
+ *
  * @private
  * @param {string} title - The title to extract number from
  * @returns {number|null} The extracted number or null if not found
@@ -971,28 +968,28 @@ function extractNumberFromTitle(title) {
         return null;
     }
     title = withoutTitleDates(title);
-    
+
     // Pattern 1: Square brackets [001], [01], [1]
     const bracketMatch = title.match(/\[(\d+)\]/);
     if (bracketMatch) {
         const number = parseInt(bracketMatch[1], 10);
         return isNaN(number) ? null : number;
     }
-    
+
     // Pattern 2: Parentheses (001), (01), (1)
     const parenMatch = title.match(/\((\d+)\)/);
     if (parenMatch) {
         const number = parseInt(parenMatch[1], 10);
         return isNaN(number) ? null : number;
     }
-    
+
     // Pattern 3: Curly braces {001}, {01}, {1}
     const braceMatch = title.match(/\{(\d+)\}/);
     if (braceMatch) {
         const number = parseInt(braceMatch[1], 10);
         return isNaN(number) ? null : number;
     }
-    
+
     // Pattern 4: Hash prefix #01, #5, #7-8 (extract LAST number from ranges for proper sequencing)
     const hashMatch = title.match(/#(\d+)(?:-(\d+))?/);
     if (hashMatch) {
@@ -1000,18 +997,18 @@ function extractNumberFromTitle(title) {
         // If it's single like #5, use the first number (5)
         const firstNumber = parseInt(hashMatch[1], 10);
         const secondNumber = hashMatch[2] ? parseInt(hashMatch[2], 10) : null;
-        
+
         const number = secondNumber !== null ? secondNumber : firstNumber;
         return isNaN(number) ? null : number;
     }
-    
+
     // Pattern 5: Numbers at start of string: "001 - Title", "1 - Title"
     const startMatch = title.match(/^(\d+)(?:\s*[-\s])/);
     if (startMatch) {
         const number = parseInt(startMatch[1], 10);
         return isNaN(number) ? null : number;
     }
-    
+
     // Pattern 6: Fallback - any sequence of digits (prefer earlier occurrence, but skip dates)
     const allNumbers = [...title.matchAll(/(\d+)/g)];
     for (const match of allNumbers) {
@@ -1033,7 +1030,7 @@ function extractNumberFromTitle(title) {
             return number;
         }
     }
-    
+
     return null;
 }
 
@@ -1046,14 +1043,14 @@ export function identifyMemoryEntries(lorebookData) {
     if (!lorebookData.entries) {
         return [];
     }
-    
+
     const entries = Object.values(lorebookData.entries);
     const memoryEntries = [];
-    
+
     entries.forEach(entry => {
         if (isMemoryEntry(entry)) {
             const number = extractNumberFromTitle(entry.comment) || 0;
-            
+
             memoryEntries.push({
                 number: number,
                 title: entry.comment,
@@ -1063,10 +1060,10 @@ export function identifyMemoryEntries(lorebookData) {
             });
         }
     });
-    
+
     // Sort by number
     memoryEntries.sort((a, b) => a.number - b.number);
-    
+
     return memoryEntries;
 }
 
@@ -1100,27 +1097,27 @@ export function getDefaultTitleFormats() {
 export function validateTitleFormat(format) {
     const errors = [];
     const warnings = [];
-    
+
     if (!format || typeof format !== 'string') {
         errors.push(i18n('addlore.titleFormat.errors.nonEmpty', 'Title format must be a non-empty string'));
         return { valid: false, errors, warnings };
     }
-    
+
     // Check for control characters (excluding template placeholders)
     // We follow SillyTavern: only control characters are removed during sanitization
     const withoutPlaceholders = format.replace(/\{\{[^}]+\}\}/g, '');
     const controlCharsPattern = /[\u0000-\u001F\u007F-\u009F]/g;
-    
+
     if (controlCharsPattern.test(withoutPlaceholders)) {
         warnings.push(i18n('addlore.titleFormat.warnings.sanitization', 'Title contains characters that will be removed during sanitization'));
     }
-    
+
     // Check for valid placeholder syntax
     const invalidPlaceholders = format.match(/\{\{[^}]*\}\}/g)?.filter(placeholder => {
         const validPlaceholders = ['{{archiveLoreTitle}}', '{{title}}', '{{scene}}', '{{char}}', '{{groupname}}', '{{present}}', '{{user}}', '{{messages}}', '{{profile}}', '{{date}}', '{{time}}'];
         return !validPlaceholders.includes(placeholder);
     });
-    
+
     if (invalidPlaceholders && invalidPlaceholders.length > 0) {
         warnings.push(i18n('addlore.titleFormat.warnings.unknownPlaceholders', 'Unknown placeholders: {{placeholders}}', { placeholders: invalidPlaceholders.join(', ') }));
     }
@@ -1174,16 +1171,16 @@ export function previewTitle(titleFormat, sampleData = {}) {
             profileUsed: i18n('addlore.preview.sampleProfile', 'Summary')
         }
     };
-    
+
     const mockLorebookData = {
         entries: {
             'existing1': { uid: 5, comment: '[001] - Previous Memory', stmemorybooks: true },
             'existing2': { uid: 7, comment: '[002] - Another Memory', stmemorybooks: true }
         }
     };
-    
+
     const mergedData = { ...defaultSampleData, ...sampleData };
-    
+
     try {
         return generateEntryTitle(titleFormat, mergedData, mockLorebookData);
     } catch (error) {
@@ -1209,36 +1206,36 @@ export async function getLorebookStats() {
         // Stats are read-only; callers should receive a simple invalid result
         // instead of being forced through lorebook recovery UI.
         const lorebookName = context.chatMetadata[METADATA_KEY];
-        
+
         if (!lorebookName) {
             return { valid: false, error: i18n('addlore.stats.errors.noBinding', 'No lorebook bound to chat') };
         }
-        
+
         const lorebookData = await loadWorldInfo(lorebookName);
         if (!lorebookData) {
             return { valid: false, error: i18n('addlore.stats.errors.loadFailed', 'Failed to load lorebook') };
         }
-        
+
         const entries = Object.values(lorebookData.entries || {});
-        
+
         // Use flag-based detection to identify memory entries
         const memoryEntries = identifyMemoryEntries(lorebookData);
-        const otherEntries = entries.filter(entry => 
+        const otherEntries = entries.filter(entry =>
             !memoryEntries.some(memEntry => memEntry.entry === entry)
         );
-        
+
         return {
             valid: true,
             lorebookName,
             totalEntries: entries.length,
             memoryEntries: memoryEntries.length,
             otherEntries: otherEntries.length,
-            averageContentLength: entries.length > 0 ? 
+            averageContentLength: entries.length > 0 ?
                 Math.round(entries.reduce((sum, entry) => sum + (entry.content?.length || 0), 0) / entries.length) : 0,
             totalKeywords: entries.reduce((sum, entry) => sum + (entry.key?.length || 0), 0),
             memoryKeywords: memoryEntries.reduce((sum, entry) => sum + (entry.keywords?.length || 0), 0)
         };
-        
+
     } catch (error) {
         console.error(i18n('addlore.log.getStatsError', `${MODULE_NAME}: Error getting lorebook stats:`), error);
         return { valid: false, error: error.message };

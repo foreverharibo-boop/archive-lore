@@ -5,7 +5,7 @@ import {fitRecentInjection} from './lore-recent-injection.js';
 import {recentEventCandidates} from './lore-recent-events.js';
 import { makeId } from './lore-api.js';
 import { normalizeSettings } from './lore-core.js';
-import { automaticReady } from './lore-automation.js';
+
 import { withAbort } from './lore-cancellation.js';
 import { waitForServerPoll } from './lore-poll-wait.js';
 import {matchesChatSnapshot} from './lore-chat-snapshot.js';
@@ -295,9 +295,7 @@ export function createServerController({local,enabled,settings,context,input,cal
         embeddingCounts:()=>local.embeddingCounts(),
         cachedEmbeddingCounts:()=>local.cachedEmbeddingCounts(),
         invalidateEmbeddingCounts:()=>local.invalidateEmbeddingCounts(),
-        async maybeAutoCollect(){if(!enabled())return local.maybeAutoCollect();if(!normalizeSettings(settings()).enabled||current||generating())return false;const key=context().key;const dashboard=await local.dashboard();if(key!==context().key||generating())return false;if(automaticReady(normalizeSettings(settings()),context().messages,dashboard.next)){await run('collect');return true;}return false;},
         restore,jobs:()=>view,
         async getDraft(id){const job=await call('/jobs/get',{id});if(job.kind!=='prepareMaintenance'||job.status!=='completed'||job.draftAvailable===false||job.chatKey!==context().key)throw Error('이 채팅방에서 사용할 수 있는 초안이 아니야.');return job.result;},
     };
 }
-

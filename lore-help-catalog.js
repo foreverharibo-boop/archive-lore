@@ -43,7 +43,7 @@ add('stmb-character-aware-memories', '그룹 채팅에서 인물 구분을 기�
 add('stmb-auto-accept-group-participants stmb-group-participants-auto', '그룹 수집 시 감지한 참여 인물 선택을 자동으로 받아들이는 옵션입니다. 인물 선택을 매번 검토하고 싶다면 끄세요.');
 add('stmb-use-separate-group-side-prompts', '그룹 채팅과 1:1 채팅에 서로 다른 기본 사이드 세트를 사용합니다. 인물별 기억 수집 옵션과 독립적이므로 필요한 기능만 켤 수 있습니다.');
 add('stmb-default-group-side-prompt-set stmb-default-solo-side-prompt-set', '해당 채팅 종류에서 기본으로 실행할 사이드 항목 묶음입니다. 채팅에서 명시적으로 선택한 세트가 있으면 그 선택을 따릅니다. 세트 안에서도 켜진 항목과 실행 조건을 확인하세요.');
-add('stmb-always-use-default', '기억 수집에서 기본 프로필을 자동으로 사용하는 옵션입니다. 여러 프로필을 번갈아 쓴다면 현재 기본으로 선택된 프로필과 AI 연결을 확인하세요.');
+
 add('stmb-default-memory-count stmb-context-memories-advanced stmb-sp-prev-mem-count', 'AI가 새 기록을 작성할 때 참고할 이전 기억의 개수입니다. 최근 채팅 메시지 개수와는 다릅니다. 늘리면 앞뒤 맥락을 더 볼 수 있지만 입력 토큰과 비용이 늘어날 수 있습니다.');
 add('stmb-max-tokens', '기억 작성 AI가 답으로 생성할 수 있는 출력 토큰 상한입니다. 0은 실리태번 Chat Completion 설정을 따릅니다. 너무 작으면 JSON이나 요약이 중간에 끊길 수 있습니다. RP에 넣는 기억의 최종 주입 토큰 상한과는 별개입니다.');
 add('stmb-token-warning-threshold', '수집 요청이 이 토큰 규모를 넘을 것으로 예상되면 경고하는 기준입니다. 모델의 실제 컨텍스트 한도를 늘려주는 설정은 아닙니다. 긴 대화는 나누어 수집할 수 있습니다.');
@@ -54,11 +54,8 @@ add('stmb-show-notifications', '일반 진행·성공 알림을 켜거나 끕니
 add('stmb-show-floating-clip-button', '대화 문구를 선택했을 때 클립 저장 버튼을 보여줍니다. 클립은 선택한 문구를 기록하는 기능으로, AI가 전체 장면을 요약하는 기억 수집과 다릅니다.');
 add('stmb-memory-boundary-mode', '어디까지 수집했는지 대화 경계선·이동 버튼 등으로 표시합니다. 표시 방식을 바꾸는 것이며 저장된 마지막 수집 위치를 변경하지 않습니다.');
 add('stmb-allow-scene-overlap', '이미 처리한 구간과 겹치는 범위를 다시 수집할 수 있게 합니다. 재수집할 때 유용하지만 동일한 사건이 중복 저장될 수 있습니다. 원본 항목을 자동으로 대체하는 설정은 아닙니다.');
-add('stmb-auto-summary-enabled', '대화가 지정한 메시지 수 또는 토큰 기준에 도달하면 자동으로 기억을 만듭니다. 켜면 별도 수집 버튼 없이 AI 호출이 발생할 수 있습니다.');
-add('stmb-auto-summary-trigger-mode autoMode', '자동 수집 시점을 메시지 개수 또는 미수집 대화의 토큰 규모로 정합니다. 둘은 계산 단위가 다르며, 토큰 기준은 메시지가 길수록 빨리 도달할 수 있습니다.');
-add('stmb-auto-summary-interval autoMessages', '새 대화가 몇 개 쌓이면 자동 수집할지 정합니다. 사용자와 캐릭터 메시지를 각각 셉니다. 예: 사용자 10개와 캐릭터 10개는 메시지 20개입니다.');
-add('stmb-auto-summary-token-threshold autoTokens', '미수집 대화가 어느 정도 분량이면 자동 수집할지 정합니다. 최종 요약 길이가 아니라 읽을 대화의 크기 기준입니다.');
-add('stmb-auto-summary-buffer', '가장 최근 메시지 몇 개를 이번 자동 수집에서 남겨 다음 수집으로 미룹니다. 아직 진행 중인 장면을 일찍 잘라 요약하는 일을 줄일 때 사용합니다. 0이면 이 옵션으로 남기는 메시지는 없습니다.');
+
+
 add('stmb-postpone-messages', '자동 수집을 지금 진행하지 않고 추가 메시지가 더 쌓일 때까지 미룹니다. 이미 저장된 기억을 삭제하는 동작은 아닙니다.');
 add('stmb-auto-hide-mode', '숨기지 않음 / 마지막 기억까지 전부 숨김 / 방금 수집한 구간만 숨김 중 선택합니다. 숨김은 삭제가 아니지만 일반 RP 요청에서 제외됩니다. 최근에 남길 메시지 수와 함께 적용하며, 다시 수집하려면 숨김 해제 옵션을 확인하세요.');
 add('stmb-unhidden-entries-count keepMessages', '자동 숨기기에서 최근 메시지를 몇 개 남겨둘지 정합니다. 숫자가 크면 원문 대화가 더 많이 보존되어 전달될 수 있습니다. 마지막 수집 위치 자체를 바꾸지는 않습니다.');
@@ -100,10 +97,8 @@ add('stmb-sp-max-concurrent', '동시에 실행할 사이드 AI 요청 수의 �
 add('stmb-sp-after-memory-set-mode', '기억 수집 후 어떤 사이드 묶음을 실행할지 정합니다. 세트를 쓰면 그 세트에 포함된 항목과 실행 조건을 따르고, 개별 방식은 항목별 조건을 따릅니다.');
 add('stmb-sp-lb-entry-title-override', '이 사이드가 저장될 로어북 항목의 제목입니다. 기존 항목을 찾고 갱신할 때도 제목이 관련되므로, 변경하면 다른 항목이 생길 수 있습니다.');
 add('stmb-sp-lb-entry-keywords stmb-clip-keywords stmb-preview-keywords stmb-regeneration-keywords stmb-arc-field-keywords', '실리태번 기본 로어북에서 사용할 키워드입니다. 해당 발동 방식과 조건에 따라 검사합니다. 검색 태그나 임베딩 벡터와는 다른 값이며, 키워드만 넣는다고 임베딩이 만들어지지는 않습니다.');
-add('stmb-profile-additional-lorebook stmb-context-setting-lorebook', '수집 AI에게 추가로 보여줄 자료가 든 로어북입니다. 수집 결과를 저장할 책을 바꾸는 설정이 아닙니다. 책을 고른 뒤 필요한 항목을 선택해 추가하세요.');
-add('stmb-profile-additional-entry stmb-context-setting-entry', '수집 시 함께 참고시킬 로어북 항목입니다. 많거나 긴 자료를 넣으면 입력 토큰이 늘어납니다. 새 대화의 사건과 참고 자료의 과거 사실이 섞이지 않도록 필요한 항목만 선택하세요.');
-add('stmb-context-setting-name', '추가 참고 자료 묶음의 이름입니다. 여러 로어북 항목을 한 번에 다시 선택하기 위한 이름이며 AI 모델 설정과는 다릅니다.');
-add('stmb-context-current-chat-select stmb-context-recovery-select', '현재 채팅에서 사용할 참고 자료 설정을 선택합니다. 저장된 항목 조합을 불러오는 기능으로, 원본 로어북을 복사하거나 삭제하지 않습니다.');
+
+
 add('stmb-clip-entry-select', '새 결과를 반영할 기존 로어북 항목입니다. 내용을 추가·교체하는 대상이 될 수 있으므로 저장 전 제목과 본문을 확인하세요.');
 add('range-start', '읽을 첫 메시지의 번호입니다. 화면의 #번호를 입력하며 첫 메시지는 #0입니다. 예: #99까지 요약했다면 다음 시작은 100입니다.');
 add('range-end', '읽을 마지막 메시지의 번호입니다. 끝 번호도 포함합니다. 시작 100, 끝 119이면 총 20개 메시지입니다. 사용자와 캐릭터 메시지를 각각 셉니다.');
@@ -142,10 +137,8 @@ add('prompt.collect', HELP['stmb-effective-prompt-advanced']);
 add('prompt.sides', '여러 사이드 항목이 함께 따르는 공통 기록 지침입니다. 개별 주제의 기준과 저장 결과 형식이 서로 충돌하지 않도록 작성하세요.');
 
 add('autoEmbed', '기본값은 켜짐입니다. 검색·주입 기능이 켜져 있고 임베딩 연결이 준비되어 있으면, 연결된 로어북 저장·수정 후 작업이 끝났을 때 변경된 내용을 임베딩합니다. 상수 항목은 항상 주입되므로 임베딩 대상에서 제외합니다. 기존 누락분이나 실패한 항목은 ‘남은 임베딩’으로 처리합니다. 끄면 자동으로 실행하지 않습니다. 임베딩 API 비용이 발생할 수 있으며, 기억을 다시 요약하지는 않습니다.');
-add('automaticMemoryReminders', '자동 수집이 켜져 있을 때 수집이 지연된 상태를 알립니다. 알림 자체가 수집을 실행하지 않으며, 일반 알림 표시 설정과 별도로 동작합니다.');
-add('automaticMemoryReminderInterval', '자동 수집의 메시지 간격과 버퍼에 이 숫자만큼 더 쌓이면 처음 알리고, 이후 이 간격마다 다시 알립니다. 토큰 기준으로 수집하더라도 이 알림 간격은 메시지 개수로 셉니다.');
-add('manualMemoryReminders', '자동 수집을 사용하지 않을 때, 미수집 대화가 쌓이면 직접 수집하도록 알려줍니다. AI 호출은 알림만으로 실행되지 않습니다.');
-add('manualMemoryReminderInterval', '미수집 메시지가 이 개수에 도달하면 수동 수집을 권하는 알림을 표시하고, 이후 같은 간격마다 반복합니다. 사용자·캐릭터 메시지를 각각 셉니다.');
+
+
 add('stmb-clip-activation', activation);
 add('stmb-compaction-request-profile-select stmb-compaction-profile-select', '이 작업에 사용할 메모리북 프로필입니다. 선택한 프로필의 AI 연결로 압축을 요청합니다. RP의 활성 연결이나 기억 수집의 기본 프로필을 바꾸는 선택은 아닙니다.');
 add('stmb-sp-set-item-prompt', '이 세트의 해당 순서에서 실행할 사이드 프롬프트입니다. 같은 프롬프트를 여러 줄에 넣어 서로 다른 인물이나 주제를 지정할 수도 있습니다.');
@@ -153,7 +146,7 @@ add('stmb-sp-set-item-label', '세트 안에서 이 실행 항목을 구분하�
 add('stmb-sp-set-item-macro', '이 실행에 넣을 매크로 값입니다. 직접 인물명 등을 적거나 {{npc_1}} 같은 세트 매크로를 연결합니다. /sideprompt-macroset으로 실행할 때 실제 값을 전달할 수 있습니다.');
 
 export function helpKey(control) {
-    return (control.dataset.alHelpKey || control.dataset.memoryReminder || control.id || control.name || (control.dataset.sideField ? 'side-'+control.dataset.sideField : '') ||
+    return (control.dataset.alHelpKey || control.id || control.name || (control.dataset.sideField ? 'side-'+control.dataset.sideField : '') ||
         ['stmb-sp-set-item-prompt','stmb-sp-set-item-label','stmb-sp-set-item-macro'].find(key=>control.classList?.contains(key)) || '')
         .replace(/^stmb-sp-(?:edit|new)-/, 'stmb-sp-')
         .replace(/^stmb-(pm|apm)-(?:edit|new)-/, 'stmb-$1-');
@@ -162,7 +155,7 @@ export function helpFor(control) {
     const key=helpKey(control);
     if(HELP[key])return HELP[key];
     if(/-ac-enabled$/.test(key))return '이 작업에 추가 참고 자료를 사용합니다. 새 대화뿐 아니라 선택한 자료도 AI 입력에 포함되므로 입력 토큰이 늘어날 수 있습니다.';
-    if(/-ac-select$/.test(key))return HELP['stmb-context-current-chat-select'];
+
     if(/-target-select$/.test(key))return '결과를 저장할 대상 로어북을 선택합니다. 참고 자료로 읽을 책과 결과를 저장할 책은 다를 수 있으므로 이름을 확인하세요.';
     if(/-entry-settings-enabled$/.test(key))return '이번 클립에 기본값 대신 별도의 로어북 항목 설정을 사용합니다. 삽입 위치·순서가 해당 결과에 적용됩니다.';
     if(/-entry-(position|outlet-name|order-value|order-mode)$/.test(key))return HELP['stmb-profile-'+key.match(/-entry-(.+)$/)[1]] || HELP['order-mode'];

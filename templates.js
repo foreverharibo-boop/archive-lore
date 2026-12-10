@@ -62,7 +62,6 @@ export const settingsTemplate = Handlebars.compile(`
         <div id="stmb-memory-status" class="info-block">
             <span>📊 <span data-i18n="STMemoryBooks_MemoryStatus">Memory Status</span>: <span data-i18n="STMemoryBooks_NoMemoriesProcessed">No memories have been processed for this chat yet</span> <small data-i18n="STMemoryBooks_SinceVersion">(since updating to version 3.6.2 or higher.)</small></span>
             <br />
-            <small data-i18n="STMemoryBooks_AutoSummaryNote">Please note that Auto-Summary requires you to "prime" every chat with at least one manual memory. After that, summaries will be made automatically.</small>
         </div>
         {{/if}}
 
@@ -81,12 +80,6 @@ export const settingsTemplate = Handlebars.compile(`
                 {{/if}}
             </h5>
 
-            <div id="stmb-manual-controls" style="display: {{#if manualModeEnabled}}block{{else}}none{{/if}};">
-                <div class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap" id="stmb-manual-lorebook-buttons">
-                    <!-- Manual lorebook buttons will be dynamically inserted here -->
-                </div>
-            </div>
-
             <div id="stmb-automatic-info" class="marginTop5" style="display: {{#if manualModeEnabled}}none{{else}}block{{/if}};">
                 <small class="opacity50p">
                     {{#if archiveLoreRoute}}
@@ -100,50 +93,6 @@ export const settingsTemplate = Handlebars.compile(`
                     {{/if}}
                 </small>
             </div>
-        </div>
-
-        <div class="world_entry_form_control">
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-manual-mode-enabled" {{#if manualModeEnabled}}checked{{/if}} {{#if autoCreateLorebook}}disabled{{/if}}>
-                <span data-i18n="STMemoryBooks_EnableManualMode">Enable Manual Lorebook Mode</span>
-            </label>
-            <small class="opacity50p" data-i18n="STMemoryBooks_ManualModeDesc">When enabled, you must specify a lorebook for memories instead of using the one bound to the chat.</small>
-        </div>
-
-        {{#unless isGroupChat}}
-        <div class="world_entry_form_control">
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-narrator-mode-enabled" {{#if narratorModeEnabled}}checked{{/if}}>
-                <span data-i18n="STMemoryBooks_NarratorMode">Narrator Mode</span>
-            </label>
-            <small class="opacity50p" data-i18n="STMemoryBooks_NarratorModeDesc">Use one omniscient Memory Book plus separate Memory Books for a manually selected cast.</small>
-            <div id="stmb-manage-narrator-cast-container" class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap {{#unless narratorModeEnabled}}displayNone{{/unless}}">
-                <button type="button" id="stmb-manage-narrator-cast" class="menu_button interactable whitespacenowrap">
-                    <i class="fa-solid fa-users"></i>
-                    <span data-i18n="STMemoryBooks_ManageNarratorCast">Manage Narrator Cast</span>
-                    {{#if narratorMemberCount}} ({{narratorMemberCount}}){{/if}}
-                </button>
-            </div>
-        </div>
-        {{/unless}}
-
-        <div class="world_entry_form_control">
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-auto-create-lorebook" {{#if autoCreateLorebook}}checked{{/if}} {{#if manualModeEnabled}}disabled{{/if}}>
-                <span data-i18n="STMemoryBooks_AutoCreateLorebook">Auto-create lorebook if none exists</span>
-            </label>
-            <small class="opacity50p" data-i18n="STMemoryBooks_AutoCreateLorebookDesc">When enabled, automatically creates and binds a lorebook to the chat if none exists.</small>
-        </div>
-
-        <div class="world_entry_form_control">
-            <label for="stmb-lorebook-name-template">
-                <h4 data-i18n="STMemoryBooks_LorebookNameTemplate">Lorebook Name Template:</h4>
-                <small class="opacity50p" data-i18n="STMemoryBooks_LorebookNameTemplateDesc">Template for auto-created lorebook names. Supports {{char}}, {{user}}, {{chat}} placeholders.</small>
-                <input type="text" id="stmb-lorebook-name-template" class="text_pole"
-                    value="{{lorebookNameTemplate}}" data-i18n="[placeholder]STMemoryBooks_LorebookNameTemplatePlaceholder"
-                    placeholder="LTM - {{char}} - {{chat}}"
-                    {{#unless autoCreateLorebook}}disabled{{/unless}}>
-            </label>
         </div>
 
         <h3 class="stmb-section-title" data-i18n="STMemoryBooks_Profiles">Memory Profiles:</h3>
@@ -188,7 +137,6 @@ export const settingsTemplate = Handlebars.compile(`
         </div>
 
         <h4 class="stmb-section-title" data-i18n="STMemoryBooks_extraFunctionButtons">Extra Function Buttons:</h4>
-        <input type="file" id="stmb-import-file" accept=".json" class="displayNone">
         <div class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap" id="stmb-extra-function-buttons">
             <!-- extra function buttons will be dynamically inserted here -->
         </div>
@@ -204,45 +152,62 @@ export const settingsTemplate = Handlebars.compile(`
 
 `);
 
-/** Automatic reminder controls are only shown in Automatic Memories. */
-const automaticMemoryReminderSettingsFragment = `
-    <div class="world_entry_form_control">
-        <label class="checkbox_label">
-            <input type="checkbox" data-memory-reminder="automaticMemoryReminders" {{#if automaticMemoryReminders}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_Reminder_AutomaticEnabled">Turn on reminders for automatic memories</span>
-        </label>
-        <label>
-            <span data-i18n="STMemoryBooks_Reminder_AutomaticInterval">Automatic reminder interval (messages)</span>
-            <input type="number" class="text_pole" data-memory-reminder="automaticMemoryReminderInterval" value="{{automaticMemoryReminderInterval}}" min="1" step="1">
-        </label>
-        <small class="opacity50p" data-i18n="STMemoryBooks_Reminder_AutomaticHelp">When auto-create is on, first remind at the message interval plus buffer plus this many messages, then repeat every this many additional messages. Always counts chat messages, even with token-triggered generation.</small>
-    </div>
-`;
-
-const manualMemoryReminderSettingsFragment = `
-    <div class="world_entry_form_control">
-        <label class="checkbox_label">
-            <input type="checkbox" data-memory-reminder="manualMemoryReminders" {{#if manualMemoryReminders}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_Reminder_ManualEnabled">Turn on reminders to make memories manually</span>
-        </label>
-        <label>
-            <span data-i18n="STMemoryBooks_Reminder_ManualInterval">Manual reminder interval (messages)</span>
-            <input type="number" class="text_pole" data-memory-reminder="manualMemoryReminderInterval" value="{{manualMemoryReminderInterval}}" min="1" step="1">
-        </label>
-        <small class="opacity50p" data-i18n="STMemoryBooks_Reminder_ManualHelp">When auto-create is off, remind after this many unprocessed chat messages, then repeat every this many additional messages.</small>
-        <small class="opacity50p" data-i18n="STMemoryBooks_Reminder_CommonHelp">Reminders stay visible until dismissed and work independently of Show notifications.</small>
-    </div>
-`;
-
+/** General collection and lorebook settings. */
 export const generalSettingsTemplate = Handlebars.compile(`
     <h3 class="stmb-section-title" data-i18n="STMemoryBooks_Preferences">General Settings</h3>
-    ${manualMemoryReminderSettingsFragment}
+    <h4>로어북 생성·인물 설정</h4>
+        <div class="world_entry_form_control">
+            <label class="checkbox_label">
+                <input type="checkbox" id="stmb-manual-mode-enabled" {{#if manualModeEnabled}}checked{{/if}} {{#if autoCreateLorebook}}disabled{{/if}}>
+                <span data-i18n="STMemoryBooks_EnableManualMode">Enable Manual Lorebook Mode</span>
+            </label>
+            <small class="opacity50p" data-i18n="STMemoryBooks_ManualModeDesc">When enabled, you must specify a lorebook for memories instead of using the one bound to the chat.</small>
+        </div>
+
+        
+        <div class="world_entry_form_control">
+            <label class="checkbox_label">
+                <input type="checkbox" id="stmb-narrator-mode-enabled" {{#if narratorModeEnabled}}checked{{/if}}>
+                <span data-i18n="STMemoryBooks_NarratorMode">Narrator Mode</span>
+            </label>
+            <small class="opacity50p" data-i18n="STMemoryBooks_NarratorModeDesc">Use one omniscient Memory Book plus separate Memory Books for a manually selected cast.</small>
+            <div id="stmb-manage-narrator-cast-container" class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap {{#unless narratorModeEnabled}}displayNone{{/unless}}">
+                <button type="button" id="stmb-manage-narrator-cast" class="menu_button interactable whitespacenowrap">
+                    <i class="fa-solid fa-users"></i>
+                    <span data-i18n="STMemoryBooks_ManageNarratorCast">Manage Narrator Cast</span>
+                    {{#if narratorMemberCount}} ({{narratorMemberCount}}){{/if}}
+                </button>
+            </div>
+        </div>
+
+        <div class="world_entry_form_control">
+            <label class="checkbox_label">
+                <input type="checkbox" id="stmb-auto-create-lorebook" {{#if autoCreateLorebook}}checked{{/if}} {{#if manualModeEnabled}}disabled{{/if}}>
+                <span data-i18n="STMemoryBooks_AutoCreateLorebook">Auto-create lorebook if none exists</span>
+            </label>
+            <small class="opacity50p" data-i18n="STMemoryBooks_AutoCreateLorebookDesc">When enabled, automatically creates and binds a lorebook to the chat if none exists.</small>
+        </div>
+
+        <div class="world_entry_form_control">
+            <label for="stmb-lorebook-name-template">
+                <h4 data-i18n="STMemoryBooks_LorebookNameTemplate">Lorebook Name Template:</h4>
+                <small class="opacity50p" data-i18n="STMemoryBooks_LorebookNameTemplateDesc">Template for auto-created lorebook names. Supports {{char}}, {{user}}, {{chat}} placeholders.</small>
+                <input type="text" id="stmb-lorebook-name-template" class="text_pole"
+                    value="{{lorebookNameTemplate}}" data-i18n="[placeholder]STMemoryBooks_LorebookNameTemplatePlaceholder"
+                    placeholder="LTM - {{char}} - {{chat}}"
+                    {{#unless autoCreateLorebook}}disabled{{/unless}}>
+            </label>
+        </div>
+
+            <div id="stmb-manual-controls" style="display: {{#if manualModeEnabled}}block{{else}}none{{/if}};">
+                <div class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap" id="stmb-manual-lorebook-buttons">
+                    <!-- Manual lorebook buttons will be dynamically inserted here -->
+                </div>
+            </div>
+
+
 
     <div class="world_entry_form_control">
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-always-use-default" {{#if alwaysUseDefault}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_AlwaysUseDefault">Always use default profile (no confirmation prompt)</span>
-        </label>
         <label class="checkbox_label">
             <input type="checkbox" id="stmb-show-memory-previews" {{#if showMemoryPreviews}}checked{{/if}}>
             <span data-i18n="STMemoryBooks_ShowMemoryPreviews;[title]STMemoryBooks_ShowMemoryPreviewsTooltip" title="Shows previews for memories and side prompts returned from the AI.">Show memory previews</span>
@@ -419,57 +384,6 @@ export const generalSettingsTemplate = Handlebars.compile(`
 /**
  * Automatic memories settings popup template
  */
-export const automaticMemoriesSettingsTemplate = Handlebars.compile(`
-    <h3 class="stmb-section-title" data-i18n="STMemoryBooks_AutoMemory">Automatic Memories</h3>
-    ${automaticMemoryReminderSettingsFragment}
-    ${manualMemoryReminderSettingsFragment}
-
-    <div class="world_entry_form_control">
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-auto-summary-enabled" {{#if autoSummaryEnabled}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_AutoSummaryEnabled">Auto-create memory summaries</span>
-        </label>
-        <small class="opacity50p" data-i18n="STMemoryBooks_AutoSummaryDesc;[title]STMemoryBooks_AutoSummaryWarnTooltip" title="Warning: enabling Auto-Summary may create one large memory from the existing backlog. Use /stmb-set-highest &lt;N|none&gt; to control the baseline.">Automatically run /nextmemory after a specified number of messages.</small>
-    </div>
-
-    <div class="world_entry_form_control">
-        <label for="stmb-auto-summary-trigger-mode">
-            <h4 data-i18n="STMemoryBooks_AutoSummaryTriggerMode">Auto-Summary Trigger:</h4>
-            <select id="stmb-auto-summary-trigger-mode" class="text_pole">
-                <option value="messages" data-i18n="STMemoryBooks_Messages" {{#if autoSummaryTriggerMessages}}selected{{/if}}>Messages</option>
-                <option value="tokens" data-i18n="STMemoryBooks_Tokens" {{#if autoSummaryTriggerTokens}}selected{{/if}}>Tokens</option>
-            </select>
-        </label>
-    </div>
-
-    <div class="world_entry_form_control">
-        <label for="stmb-auto-summary-token-threshold">
-            <h4 data-i18n="STMemoryBooks_AutoSummaryTokenThreshold">Auto-Summary Token Threshold:</h4>
-            <input type="number" id="stmb-auto-summary-token-threshold" class="text_pole" value="{{autoSummaryTokenThreshold}}" min="1" max="1000000" step="1">
-        </label>
-    </div>
-
-    <div class="world_entry_form_control">
-        <label for="stmb-auto-summary-interval">
-            <h4 data-i18n="STMemoryBooks_AutoSummaryInterval">Auto-Summary Interval:</h4>
-            <small class="opacity50p" data-i18n="STMemoryBooks_AutoSummaryIntervalDesc">Number of messages after which to automatically create a memory summary.</small>
-            <input type="number" id="stmb-auto-summary-interval" class="text_pole"
-                value="{{autoSummaryInterval}}" min="5" max="200" step="1"
-                placeholder="50">
-        </label>
-    </div>
-
-    <div class="world_entry_form_control">
-        <label for="stmb-auto-summary-buffer">
-            <h4 data-i18n="STMemoryBooks_AutoSummaryBuffer">Auto-Summary Buffer:</h4>
-            <small class="opacity50p" data-i18n="STMemoryBooks_AutoSummaryBufferDesc">Delay auto-summary by X messages (belated generation). Default 2, max 50.</small>
-            <input type="number" id="stmb-auto-summary-buffer" class="text_pole"
-                value="{{autoSummaryBuffer}}" min="0" max="50" step="1" placeholder="0">
-        </label>
-    </div>
-
-`);
-
 /**
  * Simplified confirmation popup template
  */

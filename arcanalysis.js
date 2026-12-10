@@ -1,5 +1,6 @@
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
+import { isRetiredStockPrompt } from './lore-retired-prompts.js';
 
 import {
   estimateTokens,
@@ -776,7 +777,7 @@ export async function runSummaryAnalysisSequential(
       promptText = await ArcPrompts.getPrompt(effectivePresetKey);
     }
   } catch {}
-  if (!promptText) promptText = getDefaultArcPrompt();
+  if (!promptText?.trim() || await isRetiredStockPrompt(promptText)) throw new Error('통합 프롬프트가 없습니다. 통합 프롬프트 관리자에서 만들고 선택해 주세요.');
 
   // Resolve connection
   const conn = resolveConnection(profileOrConnection);
@@ -871,7 +872,7 @@ export async function runSummaryAnalysisSequential(
         promptText: promptText,
         targetTier,
         manualCompression,
-      });      
+      });
     tokenEst = await estimateTokens(prompt, { estimatedOutput: 500 });
     }
     if (trimmed) {
@@ -1054,7 +1055,7 @@ export async function runSummaryAnalysisSequential(
           resolvedMemberIds.every((id) => id !== undefined);
         memberIds = resolvedMemberIds.filter((id) => id !== undefined);
       }
-      
+
       if (memberIds && memberIds.length > 0) {
         // IDs were resolved successfully
       } else {

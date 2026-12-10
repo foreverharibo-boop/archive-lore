@@ -1,4 +1,5 @@
-import { migrateUneditedDefaults } from './lore-native-defaults.js';
+import { retireStockPromptOverrides } from './lore-retired-prompts.js';
+
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
@@ -92,13 +93,13 @@ function generateUniqueKey(baseName, existingOverrides) {
     const baseSlug = safeSlug(baseName) || 'prompt';
     let key = baseSlug;
     let counter = 2;
-    
+
     const builtIns = getBuiltInPresetPrompts();
     while (key in existingOverrides || key in builtIns) {
         key = `${baseSlug}-${counter}`;
         counter++;
     }
-    
+
     return key;
 }
 
@@ -113,27 +114,12 @@ async function loadOverrides(settings = null) {
     let mustWrite = false;
     let data = null;
 
-    try {
-        const response = await fetch(`/user/files/${PROMPTS_FILE}`, {
-            method: 'GET',
-            credentials: 'include',
-            headers: getRequestHeaders(),
-        });
-
-        if (!response.ok) {
-            // File does not exist. Always create with built-ins (and migrate legacy custom prompts)
-            mustWrite = true;
-        } else {
-            const text = await response.text();
-            data = JSON.parse(text);
-            if (!validatePromptsFile(data)) {
-                // Corrupt or invalid, overwrite with built-ins
-                mustWrite = true;
-            }
-        }
-    } catch (error) {
-        // On any error, create file
-        mustWrite = true;
+    const response = await fetch(`/user/files/${PROMPTS_FILE}`, { method: 'GET', credentials: 'include', headers: getRequestHeaders() });
+    if (response.status === 404) mustWrite = true;
+    else {
+      if (!response.ok) throw new Error('프롬프트 파일을 불러오지 못했습니다: ' + response.status);
+      data = JSON.parse(await response.text());
+      if (!validatePromptsFile(data)) throw new Error('프롬프트 파일 형식이 올바르지 않습니다. 기존 파일은 변경하지 않았습니다.');
     }
 
     if (mustWrite) {
@@ -141,13 +127,7 @@ async function loadOverrides(settings = null) {
         const now = new Date().toISOString();
         // Add all built-in presets (localized via i18n)
         const builtIns = getBuiltInPresetPrompts();
-        for (const [key, prompt] of Object.entries(builtIns)) {
-            overrides[key] = {
-                displayName: DEFAULT_DISPLAY_NAMES[key] || toTitleCase(key),
-                prompt: prompt,
-                createdAt: now,
-            };
-        }
+
         // Scan profiles for custom prompts (legacy migration, optional)
         if (settings && settings.profiles && Array.isArray(settings.profiles)) {
             for (const profile of settings.profiles) {
@@ -170,10 +150,9 @@ async function loadOverrides(settings = null) {
         await saveOverrides(data);
     }
 
-    if (globalThis.archiveLoreFork) {
-        const migrated = migrateUneditedDefaults(data, getBuiltInPresetPrompts(true), getBuiltInPresetPrompts(false));
-        if (migrated) { await saveOverrides(migrated); data = migrated; }
-    }
+
+    const retired=await retireStockPromptOverrides(data);
+    if(retired){await saveOverrides(retired);data=retired;}
     cachedOverrides = data;
     return cachedOverrides;
 }
@@ -184,10 +163,11 @@ async function loadOverrides(settings = null) {
  * @returns {Promise<void>}
  */
 async function saveOverrides(doc) {
+    doc=await retireStockPromptOverrides(doc) || doc;
     try {
         const json = JSON.stringify(doc, null, 2);
         const base64 = btoa(unescape(encodeURIComponent(json)));
-        
+
         const response = await fetch('/api/files/upload', {
             method: 'POST',
             credentials: 'include',
@@ -197,11 +177,11 @@ async function saveOverrides(doc) {
                 data: base64,
             }),
         });
-        
+
         if (!response.ok) {
             throw new Error(`Failed to save prompts: ${response.statusText}`);
         }
-        
+
         cachedOverrides = doc;
         // Publish after the cache is committed, including imports and programmatic saves.
         globalThis.window?.dispatchEvent(new CustomEvent('stmb-presets-updated'));
@@ -222,39 +202,39 @@ function validatePromptsFile(data) {
         console.error(`${MODULE_NAME}: Invalid data type`);
         return false;
     }
-    
+
     if (typeof data.version !== 'number') {
         console.error(`${MODULE_NAME}: Invalid schema version type: ${data.version}`);
         return false;
     }
-    
+
     if (data.version !== SCHEMA.CURRENT_VERSION) {
         console.warn(`${MODULE_NAME}: Unexpected schema version: ${data.version} (expected ${SCHEMA.CURRENT_VERSION})`);
     }
-    
+
     if (!data.overrides || typeof data.overrides !== 'object') {
         console.error(`${MODULE_NAME}: Missing or invalid overrides object`);
         return false;
     }
-    
+
     // Validate each override entry
     for (const [key, override] of Object.entries(data.overrides)) {
         if (!override || typeof override !== 'object') {
             console.error(`${MODULE_NAME}: Invalid override entry for key: ${key}`);
             return false;
         }
-        
+
         if (typeof override.prompt !== 'string' || !override.prompt.trim()) {
             console.error(`${MODULE_NAME}: Invalid or empty prompt for key: ${key}`);
             return false;
         }
-        
+
         if (override.displayName !== undefined && typeof override.displayName !== 'string') {
             console.error(`${MODULE_NAME}: Invalid displayName for key: ${key}`);
             return false;
         }
     }
-    
+
     return true;
 }
 
@@ -279,7 +259,7 @@ export async function firstRunInitIfMissing(settings) {
 export async function listPresets(settings = null) {
     const data = await loadOverrides(settings);
     const presets = [];
-    
+
     // Add overrides first (user-defined and any built-ins that are overridden)
     for (const [key, preset] of Object.entries(data.overrides)) {
         presets.push({
@@ -291,23 +271,15 @@ export async function listPresets(settings = null) {
 
     // Include any built-in presets that are not overridden (virtual entries; i18n-backed at runtime)
     const builtIns = getBuiltInPresetPrompts() || {};
-    for (const key of Object.keys(builtIns)) {
-        if (!(key in data.overrides)) {
-            presets.push({
-                key: key,
-                displayName: DEFAULT_DISPLAY_NAMES[key] || toTitleCase(key),
-                createdAt: null,
-            });
-        }
-    }
-    
+
+
     // Sort by creation date (newest first)
     presets.sort((a, b) => {
         if (!a.createdAt) return 1;
         if (!b.createdAt) return -1;
         return new Date(b.createdAt) - new Date(a.createdAt);
     });
-    
+
     return presets.filter(preset => preset.key !== 'group');
 }
 
@@ -338,11 +310,11 @@ export async function getPrompt(key, settings = null) {
  */
 export async function getDisplayName(key, settings = null) {
     const data = await loadOverrides(settings);
-    
+
     if (data.overrides[key] && data.overrides[key].displayName) {
         return data.overrides[key].displayName;
     }
-    
+
     // Fallback to default display names or title-cased key
     return DEFAULT_DISPLAY_NAMES[key] || toTitleCase(key);
 }
@@ -368,14 +340,14 @@ export async function isValid(key, settings = null) {
  * @returns {Promise<string>} The key of the created/updated preset
  */
 export async function upsertPreset(key, prompt, displayName) {
-    const data = await loadOverrides();
+    const data = structuredClone(await loadOverrides());
     const now = new Date().toISOString();
-    
+
     // Generate key if not provided
     if (key == null) {
         key = generateUniqueKey(displayName || generateDisplayNameFromContent(prompt), data.overrides);
     }
-    
+
     // Update or create
     if (data.overrides[key]) {
         data.overrides[key].prompt = prompt;
@@ -388,7 +360,7 @@ export async function upsertPreset(key, prompt, displayName) {
             createdAt: now,
         };
     }
-    
+
     await saveOverrides(data);
     return key;
 }
@@ -399,23 +371,23 @@ export async function upsertPreset(key, prompt, displayName) {
  * @returns {Promise<string>} Key of the new preset
  */
 export async function duplicatePreset(sourceKey) {
-    const data = await loadOverrides();
-    
+    const data = structuredClone(await loadOverrides());
+
     const source = data.overrides[sourceKey];
     if (!source) {
         throw new Error(`Preset "${sourceKey}" not found`);
     }
-    
+
     const newDisplayName = `${source.displayName} (Copy)`;
     const newKey = generateUniqueKey(newDisplayName, data.overrides);
     const now = new Date().toISOString();
-    
+
     data.overrides[newKey] = {
         displayName: newDisplayName,
         prompt: source.prompt,
         createdAt: now,
     };
-    
+
     await saveOverrides(data);
     return newKey;
 }
@@ -426,12 +398,12 @@ export async function duplicatePreset(sourceKey) {
  * @returns {Promise<void>}
  */
 export async function removePreset(key) {
-    const data = await loadOverrides();
-    
+    const data = structuredClone(await loadOverrides());
+
     if (!data.overrides[key]) {
         throw new Error(`Preset "${key}" not found`);
     }
-    
+
     delete data.overrides[key];
     await saveOverrides(data);
 }
@@ -453,12 +425,12 @@ export async function exportToJSON() {
 export async function importFromJSON(jsonString) {
     try {
         const data = JSON.parse(jsonString);
-        
+
         // Validate structure using the validation function
         if (!validatePromptsFile(data)) {
             throw new Error('Invalid prompts file structure - see console for details');
         }
-        
+
         await saveOverrides(data);
     } catch (error) {
         console.error(`${MODULE_NAME}: Error importing prompts:`, error);
@@ -472,35 +444,4 @@ export async function importFromJSON(jsonString) {
 export function clearCache() {
     cachedOverrides = null;
     hasInitialized = false;
-}
-
-/**
- * Recreate built-in prompts by removing their overrides so they fall back to current-locale i18n.
- * This is a destructive operation for built-in keys only and does not preserve customizations.
- * @param {'overwrite'} mode - Only 'overwrite' is supported (explicit destructive flow).
- * @returns {Promise<{ removed: number }>} Count of removed overrides.
- */
-export async function recreateBuiltInPrompts(mode = 'overwrite') {
-    if (mode !== 'overwrite') {
-        console.warn(`${MODULE_NAME}: Unsupported mode for recreateBuiltInPrompts: ${mode}; defaulting to 'overwrite'`);
-    }
-
-    const data = await loadOverrides();
-    const builtIns = getBuiltInPresetPrompts();
-    const builtInKeys = Object.keys(builtIns || {});
-    let removed = 0;
-
-    if (data && data.overrides && typeof data.overrides === 'object') {
-        for (const key of builtInKeys) {
-            if (key in data.overrides) {
-                delete data.overrides[key];
-                removed++;
-            }
-        }
-    }
-
-    await saveOverrides(data);
-    cachedOverrides = data;
-    console.log(`${MODULE_NAME}: Recreated built-in prompts (removed ${removed} overrides)`);
-    return { removed };
 }

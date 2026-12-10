@@ -1,11 +1,10 @@
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { usesGroupSidePromptDefault } from './groupChatPolicy.js';
 
 export const SIDE_PROMPT_AFTER_MEMORY_SET_KEY = 'sidePromptAfterMemorySetKey';
 export const DEFAULT_SOLO_SIDE_PROMPT_SET_KEY = 'defaultSoloSidePromptSetKey';
-export const DEFAULT_GROUP_SIDE_PROMPT_SET_KEY = 'defaultGroupSidePromptSetKey';
+
 
 export function normalizeSidePromptSetKey(value) {
     return typeof value === 'string' ? value.trim() : '';
@@ -19,18 +18,11 @@ export function normalizeDefaultSidePromptSetKeys(moduleSettings) {
     moduleSettings[DEFAULT_SOLO_SIDE_PROMPT_SET_KEY] = normalizeSidePromptSetKey(
         moduleSettings[DEFAULT_SOLO_SIDE_PROMPT_SET_KEY],
     );
-    moduleSettings[DEFAULT_GROUP_SIDE_PROMPT_SET_KEY] = normalizeSidePromptSetKey(
-        moduleSettings[DEFAULT_GROUP_SIDE_PROMPT_SET_KEY],
-    );
+    delete moduleSettings.defaultGroupSidePromptSetKey;
     return moduleSettings;
 }
 
-export function getDefaultSidePromptSetKey(moduleSettings, sceneContext) {
-    const settingKey = usesGroupSidePromptDefault(moduleSettings, sceneContext)
-        ? DEFAULT_GROUP_SIDE_PROMPT_SET_KEY
-        : DEFAULT_SOLO_SIDE_PROMPT_SET_KEY;
-    return normalizeSidePromptSetKey(moduleSettings?.[settingKey]);
-}
+export function getDefaultSidePromptSetKey(moduleSettings, sceneContext) { return normalizeSidePromptSetKey(moduleSettings?.[DEFAULT_SOLO_SIDE_PROMPT_SET_KEY]); }
 
 export function resolveAutomaticSidePromptSet(markers, moduleSettings, sceneContext) {
     const hasChatOverride = !!markers
@@ -83,7 +75,7 @@ export function clearDeletedSidePromptSetReferences(moduleSettings, markers, del
 
     for (const settingKey of [
         DEFAULT_SOLO_SIDE_PROMPT_SET_KEY,
-        DEFAULT_GROUP_SIDE_PROMPT_SET_KEY,
+
     ]) {
         if (normalizeSidePromptSetKey(moduleSettings?.[settingKey]) === normalizedDeletedKey) {
             moduleSettings[settingKey] = '';

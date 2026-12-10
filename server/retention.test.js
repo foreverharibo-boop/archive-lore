@@ -31,9 +31,9 @@ test('reset unlinks child symlinks without following them and rejects linked his
     const root=fs.mkdtempSync(path.join(os.tmpdir(),'al-reset-links-')),outside=fs.mkdtempSync(path.join(os.tmpdir(),'al-keep-'));
     try {
         atomic(path.join(outside,'keep.txt'),'preserve');fs.mkdirSync(path.join(root,'backups'));
-        fs.symlinkSync(outside,path.join(root,'backups','linked-child'),'dir');
+        fs.symlinkSync(outside,path.join(root,'backups','linked-child'),process.platform==='win32'?'junction':'dir');
         assert.equal(resetLegacyHistory(root),true);assert.equal(fs.readFileSync(path.join(outside,'keep.txt'),'utf8'),'preserve');
-        fs.unlinkSync(path.join(root,LEGACY_HISTORY_RESET));fs.symlinkSync(outside,path.join(root,'diagnostics'),'dir');
+        fs.unlinkSync(path.join(root,LEGACY_HISTORY_RESET));fs.symlinkSync(outside,path.join(root,'diagnostics'),process.platform==='win32'?'junction':'dir');
         assert.throws(()=>resetLegacyHistory(root));assert(!fs.existsSync(path.join(root,LEGACY_HISTORY_RESET)));
         assert.equal(fs.readFileSync(path.join(outside,'keep.txt'),'utf8'),'preserve');
     } finally {fs.rmSync(root,{recursive:true,force:true});fs.rmSync(outside,{recursive:true,force:true});}

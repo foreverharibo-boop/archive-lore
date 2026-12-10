@@ -19,7 +19,7 @@ test('migration removes old debug files without reading their bodies or touching
  clearLegacyDiagnostics(f.root);
 });
 test('debug cleanup unlinks a diagnostics symlink without following its target',t=>{
- const f=fixture(t),outside=path.join(f.base,'outside');fs.mkdirSync(outside);fs.writeFileSync(path.join(outside,'keep'),'safe');fs.symlinkSync(outside,path.join(f.root,'diagnostics'));
+ const f=fixture(t),outside=path.join(f.base,'outside');fs.mkdirSync(outside);fs.writeFileSync(path.join(outside,'keep'),'safe');fs.symlinkSync(outside,path.join(f.root,'diagnostics'),process.platform==='win32'?'junction':'dir');
  clearLegacyDiagnostics(f.root);assert.equal(fs.readFileSync(path.join(outside,'keep'),'utf8'),'safe');
 });
 test('server debug listing clears old logs, never loads job history and never recreates a diagnostic directory',async t=>{

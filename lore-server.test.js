@@ -94,7 +94,7 @@ test('changing chat while a completed server result is in flight never returns s
 });
 test('disabled extension never starts automatic server collection',async()=>{
     const controller=createServerController({local:{dashboard:async()=>{throw Error('must not collect');}},enabled:()=>true,settings:()=>({enabled:false,autoCollect:true})});
-    assert.equal(await controller.maybeAutoCollect(),false);
+    assert.equal(controller.maybeAutoCollect,undefined);
 });
 
 test('Vertex vector cache isolates project and location without changing AI Studio cache keys',async()=>{

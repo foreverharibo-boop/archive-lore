@@ -6,7 +6,6 @@ export const FEATURE_GROUPS = [
         ['al-native-range','범위 지정·지난 대화 수집','시작·끝 번호를 지정하거나 긴 대화를 나누어 수집합니다.'],
         ['al-native-undo','직전 수집 되돌리기','추가된 기억·사이드를 로어북에서 삭제하고, 갱신된 사이드는 이전 내용으로 복원합니다.'],
         ['al-native-recover','수집 복구·초기화','수집 위치·대기 기록·숨김을 복구하거나, 이 채팅에서 수집한 기억·사이드를 선택해 초기화합니다.'],
-        ['stmb-automatic-memories-settings','자동 수집·지난 대화 수집','메시지·토큰 기준으로 자동 수집하거나 지난 대화를 나누어 수집합니다.'],
     ]],
     ['기억 관리', '여러 기억을 통합하거나 개별 기억을 압축할 수 있습니다.', [
         ['al-native-consolidate','여러 기억 압축','선택한 로어북 항목들을 프롬프트에 따라 묶어 압축합니다.'],
@@ -25,8 +24,6 @@ export const FEATURE_GROUPS = [
         ['stmb-prompt-manager','기억 수집 프롬프트','새 기억을 요약할 형식과 기준을 편집합니다.'],
         ['stmb-arc-prompt-manager','통합 프롬프트','여러 기억을 아크 등으로 묶는 기준을 편집합니다.'],
         ['stmb-general-settings','일반·고급 설정','미리보기·분기·되돌리기 등 메모리북 기능을 설정합니다.'],
-        ['stmb-export-profiles','수집 프로필 내보내기','수집 프로필을 파일로 백업합니다.'],
-        ['stmb-import-profiles','수집 프로필 가져오기','파일에서 수집 프로필을 가져옵니다.'],
         ['stmb-pending-progress','대기 중인 저장 확인','아직 완료되지 않은 기억 저장 기록을 확인합니다.'],
     ]],
 ];
@@ -34,7 +31,7 @@ export const FEATURE_GROUPS = [
 const PANES = [
     ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover']],
     ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-consolidation-recovery','stmb-pending-progress']],
-    ['settings','설정','연결, 자동 수집과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-automatic-memories-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-general-settings','stmb-export-profiles','stmb-import-profiles']],
+    ['settings','설정','연결과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-general-settings']],
 ];
 
 export function restoreFeatureButtons(root) {
@@ -94,14 +91,6 @@ export function organizeMemoryBooks(root, actions = {}, explicitContent = null) 
     const scene=store.querySelector('#stmb-scene');
     if(scene){const details=document.createElement('details');details.className='al-selected-scene';const label=document.createElement('summary');label.textContent='선택한 대화 범위 확인';details.append(label,scene);
         if(actions['al-native-clear']){const b=document.createElement('button');b.type='button';b.className='menu_button';b.textContent='선택 범위 지우기';b.onclick=actions['al-native-clear'];details.append(b);}panes.get('collect').append(details);}
-    const storage=document.createElement('section');storage.className='al-home-settings-group';
-    const storageTitle=document.createElement('h4');storageTitle.textContent='로어북 생성·인물 설정';storage.append(storageTitle);
-    for(const id of ['stmb-manual-mode-enabled','stmb-manual-controls','stmb-narrator-mode-enabled','stmb-auto-create-lorebook','stmb-lorebook-name-template']){
-        const control=store.querySelector('#'+id);if(!control)continue;
-        const row=id==='stmb-manual-controls'?control:control.closest('.world_entry_form_control');
-        if(row){row.dataset.alSourceNode='';storage.append(row);}
-    }
-    if(storage.children.length>1)panes.get('settings').append(storage);
     home.append(store);
     function select(key){
         if(!panes.has(key))key='collect';home.dataset.tab=key;root.dataset.alHomeTab=key;

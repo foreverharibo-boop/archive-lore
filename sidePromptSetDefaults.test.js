@@ -11,7 +11,7 @@ import {
     resolveAutomaticSidePromptSet,
 } from './sidePromptSetDefaults.js';
 
-test('normalizes solo and group default side prompt set keys', () => {
+test('normalizes the solo default and removes the retired group default', () => {
     const settings = {
         defaultSoloSidePromptSetKey: ' solo-set ',
         defaultGroupSidePromptSetKey: null,
@@ -21,11 +21,10 @@ test('normalizes solo and group default side prompt set keys', () => {
 
     assert.deepEqual(settings, {
         defaultSoloSidePromptSetKey: 'solo-set',
-        defaultGroupSidePromptSetKey: '',
     });
 });
 
-test('resolves absent chat metadata through the matching solo or group default', () => {
+test('ignores stale group default keys', () => {
     const settings = {
         defaultSoloSidePromptSetKey: 'solo-set',
         defaultGroupSidePromptSetKey: 'group-set',
@@ -37,7 +36,7 @@ test('resolves absent chat metadata through the matching solo or group default',
     );
     assert.deepEqual(
         resolveAfterMemorySidePromptSet({}, settings, { isGroupChat: true }),
-        { setKey: 'group-set', mode: 'set', source: 'default' },
+        { setKey: 'solo-set', mode: 'set', source: 'default' },
     );
     assert.deepEqual(
         resolveAutomaticSidePromptSet({}, settings, { isGroupChat: false }),
@@ -82,7 +81,7 @@ test('deleting a set clears matching defaults and makes the current explicit ove
     assert.equal(markers.sidePromptAfterMemorySetKey, '');
 });
 
-test('deleting a shared global default clears both chat types without creating a chat override', () => {
+test('deleting a default clears the active setting without creating a chat override', () => {
     const settings = {
         defaultSoloSidePromptSetKey: 'deleted-set',
         defaultGroupSidePromptSetKey: 'deleted-set',
@@ -94,7 +93,7 @@ test('deleting a shared global default clears both chat types without creating a
         { settingsChanged: true, chatChanged: false },
     );
     assert.equal(settings.defaultSoloSidePromptSetKey, '');
-    assert.equal(settings.defaultGroupSidePromptSetKey, '');
+    assert.equal(settings.defaultGroupSidePromptSetKey, 'deleted-set');
     assert.ok(!Object.hasOwn(markers, 'sidePromptAfterMemorySetKey'));
 });
 

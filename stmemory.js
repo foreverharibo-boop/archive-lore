@@ -1,4 +1,4 @@
-import { archiveToast as toastr } from './lore-scoped-toast.js';
+
 import { EVENT_FIELD, EVENT_BOOKMARK_PROMPT, withEventSchema, attachEventBookmarks } from './lore-recent-events.js';
 import { withCollectionDate, DATE_COLLECTION_JSON_SCHEMA, validateDateCollectionResponse, splitDateMemoryResult } from './lore-date-collection.js';
 import { withArchiveLoreTitle } from './lore-native-title.js';
@@ -6,7 +6,7 @@ import { collectionOptions, withoutCollectionKeywords, collectionSchemaWithoutKe
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { getEffectivePrompt, getCurrentApiInfo, normalizeCompletionSource, estimateTokens, isStmbStopError, StmbCancelledError, normalizeAdditionalContextEntries } from './utils.js';
+import { getEffectivePrompt, getCurrentApiInfo, normalizeCompletionSource, estimateTokens, isStmbStopError, StmbCancelledError } from "./utils.js";
 import { characters, this_chid, substituteParams, getRequestHeaders } from '../../../../script.js';
 import { getStreamingReply, oai_settings, ZAI_ENDPOINT } from '../../../openai.js';
 import EventSourceStream from '../../../sse-stream.js';
@@ -15,14 +15,8 @@ import { groups } from '../../../group-chats.js';
 import { extension_settings, getContext } from '../../../extensions.js';
 import { translate } from '../../../i18n.js';
 import dirtyJson from 'dirty-json';
-import { applyGroupMemoryPolicy, getGroupMemoryProfile } from './groupChatPolicy.js';
-import { getSceneMarkers } from './sceneManager.js';
-import {
-    CONTEXT_NONE_KEY,
-    getContextSetting,
-    resolveContextSettingEntries,
-    resolveContextSettingEntriesFromRefs,
-} from './contextSettingsManager.js';
+
+
 import { resolveCustomConnectionProfile } from './customConnectionProfiles.js';
 import { applyOpenRouterRoutingSettings } from './openRouterRouting.js';
 import { attachChatCompletionServiceError } from './chatCompletionServiceError.js';
@@ -771,23 +765,23 @@ async function waitForCharacterData(config = {}, legacyCheckIntervalMs = null) {
         };
     }
 
-    const { 
-        maxWaitMs, 
-        initialIntervalMs, 
-        maxIntervalMs, 
-        backoffMultiplier, 
+    const {
+        maxWaitMs,
+        initialIntervalMs,
+        maxIntervalMs,
+        backoffMultiplier,
         useExponentialBackoff,
-        signal 
+        signal
     } = pollingConfig;
 
     const startTime = Date.now();
     let currentInterval = initialIntervalMs;
     let attemptCount = 0;
-    
+
     // Import context detection to check if we're in a group chat
     const { getCurrentMemoryBooksContext } = await import('./utils.js');
     const context = getCurrentMemoryBooksContext();
-        
+
     while (Date.now() - startTime < maxWaitMs) {
         // Check for cancellation
         if (signal?.aborted) {
@@ -795,8 +789,8 @@ async function waitForCharacterData(config = {}, legacyCheckIntervalMs = null) {
         }
 
         let currentInterval = initialIntervalMs;
-        
-        // Import context detection to check if we're in a group chat        
+
+        // Import context detection to check if we're in a group chat
         if (context.isGroupChat) {
             // Group chat - check if group data is available
             if (groups && context.groupId) {
@@ -811,11 +805,11 @@ async function waitForCharacterData(config = {}, legacyCheckIntervalMs = null) {
                 return true;
             }
         }
-        
+
         // Wait before checking again with potential backoff
         await new Promise((resolve, reject) => {
             const timeoutId = setTimeout(resolve, currentInterval);
-            
+
             // Handle cancellation during sleep
             if (signal) {
                 const onAbort = () => {
@@ -834,7 +828,7 @@ async function waitForCharacterData(config = {}, legacyCheckIntervalMs = null) {
             currentInterval = Math.min(currentInterval * backoffMultiplier, maxIntervalMs);
         }
     }
-    
+
     return false;
 }
 
@@ -1340,14 +1334,13 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
  * @throws {Error} For other general failures
  */
 export async function createMemory(compiledScene, profile, options = {}) {
-    if (compiledScene?.metadata) applyGroupMemoryPolicy(compiledScene, {}, compiledScene.metadata);
-    profile = getGroupMemoryProfile(profile, {}, compiledScene?.metadata);
+
     if (globalThis.archiveLoreFork) profile = { ...profile, archiveLoreCollectionOptions: collectionOptions(extension_settings.STMemoryBooks?.moduleSettings, true), archiveLoreRecentEventsEnabled: extension_settings.archiveLore?.recentEventsEnabled === true };
-    
+
     try {
         validateInputs(compiledScene, profile);
         const promptString = await buildPrompt(compiledScene, profile);
-        const tokenEstimate = await estimateTokenUsage(promptString);        
+        const tokenEstimate = await estimateTokenUsage(promptString);
         const tokenWarningThreshold = options.tokenWarningThreshold ?? 30000;
         if (tokenEstimate.total > tokenWarningThreshold) {
             throw new TokenWarningError(
@@ -1355,7 +1348,7 @@ export async function createMemory(compiledScene, profile, options = {}) {
                 tokenEstimate.total
             );
         }
-        
+
         const dateRanges = compiledScene.metadata.archiveLoreDateRanges;
         const response = await generateMemoryWithAI(promptString, profile, { signal: options?.signal || null, dateRanges });
         const processedMemory = processJsonResult(dateRanges
@@ -1372,7 +1365,6 @@ export async function createMemory(compiledScene, profile, options = {}) {
                 groupName: compiledScene.metadata.groupName,
                 userName: compiledScene.metadata.userName,
                 chatId: compiledScene.metadata.chatId,
-                groupChatPolicy: compiledScene.metadata.groupChatPolicy,
                 characterFilterNames: Array.isArray(compiledScene.metadata.characterFilterNames)
                     ? [...compiledScene.metadata.characterFilterNames]
                     : undefined,
@@ -1419,11 +1411,11 @@ export async function createMemory(compiledScene, profile, options = {}) {
                 useProbability: false
             }
         };
-        
+
         const result = dateRanges ? splitDateMemoryResult(memoryResult,response,dateRanges) : memoryResult;
         if (profile.archiveLoreRecentEventsEnabled) attachEventBookmarks(result,response,compiledScene.metadata[EVENT_FIELD]);
         return globalThis.archiveLoreFork ? applyCollectionMemoryOptions(result, profile.archiveLoreCollectionOptions) : result;
-        
+
     } catch (error) {
         if (isStmbStopError(error)) {
             throw error;
@@ -1444,123 +1436,10 @@ export async function createMemory(compiledScene, profile, options = {}) {
  * @throws {InvalidProfileError} If the profile is invalid.
  */
 function validateInputs(compiledScene, profile) {
-    // Clear and readable check for empty scene
-    if (!compiledScene || !Array.isArray(compiledScene.messages) || compiledScene.messages.length === 0) {
-        throw new Error('Invalid or empty compiled scene data provided.');
-    }
-
-    // profile must have a non-empty prompt, preset key, or resolved group-specific prompt.
-    const hasPrompt = typeof profile?.prompt === 'string' && profile.prompt.trim().length > 0;
-    const hasPreset = typeof profile?.preset === 'string' && profile.preset.trim().length > 0;
-    const promptTarget = String(compiledScene?.metadata?.stmbPromptTarget || profile?.stmbPromptTarget || '').trim().toLowerCase();
-    const hasGroupPrompt =
-        (typeof profile?.groupPrompt === 'string' && profile.groupPrompt.trim().length > 0)
-        || (typeof profile?.groupPreset === 'string' && profile.groupPreset.trim().length > 0);
-    const hasCharacterPrompt =
-        (typeof profile?.characterPrompt === 'string' && profile.characterPrompt.trim().length > 0)
-        || (typeof profile?.characterPreset === 'string' && profile.characterPreset.trim().length > 0);
-    const hasGroupSpecificPrompt = Boolean(profile?.useGroupSpecificPrompts) && (
-        promptTarget === 'group'
-            ? hasGroupPrompt
-            : promptTarget === 'character' || promptTarget === 'char'
-                ? hasCharacterPrompt
-                : hasGroupPrompt || hasCharacterPrompt
-    );
-
-    if (!hasPrompt && !hasPreset && !hasGroupSpecificPrompt) {
-        throw new InvalidProfileError('Invalid profile configuration. You must set either a custom prompt or a valid preset.');
-    }
+  if (!compiledScene || !Array.isArray(compiledScene.messages) || !compiledScene.messages.length) throw new Error('Invalid or empty compiled scene data provided.');
+  if (!profile?.prompt?.trim() && !profile?.preset?.trim()) throw new InvalidProfileError('기억 수집 프롬프트를 만든 뒤 프로필에서 선택해 주세요.');
 }
 
-async function resolveAdditionalContextEntries(profile, compiledScene = null) {
-    if (Array.isArray(compiledScene?.additionalContextEntries)) {
-        return { entries: compiledScene.additionalContextEntries, skipped: [], source: 'snapshot' };
-    }
-
-    const markers = getSceneMarkers() || {};
-    const hasContextSettingKey = Object.hasOwn(markers, 'contextSettingKey');
-    if (hasContextSettingKey) {
-        const contextSettingKey = String(markers.contextSettingKey || '').trim();
-        if (contextSettingKey === CONTEXT_NONE_KEY || !contextSettingKey) {
-            return { entries: [], skipped: [], source: 'none' };
-        }
-
-        const setting = await getContextSetting(contextSettingKey);
-        if (!setting) {
-            console.warn(`${MODULE_NAME}: Selected context setting was not found: ${contextSettingKey}`);
-            try {
-                toastr.warning(
-                    translate('Selected context setting was not found. Continuing without Additional Context.', 'STMemoryBooks_ContextSettings_MissingSelectedWarning'),
-                    'STMemoryBooks',
-                    { preventDuplicates: true },
-                );
-            } catch {}
-            return { entries: [], skipped: [], source: 'missing' };
-        }
-
-        const resolved = await resolveContextSettingEntries(setting);
-        if (resolved.skipped?.length > 0) {
-            console.warn(`${MODULE_NAME}: Skipped ${resolved.skipped.length} stale context setting entr${resolved.skipped.length === 1 ? 'y' : 'ies'}`, resolved.skipped);
-            try {
-                toastr.warning(
-                    translate('Some additional context entries could not be loaded and were skipped.', 'STMemoryBooks_Profile_AlsoIncludeSkipped'),
-                    'STMemoryBooks',
-                    { preventDuplicates: true },
-                );
-            } catch {}
-        }
-        return { ...resolved, source: 'context-setting' };
-    }
-
-    const refs = normalizeAdditionalContextEntries(profile?.additionalContextEntries);
-    if (refs.length === 0 || profile?.isBuiltinCurrentST) {
-        return { entries: [], skipped: [], source: 'none' };
-    }
-
-    try {
-        toastr.warning(
-            translate('Using legacy profile Additional Context for this run. It will be migrated to Context Settings when possible.', 'STMemoryBooks_ContextSettings_LegacyProfileWarning'),
-            'STMemoryBooks',
-            { preventDuplicates: true },
-        );
-    } catch {}
-    const resolved = await resolveContextSettingEntriesFromRefs(refs);
-    if (resolved.skipped?.length > 0) {
-        console.warn(`${MODULE_NAME}: Skipped ${resolved.skipped.length} stale legacy additional context entr${resolved.skipped.length === 1 ? 'y' : 'ies'}`, resolved.skipped);
-        try {
-            toastr.warning(
-                translate('Some additional context entries could not be loaded and were skipped.', 'STMemoryBooks_Profile_AlsoIncludeSkipped'),
-                'STMemoryBooks',
-                { preventDuplicates: true },
-            );
-        } catch {}
-    }
-    return { ...resolved, source: 'legacy-profile' };
-}
-
-export function appendAdditionalContextSection(sceneHeader, additionalContextEntries = []) {
-    const usableEntries = additionalContextEntries.filter(entry => entry.content);
-    if (usableEntries.length === 0) return;
-
-    sceneHeader.push(translate(
-        "=== ADDITIONAL CONTEXT FOR REFERENCE ===",
-        "STMemoryBooks_PromptFrame_AdditionalContextStart",
-    ));
-    usableEntries.forEach((entry, index) => {
-        sceneHeader.push(tr(
-            "STMemoryBooks_PromptFrame_ReferenceLabel",
-            "Reference {{number}} - {{title}}:",
-            { number: index + 1, title: entry.title },
-        ));
-        sceneHeader.push(entry.content);
-        sceneHeader.push("");
-    });
-    sceneHeader.push(translate(
-        "=== END ADDITIONAL CONTEXT FOR REFERENCE ===",
-        "STMemoryBooks_PromptFrame_AdditionalContextEnd",
-    ));
-    sceneHeader.push("");
-}
 
 /**
  * Formats the array of scene messages into a single text block for the AI.
@@ -1568,10 +1447,9 @@ export function appendAdditionalContextSection(sceneHeader, additionalContextEnt
  * @param {Array<Object>} messages - The messages from the compiled scene.
  * @param {Object} metadata - The metadata from the compiled scene.
  * @param {Array<Object>} previousSummariesContext - Previous summaries for context (optional).
- * @param {Array<Object>} additionalContextEntries - Explicit profile-selected lorebook entries.
  * @returns {string} A formatted string representing the chat scene.
  */
-function formatSceneForAI(messages, metadata, previousSummariesContext = [], additionalContextEntries = []) {
+function formatSceneForAI(messages, metadata, previousSummariesContext = []) {
     const messageLines = messages.map(message => {
         const speaker = message.name || translate(
             'Unknown',
@@ -1580,12 +1458,11 @@ function formatSceneForAI(messages, metadata, previousSummariesContext = [], add
         const content = (message.mes || '').trim();
         return content ? `${(metadata.archiveLoreDateRanges || metadata.archiveLoreRecentEvents) ? `[Message #${message.id}] ` : ""}${speaker}: ${content}` : null;
     }).filter(Boolean); // Filter out any empty/null messages
-        
+
     const sceneHeader = [
         ""
     ];
-    
-    appendAdditionalContextSection(sceneHeader, additionalContextEntries);
+
 
     // Add previous memories context if available
     if (previousSummariesContext && previousSummariesContext.length > 0) {
@@ -1598,7 +1475,7 @@ function formatSceneForAI(messages, metadata, previousSummariesContext = [], add
             "STMemoryBooks_PromptFrame_PreviousMemoryContextInstruction",
         ));
         sceneHeader.push("");
-        
+
         previousSummariesContext.forEach((memory, index) => {
             sceneHeader.push(tr(
                 "STMemoryBooks_PromptFrame_ContextLabel",
@@ -1613,7 +1490,7 @@ function formatSceneForAI(messages, metadata, previousSummariesContext = [], add
             }
             sceneHeader.push("");
         });
-        
+
         sceneHeader.push(translate(
             "=== END PREVIOUS SCENE CONTEXT - PROCESS ONLY THE SCENE BELOW ===",
             "STMemoryBooks_PromptFrame_PreviousMemoryContextEnd",
@@ -1631,7 +1508,7 @@ function formatSceneForAI(messages, metadata, previousSummariesContext = [], add
         "=== END SCENE ===",
         "STMemoryBooks_PromptFrame_SceneTranscriptEnd",
     ));
-    
+
     return sceneHeader.join('\n');
 }
 
@@ -1654,28 +1531,27 @@ async function estimateTokenUsage(promptString) {
  */
 async function buildPrompt(compiledScene, profile) {
     const { metadata, messages, previousSummariesContext } = compiledScene;
-    
+
     // Use utils.js to get the effective prompt (now designed for JSON output)
     const promptProfile = {
-        ...getGroupMemoryProfile(profile || {}, {}, metadata),
+        ...profile || {},
         stmbPromptTarget: metadata?.stmbPromptTarget || profile?.stmbPromptTarget || '',
     };
     const basePrompt = await getEffectivePrompt(promptProfile);
     let systemPrompt = globalThis.archiveLoreFork
         ? withCollectionDate(metadata.archiveLoreDateRanges ? basePrompt : withArchiveLoreTitle(basePrompt, profile.titleFormat), metadata) : basePrompt;
     if (globalThis.archiveLoreFork && profile.archiveLoreCollectionOptions?.skipKeywords) systemPrompt = withoutCollectionKeywords(systemPrompt);
-    
+
     if (profile.archiveLoreRecentEventsEnabled) systemPrompt += EVENT_BOOKMARK_PROMPT;
 
     // Use substituteParams to allow for standard macros like {{char}} and {{user}}
     const groupName = metadata.groupName || metadata.characterName || '';
     const processedSystemPrompt = substituteParams(systemPrompt, metadata.userName, metadata.characterName)
         .replace(/\{\{\s*group\s*\}\}/gi, () => groupName);
-    
+
     // Build scene text for user prompt
-    const additionalContext = await resolveAdditionalContextEntries(profile, compiledScene);
-    const sceneText = formatSceneForAI(messages, metadata, previousSummariesContext, additionalContext.entries);
-    
+    const sceneText = formatSceneForAI(messages, metadata, previousSummariesContext);
+
     // Combine system prompt and scene
     const finalPrompt = `${processedSystemPrompt}\n\n${sceneText}`;
 
@@ -1702,13 +1578,13 @@ async function buildPrompt(compiledScene, profile) {
  */
 function processJsonResult(jsonResult, compiledScene) {
     const { content, title, keywords } = jsonResult;
-    
+
     // Clean and validate content
     const cleanContent = (content || jsonResult.summary || jsonResult.memory_content || '').trim();
     const cleanTitle = (title || 'Memory').trim();
-    const cleanKeywords = Array.isArray(keywords) ? 
+    const cleanKeywords = Array.isArray(keywords) ?
         keywords.filter(k => k && typeof k === 'string' && k.trim() !== '').map(k => k.trim()) : [];
-    
+
     return {
         content: cleanContent,
         extractedTitle: cleanTitle,

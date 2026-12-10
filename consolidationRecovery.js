@@ -60,6 +60,7 @@ async function persist() {
     };
     const result = settingsWrite.then(write, write);
     settingsWrite = result.catch(() => {});
+    void result.finally(() => globalThis.archiveLoreMemoryBooks?.refreshHomeStatus?.()).catch(() => {});
     return result;
 }
 
@@ -118,7 +119,11 @@ export async function commitSummaryEntriesRecoverable(options, onCheckpoint = nu
         };
         records().push(checkpoint);
         try { await persist(); }
-        catch (error) { records().splice(records().indexOf(checkpoint), 1); throw error; }
+        catch (error) {
+            records().splice(records().indexOf(checkpoint), 1);
+            globalThis.archiveLoreMemoryBooks?.refreshHomeStatus?.();
+            throw error;
+        }
         (onCheckpoint || optionCheckpoint)?.(checkpoint.id);
         results.push(await resumeConsolidationCheckpoint(checkpoint));
         // Keep the caller's source object aligned for subsequent candidates.

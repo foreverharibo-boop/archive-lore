@@ -91,6 +91,7 @@ function changed() {
     }
     const button = document.getElementById('stmb-pending-progress');
     if (button) button.textContent = pendingProgressLabel();
+    globalThis.archiveLoreMemoryBooks?.refreshHomeStatus?.();
 }
 
 const controller = createPendingProgressController({
@@ -113,6 +114,8 @@ const controller = createPendingProgressController({
 export function pendingProgressLabel() {
     return text('Title', 'Pending progress updates ({{count}})', { count: controller.list().length });
 }
+
+export function hasAnyPendingProgress() { return controller.list().length > 0; }
 
 export function hasPendingProgress(chatKey = hooks?.getChatKey()) {
     return controller.has(chatKey);

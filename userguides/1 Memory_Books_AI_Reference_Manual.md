@@ -5,6 +5,8 @@ The active browser entry is `archive-lore-fork.js`. It loads the original Memory
 
 ## Simplified profile editor and solo-chat scope
 
+The settings home no longer exposes the “AI에게 보여줄 자료” (Context Settings) action. This is a menu-only cleanup: existing reference-context settings and collection behavior are retained. Profile backup/import/delete and storage/narrator controls are existing controls relocated from the removed original UI, not newly introduced features.
+
 The profile editor uses a saved SillyTavern AI connection selector with the same width as the profile name field. Legacy manual API/model/credential controls, the nested Summary Prompt Manager launcher, and Refresh Presets are removed. Existing connection credentials and request options survive a profile rename or other edit; new profiles use the current SillyTavern connection unless a saved connection is selected. The main prompt manager remains available.
 
 Collection profile creation, edits, deletion, and import await the main view refresh. Summary prompt saves publish `stmb-presets-updated` after updating the cache, including imports and programmatic changes. Open profile editors update their lists while retaining the selected prompt. Neither operation requires a page reload. Reload once after installing this code update.

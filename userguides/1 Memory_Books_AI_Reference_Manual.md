@@ -12,6 +12,8 @@ Manual processing ignores the automatic minimum threshold, including its low-cou
 
 Compression progress, success, cancellation, failure, queue, preview and recovery UI use Korean wording. Progress notices are cleared on every exit. External API error details and AI-generated/user-authored content remain verbatim. Individual compression uses **개별 기억 압축하기** and **로어북**. Compression popup actions keep horizontal labels and wrap as whole buttons on narrow screens, including nested prompt editors and result-copy buttons.
 
+Individual compression forwards the selected collection profile's `archiveLoreConnectionProfileId` through the existing request wrapper, so that saved connection owns the model and credentials even when the active RP connection differs. Unbound profiles retain their existing request route. Empty responses never replace an entry; when the backend supplies an error message in a successful HTTP response, the compression error preserves that explanation. The prompt editor separates its save/reset/cancel row from the text area by 16px. Prompt content and reset defaults are unchanged.
+
 ## Recall selection compatibility
 
 Vertex AI (`vertexai`) skips the API selection schema from the first request in both browser and server/Relay execution. Inherited `json_schema`, `responseSchema` and `responseMimeType` constraints are cleared without modifying saved profiles. Diagnostics report `disabled-vertex`; there is no schema comparison retry on this route. Prompt instructions, source-ID/reference validation, the existing single correction for an invalid selection reply and the final injection token budget remain active. Google AI Studio (`makersuite`), DeepSeek and other sources retain their previous schema behavior.

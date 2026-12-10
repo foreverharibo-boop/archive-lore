@@ -277,3 +277,4 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 /* Compression actions wrap as whole buttons, including nested prompt/result dialogs. */
 .al-compression-popup .buttons_block {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;}
 .al-compression-popup #stmb-compaction-prompt-buttons {margin-top:12px;margin-bottom:8px;}
+.al-compression-popup #stmb-compaction-editor-actions {margin-top:16px;}

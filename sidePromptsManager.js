@@ -1,3 +1,4 @@
+import { isRetiredMemoryAssistanceTemplate, retireMemoryAssistanceTemplates } from './retiredMemoryAssistance.js';
 import { excludedSidePromptKeys } from './lore-side-search.js';
 import { migrateArchiveSideTemplates } from './lore-native-side.js';
 import { englishPrompt, migrateUneditedSideDefaults } from './lore-native-defaults.js';
@@ -8,8 +9,6 @@ import { getRequestHeaders } from '../../../../script.js';
 import { FILE_NAMES, SCHEMA } from './constants.js';
 import { t as __st_t_tag, translate } from '../../../i18n.js';
 import { applySidePromptMacros, collectTemplateRuntimeMacros, hasTemplateRuntimeMacros } from './sidePromptMacros.js';
-import { DEFAULT_CLIP_REVIEW_PROMPT, DEFAULT_CLIP_SUGGESTIONS_PROMPT } from './clipPromptDefaults.js';
-import { CLIP_REVIEW_TEMPLATE_KEY } from './clipReviewPolicy.js';
 
 const MODULE_NAME = 'STMemoryBooks-SidePromptsManager';
 const SIDE_PROMPTS_FILE = FILE_NAMES.SIDE_PROMPTS_FILE;
@@ -99,24 +98,7 @@ function normalizeDoc(data) {
         normalizedSets[finalKey] = normalizeSet(set, finalKey, set?.updatedAt || nowIso());
     }
     data.sets = normalizedSets;
-    if (data.prompts && !data.prompts[CLIP_REVIEW_TEMPLATE_KEY]) {
-        data.prompts[CLIP_REVIEW_TEMPLATE_KEY] = getBuiltinTemplates()[CLIP_REVIEW_TEMPLATE_KEY];
-    } else if (data.prompts?.[CLIP_REVIEW_TEMPLATE_KEY]) {
-        const existing = data.prompts[CLIP_REVIEW_TEMPLATE_KEY];
-        data.prompts[CLIP_REVIEW_TEMPLATE_KEY] = {
-            ...existing,
-            key: CLIP_REVIEW_TEMPLATE_KEY,
-            name: translate('Memory Assistance', 'STMemoryBooks_ClipReview_Name'),
-            specialKind: 'clipReview',
-            enabled: false,
-            settings: {
-                ...(existing.settings || {}),
-                suggestionsPrompt: String(existing.settings?.suggestionsPrompt || '').trim()
-                    || translate(DEFAULT_CLIP_SUGGESTIONS_PROMPT, 'STMemoryBooks_ClipSuggestions_DefaultPrompt'),
-            },
-            triggers: {},
-        };
-    }
+    retireMemoryAssistanceTemplates(data);
     return data;
 }
 
@@ -433,21 +415,6 @@ function getBuiltinTemplates(localized = !globalThis.archiveLoreFork) {
             updatedAt: createdAt,
         };
     }
-    prompts[CLIP_REVIEW_TEMPLATE_KEY] = {
-        key: CLIP_REVIEW_TEMPLATE_KEY,
-        name: translate('Memory Assistance', 'STMemoryBooks_ClipReview_Name'),
-        enabled: false,
-        specialKind: 'clipReview',
-        prompt: promptText(DEFAULT_CLIP_REVIEW_PROMPT, 'STMemoryBooks_ClipReview_DefaultPrompt'),
-        responseFormat: '',
-        settings: {
-            overrideProfileEnabled: false,
-            suggestionsPrompt: promptText(DEFAULT_CLIP_SUGGESTIONS_PROMPT, 'STMemoryBooks_ClipSuggestions_DefaultPrompt'),
-        },
-        triggers: {},
-        createdAt,
-        updatedAt: createdAt,
-    };
     return prompts;
 }
 
@@ -685,6 +652,9 @@ export async function findTemplateByName(name) {
  * Create or update a template (v2)
  */
 export async function upsertTemplate(input) {
+    if (isRetiredMemoryAssistanceTemplate(input)) {
+        throw new Error(__st_t_tag`Template "${input.key}" not found`);
+    }
     const data = await loadSidePrompts();
     const isNew = !input.key;
     const ts = nowIso();
@@ -709,6 +679,9 @@ export async function upsertTemplate(input) {
         key = candidate;
     }
 
+    if (isRetiredMemoryAssistanceTemplate(input, key)) {
+        throw new Error(__st_t_tag`Template "${key}" not found`);
+    }
     const prev = data.prompts[key];
     const isEnabledOnlyUpdate = !!prev
         && typeof input.enabled === 'boolean'
@@ -731,12 +704,6 @@ export async function upsertTemplate(input) {
         };
 
     if (!isEnabledOnlyUpdate) normalizeTemplateTriggers(next);
-    if (key === CLIP_REVIEW_TEMPLATE_KEY) {
-        next.specialKind = 'clipReview';
-        next.enabled = false;
-        next.triggers = {};
-        delete next.settings.saveAllVersions;
-    }
 
     data.prompts[key] = next;
     try {
@@ -835,9 +802,6 @@ export async function duplicateTemplate(sourceKey) {
     const data = await loadSidePrompts();
     const src = data.prompts[sourceKey];
     if (!src) throw new Error(__st_t_tag`Template "${sourceKey}" not found`);
-    if (sourceKey === CLIP_REVIEW_TEMPLATE_KEY || src.specialKind === 'clipReview') {
-        throw new Error(translate('Memory Assistance cannot be duplicated.', 'STMemoryBooks_ClipReview_CannotDuplicate'));
-    }
 
     let base = __st_t_tag`${src.name} (Copy)`;
     let key = safeSlug(base);
@@ -864,9 +828,6 @@ export async function duplicateTemplate(sourceKey) {
  */
 export async function removeTemplate(key) {
     const data = await loadSidePrompts();
-    if (key === CLIP_REVIEW_TEMPLATE_KEY) {
-        throw new Error(translate('Memory Assistance cannot be deleted.', 'STMemoryBooks_ClipReview_CannotDelete'));
-    }
     if (!data.prompts[key]) throw new Error(__st_t_tag`Template "${key}" not found`);
     delete data.prompts[key];
     await saveDoc(data);
@@ -991,6 +952,8 @@ export async function importFromJSON(jsonString) {
     } else {
         throw new Error(translate('Invalid side prompts file structure', 'STMemoryBooks_InvalidSidePromptsJSON'));
     }
+
+    incoming = normalizeDoc(incoming);
 
     // Load existing and merge additively
     const existing = await loadSidePrompts();

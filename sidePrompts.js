@@ -1,3 +1,4 @@
+import { isRetiredMemoryAssistanceTemplate } from './retiredMemoryAssistance.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { compileSideRefresh, SIDE_UPDATE_RULES } from './lore-side-story.js';
 import { sideWriteMode, SIDE_CURRENT_RULES, NO_SIDE_CHANGES, appendSideRecord, SIDE_PROMPT_CONCURRENCY, filterSidePromptsForCollection } from './lore-side-write-mode.js';
@@ -625,6 +626,7 @@ async function prepareSidePromptRun({
     priorContentOverride = undefined,
     chatRef = null,
 }) {
+    if (isRetiredMemoryAssistanceTemplate(tpl)) throw new Error('Side prompt template no longer exists.');
     const unifiedTitle = getUnifiedSidePromptTitle(tpl, runtimeMacros);
     const sidePromptHistory = getSidePromptHistory(tpl, runtimeMacros, fallbackKinds, chatRef || getCurrentStmbChatRef());
     const existing = priorContentOverride === undefined
@@ -700,6 +702,9 @@ export async function prepareSidePromptRegenerationRun({ snapshot, compiledScene
  * Regenerate a persisted side-prompt run with the current template and settings.
  */
 export async function generateSidePromptFromSnapshot({ snapshot, compiledScene, preparedRun = null, signal = null } = {}) {
+    if (isRetiredMemoryAssistanceTemplate(preparedRun?.template, snapshot?.templateKey)) {
+        throw new Error('Side prompt template no longer exists.');
+    }
     const prepared = preparedRun || await prepareSidePromptRegenerationRun({ snapshot, compiledScene });
     const content = await runLLM(prepared.finalPrompt, prepared.conn, { signal });
     if (!content || !String(content).trim()) {
@@ -908,6 +913,7 @@ function buildSidePromptBatchJob({ items, compiledScene, trigger = 'onAfterMemor
 async function executeQueuedSidePromptJob(job, context) {
     const payload = job?.payload || {};
     const tpl = payload.tpl;
+    if (isRetiredMemoryAssistanceTemplate(tpl)) return;
     const lorebookName = String(payload.lorebookName || job.lorebookName || '').trim();
     if (!tpl || !payload.finalPrompt || !payload.conn || !payload.unifiedTitle || !lorebookName) {
         throw new Error('Side prompt job snapshot is incomplete.');
@@ -996,7 +1002,9 @@ async function executeQueuedSidePromptJob(job, context) {
 
 async function executeQueuedSidePromptBatchJob(job, context) {
     const payload = job?.payload || {};
-    const items = Array.isArray(payload.items) ? payload.items : [];
+    const items = Array.isArray(payload.items)
+        ? payload.items.filter(item => !isRetiredMemoryAssistanceTemplate(item?.tpl)) : [];
+    if (Array.isArray(payload.items) && payload.items.length > 0 && items.length === 0) return;
     const compiledScene = payload.compiledScene;
     if (!compiledScene || items.length === 0) {
         throw new Error('Side prompt batch job snapshot is incomplete.');

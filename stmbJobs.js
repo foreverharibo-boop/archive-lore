@@ -1,3 +1,4 @@
+import { isRetiredMemoryAssistanceJob } from './retiredMemoryAssistance.js';
 import { SIDE_PROMPT_CONCURRENCY } from './lore-side-write-mode.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -454,6 +455,10 @@ function startQueuedJob(chatKey, store) {
     job.updatedAt = job.startedAt;
     touchStore(store);
 
+    if (isRetiredMemoryAssistanceJob(job)) {
+        finishJob(store, job, 'skipped');
+        return;
+    }
     const executor = jobExecutors.get(String(job.type || ''));
     if (!executor) {
         finishJob(store, job, 'failed', { error: { message: `No executor registered for ${job.type}` } });
@@ -510,6 +515,7 @@ function normalizeJobInput(input = {}) {
 }
 
 export function enqueueStmbJob(input = {}) {
+    if (isRetiredMemoryAssistanceJob(input)) return null;
     if (!areStmbJobsEnabled()) {
         return null;
     }
@@ -592,7 +598,7 @@ function cancelQueuedAfterMemoryJobs(store, memoryJob) {
     const parentJobId = String(memoryJob.id || '');
     const canceledChildren = store.queue.filter(job => (
         String(job?.parentJobId || '') === parentJobId
-        && ['sidePrompt', 'sidePromptBatch', 'memoryAssistance'].includes(String(job?.type || ''))
+        && ['sidePrompt', 'sidePromptBatch'].includes(String(job?.type || ''))
         && String(job?.payload?.trigger || '') === 'onAfterMemory'
     ));
     if (canceledChildren.length === 0) return;
@@ -754,7 +760,6 @@ function getJobLabel(job = {}) {
         case 'consolidation': return tr('STMemoryBooks_Jobs_Consolidation', 'Consolidation');
         case 'sidePrompt':
         case 'sidePromptBatch': return tr('STMemoryBooks_Jobs_SidePrompt', 'Side Prompt');
-        case 'memoryAssistance': return tr('STMemoryBooks_ClipReview_Name', 'Memory Assistance');
         case 'memory':
         default: return tr('STMemoryBooks_Jobs_Memory', 'Memory');
     }

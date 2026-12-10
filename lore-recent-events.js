@@ -1,6 +1,6 @@
 // Archive Lore — AGPL-3.0-only. Exact saved prose, never a second summary.
 import { fingerprintChatMessage } from './chatSelection.js';
-import { stableHashString } from './clipReviewPolicy.js';
+import { stableHashString } from './stableHash.js';
 
 export const EVENT_FIELD = 'archiveLoreRecentEvents';
 const fingerprint = message => fingerprintChatMessage({...message,is_system:false});

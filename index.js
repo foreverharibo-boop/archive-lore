@@ -185,14 +185,6 @@ import {
   DEFAULT_COMPACTION_PROMPT_TEMPLATE,
 } from "./clipPromptDefaults.js";
 import { showSidePromptsPopup } from "./sidePromptsPopup.js";
-import {
-  buildQueuedMemoryAssistanceJobs,
-  executeQueuedMemoryAssistanceJob,
-  runClipReviewAfterMemory,
-  runMemoryAssistanceCommand,
-  showClipReviewSuggestionsPopup,
-} from "./clipReview.js";
-import { CLIP_REVIEW_METADATA_KEY, normalizeMemoryAssistanceMode } from "./clipReviewPolicy.js";
 import { collectSetRuntimeMacros, listSets, listTemplates, getSideSearchExclusions } from "./sidePromptsManager.js";
 import {
   normalizeDefaultSidePromptSetKeys,
@@ -649,7 +641,6 @@ const defaultSettings = {
     autoRollbackRestorePreviousSidePrompts: true,
     lorebookNameTemplate: "LTM - {{char}} - {{chat}}",
     compactionPromptTemplate: "",
-    memoryAssistanceMode: "off",
     compactionProfileIndex: 0,
     useRegex: false,
     selectedRegexOutgoing: [],
@@ -2371,7 +2362,6 @@ async function handleSidePromptToggle(namedArgs, unnamedArgs, enabled) {
       const templates = await listTemplates();
       let changed = 0;
       for (const p of templates) {
-        if (p.specialKind === "clipReview") continue;
         if (p.enabled !== enabled) {
           await upsertTemplate({ key: p.key, enabled });
           changed++;
@@ -2393,16 +2383,6 @@ async function handleSidePromptToggle(namedArgs, unnamedArgs, enabled) {
     if (!tpl) {
       toastr.error(
         __st_t_tag`Side Prompt not found: ${raw}`,
-        translate("STMemoryBooks", "index.toast.title"),
-      );
-      return "";
-    }
-    if (tpl.specialKind === "clipReview") {
-      toastr.info(
-        translate(
-          'Memory Assistance uses its own Off, Update, Update and Suggest, and Automatic mode setting.',
-          "STMemoryBooks_ClipReview_SpecialToggleInfo",
-        ),
         translate("STMemoryBooks", "index.toast.title"),
       );
       return "";
@@ -2807,11 +2787,8 @@ function validateSettings(settings) {
   if (settings.moduleSettings.showFloatingClipButton === undefined) {
     settings.moduleSettings.showFloatingClipButton = true;
   }
-  settings.moduleSettings.memoryAssistanceMode = normalizeMemoryAssistanceMode(
-    settings.moduleSettings.memoryAssistanceMode,
-    settings.moduleSettings.clipReviewAlwaysAfterMemory === true,
-  );
-  settings.moduleSettings.clipReviewAlwaysAfterMemory = false;
+  delete settings.moduleSettings.memoryAssistanceMode;
+  delete settings.moduleSettings.clipReviewAlwaysAfterMemory;
   settings.moduleSettings.memoryBoundaryMode = normalizeMemoryBoundaryMode(
     settings.moduleSettings.memoryBoundaryMode,
   );
@@ -4471,7 +4448,7 @@ async function refreshLorebookRegenerationActions() {
     const entry = getEntryByUid(lorebookData, uid, regenerationIndexes);
     const uidDisplay = row.querySelector(".world_entry_form_uid_value");
     if (!entry || !uidDisplay) continue;
-    if (Object.hasOwn(entry, CLIP_REVIEW_METADATA_KEY)) continue;
+    if (Object.hasOwn(entry, "STMB_clipReview")) continue;
     let eligibility = getRegenerationEligibility(entry, lorebookData, regenerationIndexes);
     const isSidePrompt = eligibility.kind === "sidePrompt" || isSidePromptEntryTitle(entry.comment);
     if (entry.stmemorybooks !== true && !isSidePrompt) continue;
@@ -5939,13 +5916,6 @@ async function executeMemoryGeneration(
       if(collectionReceipt)collectionReceipt.side={updated:0,failed:1,failures:[{name:'사이드 작업',message:String(e?.message || e)}]};
       console.warn("STMemoryBooks: runAfterMemory failed:", e);
     }
-    try {
-      await runClipReviewAfterMemory(compiledScene, profileSettings, {
-        lorebookNames: getMemoryWriteResultLorebookNames(addResult, lorebookValidation?.name),
-      });
-    } catch (e) {
-      console.warn("STMemoryBooks: Memory Assistance after memory failed:", e);
-    }
     if (getStmbChatKeySafe(memoryOriginSnapshot.chatRef) === getStmbChatKeySafe()) {
       await applySavedMemoryAutoHide(finalMemoryResult, settings.moduleSettings, savedMemoryChat, result=>{
         if(collectionReceipt)collectionReceipt.hide=result.status==='done' && collectionReceipt.hide?.status==='done'
@@ -6455,27 +6425,6 @@ async function completeQueuedMemoryPostSave({
     const retryJobSnapshots = Array.isArray(payload.retryAfterMemoryJobs)
       ? payload.retryAfterMemoryJobs
       : [];
-    const retryMemoryAssistanceJobs = retryJobSnapshots.filter(
-      (snapshot) => String(snapshot?.type || "") === "memoryAssistance",
-    );
-    const memoryAssistanceJobs = retryMemoryAssistanceJobs.length > 0
-      ? retryMemoryAssistanceJobs
-      : buildQueuedMemoryAssistanceJobs({
-          lorebookNames: Array.isArray(lorebookNames) && lorebookNames.length > 0 ? lorebookNames : [lorebookName],
-          compiledScene,
-          profile: profileSettings,
-          settings,
-        });
-    for (let index = 0; index < memoryAssistanceJobs.length; index++) {
-      const assistanceJob = memoryAssistanceJobs[index];
-      jobContext.enqueue({
-        ...structuredClone(assistanceJob),
-        parentJobId: job.id,
-        parentJobOrder: retryMemoryAssistanceJobs.length > 0
-          ? retryJobSnapshots.indexOf(assistanceJob)
-          : index,
-      });
-    }
     try {
       jobContext.setState("post_save", { detail: translate("Running after-memory side prompts", "STMemoryBooks_Jobs_PostSaveRunningSidePrompts") });
       await runAfterMemory(compiledScene, profileSettings, {
@@ -6488,7 +6437,7 @@ async function completeQueuedMemoryPostSave({
         sceneMarkers: payload.sceneMarkers || {},
         settings,
         parentJobId: job.id,
-        parentJobOrderOffset: retryJobSnapshots.length > 0 ? 0 : memoryAssistanceJobs.length,
+        parentJobOrderOffset: 0,
         retryJobSnapshots,
       });
     } catch (error) {
@@ -8214,18 +8163,6 @@ function populateInlineButtons() {
       text: "🛠 " + translate("Consolidation recovery", "STMemoryBooks_Consolidation_RecoveryTitle"),
       id: "stmb-consolidation-recovery",
       action: showConsolidationRecoveryPopup,
-    },
-    {
-      text: "🧭 " + translate("Memory Assistance Suggestions", "STMemoryBooks_ClipReview_SuggestionsTitle"),
-      id: "stmb-clip-review-suggestions",
-      action: async () => {
-        try {
-          await showClipReviewSuggestionsPopup({ showGoBack: true });
-        } catch (error) {
-          console.error(`${MODULE_NAME}: Error opening Memory Assistance Suggestions:`, error);
-          toastr.error(translate("Failed to open Memory Assistance Suggestions", "STMemoryBooks_ClipReview_OpenFailed"), "STMemoryBooks");
-        }
-      },
     },
   ];
 
@@ -12237,16 +12174,6 @@ function processExistingMessages() {
  * Register slash commands using proper SlashCommand classes
  */
 function registerSlashCommands() {
-  SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-    name: "memory-assist",
-    callback: (_namedArgs, unnamedArgs) => runMemoryAssistanceCommand(unnamedArgs),
-    helpString: translate("Memory Assistance", "STMemoryBooks_ClipReview_Name") + " — /memory-assist [X-Y]",
-    unnamedArgumentList: [SlashCommandArgument.fromProps({
-      description: "X-Y",
-      typeList: [ARGUMENT_TYPE.STRING],
-      isRequired: false,
-    })],
-  }));
   const createMemoryCmd = SlashCommand.fromProps({
     name: "creatememory",
     callback: handleCreateMemoryCommand,
@@ -13817,13 +13744,6 @@ async function applyManualFixedJson(correctedRaw) {
       if(collectionReceipt)collectionReceipt.side={updated:0,failed:1,failures:[{name:'사이드 작업',message:String(e?.message || e)}]};
       console.warn("STMemoryBooks: runAfterMemory failed:", e);
     }
-    try {
-      await runClipReviewAfterMemory(compiledScene, profile, {
-        lorebookNames: getMemoryWriteResultLorebookNames(addResult, context.lorebookValidation?.name),
-      });
-    } catch (e) {
-      console.warn("STMemoryBooks: Memory Assistance after memory failed:", e);
-    }
     throwIfStmbStopped(runEpoch);
 
     try {
@@ -14598,7 +14518,6 @@ async function init() {
   registerMemoryTierMacros();
   await refreshMemoryTierMacroCache();
   registerStmbJobExecutor("memory", executeQueuedMemoryJob);
-  registerStmbJobExecutor("memoryAssistance", executeQueuedMemoryAssistanceJob);
   registerStmbJobExecutor("consolidation", executeQueuedConsolidationJob);
   registerStmbJobExecutor("regeneration", executeQueuedLorebookRegenerationJob);
   subscribeToStmbJobs(handleStmbJobStateChanged);

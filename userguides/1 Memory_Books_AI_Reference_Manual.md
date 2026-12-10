@@ -38,7 +38,7 @@ Open **magic wand → Archive Lore** or `/al`:
 | --- | --- |
 | 수집·자동화 | Collect selected scenes, explicit message ranges, catch-up, automatic message/token triggers, pending work |
 | 기억 관리 | 여러 기억 압축 (selected entries), 개별 기억 압축 (individual compaction), saved records, native regeneration, recovery |
-| 클립·사이드 기록 | Editable side prompts and sets, ordinary clip suggestions; plain clips retain the original text-selection controls |
+| 클립·사이드 기록 | Editable side prompts and sets; plain clips retain the original text-selection controls |
 | 검색·주입 | Independent embedding credentials, dialogue/question/vector retrieval, diagnostics and preview |
 | 프롬프트·고급 설정 | Original memory/consolidation prompts, additional context, general settings and profiles |
 
@@ -74,7 +74,7 @@ Tickets are account-bound, expire after two minutes before use, and retain selec
 
 The manager keeps prompts in creation order: toggling power or editing a prompt does not move it. Power is the sole enable control and also gates manual/set runs. The ▶ **지금 실행** action runs that row without another input dialog: it reads dialogue after the prompt's last processed message, capped at the most recent 200 messages, plus its existing side record. Without a side checkpoint it falls back to the memory collection checkpoint. No new dialogue means no older dialogue is reread. Slash commands remain available; the per-template manual permission checkbox is removed.
 
-Ordinary sides no longer fetch previous memory summaries or Additional Context, and ignore saved per-side AI profile overrides. They use the normal memory/default connection. Concurrency is fixed at six in direct after-memory runs and the job queue. The manager's search, compaction shortcut, built-in recreation shortcut and concurrency input are removed; new/export/import are icon buttons. Set creation uses the plus beside its heading. The separate Memory Assistance editor remains unchanged.
+Ordinary sides no longer fetch previous memory summaries or Additional Context, and ignore saved per-side AI profile overrides. They use the normal memory/default connection. Concurrency is fixed at six in direct after-memory runs and the job queue. The manager's search, compaction shortcut, built-in recreation shortcut and concurrency input are removed; new/export/import are icon buttons. Set creation uses the plus beside its heading. Memory Assistance has been removed.
 
 **기록 정리 방식** selects **과거 이력도 남기기** (retain past information while updating) or **현재 상태만 남기기** (prune resolved or obsolete information). In message-count catch-up collection, the former runs after each saved chunk. The latter waits until the final chunk is successfully saved and reads only that final chunk's original dialogue plus its existing side record, not all earlier chunks or their summaries. It can therefore miss changes found only in earlier chunks. Failures or cancellation stop the batch before a final refresh. Independent interval callbacks are held during the batch.
 
@@ -1326,7 +1326,7 @@ Clips save only the chosen text. They do not add source attribution automaticall
 
 Archive Lore no longer provides Topical Clip creation, updating, combination, chat-selection Extract, or automatic topic discovery. Existing lorebook entries and their metadata remain intact. Ordinary selected-text Clips and individual entry Compaction remain available.
 
-Legacy Memory Assistance **Suggest** settings become **Off**; **Update and Suggest** becomes **Update**. These migrations also apply when executing previously queued jobs. Existing topical entries are excluded from Memory Assistance review, and stored topical replacements cannot be applied.
+Memory Assistance, including its former topic-discovery modes, has also been removed. Previously saved lorebook entries and reports remain untouched.
 
 ## 16. Side Prompts
 
@@ -1389,19 +1389,11 @@ The chat then uses one of two automatic selection modes:
 
 A selected set replaces individually enabled automatic prompts for that chat. It does not add to them.
 
-#### Memory Assistance Side Prompt
+#### Retired Memory Assistance
 
-**Memory Assistance** reviews ordinary Clips after a Memory is saved, independently of ordinary Side Prompt enablement and the selected Side Prompt Set. It does not run during Memory regeneration. Disabled Clips and legacy Topical Clips are excluded.
+Archive Lore no longer calls AI to review Clips or propose/apply additions. The suggestions menu, mode and prompt editors, built-in assistance template, after-memory hooks, and /memory-assist command have been removed. Old prompt documents drop the retired configuration and set references on normalization. Previously queued assistance snapshots are skipped, and retrying a Memory does not recreate assistance work.
 
-- **Off** disables automatic Memory Assistance.
-- **Update** proposes exact excerpts from the processed scene for approval in **Memory Assistance Suggestions**. More than five Clips open a selection list with **Query Selected** and **Query All**.
-- **Automatic** reviews all eligible Clips in token-based batches and directly applies valid additions. Failed additions remain available for manual review.
-
-Each Clip receives at most one exact excerpt from a single original message. The response maps Clip UIDs to excerpt strings; an empty object means no updates. The editable Update prompt and connection override remain available. Regex scripts still run on outgoing prompts and incoming responses; rewritten excerpts must match an original scene message to pass validation.
-
-When the queue is available, each target Memory Book receives its own job. Request, validation, save, and application errors fail that job without undoing the saved Memory. Retrying does not regenerate the Memory. Reports are stored in **Memory Assistance (STMB SidePrompt)**. Completion notices open the updated book's suggestions. Cancellation clears the previous suggestions.
-
-The reserved Memory Assistance template cannot be deleted, duplicated, or placed in a Side Prompt Set. **/memory-assist X-Y** runs an explicit message range; without a range it uses the selected scene. Manual use runs Update when automatic assistance is Off.
+Existing lorebook Memories, Clips, Side Prompt records, and saved assistance reports are not deleted. Ordinary Side Prompts, selected-text Clips, individual Compaction, and their configured AI requests remain available.
 
 ### 16.6 Automatic visible-message intervals
 
@@ -1538,7 +1530,7 @@ Keywords can expand applicable macros. Existing title overrides are retained int
 
 ### 16.15 Connection profile
 
-Ordinary Side Prompts use the normal memory/default connection. Their profile override control and execution override have been removed. The separate Memory Assistance editor still supports its own connection override.
+Ordinary Side Prompts use the normal memory/default connection. Their profile override control and execution override have been removed.
 
 ### 16.16 Side Prompt regeneration
 
@@ -2050,7 +2042,7 @@ Enable **Use regex (advanced)**, then open **Configure regex** and select one or
 
 Important: STMB’s own selection controls execution. A script selected by STMB can run even when that script is disabled in the Regex extension’s normal interface.
 
-If a selected outgoing script throws an error or is unavailable, STMB stops generation before sending the prompt. This applies to memories, Side Prompts, and Memory Assistance. Incoming script errors retain the existing best-effort behavior.
+If a selected outgoing script throws an error or is unavailable, STMB stops generation before sending the prompt. This applies to memories and Side Prompts. Incoming script errors retain the existing best-effort behavior.
 
 Use Regex only when the transformation is understood. A bad outgoing rule can corrupt required schema instructions; a bad incoming rule can corrupt otherwise valid JSON.
 
@@ -2348,9 +2340,6 @@ Open **Settings → Trackers & Side Prompts** in the main panel.
 | **Activation Mode / Insertion Position / Outlet Name** | Side Prompt editor; per template | Controls activation and placement for the Side Prompt's lorebook entry. |
 | **Insertion Order / Order Value** | Side Prompt editor; per template | Uses automatic Memory-number ordering or a fixed manual order value. |
 | **Prevent Recursion / Delay Until Recursion / Ignore Budget** | Side Prompt editor; per template | Applies the corresponding SillyTavern lorebook-entry recursion and budget flags. |
-| **Memory Assistance Mode** | Edit **Memory Assistance**; global | **Off** disables it; **Update** proposes additions to ordinary Clips; **Automatic** applies valid additions. |
-| **Update Prompt** | Edit **Memory Assistance**; per built-in template | Controls ordinary Clip review. The excerpt response contract remains fixed. |
-| **Use a connection profile override** | Edit **Memory Assistance**; per built-in template | Uses the selected STMB profile for Memory Assistance instead of the default. |
 
 ### 27.7 Prompt managers
 
@@ -2805,7 +2794,7 @@ The system works best when:
 - advanced multi-book routing is used only when its precision is worth the complexity.
 ### Side Prompt version history
 
-Enable **새 항목 생성 및 이전 항목 끄기** in **Trackers & Side Prompts** to retain versions for every ordinary side that runs. This single global switch defaults to off; the removed per-template **Save all versions** value is ignored. Memory Assistance does not support version history.
+Enable **새 항목 생성 및 이전 항목 끄기** in **Trackers & Side Prompts** to retain versions for every ordinary side that runs. This single global switch defaults to off; the removed per-template **Save all versions** value is ignored.
 
 Each successful run is kept in its target lorebook as `Title-001 (STMB SidePrompt)`, then `002` and later versions. Existing unnumbered output is adopted as `001` when history is first enabled. Older versions are disabled and the newest is enabled. Versions share a sanitized Side Prompt/chat inclusion group; changing a display name updates that group on a later successful save. Streams are separated by template, chat, resolved title override, and target lorebook.
 
@@ -2948,8 +2937,7 @@ certification.
 The collection-profile heading now keeps **편집 / 추가** beside its title, with
 its selector and optional explanation underneath. **현재 수집 프로필의 AI 연결**
 is a shortcut for the same connection binding in the selected collection profile;
-it is not an additional independent RP connection. Memory Assistance places its
-selector/actions above the explanation on narrow screens.
+it is not an additional independent RP connection.
 
 The side manager provides **기억 수집 후 사이드 프롬프트 자동 실행**. This switch
 is stored in the current chat's scene metadata and defaults on for existing chats.

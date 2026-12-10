@@ -104,9 +104,6 @@ add('stmb-profile-additional-lorebook stmb-context-setting-lorebook', '수집 AI
 add('stmb-profile-additional-entry stmb-context-setting-entry', '수집 시 함께 참고시킬 로어북 항목입니다. 많거나 긴 자료를 넣으면 입력 토큰이 늘어납니다. 새 대화의 사건과 참고 자료의 과거 사실이 섞이지 않도록 필요한 항목만 선택하세요.');
 add('stmb-context-setting-name', '추가 참고 자료 묶음의 이름입니다. 여러 로어북 항목을 한 번에 다시 선택하기 위한 이름이며 AI 모델 설정과는 다릅니다.');
 add('stmb-context-current-chat-select stmb-context-recovery-select', '현재 채팅에서 사용할 참고 자료 설정을 선택합니다. 저장된 항목 조합을 불러오는 기능으로, 원본 로어북을 복사하거나 삭제하지 않습니다.');
-add('stmb-clip-review-mode', '기존 기록을 어떻게 검토하거나 보완할지 선택합니다. AI 제안이 원문에 맞는지 확인한 뒤 적용하세요.');
-add('stmb-clip-review-override', '기억 보완 검토에 기본 프로필 대신 별도 프로필을 사용합니다. 수집 AI와 검토 AI를 나누고 싶을 때 켭니다.');
-add('stmb-clip-review-prompt stmb-clip-suggestions-prompt', '기존 기록에서 어떤 누락이나 수정점을 찾을지 정하는 AI 지시입니다. 제안은 확정 사실이 아니므로 채팅 원문과 대조해 확인하세요.');
 add('stmb-clip-entry-select', '새 결과를 반영할 기존 로어북 항목입니다. 내용을 추가·교체하는 대상이 될 수 있으므로 저장 전 제목과 본문을 확인하세요.');
 add('range-start', '읽을 첫 메시지의 번호입니다. 화면의 #번호를 입력하며 첫 메시지는 #0입니다. 예: #99까지 요약했다면 다음 시작은 100입니다.');
 add('range-end', '읽을 마지막 메시지의 번호입니다. 끝 번호도 포함합니다. 시작 100, 끝 119이면 총 20개 메시지입니다. 사용자와 캐릭터 메시지를 각각 셉니다.');
@@ -154,11 +151,10 @@ add('stmb-compaction-request-profile-select stmb-compaction-profile-select', '�
 add('stmb-sp-set-item-prompt', '이 세트의 해당 순서에서 실행할 사이드 프롬프트입니다. 같은 프롬프트를 여러 줄에 넣어 서로 다른 인물이나 주제를 지정할 수도 있습니다.');
 add('stmb-sp-set-item-label', '세트 안에서 이 실행 항목을 구분하는 별명입니다. 비워도 됩니다. 원래 사이드 프롬프트의 이름이나 본문을 수정하는 칸은 아닙니다.');
 add('stmb-sp-set-item-macro', '이 실행에 넣을 매크로 값입니다. 직접 인물명 등을 적거나 {{npc_1}} 같은 세트 매크로를 연결합니다. /sideprompt-macroset으로 실행할 때 실제 값을 전달할 수 있습니다.');
-add('stmb-sp-special-mode', HELP['stmb-clip-review-mode']);
 
 export function helpKey(control) {
     return (control.dataset.alHelpKey || control.dataset.memoryReminder || control.id || control.name || (control.dataset.sideField ? 'side-'+control.dataset.sideField : '') ||
-        ['stmb-sp-set-item-prompt','stmb-sp-set-item-label','stmb-sp-set-item-macro','stmb-sp-special-mode'].find(key=>control.classList?.contains(key)) || '')
+        ['stmb-sp-set-item-prompt','stmb-sp-set-item-label','stmb-sp-set-item-macro'].find(key=>control.classList?.contains(key)) || '')
         .replace(/^stmb-sp-(?:edit|new)-/, 'stmb-sp-')
         .replace(/^stmb-(pm|apm)-(?:edit|new)-/, 'stmb-$1-');
 }

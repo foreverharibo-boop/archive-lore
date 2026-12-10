@@ -180,11 +180,9 @@ import {
   initializeFloatingClipButton,
   refreshFloatingClipButtonSetting,
   showStmbEntryReviewPopup,
-  showTopicalClipPopup,
 } from "./clipManager.js";
 import {
   DEFAULT_COMPACTION_PROMPT_TEMPLATE,
-  DEFAULT_TOPICAL_CLIP_PROMPT_TEMPLATE,
 } from "./clipPromptDefaults.js";
 import { showSidePromptsPopup } from "./sidePromptsPopup.js";
 import {
@@ -624,7 +622,6 @@ const defaultSettings = {
     narratorCastDrawerPosition: null,
     narratorCastDrawerCollapsed: true,
     unhideBeforeMemory: false,
-    topicalClipIncludeHiddenMessages: false,
     refreshEditor: true,
     maxTokens: DEFAULT_MAX_TOKENS,
     tokenWarningThreshold: 50000,
@@ -652,11 +649,6 @@ const defaultSettings = {
     autoRollbackRestorePreviousSidePrompts: true,
     lorebookNameTemplate: "LTM - {{char}} - {{chat}}",
     compactionPromptTemplate: "",
-    topicalClipPromptTemplate: "",
-    combineClipsPromptTemplate: "",
-    topicalClipFormat: "",
-    combinedClipFormat: "",
-    topicalClipEntrySettings: { enabled: false, position: 0, outletName: "", orderMode: "auto", orderValue: 100, reverseStart: 9999 },
     memoryAssistanceMode: "off",
     compactionProfileIndex: 0,
     useRegex: false,
@@ -2882,9 +2874,6 @@ function validateSettings(settings) {
   if (settings.moduleSettings.unhideBeforeMemory === undefined) {
     settings.moduleSettings.unhideBeforeMemory = false;
   }
-  if (settings.moduleSettings.topicalClipIncludeHiddenMessages === undefined) {
-    settings.moduleSettings.topicalClipIncludeHiddenMessages = false;
-  }
 
   // Validate lorebook name template
   if (!settings.moduleSettings.lorebookNameTemplate) {
@@ -2897,13 +2886,6 @@ function validateSettings(settings) {
       DEFAULT_COMPACTION_PROMPT_TEMPLATE.replace(/\r\n?/g, "\n")
   ) {
     settings.moduleSettings.compactionPromptTemplate = "";
-  }
-  if (
-    typeof settings.moduleSettings.topicalClipPromptTemplate !== "string" ||
-    settings.moduleSettings.topicalClipPromptTemplate.replace(/\r\n?/g, "\n") ===
-      DEFAULT_TOPICAL_CLIP_PROMPT_TEMPLATE.replace(/\r\n?/g, "\n")
-  ) {
-    settings.moduleSettings.topicalClipPromptTemplate = "";
   }
 
   settings.moduleSettings.compactionProfileIndex = clampInt(
@@ -8229,24 +8211,6 @@ function populateInlineButtons() {
       },
     },
     {
-      text: "🔎 " + translate("Topical Clip", "STMemoryBooks_TopicalClip_Title"),
-      id: "stmb-topical-clip",
-      action: async () => {
-        try {
-          await showTopicalClipPopup({ showGoBack: true });
-        } catch (error) {
-          console.error(`${MODULE_NAME}: Error opening Topical Clip:`, error);
-          toastr.error(
-            translate(
-              "Failed to open Topical Clip",
-              "STMemoryBooks_TopicalClip_OpenFailed",
-            ),
-            "STMemoryBooks",
-          );
-        }
-      },
-    },
-    {
       text: "🛠 " + translate("Consolidation recovery", "STMemoryBooks_Consolidation_RecoveryTitle"),
       id: "stmb-consolidation-recovery",
       action: showConsolidationRecoveryPopup,
@@ -10781,7 +10745,6 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
     memoryBoundaryMode: normalizeMemoryBoundaryMode(settings.moduleSettings.memoryBoundaryMode),
     memoryBoundaryModeOptions: getMemoryBoundaryModeOptions(settings.moduleSettings.memoryBoundaryMode),
     unhideBeforeMemory: settings.moduleSettings.unhideBeforeMemory || false,
-    topicalClipIncludeHiddenMessages: !!settings.moduleSettings.topicalClipIncludeHiddenMessages,
     refreshEditor: settings.moduleSettings.refreshEditor,
     allowSceneOverlap: settings.moduleSettings.allowSceneOverlap,
     manualModeEnabled: settings.moduleSettings.manualModeEnabled,
@@ -11442,11 +11405,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-topical-clip-include-hidden-messages")) {
-      settings.moduleSettings.topicalClipIncludeHiddenMessages = e.target.checked;
-      saveSettingsDebounced();
-      return;
-    }
 
     if (e.target.matches("#stmb-copy-memory-books-on-branch")) {
       settings.moduleSettings.copyMemoryBooksOnBranch = e.target.checked;
@@ -11913,9 +11871,6 @@ function persistMainPopupSettings(popupElement) {
   const unhideBeforeMemory =
     popupElement.querySelector("#stmb-unhide-before-memory")?.checked ??
     settings.moduleSettings.unhideBeforeMemory;
-  const topicalClipIncludeHiddenMessages =
-    popupElement.querySelector("#stmb-topical-clip-include-hidden-messages")?.checked ??
-    settings.moduleSettings.topicalClipIncludeHiddenMessages;
   const refreshEditor =
     popupElement.querySelector("#stmb-refresh-editor")?.checked ??
     settings.moduleSettings.refreshEditor;
@@ -12038,10 +11993,6 @@ function persistMainPopupSettings(popupElement) {
 
   if (unhideBeforeMemory !== settings.moduleSettings.unhideBeforeMemory) {
     settings.moduleSettings.unhideBeforeMemory = unhideBeforeMemory;
-    hasChanges = true;
-  }
-  if (topicalClipIncludeHiddenMessages !== settings.moduleSettings.topicalClipIncludeHiddenMessages) {
-    settings.moduleSettings.topicalClipIncludeHiddenMessages = topicalClipIncludeHiddenMessages;
     hasChanges = true;
   }
 

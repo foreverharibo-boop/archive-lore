@@ -13,16 +13,19 @@ export const MEMORY_ASSISTANCE_MODE_AUTOMATIC = 'automatic';
 
 export function planMemoryAssistance(mode, records = []) {
     return {
-        suggestTopics: mode === MEMORY_ASSISTANCE_MODE_SUGGEST || mode === MEMORY_ASSISTANCE_MODE_UPDATE_AND_SUGGEST,
-        reviewRecords: mode === MEMORY_ASSISTANCE_MODE_SUGGEST ? [] : records,
-        requiresUpdatePrompt: mode !== MEMORY_ASSISTANCE_MODE_SUGGEST,
+        suggestTopics: false,
+        reviewRecords: normalizeMemoryAssistanceMode(mode) === MEMORY_ASSISTANCE_MODE_OFF
+            ? [] : records.filter(record => record.type === 'ordinary'),
+        requiresUpdatePrompt: true,
     };
 }
 
 export function normalizeMemoryAssistanceMode(value, legacyAlwaysRun = false) {
     const normalized = String(value || '').trim().toLowerCase();
-    if (['update and suggest', 'update-and-suggest'].includes(normalized)) return MEMORY_ASSISTANCE_MODE_UPDATE_AND_SUGGEST;
-    if ([MEMORY_ASSISTANCE_MODE_OFF, MEMORY_ASSISTANCE_MODE_UPDATE, MEMORY_ASSISTANCE_MODE_SUGGEST, MEMORY_ASSISTANCE_MODE_UPDATE_AND_SUGGEST, MEMORY_ASSISTANCE_MODE_AUTOMATIC].includes(normalized)) {
+    // Migrate retired discovery modes without enabling an unrelated operation.
+    if (normalized === MEMORY_ASSISTANCE_MODE_SUGGEST) return MEMORY_ASSISTANCE_MODE_OFF;
+    if (['update and suggest', 'update-and-suggest', MEMORY_ASSISTANCE_MODE_UPDATE_AND_SUGGEST].includes(normalized)) return MEMORY_ASSISTANCE_MODE_UPDATE;
+    if ([MEMORY_ASSISTANCE_MODE_OFF, MEMORY_ASSISTANCE_MODE_UPDATE, MEMORY_ASSISTANCE_MODE_AUTOMATIC].includes(normalized)) {
         return normalized;
     }
     return legacyAlwaysRun ? MEMORY_ASSISTANCE_MODE_UPDATE : MEMORY_ASSISTANCE_MODE_OFF;
@@ -175,7 +178,7 @@ export function parseClipReviewResponse(text, records, sceneMessages) {
         const uid = String(rawUid);
         const record = byUid.get(uid);
         const suggestion = typeof rawSuggestion === 'string' ? rawSuggestion.trim() : '';
-        if (!record || !suggestion) continue;
+        if (!record || record.type !== 'ordinary' || !suggestion) continue;
 
         if (record.type === 'ordinary') {
             const normalizedSuggestion = normalizeForMatch(suggestion);
@@ -189,15 +192,6 @@ export function parseClipReviewResponse(text, records, sceneMessages) {
                 title: record.title,
                 evidenceMessageIds: [sourceMessage.id],
                 additions: [{ messageId: sourceMessage.id, text: suggestion }],
-                contentHash: record.contentHash,
-            });
-        } else {
-            accepted.push({
-                uid,
-                type: record.type,
-                title: record.title,
-                evidenceMessageIds: [],
-                proposedContent: suggestion,
                 contentHash: record.contentHash,
             });
         }
@@ -241,8 +235,6 @@ export function renderClipReviewReport({ sceneStart, sceneEnd, candidates = [], 
         for (const suggestion of topicSuggestions) {
             lines.push(`- ${suggestion.topic}${suggestion.keywords?.length ? ` — Keywords: ${suggestion.keywords.join(', ')}` : ''}`);
         }
-    } else if (suggestionPassCompleted) {
-        lines.push('', 'No new Topical Clip topics were suggested. Topics can still be added manually from Memory Assistance Suggestions.');
     }
     lines.push('', '=== END Memory Assistance ===');
     return lines.join('\n');

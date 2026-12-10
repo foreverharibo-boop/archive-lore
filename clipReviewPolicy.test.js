@@ -7,20 +7,20 @@ import { getMemoryAssistanceFailure, makeClipReviewRecord, normalizeMemoryAssist
 
 test('normalizes Memory Assistance modes and migrates the legacy checkbox', () => {
     assert.equal(normalizeMemoryAssistanceMode('off', true), 'off');
-    assert.equal(normalizeMemoryAssistanceMode('Suggest'), 'suggest');
+    assert.equal(normalizeMemoryAssistanceMode('Suggest'), 'off');
     assert.equal(normalizeMemoryAssistanceMode('update'), 'update');
-    assert.equal(normalizeMemoryAssistanceMode('update and suggest'), 'update_and_suggest');
-    assert.equal(normalizeMemoryAssistanceMode('update-and-suggest'), 'update_and_suggest');
-    assert.equal(normalizeMemoryAssistanceMode('update_and_suggest'), 'update_and_suggest');
+    assert.equal(normalizeMemoryAssistanceMode('update and suggest'), 'update');
+    assert.equal(normalizeMemoryAssistanceMode('update-and-suggest'), 'update');
+    assert.equal(normalizeMemoryAssistanceMode('update_and_suggest'), 'update');
     assert.equal(normalizeMemoryAssistanceMode('automatic'), 'automatic');
     assert.equal(normalizeMemoryAssistanceMode('', true), 'update');
     assert.equal(normalizeMemoryAssistanceMode('invalid', false), 'off');
 });
 
-test('Suggest discovers topics without an update prompt or existing-Clip review', () => {
+test('retired Suggest mode does not discover topics or review existing Clips', () => {
     for (const records of [[], [{ uid: 1, title: 'Existing Clip' }]]) {
         assert.deepEqual(planMemoryAssistance('suggest', records), {
-            suggestTopics: true, reviewRecords: [], requiresUpdatePrompt: false,
+            suggestTopics: false, reviewRecords: [], requiresUpdatePrompt: true,
         });
     }
     assert.equal(planMemoryAssistance('update_and_suggest', [{ uid: 1 }]).requiresUpdatePrompt, true);
@@ -89,7 +89,7 @@ test('surfaces every incomplete Memory Assistance result as a job failure', () =
     assert.equal(getMemoryAssistanceFailure({ status: 'automatic', failedCount: 1 }).failedCount, 1);
 });
 
-test('validates ordinary excerpts and topical replacement', () => {
+test('validates ordinary excerpts and ignores retired topical replacements', () => {
     const records = [
         { uid: '1', type: 'ordinary', title: 'One', contentHash: 'a' },
         { uid: '2', type: 'topical', title: 'Two', contentHash: 'b' },
@@ -100,11 +100,9 @@ test('validates ordinary excerpts and topical replacement', () => {
         2: 'Alice has the brass key.',
         missing: 'bad',
     }), records, scene);
-    assert.equal(result.length, 2);
+    assert.equal(result.length, 1);
     assert.equal(result[0].additions[0].text, 'the brass key');
     assert.deepEqual(result[0].evidenceMessageIds, [10]);
-    assert.equal(result[1].proposedContent, 'Alice has the brass key.');
-    assert.deepEqual(result[1].evidenceMessageIds, []);
 
     assert.throws(
         () => parseClipReviewResponse(JSON.stringify({ 1: 'Alice now owns a key.' }), records, scene),
@@ -149,7 +147,7 @@ test('renders a successful empty topic-discovery pass and failed review batches'
         failedBatchCount: 2,
         status: 'partial',
     });
-    assert.match(report, /No new Topical Clip topics/i);
+    assert.doesNotMatch(report, /Topics can still be added manually/i);
     assert.match(report, /2 review batches failed/i);
 });
 

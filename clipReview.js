@@ -19,7 +19,7 @@ import { toReadableText } from './chatcompile.js';
 import { getTemplate } from './sidePromptsManager.js';
 import { resolveSidePromptConnection } from './sidePrompts.js';
 import { getEntryByTitle, upsertLorebookEntryByTitle } from './addlore.js';
-import { applyClipReviewSuggestion, isClipEntryTitle, showTopicalClipPopup } from './clipManager.js';
+import { applyClipReviewSuggestion, isClipEntryTitle } from './clipManager.js';
 import { createStmbInFlightTask, isStmbStopError, getCurrentManualLorebookResolution, markStmbPopup, withGoBackButton } from './utils.js';
 import { areStmbJobsEnabled, enqueueStmbJob, withStmbWriteLane } from './stmbJobs.js';
 import {
@@ -30,18 +30,13 @@ import {
     MEMORY_ASSISTANCE_MODE_AUTOMATIC,
     MEMORY_ASSISTANCE_MODE_OFF,
     MEMORY_ASSISTANCE_MODE_UPDATE,
-    MEMORY_ASSISTANCE_MODE_SUGGEST,
-    MEMORY_ASSISTANCE_MODE_UPDATE_AND_SUGGEST,
     getMemoryAssistanceFailure,
     makeClipReviewRecord,
     normalizeMemoryAssistanceMode,
-    planMemoryAssistance,
     packClipReviewBatches,
     parseClipReviewResponse,
-    parseClipSuggestionsResponse,
     renderClipReviewReport,
     shouldPreserveClipReviewReport,
-    stableHashString,
 } from './clipReviewPolicy.js';
 
 const MODULE_NAME = 'STMemoryBooks-ClipReview';
@@ -59,7 +54,7 @@ function tr(key, fallback, params = null) {
 
 function getClipEntries(lorebookData) {
     return Object.values(lorebookData?.entries || {})
-        .filter(entry => isClipEntryTitle(entry?.comment || '') && !entry.disable)
+        .filter(entry => isClipEntryTitle(entry?.comment || '') && !entry.disable && !entry?.data?.extensions?.aikobots?.topical_clip)
         .sort((a, b) => String(a.comment || '').localeCompare(String(b.comment || '')));
 }
 
@@ -73,7 +68,7 @@ async function chooseClipRecords(records, lorebookName) {
     const rows = records.map(record => `
         <label class="flex-container gap10px" style="align-items:flex-start;margin:5px 0">
             <input class="stmb-clip-review-choice" type="checkbox" value="${escapeHtml(record.uid)}">
-            <span><strong>${escapeHtml(record.title)}</strong><br><small>${escapeHtml(record.type === 'topical' ? tr('STMemoryBooks_TopicalClip_Title', 'Topical Clip') : tr('STMemoryBooks_Compaction_TypeClip', 'Clip'))} · ${escapeHtml(record.type === 'topical' ? record.topic || record.keywords.join(', ') : record.keywords.join(', '))} · ${Math.ceil(record.content.length / 4)} ${escapeHtml(tr('STMemoryBooks_EstimatedTokens', 'estimated tokens'))}</small></span>
+            <span><strong>${escapeHtml(record.title)}</strong><br><small>${escapeHtml(tr('STMemoryBooks_Compaction_TypeClip', 'Clip'))} · ${escapeHtml(record.keywords.join(', '))} · ${Math.ceil(record.content.length / 4)} ${escapeHtml(tr('STMemoryBooks_EstimatedTokens', 'estimated tokens'))}</small></span>
         </label>`).join('');
     const popup = new Popup(DOMPurify.sanitize(`
         <h3>${escapeHtml(tr('STMemoryBooks_ClipReview_SelectTitle', 'Choose Clips to review'))}</h3>
@@ -121,25 +116,6 @@ For an ordinary Clip, the string must be one exact excerpt copied from a single 
 For a Topical Clip, the string must be the complete revised Clip body.
 Omit Clips that do not need an update. If no Clips need an update, return {}.
 Return only JSON. Do not return an array, Markdown fence, reason, message ID, or explanation.`)}`;
-}
-
-function buildClipSuggestionsPrompt(instructions, compiledScene, records) {
-    const existingTopicalClips = records
-        .filter(record => record.type === 'topical')
-        .map(({ title, topic, keywords }) => ({ title, topic, keywords }));
-    return `${instructions}
-
-=== NEW SCENE ===
-${toReadableText(compiledScene)}
-
-=== EXISTING TOPICAL CLIPS ===
-${JSON.stringify(existingTopicalClips, null, 2)}
-
-=== REQUIRED JSON RESPONSE ===
-Return one JSON object with a "topics" array containing zero to five new Topical Clip suggestions.
-Each item must contain "topic" as a non-empty string and "keywords" as an array of activation-keyword strings.
-If no new topics are needed, return {"topics":[]}.
-Return only JSON. Do not return Markdown fences, reasons, message IDs, or explanations.`;
 }
 
 async function requestMemoryAssistanceCompletion(template, profile, prompt, temperature = 0.2, signal = null) {
@@ -198,19 +174,6 @@ async function requestClipReviewBatch(template, compiledScene, records, profile,
         signal,
     );
     return parseClipReviewResponse(text, records, compiledScene.messages);
-}
-
-async function requestClipSuggestions(template, compiledScene, records, profile, finalPrompt = '', signal = null) {
-    const suggestionsPrompt = String(template?.settings?.suggestionsPrompt || '').trim();
-    if (!suggestionsPrompt) throw new Error('The Memory Assistance topic suggestions prompt is missing.');
-    const text = await requestMemoryAssistanceCompletion(
-        template,
-        profile,
-        finalPrompt || buildClipSuggestionsPrompt(suggestionsPrompt, compiledScene, records),
-        0.2,
-        signal,
-    );
-    return parseClipSuggestionsResponse(text, records);
 }
 
 async function confirmOversizedBatch(estimatedTokens, threshold) {
@@ -286,7 +249,7 @@ export async function runClipReviewAfterMemory(compiledScene, profile = null, op
     ].map(name => String(name || '').trim()).filter(Boolean)));
     if (names.length === 0) return [];
     const template = await getTemplate(CLIP_REVIEW_TEMPLATE_KEY);
-    if (planMemoryAssistance(mode).requiresUpdatePrompt && !template?.prompt?.trim()) throw new Error('The Memory Assistance prompt is missing.');
+    if (!template?.prompt?.trim()) throw new Error('The Memory Assistance prompt is missing.');
     const results = [];
 
     for (const lorebookName of names) {
@@ -301,18 +264,14 @@ export async function runClipReviewAfterMemory(compiledScene, profile = null, op
             continue;
         }
         const records = getClipEntries(lorebookData).map(makeClipReviewRecord);
-        const plan = planMemoryAssistance(mode, records);
-        const shouldSuggestTopics = plan.suggestTopics;
-        if (records.length === 0 && !shouldSuggestTopics) {
+        if (records.length === 0) {
             if (getMemoryAssistanceReportEntry(lorebookData)) {
                 await saveClipReviewReport(lorebookName, compiledScene, [], 'complete');
             }
             results.push({ lorebookName, status: 'complete', candidates: [] });
             continue;
         }
-        const selection = mode === MEMORY_ASSISTANCE_MODE_SUGGEST
-            ? { status: 'selected', records: plan.reviewRecords }
-            : mode === MEMORY_ASSISTANCE_MODE_AUTOMATIC
+        const selection = mode === MEMORY_ASSISTANCE_MODE_AUTOMATIC
             ? { status: 'selected', records }
             : records.length > 0
                 ? await chooseClipRecords(records, lorebookName)
@@ -324,30 +283,7 @@ export async function runClipReviewAfterMemory(compiledScene, profile = null, op
         }
         const sceneText = toReadableText(compiledScene);
         const tokenLimit = Number(extension_settings?.STMemoryBooks?.moduleSettings?.tokenWarningThreshold) || 50000;
-        let topicSuggestions = [];
-        let suggestionPassFailed = false;
-        let suggestionPassSucceeded = !shouldSuggestTopics;
-        let suggestionPassCompleted = false;
         const errors = [];
-        if (shouldSuggestTopics) {
-            try {
-                const finalPrompt = buildClipSuggestionsPrompt(template?.settings?.suggestionsPrompt, compiledScene, records);
-                const estimatedTokens = Math.ceil(finalPrompt.length / 4) + 400;
-                if (estimatedTokens > tokenLimit && !await confirmOversizedBatch(estimatedTokens, tokenLimit)) {
-                    suggestionPassFailed = true;
-                } else {
-                    topicSuggestions = await requestClipSuggestions(template, compiledScene, records, profile, finalPrompt, options.signal);
-                    suggestionPassSucceeded = true;
-                    suggestionPassCompleted = true;
-                }
-            } catch (error) {
-                if (options.signal?.aborted || error?.name === 'AbortError') throw error;
-                suggestionPassFailed = true;
-                errors.push(String(error?.message || error));
-                console.error(`${MODULE_NAME}: topic suggestion pass failed for "${lorebookName}":`, error);
-                toastr.error(error?.message || tr('STMemoryBooks_ClipSuggestions_Failed', 'Memory Assistance topic discovery failed.'), 'STMemoryBooks');
-            }
-        }
         const batches = packClipReviewBatches(selection.records, sceneText, tokenLimit);
         const candidates = [];
         let failedBatches = 0;
@@ -384,8 +320,6 @@ export async function runClipReviewAfterMemory(compiledScene, profile = null, op
         if (shouldPreserveClipReviewReport({
             batchCount: batches.length,
             failedBatchCount: failedBatches,
-            suggestionPassRequested: shouldSuggestTopics,
-            suggestionPassSucceeded,
         })) {
             console.error(`${MODULE_NAME}: every batch failed for "${lorebookName}"; preserving the previous report.`);
             results.push({
@@ -393,7 +327,6 @@ export async function runClipReviewAfterMemory(compiledScene, profile = null, op
                 status: 'failed',
                 candidates: [],
                 failedBatchCount: failedBatches,
-                suggestionPassFailed,
                 errors,
             });
             continue;
@@ -402,13 +335,7 @@ export async function runClipReviewAfterMemory(compiledScene, profile = null, op
             let appliedCount = 0;
             const pendingCandidates = [];
             let failedCount = 0;
-            let reviewCount = 0;
             for (const candidate of candidates) {
-                if (candidate.type === 'topical') {
-                    pendingCandidates.push(candidate);
-                    reviewCount++;
-                    continue;
-                }
                 try {
                     if (await applyClipReviewSuggestion(lorebookName, candidate, { skipLongEntryWarning: true })) appliedCount++;
                 } catch (error) {
@@ -422,7 +349,7 @@ export async function runClipReviewAfterMemory(compiledScene, profile = null, op
             const details = {
                 appliedCount,
                 failedCount,
-                reviewCount,
+                reviewCount: 0,
                 failedBatchCount: failedBatches,
                 topicSuggestions: [],
                 suggestionPassCompleted: false,
@@ -435,36 +362,24 @@ export async function runClipReviewAfterMemory(compiledScene, profile = null, op
                 const appliedMessage = appliedCount === 1
                     ? tr('STMemoryBooks_ClipReview_AutomaticAppliedOne', 'Memory Assistance automatically applied 1 Clip update.')
                     : tr('STMemoryBooks_ClipReview_AutomaticAppliedMany', 'Memory Assistance automatically applied {{count}} Clip updates.', { count: appliedCount });
-                const reviewMessage = reviewCount === 1
-                    ? tr('STMemoryBooks_ClipReview_TopicalAwaitingReviewOne', '1 Topical Clip update awaits approval.')
-                    : reviewCount > 1
-                        ? tr('STMemoryBooks_ClipReview_TopicalAwaitingReviewMany', '{{count}} Topical Clip updates await approval.', { count: reviewCount })
-                        : '';
-                toastr.info([appliedMessage, reviewMessage].filter(Boolean).join(' '), 'STMemoryBooks');
+                toastr.info(appliedMessage, 'STMemoryBooks');
             }
             if (pendingCandidates.length > 0) {
                 await showClipReviewUpdatedPopup(lorebookName);
             }
             continue;
         }
-        const status = failedBatches > 0 || suggestionPassFailed ? 'partial' : 'complete';
-        const details = { failedBatchCount: failedBatches, topicSuggestions, suggestionPassCompleted, suggestionPassFailed, errors };
+        const status = failedBatches > 0 ? 'partial' : 'complete';
+        const details = { failedBatchCount: failedBatches, errors };
         await saveClipReviewReport(lorebookName, compiledScene, candidates, status, details);
         results.push({ lorebookName, status, candidates, ...details });
         if (status === 'complete' && extension_settings?.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
             const updateMessage = candidates.length === 1
                 ? tr('STMemoryBooks_ClipReview_SuggestedUpdateOne', '1 suggested update')
                 : tr('STMemoryBooks_ClipReview_SuggestedUpdateMany', '{{count}} suggested updates', { count: candidates.length });
-            const topicMessage = topicSuggestions.length === 1
-                ? tr('STMemoryBooks_ClipReview_NewTopicOne', '1 new topic')
-                : tr('STMemoryBooks_ClipReview_NewTopicMany', '{{count}} new topics', { count: topicSuggestions.length });
-            toastr.info(mode === MEMORY_ASSISTANCE_MODE_SUGGEST
-                ? tr('STMemoryBooks_ClipReview_FoundTopics', 'Memory Assistance found {{topicMessage}}.', { topicMessage })
-                : shouldSuggestTopics
-                    ? tr('STMemoryBooks_ClipReview_FoundUpdatesAndTopics', 'Memory Assistance found {{updateMessage}} and {{topicMessage}}.', { updateMessage, topicMessage })
-                    : tr('STMemoryBooks_ClipReview_FoundUpdates', 'Memory Assistance found {{updateMessage}}.', { updateMessage }), 'STMemoryBooks');
+            toastr.info(tr('STMemoryBooks_ClipReview_FoundUpdates', 'Memory Assistance found {{updateMessage}}.', { updateMessage }), 'STMemoryBooks');
         }
-        if (candidates.length > 0 || suggestionPassCompleted) {
+        if (candidates.length > 0) {
             await showClipReviewUpdatedPopup(lorebookName);
         }
     }
@@ -618,114 +533,6 @@ async function persistClipReviewMetadata(lorebookName, metadata) {
     );
 }
 
-function parseTopicKeywords(value, fallbackTopic = '') {
-    const seen = new Set();
-    const keywords = String(value || '')
-        .split(/[\n,]+/)
-        .map(keyword => keyword.replace(/\s+/g, ' ').trim())
-        .filter(keyword => {
-            const normalized = keyword.toLocaleLowerCase();
-            if (!normalized || seen.has(normalized)) return false;
-            seen.add(normalized);
-            return true;
-        });
-    return keywords.length > 0 ? keywords : [fallbackTopic].filter(Boolean);
-}
-
-function renderTopicSuggestionRows(topicSuggestions) {
-    return (topicSuggestions || []).map(suggestion => `
-        <div class="info_block marginTop5 stmb-clip-topic-row" data-topic-id="${escapeHtml(suggestion.id)}">
-            <label class="checkbox_label"><input class="stmb-clip-topic-selected" type="checkbox" checked><span>${escapeHtml(tr('STMemoryBooks_ClipSuggestions_Include', 'Create this Topical Clip'))}</span></label>
-            <label class="world_entry_form_control"><span>${escapeHtml(tr('STMemoryBooks_TopicalClip_Topic', 'Topic'))}</span><input class="text_pole stmb-clip-topic-name" type="text" value="${escapeHtml(suggestion.topic)}"></label>
-            <label class="world_entry_form_control"><span>${escapeHtml(tr('STMemoryBooks_TopicalClip_Keywords', 'Keywords'))}</span><input class="text_pole stmb-clip-topic-keywords" type="text" value="${escapeHtml((suggestion.keywords || []).join(', '))}"></label>
-        </div>`).join('');
-}
-
-function collectTopicSuggestionRows(container, existingRecords) {
-    const existingTopics = new Set((existingRecords || [])
-        .filter(record => record.type === 'topical')
-        .flatMap(record => [record.topic, record.title])
-        .map(value => String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase())
-        .filter(Boolean));
-    const accepted = new Set();
-    const selected = [];
-    const canonicalRows = Array.from(container?.querySelectorAll('.stmb-clip-topic-row') || [])
-        .sort((a, b) => Number(a.dataset.originalIndex) - Number(b.dataset.originalIndex));
-    for (const [index, row] of canonicalRows.entries()) {
-        if (!row.querySelector('.stmb-clip-topic-selected')?.checked) continue;
-        const topic = String(row.querySelector('.stmb-clip-topic-name')?.value || '').replace(/\s+/g, ' ').trim();
-        const normalizedTopic = topic.toLocaleLowerCase();
-        if (!topic || existingTopics.has(normalizedTopic) || accepted.has(normalizedTopic)) continue;
-        accepted.add(normalizedTopic);
-        const keywords = parseTopicKeywords(row.querySelector('.stmb-clip-topic-keywords')?.value, topic);
-        selected.push({
-            id: String(row.dataset.topicId || '').trim() || `topic-${stableHashString(`${normalizedTopic}\u0000${keywords.join('\u0000')}\u0000${index}`)}`,
-            topic,
-            keywords,
-        });
-    }
-    return selected;
-}
-
-async function showClipTopicSuggestionsPopup(lorebookName, options = {}) {
-    const lorebookData = await loadWorldInfo(lorebookName);
-    const metadata = getMemoryAssistanceReportEntry(lorebookData)?.[CLIP_REVIEW_METADATA_KEY] || null;
-    if (!metadata || !Array.isArray(metadata.topicSuggestions)) return;
-    if (metadata.topicSuggestions.length === 0 && !options.allowEmpty) return;
-
-    const popup = new Popup(DOMPurify.sanitize(`
-        <h3>${escapeHtml(tr('STMemoryBooks_ClipSuggestions_Title', 'Suggested New Topical Clips'))}</h3>
-        <p>${escapeHtml(tr('STMemoryBooks_ClipSuggestions_Description', 'Choose the topics to turn into Topical Clip drafts. You can edit suggestions or add your own topics.'))}</p>
-        <div id="stmb-clip-topic-rows">${renderTopicSuggestionRows(metadata.topicSuggestions)}</div>
-        <div class="buttons_block gap10px"><button id="stmb-clip-topic-add" type="button" class="menu_button">${escapeHtml(tr('STMemoryBooks_ClipSuggestions_Add', 'Add Topic'))}</button></div>
-    `), POPUP_TYPE.TEXT, '', {
-        wide: true,
-        large: true,
-        allowVerticalScrolling: true,
-        okButton: tr('STMemoryBooks_ClipSuggestions_CreateSelected', 'Create Selected Drafts'),
-        cancelButton: tr('STMemoryBooks_ClipSuggestions_KeepForLater', 'Keep for Later'),
-    });
-    markStmbPopup(popup);
-    const showPromise = popup.show();
-    const rows = popup.dlg?.querySelector('#stmb-clip-topic-rows');
-    rows?.querySelectorAll('.stmb-clip-topic-row').forEach((row, index) => { row.dataset.originalIndex = String(index); });
-    mountListSort(rows, getPopupSort(popup), { topic: tr('STMemoryBooks_TopicalClip_Topic', 'Topic') },
-        { topic: row => row.querySelector('.stmb-clip-topic-name')?.value.trim() }, ':scope > .stmb-clip-topic-row');
-    let addedRowCount = 0;
-    popup.dlg?.querySelector('#stmb-clip-topic-add')?.addEventListener('click', () => {
-        addedRowCount++;
-        rows?.insertAdjacentHTML('beforeend', DOMPurify.sanitize(renderTopicSuggestionRows([{
-            id: `topic-manual-${Date.now().toString(36)}-${addedRowCount}`,
-            topic: '',
-            keywords: [],
-        }])));
-        const addedRow = rows?.querySelector('.stmb-clip-topic-row:last-child');
-        if (addedRow) addedRow.dataset.originalIndex = String(metadata.topicSuggestions.length + addedRowCount - 1);
-        mountListSort(rows, getPopupSort(popup), { topic: tr('STMemoryBooks_TopicalClip_Topic', 'Topic') },
-            { topic: row => row.querySelector('.stmb-clip-topic-name')?.value.trim() }, ':scope > .stmb-clip-topic-row');
-        addedRow?.querySelector('.stmb-clip-topic-name')?.focus();
-    });
-    if (await showPromise !== POPUP_RESULT.AFFIRMATIVE) return;
-
-    const currentLorebook = await loadWorldInfo(lorebookName);
-    const existingRecords = getClipEntries(currentLorebook).map(makeClipReviewRecord);
-    const selected = collectTopicSuggestionRows(rows, existingRecords);
-    metadata.topicSuggestions = selected;
-    await persistClipReviewMetadata(lorebookName, metadata);
-
-    for (const suggestion of selected) {
-        const saved = await showTopicalClipPopup({
-            lorebookName,
-            mode: 'create',
-            topic: suggestion.topic,
-            keywords: suggestion.keywords,
-        });
-        if (!saved) continue;
-        metadata.topicSuggestions = metadata.topicSuggestions.filter(item => item.id !== suggestion.id);
-        await persistClipReviewMetadata(lorebookName, metadata);
-    }
-}
-
 export async function showClipReviewSuggestionsPopup(options = {}) {
     if (!Array.isArray(world_names) || world_names.length === 0) {
         toastr.error(tr('STMemoryBooks_Compaction_NoLorebooks', 'No Memory Books were found.'), 'STMemoryBooks');
@@ -748,7 +555,7 @@ export async function showClipReviewSuggestionsPopup(options = {}) {
     const render = () => {
         const container = popup.dlg?.querySelector('#stmb-clip-review-suggestions');
         if (!container) return;
-        const candidates = (metadata?.candidates || []).filter(candidate => Object.values(lorebookData?.entries || {}).some(entry => String(entry?.uid ?? entry?.id ?? '') === String(candidate.uid) && !entry.disable));
+        const candidates = (metadata?.candidates || []).filter(candidate => candidate.type === 'ordinary' && Object.values(lorebookData?.entries || {}).some(entry => !entry?.data?.extensions?.aikobots?.topical_clip && String(entry?.uid ?? entry?.id ?? '') === String(candidate.uid) && !entry.disable));
         const candidateHtml = candidates.length ? candidates.map(candidate => {
             const currentEntry = Object.values(lorebookData?.entries || {}).find(entry => String(entry?.uid ?? entry?.id ?? '') === String(candidate.uid));
             return `
@@ -760,21 +567,11 @@ export async function showClipReviewSuggestionsPopup(options = {}) {
                 <h5>${escapeHtml(tr('STMemoryBooks_Clip_CurrentContent', 'Current entry content'))}</h5>
                 <textarea class="text_pole" rows="6" readonly>${escapeHtml(currentEntry?.content || '')}</textarea>
                 <h5>${escapeHtml(tr('STMemoryBooks_ClipReview_SuggestedEdit', 'Suggested edit'))}</h5>
-                <textarea class="text_pole stmb-clip-review-draft" rows="8">${escapeHtml(candidate.type === 'ordinary' ? candidate.additions.map(item => item.text).join('\n') : candidate.proposedContent)}</textarea>
+                <textarea class="text_pole stmb-clip-review-draft" rows="8">${escapeHtml(candidate.additions.map(item => item.text).join('\n'))}</textarea>
                 <div class="buttons_block gap10px"><button class="menu_button stmb-clip-review-apply">${escapeHtml(tr('STMemoryBooks_ClipReview_Apply', 'Apply'))}</button><button class="menu_button stmb-clip-review-dismiss">${escapeHtml(tr('STMemoryBooks_ClipReview_Dismiss', 'Dismiss'))}</button></div>
             </section>`;
         }).join('') : '';
-        const topicSuggestions = metadata?.topicSuggestions || [];
-        const canReviewTopics = metadata?.suggestionPassCompleted === true || topicSuggestions.length > 0;
-        const topicHtml = canReviewTopics ? `
-            <section class="info_block marginTop10">
-                <h4>${escapeHtml(tr('STMemoryBooks_ClipSuggestions_Title', 'Suggested New Topical Clips'))}</h4>
-                ${topicSuggestions.length ? `<ul>${topicSuggestions.map(item => `<li>${escapeHtml(item.topic)} — ${escapeHtml((item.keywords || []).join(', '))}</li>`).join('')}</ul>` : `<p>${escapeHtml(tr('STMemoryBooks_ClipSuggestions_None', 'No new topics were suggested. You can add one manually.'))}</p>`}
-                <button type="button" class="menu_button stmb-clip-topics-review">${escapeHtml(tr('STMemoryBooks_ClipSuggestions_Review', 'Review Topics'))}</button>
-            </section>` : '';
-        container.innerHTML = (candidateHtml || topicHtml)
-            ? `${topicHtml}${candidateHtml}`
-            : `<div class="opacity70p">${escapeHtml(tr('STMemoryBooks_ClipReview_NoSuggestions', 'There are no current Memory Assistance suggestions.'))}</div>`;
+        container.innerHTML = candidateHtml || `<div class="opacity70p">${escapeHtml(tr('STMemoryBooks_ClipReview_NoSuggestions', 'There are no current Memory Assistance suggestions.'))}</div>`;
         mountListSort(container, getPopupSort(popup), { title: tr('STMemoryBooks_Entry', 'Entry') },
             { title: row => row.querySelector('h4')?.textContent.trim() }, ':scope > section[data-clip-review-uid]');
     };
@@ -790,22 +587,15 @@ export async function showClipReviewSuggestionsPopup(options = {}) {
     const showPromise = popup.show();
     popup.dlg?.querySelector('#stmb-clip-review-book')?.addEventListener('change', event => { void load(event.target.value); });
     popup.dlg?.querySelector('#stmb-clip-review-suggestions')?.addEventListener('click', async event => {
-        if (event.target.closest('.stmb-clip-topics-review')) {
-            await showClipTopicSuggestionsPopup(lorebookName, { allowEmpty: true });
-            await load(lorebookName);
-            return;
-        }
         const section = event.target.closest('[data-clip-review-uid]');
         if (!section || (!event.target.closest('.stmb-clip-review-apply') && !event.target.closest('.stmb-clip-review-dismiss'))) return;
         const uid = String(section.dataset.clipReviewUid || '');
         const candidate = metadata?.candidates?.find(item => String(item.uid) === uid);
-        if (!candidate) return;
+        if (!candidate || candidate.type !== 'ordinary') return;
         if (event.target.closest('.stmb-clip-review-apply')) {
             const edited = String(section.querySelector('.stmb-clip-review-draft')?.value || '').trim();
-            if (candidate.type === 'ordinary') {
-                const lines = edited.split(/\r?\n/).map(text => text.trim()).filter(Boolean);
-                candidate.additions = lines.map((text, index) => ({ ...(candidate.additions[index] || candidate.additions[0]), text }));
-            } else candidate.proposedContent = edited;
+            const lines = edited.split(/\r?\n/).map(text => text.trim()).filter(Boolean);
+            candidate.additions = lines.map((text, index) => ({ ...(candidate.additions[index] || candidate.additions[0]), text }));
             try {
                 if (!await applyClipReviewSuggestion(lorebookName, candidate)) return;
             } catch (error) {
@@ -816,7 +606,7 @@ export async function showClipReviewSuggestionsPopup(options = {}) {
         metadata.candidates = metadata.candidates.filter(item => String(item.uid) !== uid);
         if (metadata.status === 'automatic') {
             metadata.failedCount = metadata.candidates.filter(item => !!item.applyError).length;
-            metadata.reviewCount = metadata.candidates.filter(item => item.type === 'topical' && !item.applyError).length;
+            metadata.reviewCount = 0;
         }
         await saveRemaining();
         render();

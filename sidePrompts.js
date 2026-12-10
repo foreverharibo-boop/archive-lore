@@ -986,8 +986,7 @@ async function executeQueuedSidePromptJob(job, context) {
                     payload.compiledScene,
                     payload.runtimeMacros,
                 ),
-                refreshEditor: getStmbChatKey(job.chatRef) === getStmbChatKey()
-                    && extension_settings?.STMemoryBooks?.moduleSettings?.refreshEditor !== false,
+                refreshEditor: getStmbChatKey(job.chatRef) === getStmbChatKey(),
             },
         );
     });
@@ -1137,8 +1136,7 @@ async function executeQueuedSidePromptBatchJob(job, context) {
                 throw new Error(`Lorebook "${lorebookName}" could not be loaded.`);
             }
             await upsertLorebookEntriesBatch(lorebookName, fresh, group.items, {
-                refreshEditor: getStmbChatKey(job.chatRef) === getStmbChatKey()
-                    && extension_settings?.STMemoryBooks?.moduleSettings?.refreshEditor !== false,
+                refreshEditor: getStmbChatKey(job.chatRef) === getStmbChatKey(),
             });
         });
         for (const name of group.names) {
@@ -1408,7 +1406,7 @@ export async function evaluateTrackers() {
                         compiled,
                         runtimeMacros,
                     ),
-                    refreshEditor: extension_settings?.STMemoryBooks?.moduleSettings?.refreshEditor !== false,
+                    refreshEditor: true,
                 }));
                 console.log(`${MODULE_NAME}: SidePrompt success`, {
                     trigger: 'onInterval',
@@ -1468,7 +1466,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 });
                 if (queuedJob) queued++;
             }
-            if (!globalThis.archiveLoreFork && queued > 0 && extension_settings?.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
+            if (!globalThis.archiveLoreFork && queued > 0) {
                 toastr.info(__st_t_tag`Side Prompts after memory queued: ${queued}.`, 'STMemoryBooks');
             }
             summaryPending = queued > 0;
@@ -1538,10 +1536,10 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
         const defaultOverrides = resolveSidePromptConnection(profile);
         console.debug(`${MODULE_NAME}: runAfterMemory default overrides api=${defaultOverrides.api} model=${defaultOverrides.model} temp=${defaultOverrides.temperature}`);
         const settings = extension_settings?.STMemoryBooks;
-        const refreshEditor = settings?.moduleSettings?.refreshEditor !== false;
+        const refreshEditor = true;
         // Archive reports the whole collection, including these side jobs, in
         // one completion dialog. Retain failures below, not per-item/total toasts.
-        const showNotifications = !globalThis.archiveLoreFork && settings?.moduleSettings?.showNotifications !== false;
+        const showNotifications = !globalThis.archiveLoreFork && true;
 
         const maxConcurrent = SIDE_PROMPT_CONCURRENCY;
         const lorebookResolveContext = {};
@@ -2021,7 +2019,7 @@ export async function runSidePrompt(args, options = {}) {
                     compiled,
                     runtimeMacros,
                 ),
-                refreshEditor: extension_settings?.STMemoryBooks?.moduleSettings?.refreshEditor !== false,
+                refreshEditor: true,
             }));
             console.log(`${MODULE_NAME}: SidePrompt success`, {
                 trigger: 'manual',
@@ -2160,8 +2158,8 @@ export async function runSidePromptSet(args, options = {}) {
         }
 
         const defaultOverrides = resolveSidePromptConnection(null);
-        const refreshEditor = extension_settings?.STMemoryBooks?.moduleSettings?.refreshEditor !== false;
-        const showNotifications = extension_settings?.STMemoryBooks?.moduleSettings?.showNotifications !== false;
+        const refreshEditor = true;
+        const showNotifications = true;
         let okCount = 0;
         let failCount = 0;
 

@@ -416,8 +416,6 @@ export async function preflightRegenerationVisibility({
     messages,
     start,
     end,
-    unhideBeforeMemory = false,
-    executeUnhide = null,
 } = {}) {
     if (
         !Array.isArray(messages) ||
@@ -429,14 +427,7 @@ export async function preflightRegenerationVisibility({
     ) {
         return { ok: false, reason: 'invalid-range', visibleCount: 0 };
     }
-    if (unhideBeforeMemory) {
-        try {
-            if (typeof executeUnhide !== 'function') throw new Error('Missing unhide executor');
-            await executeUnhide(start, end);
-        } catch (error) {
-            return { ok: false, reason: 'unhide-failed', visibleCount: 0, error };
-        }
-    }
+
     const visibleCount = messages
         .slice(start, end + 1)
         .filter(message => message && !message.is_system)

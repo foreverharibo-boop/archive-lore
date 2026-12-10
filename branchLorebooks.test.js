@@ -3,17 +3,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-    BRANCH_LOREBOOK_METADATA_KEY,
-    BRANCH_LOREBOOK_METADATA_VERSION,
-    applyBranchLorebookBindings,
-    cloneLorebookForBranch,
-    createBranchLorebookController,
-    isChildChatForAutoRollback,
-    planBranchLorebookCopies,
-    resolveActiveLorebookBindings,
-    shouldCopyForChatChange,
-} from './branchLorebooks.js';
+import { BRANCH_LOREBOOK_METADATA_KEY, BRANCH_LOREBOOK_METADATA_VERSION, cloneLorebookForBranch, createBranchLorebookController, planBranchLorebookCopies, resolveActiveLorebookBindings, shouldCopyForChatChange } from "./branchLorebooks.js";
 
 function snapshot(overrides = {}) {
     return {
@@ -54,17 +44,7 @@ test('recognizes only a newly created native branch', () => {
     })), false);
 });
 
-test('recognizes existing child chats for opt-in auto-rollback only when copies are enabled', () => {
-    assert.equal(isChildChatForAutoRollback(snapshot({
-        chatId: 'Checkpoint 1', mainChat: 'Parent', autoRollbackEnabled: true,
-    })), true);
-    assert.equal(isChildChatForAutoRollback(snapshot({
-        chatId: 'Checkpoint 1', mainChat: 'Parent', autoRollbackEnabled: false,
-    })), false);
-    assert.equal(isChildChatForAutoRollback(snapshot({
-        chatId: 'Checkpoint 1', mainChat: 'Parent', autoRollbackEnabled: true, copyEnabled: false,
-    })), false);
-});
+
 
 test('branch copies remap Side Prompt identities and retain edit detection', async () => {
     const { fingerprintRollbackEntry, remapSidePromptChatIdentity } = await import('./memoryRollback.js');
@@ -148,72 +128,11 @@ test('treats a cancelled effective-lorebook resolution as unbound', () => {
     }, null), null);
 });
 
-test('does not branch-copy a persistent solo character lock', () => {
-    assert.equal(resolveActiveLorebookBindings({
-        manualModeEnabled: true,
-        isGroupChat: false,
-        manualLorebook: 'Chat Manual Book',
-        lockedLorebookName: 'Global Character Book',
-    }, 'Global Character Book'), null);
-});
 
-test('copies narrator canonical and declared cast bindings without native group state', () => {
-    const bindings = resolveActiveLorebookBindings({
-        isNarratorMode: true,
-        manualModeEnabled: false,
-        chatBoundLorebook: 'Omniscient Book',
-        narratorCharacterLorebooks: { alice: 'Alice Book', bob: 'Bob Book' },
-    });
-    assert.deepEqual(bindings, {
-        mode: 'narrator',
-        primaryMode: 'chat-bound',
-        primary: 'Omniscient Book',
-        characterBindings: { alice: 'Alice Book', bob: 'Bob Book' },
-        preservedCharacterBindings: {},
-        sourceNames: ['Omniscient Book', 'Alice Book', 'Bob Book'],
-    });
-    const metadata = {
-        world_info: 'Omniscient Book',
-        STMemoryBooks: {
-            narratorMode: {
-                members: [
-                    { id: 'alice', lorebookName: 'Alice Book' },
-                    { id: 'bob', lorebookName: 'Bob Book' },
-                ],
-            },
-        },
-    };
-    applyBranchLorebookBindings(metadata, bindings, new Map([
-        ['Omniscient Book', 'Omniscient Book Branch 1'],
-        ['Alice Book', 'Alice Book Branch 1'],
-        ['Bob Book', 'Bob Book Branch 1'],
-    ]));
-    assert.equal(metadata.world_info, 'Omniscient Book Branch 1');
-    assert.deepEqual(metadata.STMemoryBooks.narratorMode.members.map(member => member.lorebookName), [
-        'Alice Book Branch 1',
-        'Bob Book Branch 1',
-    ]);
-    assert.equal(metadata.STMemoryBooks.manualCharacterLorebooks, undefined);
-});
 
-test('separates locked group locals from branch-copy sources', () => {
-    assert.deepEqual(resolveActiveLorebookBindings({
-        manualModeEnabled: true,
-        isGroupChat: true,
-        manualLorebook: 'Group Book',
-        manualCharacterLorebooks: {
-            alice: 'Global Alice Book',
-            bob: 'Bob Local Book',
-        },
-        lockedCharacterBindingKeys: ['alice'],
-    }), {
-        mode: 'manual',
-        primary: 'Group Book',
-        characterBindings: { bob: 'Bob Local Book' },
-        preservedCharacterBindings: { alice: 'Global Alice Book' },
-        sourceNames: ['Group Book', 'Bob Local Book'],
-    });
-});
+
+
+
 
 function createHarness({
     manualMode = false,
@@ -322,64 +241,11 @@ test('copies and binds a chat-bound Memory Book', async () => {
     assert.equal(harness.notifications.at(-1).level, 'success');
 });
 
-test('uses bindings inherited at branch time rather than a stale parent snapshot', async () => {
-    const harness = createHarness({
-        parentMetadata: { world_info: 'Chat Book', STMemoryBooks: {} },
-        worlds: {
-            'Chat Book': { entries: {} },
-            'Manual Book': { entries: {} },
-        },
-    });
-    harness.setManualMode(true);
-    harness.state.metadata.STMemoryBooks.manualLorebook = 'Manual Book';
-    harness.setBranch();
 
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    assert.equal(harness.state.metadata.world_info, 'Chat Book');
-    assert.equal(harness.state.metadata.STMemoryBooks.manualLorebook, 'Manual Book Branch 1');
-    assert.equal(harness.books.has('Chat Book Branch 1'), false);
-});
 
-test('leaves a persistent locked solo book untouched when branching', async () => {
-    const harness = createHarness({
-        manualMode: true,
-        lockedLorebookName: 'Global Character Book',
-        parentMetadata: { STMemoryBooks: { manualLorebook: 'Chat Manual Book' } },
-        worlds: {
-            'Global Character Book': { entries: {} },
-            'Chat Manual Book': { entries: {} },
-        },
-        getEffectiveLorebookName: () => 'Global Character Book',
-    });
-    harness.setBranch();
 
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    assert.equal(harness.books.has('Global Character Book Branch 1'), false);
-    assert.equal(harness.books.has('Chat Manual Book Branch 1'), false);
-    assert.equal(harness.state.metadata.STMemoryBooks.manualLorebook, 'Chat Manual Book');
-    assert.equal(harness.notifications.at(-1).level, 'warning');
-    assert.equal(harness.state.metadata.STMemoryBooks[BRANCH_LOREBOOK_METADATA_KEY].status, 'skipped');
-    const warningCount = harness.notifications.filter(item => item.level === 'warning').length;
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    assert.equal(harness.notifications.filter(item => item.level === 'warning').length, warningCount);
-    assert.equal(harness.metadataSaveCount, 1);
-});
 
-test('manual branch ignores the unrelated chat-bound book after copying', async () => {
-    const harness = createHarness({
-        manualMode: true,
-        parentMetadata: { world_info: 'Chat Book', STMemoryBooks: { manualLorebook: 'Manual Book' } },
-        worlds: { 'Chat Book': { entries: {} }, 'Manual Book': { entries: {} } },
-    });
-    harness.setBranch();
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    assert.equal(harness.controller.hasVerifiedCopies('Parent - Branch #1'), true);
-    assert.equal(harness.childReadyCount, 1);
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    assert.equal(harness.childReadyCount, 2);
-    assert.equal(harness.books.has('Manual Book Branch 2'), false);
-    assert.equal(harness.metadataSaveCount, 1);
-});
+
 
 test('resolves the primary binding through the existing effective-lorebook helper', async () => {
     let resolutionCount = 0;
@@ -400,128 +266,17 @@ test('resolves the primary binding through the existing effective-lorebook helpe
 
     await harness.controller.handleChatChanged('Parent - Branch #1');
     assert.equal(resolutionCount, 1);
-    assert.equal(harness.state.metadata.world_info, 'Chat Book');
-    assert.equal(harness.state.metadata.STMemoryBooks.manualLorebook, 'Selected Manual Book Branch 1');
+    assert.equal(harness.state.metadata.world_info, 'Selected Manual Book Branch 1');
     assert.equal(harness.books.has('Chat Book Branch 1'), false);
 });
 
-test('clears inherited manual character bindings when none apply to the branch', async () => {
-    const harness = createHarness({
-        manualMode: true,
-        parentMetadata: {
-            STMemoryBooks: {
-                manualLorebook: 'Manual Book',
-                manualCharacterLorebooks: { alice: 'Alice Book' },
-            },
-        },
-        worlds: {
-            'Manual Book': { entries: {} },
-            'Alice Book': { entries: {} },
-        },
-    });
-    harness.setBranch();
 
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    const markers = harness.state.metadata.STMemoryBooks;
-    assert.equal(markers.manualLorebook, 'Manual Book Branch 1');
-    assert.deepEqual(markers.manualCharacterLorebooks, {});
-    assert.equal(harness.books.has('Alice Book Branch 1'), false);
-});
 
-test('copies every unique manual group binding with one shared number', async () => {
-    const parentMetadata = {
-        STMemoryBooks: {
-            manualLorebook: 'Group Book',
-            manualCharacterLorebooks: {
-                alice: 'Alice Book',
-                bob: 'Alice Book',
-            },
-        },
-    };
-    const harness = createHarness({
-        manualMode: true,
-        isGroup: true,
-        parentMetadata,
-        worlds: {
-            'Group Book': { entries: { 1: { uid: 1, STMB_chatId: 'Parent' } } },
-            'Alice Book': {
-                entries: {
-                    2: {
-                        uid: 2,
-                        STMB_chatId: 'Parent',
-                        STMB_canonicalLorebook: 'Group Book',
-                    },
-                },
-            },
-        },
-    });
-    harness.setBranch();
 
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    const markers = harness.state.metadata.STMemoryBooks;
-    assert.equal(markers.manualLorebook, 'Group Book Branch 1');
-    assert.deepEqual(markers.manualCharacterLorebooks, {
-        alice: 'Alice Book Branch 1',
-        bob: 'Alice Book Branch 1',
-    });
-    assert.equal(harness.books.get('Alice Book Branch 1').entries[2].STMB_canonicalLorebook, 'Group Book Branch 1');
-    assert.equal(markers[BRANCH_LOREBOOK_METADATA_KEY].mappings.length, 2);
-});
 
-test('copies unlocked group bindings while preserving locked local fallbacks', async () => {
-    const harness = createHarness({
-        manualMode: true,
-        isGroup: true,
-        lockedCharacterBindingKeys: ['alice'],
-        parentMetadata: {
-            STMemoryBooks: {
-                manualLorebook: 'Group Book',
-                manualCharacterLorebooks: {
-                    alice: 'Global Alice Book',
-                    bob: 'Bob Local Book',
-                },
-            },
-        },
-        worlds: {
-            'Group Book': { entries: {} },
-            'Global Alice Book': { entries: {} },
-            'Bob Local Book': { entries: {} },
-        },
-    });
-    harness.setBranch();
 
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    assert.equal(harness.books.has('Global Alice Book Branch 1'), false);
-    assert.equal(harness.books.has('Bob Local Book Branch 1'), true);
-    assert.deepEqual(harness.state.metadata.STMemoryBooks.manualCharacterLorebooks, {
-        alice: 'Global Alice Book',
-        bob: 'Bob Local Book Branch 1',
-    });
-});
 
-test('clears active child bindings when a required manual book cannot be loaded', async () => {
-    const parentMetadata = {
-        world_info: 'Unrelated Chat Book',
-        STMemoryBooks: {
-            manualLorebook: 'Group Book',
-            manualCharacterLorebooks: { alice: 'Missing Alice Book' },
-        },
-    };
-    const harness = createHarness({
-        manualMode: true,
-        isGroup: true,
-        parentMetadata,
-        worlds: { 'Group Book': { entries: {} } },
-    });
-    harness.setBranch();
 
-    await harness.controller.handleChatChanged('Parent - Branch #1');
-    assert.equal(harness.state.metadata.world_info, 'Unrelated Chat Book');
-    assert.equal(harness.state.metadata.STMemoryBooks.manualLorebook, undefined);
-    assert.deepEqual(harness.state.metadata.STMemoryBooks.manualCharacterLorebooks, {});
-    assert.equal(harness.state.metadata.STMemoryBooks[BRANCH_LOREBOOK_METADATA_KEY].status, 'failed');
-    assert.equal(harness.notifications.at(-1).level, 'error');
-});
 
 test('does not bind copied Memory Books when the active chat changes during refresh', async () => {
     let signalRefreshStarted;

@@ -32,13 +32,9 @@ add('stmb-profile-prevent-recursion stmb-summary-entry-prevent-recursion stmb-sp
 add('stmb-profile-delay-recursion stmb-summary-entry-delay-recursion stmb-sp-lb-delay', '대화를 처음 검색하는 단계에서는 이 항목을 제외하고, 다른 항목이 불려온 뒤 재귀 검색 단계에서 검사합니다. 단순히 응답을 몇 초 늦추는 옵션이 아닙니다. 실리태번의 재귀 검색 설정도 관련됩니다.');
 add('stmb-convert-existing-recursion', '새 기억뿐 아니라 이미 저장된 메모리북 기억의 재귀 옵션도 현재 설정에 맞추는 기능입니다. 기존 항목의 발동 방식이 달라질 수 있으므로 새 항목만 설정하려면 끄세요.');
 add('stmb-sp-lb-ignore-budget', '이 사이드 항목을 실리태번 기본 로어북 토큰 예산 계산에서 제외하는 옵션입니다. 내용을 무료로 전달한다는 뜻이 아니며, 실제 모델 입력에는 여전히 토큰을 사용합니다.');
-add('stmb-manual-mode-enabled', '채팅에 연결된 책 대신 메모리용 로어북을 직접 지정합니다. 여러 채팅이 같은 책을 사용하면 기억이 함께 저장될 수 있으므로 저장 대상을 확인하세요.');
-add('stmb-manual-lorebook-select', '기억을 저장할 로어북을 고릅니다. 연결 대상을 바꾸는 기능이며, 기존 책의 내용을 새 책으로 이동하거나 삭제하는 기능은 아닙니다.');
+add('al-storage-lorebook-select', '이 채팅의 기억을 저장할 로어북입니다. 선택을 바꿔도 기존 책의 내용은 이동하거나 삭제되지 않습니다.');
 add('stmb-auto-create-lorebook', '연결된 저장용 로어북이 없을 때 새 책을 만들고 연결합니다. 이미 지정한 책이 있으면 그 책을 사용합니다.');
 add('stmb-lorebook-name-template', '자동 생성할 로어북의 이름 양식입니다. {{char}}는 캐릭터, {{user}}는 사용자, {{chat}}은 채팅 이름으로 바뀝니다. 기억 항목 하나의 제목 양식과는 다릅니다.');
-add('stmb-narrator-mode-enabled', '실제 선택한 캐릭터와 별도로 메모리북용 인물 이름과 책 구성을 관리하는 모드입니다. 일반 캐릭터 채팅이라면 반드시 켤 필요는 없습니다.');
-add('stmb-narrator-character-name stmb-narrator-edit-name', '내레이터 모드에서 사용할 메모리북 인물 이름입니다. 실제 실리태번 캐릭터 카드의 이름을 고치는 항목은 아닙니다.');
-add('stmb-narrator-book stmb-narrator-edit-book', '내레이터 모드의 해당 인물 기억에 사용할 책입니다. 다른 인물의 책과 섞이지 않도록 대상을 확인하세요.');
 add('stmb-character-aware-memories', '그룹 채팅에서 인물 구분을 기억 생성에 반영합니다. 끄면 공유 사건을 중심으로 처리하며, 그룹 전용 사이드 세트 사용 여부는 별도로 정합니다.');
 add('stmb-auto-accept-group-participants stmb-group-participants-auto', '그룹 수집 시 감지한 참여 인물 선택을 자동으로 받아들이는 옵션입니다. 인물 선택을 매번 검토하고 싶다면 끄세요.');
 add('stmb-use-separate-group-side-prompts', '그룹 채팅과 1:1 채팅에 서로 다른 기본 사이드 세트를 사용합니다. 인물별 기억 수집 옵션과 독립적이므로 필요한 기능만 켤 수 있습니다.');
@@ -49,23 +45,12 @@ add('stmb-max-tokens', '기억 작성 AI가 답으로 생성할 수 있는 출�
 add('stmb-token-warning-threshold', '수집 요청이 이 토큰 규모를 넘을 것으로 예상되면 경고하는 기준입니다. 모델의 실제 컨텍스트 한도를 늘려주는 설정은 아닙니다. 긴 대화는 나누어 수집할 수 있습니다.');
 add('stmb-show-memory-previews', '생성된 기억이나 사이드 결과를 저장 전에 확인합니다. 확인창에서 검토·편집·재시도를 할 수 있습니다. 끄면 검토 단계를 줄이지만 결과를 직접 확인할 기회도 줄어듭니다.');
 add('stmb-show-consolidation-previews', '여러 기억을 묶은 통합 결과를 저장 전에 검토합니다. 개별 기억 수집 미리보기와 별도로 설정합니다.');
-add('stmb-refresh-editor', '기억 저장 후 로어북 편집 화면을 새로 반영합니다. 저장 성공 여부와는 별개의 화면 갱신 설정입니다.');
-add('stmb-show-notifications', '일반 진행·성공 알림을 켜거나 끕니다. 오류·경고·복구 안내는 항상 표시됩니다. 수집 완료창과 저장 전 미리보기는 이 설정과 별개로 유지됩니다.');
-add('stmb-show-floating-clip-button', '대화 문구를 선택했을 때 클립 저장 버튼을 보여줍니다. 클립은 선택한 문구를 기록하는 기능으로, AI가 전체 장면을 요약하는 기억 수집과 다릅니다.');
-add('stmb-memory-boundary-mode', '어디까지 수집했는지 대화 경계선·이동 버튼 등으로 표시합니다. 표시 방식을 바꾸는 것이며 저장된 마지막 수집 위치를 변경하지 않습니다.');
-add('stmb-allow-scene-overlap', '이미 처리한 구간과 겹치는 범위를 다시 수집할 수 있게 합니다. 재수집할 때 유용하지만 동일한 사건이 중복 저장될 수 있습니다. 원본 항목을 자동으로 대체하는 설정은 아닙니다.');
 
 
 add('stmb-postpone-messages', '자동 수집을 지금 진행하지 않고 추가 메시지가 더 쌓일 때까지 미룹니다. 이미 저장된 기억을 삭제하는 동작은 아닙니다.');
-add('stmb-auto-hide-mode', '숨기지 않음 / 마지막 기억까지 전부 숨김 / 방금 수집한 구간만 숨김 중 선택합니다. 숨김은 삭제가 아니지만 일반 RP 요청에서 제외됩니다. 최근에 남길 메시지 수와 함께 적용하며, 다시 수집하려면 숨김 해제 옵션을 확인하세요.');
+add('stmb-auto-hide-mode', '숨기지 않음 / 마지막 기억까지 전부 숨김 / 방금 수집한 구간만 숨김 중 선택합니다. 숨김은 삭제가 아니지만 일반 RP 요청에서 제외됩니다. 최근에 남길 메시지 수와 함께 적용하며, 다시 수집하려면 채팅에서 /unhide X-Y로 해당 구간의 숨김을 해제하세요.');
 add('stmb-unhidden-entries-count keepMessages', '자동 숨기기에서 최근 메시지를 몇 개 남겨둘지 정합니다. 숫자가 크면 원문 대화가 더 많이 보존되어 전달될 수 있습니다. 마지막 수집 위치 자체를 바꾸지는 않습니다.');
-add('stmb-unhide-before-memory', '일반 기억 수집 전에 선택 구간에 /unhide를 실행해 숨긴 메시지도 읽습니다. 숨김 상태를 실제로 해제합니다. 수집 후 숨기기는 자동 숨기기 설정을 따릅니다.');
-add('stmb-copy-memory-books-on-branch', '채팅을 분기할 때 메모리북 복사본을 만들어 분기별 기억을 분리하는 옵션입니다. 책을 공유하는 방식과 달리 복사본이 늘어날 수 있습니다.');
-add('stmb-auto-rollback-enabled', '채팅을 되돌릴 때 메모리북 기록도 함께 정리하는 자동 되돌리기를 사용합니다. 아래 옵션에 따라 기억 삭제·사이드 복원·수집 위치 변경이 함께 일어날 수 있습니다.');
-add('stmb-auto-rollback-branches', '자동 되돌리기 처리를 채팅 분기 상황에도 적용하는 옵션입니다. 분기의 책 복사 설정과 함께 확인하세요.');
-add('stmb-auto-rollback-delete-last-memory', '자동 되돌리기에서 해당하는 마지막 기억 항목도 삭제하도록 합니다. 대화만 되돌리고 기억은 남기면 이후 내용이 섞일 수 있지만, 이 옵션은 실제 저장 항목을 변경합니다.');
-add('stmb-auto-rollback-restore-side-prompts', '자동 되돌리기에서 사이드 기록을 이전 상태로 복원합니다. 관계·약속 상태 등이 되돌린 대화 이후의 상태로 남지 않도록 하는 옵션입니다. 복원 가능한 기록이 필요합니다.');
-add('stmb-auto-rollback-update-last-processed', '자동 되돌리기 후 마지막 수집 위치도 조정합니다. 다음 수집 시작점에 영향을 줍니다. 로어북에서 항목을 수동 삭제하는 것과 자동 되돌리기는 다릅니다.');
+add('stmb-copy-memory-books-on-branch', '채팅을 분기할 때 로어북 복사본을 만들어 분기별 기억을 분리하는 옵션입니다. 책을 공유하는 방식과 달리 복사본이 늘어날 수 있습니다.');
 add('stmb-use-regex', '선택한 정규식으로 AI에게 보낼 내용이나 응답을 치환합니다. 선택된 스크립트는 실리태번의 일반 활성화 여부와 별개로 실행될 수 있으므로 목록을 확인하세요.');
 add('stmb-regex-incoming', 'AI가 돌려준 결과에 적용할 정규식입니다. JSON 괄호나 필드명을 바꾸면 파싱이 실패할 수 있습니다. 번역 기능이 아니라 문자열 치환입니다.');
 add('stmb-regex-outgoing', 'AI에게 보내기 전에 적용할 정규식입니다. 원문이나 프롬프트의 필요한 정보를 지우지 않도록 주의하세요.');

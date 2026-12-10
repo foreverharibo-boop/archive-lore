@@ -14,67 +14,41 @@ import {
 import { DOMPurify } from "../../../../lib.js";
 import { translate } from "../../../i18n.js";
 import { autoCreateLorebook } from "./autocreate.js";
-import { getSceneMarkers } from "./sceneManager.js";
-import {
-  getArchiveLoreBookRoute,
-  getCurrentManualLorebookResolution,
-  markStmbPopup,
-  showLorebookSelectionPopup,
-} from "./utils.js";
-import { escapeHtml } from "../../../utils.js";
-import { tr } from "./i18nHelpers.js";
 
-function getDefaultRetryText(manualMode) {
-  return manualMode
-    ? translate(
-        "After selecting a lorebook, try again.",
-        "STMemoryBooks_RetryAfterManualLorebookSelection",
-      )
-    : translate(
+import { getArchiveLoreBookRoute, markStmbPopup } from "./utils.js";
+import { escapeHtml } from "../../../utils.js";
+
+function getDefaultRetryText() {
+  return translate(
         "After selecting a lorebook in SillyTavern, try again.",
         "STMemoryBooks_RetryAfterChatLorebookSelection",
       );
 }
 
-function getProblemText({ manualMode, lorebookName, reason }) {
+function getProblemText({ lorebookName, reason }) {
   const escapedName = lorebookName ? escapeHtml(lorebookName) : "";
 
   if (reason === "unassigned") {
-    return manualMode
-      ? translate(
-          "No manual lorebook is currently selected for this chat.",
-          "STMemoryBooks_NoManualLorebookSelected",
-        )
-      : translate(
+    return translate(
           "No chat-bound lorebook is currently selected.",
           "STMemoryBooks_NoChatLorebookSelected",
         );
   }
 
   if (reason === "loadFailed") {
-    return manualMode
-      ? translate(
-          `The configured manual lorebook "${escapedName}" could not be loaded.`,
-          "STMemoryBooks_ManualLorebookLoadFailedMessage",
-        )
-      : translate(
+    return translate(
           `The chat-bound lorebook "${escapedName}" could not be loaded.`,
           "STMemoryBooks_ChatLorebookLoadFailedMessage",
         );
   }
 
-  return manualMode
-    ? translate(
-        `The configured manual lorebook "${escapedName}" was not found.`,
-        "STMemoryBooks_ManualLorebookMissingMessage",
-      )
-    : translate(
+  return translate(
         `The chat-bound lorebook "${escapedName}" was not found.`,
         "STMemoryBooks_ChatLorebookMissingMessage",
       );
 }
 
-function getActionText({ manualMode, allowCreate, hasExistingLorebooks }) {
+function getActionText({ allowCreate, hasExistingLorebooks }) {
   if (allowCreate && hasExistingLorebooks) {
     return translate(
       "Create a replacement lorebook or select an existing one, then try again.",
@@ -90,12 +64,7 @@ function getActionText({ manualMode, allowCreate, hasExistingLorebooks }) {
   }
 
   if (hasExistingLorebooks) {
-    return manualMode
-      ? translate(
-          "Select an existing lorebook for this chat, then try again.",
-          "STMemoryBooks_SelectManualLorebookThenRetry",
-        )
-      : translate(
+    return translate(
           "Select an existing lorebook in SillyTavern, then try again.",
           "STMemoryBooks_SelectChatLorebookThenRetry",
         );
@@ -108,7 +77,6 @@ function getActionText({ manualMode, allowCreate, hasExistingLorebooks }) {
 }
 
 async function showLorebookRecoveryPopup({
-  manualMode,
   lorebookName,
   allowCreate,
   createContext,
@@ -123,8 +91,8 @@ async function showLorebookRecoveryPopup({
   const popupContent = DOMPurify.sanitize(`
     <h4>${title}</h4>
     <div class="world_entry_form_control">
-      <p>${getProblemText({ manualMode, lorebookName, reason })}</p>
-      <p>${getActionText({ manualMode, allowCreate, hasExistingLorebooks })}</p>
+      <p>${getProblemText({ lorebookName, reason })}</p>
+      <p>${getActionText({ allowCreate, hasExistingLorebooks })}</p>
       ${
         hasExistingLorebooks
           ? `<p>${retryText}</p>`
@@ -179,14 +147,7 @@ async function showLorebookRecoveryPopup({
   }
 
   if (recoveryResult === POPUP_RESULT.CUSTOM2 && hasExistingLorebooks) {
-    if (manualMode) {
-      void showLorebookSelectionPopup(lorebookName).catch((error) => {
-        console.error(
-          "STMemoryBooks: Failed to open manual lorebook selection popup:",
-          error,
-        );
-      });
-    } else {
+    {
       void assignLorebookToChat({ altKey: false }).catch((error) => {
         console.error(
           "STMemoryBooks: Failed to open chat lorebook selection popup:",
@@ -215,7 +176,6 @@ export async function validateLorebookRequirement(options = {}) {
     skipAutoCreate = false,
     createContext = "chat",
     retryText = null,
-    manualMode = undefined,
     lorebookName: lorebookNameOverride = undefined,
   } = options;
   const route = lorebookNameOverride === undefined ? getArchiveLoreBookRoute() : null;
@@ -241,25 +201,9 @@ export async function validateLorebookRequirement(options = {}) {
     } catch { return {valid:false,error:'선택한 로어북을 불러오지 못했습니다. 로어북 연결·테마 설정을 확인해 주세요.'}; }
   }
   const settings = extension_settings.STMemoryBooks;
-  const resolvedManualMode =
-    manualMode ?? !!settings?.moduleSettings?.manualModeEnabled;
-  const allowCreate =
-    !skipAutoCreate &&
-    !resolvedManualMode &&
-    !!settings?.moduleSettings?.autoCreateLorebook;
-  const stmbData = resolvedManualMode ? getSceneMarkers() || {} : null;
-  const manualResolution = resolvedManualMode
-    ? getCurrentManualLorebookResolution({ settings, markers: stmbData })
-    : null;
-  const usesCharacterLock =
-    lorebookNameOverride === undefined && manualResolution?.source === "character-lock";
-  const resolvedRetryText = retryText || getDefaultRetryText(resolvedManualMode);
-  let lorebookName =
-    lorebookNameOverride !== undefined
-      ? lorebookNameOverride
-      : resolvedManualMode
-        ? manualResolution?.lorebookName ?? null
-        : chat_metadata?.[METADATA_KEY] || null;
+  const allowCreate = !skipAutoCreate && !!settings?.moduleSettings?.autoCreateLorebook;
+  const resolvedRetryText = retryText || getDefaultRetryText();
+  let lorebookName = lorebookNameOverride !== undefined ? lorebookNameOverride : chat_metadata?.[METADATA_KEY] || null;
   let attempts = 0;
 
   while (attempts < 3) {
@@ -280,19 +224,8 @@ export async function validateLorebookRequirement(options = {}) {
     }
 
     if (recoveryReason) {
-      if (usesCharacterLock) {
-        return {
-          valid: false,
-          locked: true,
-          error: tr(
-            "STMemoryBooks_CharacterMemoryBookLockUnavailable",
-            'The locked Memory Book "{{lorebookName}}" is unavailable. Unlock this character, select a valid Memory Book, and lock it again.',
-            { lorebookName: escapeHtml(lorebookName) },
-          ),
-        };
-      }
+
       const recovery = await showLorebookRecoveryPopup({
-        manualMode: resolvedManualMode,
         lorebookName,
         allowCreate,
         createContext,
@@ -324,22 +257,11 @@ export async function validateLorebookRequirement(options = {}) {
         valid: true,
         data: lorebookData,
         name: lorebookName,
-        source: usesCharacterLock ? "character-lock" : undefined,
+
       };
     } catch (error) {
-      if (usesCharacterLock) {
-        return {
-          valid: false,
-          locked: true,
-          error: tr(
-            "STMemoryBooks_CharacterMemoryBookLockLoadFailed",
-            'The locked Memory Book "{{lorebookName}}" could not be loaded. Unlock this character, select a valid Memory Book, and lock it again.',
-            { lorebookName: escapeHtml(lorebookName) },
-          ),
-        };
-      }
+
       const recovery = await showLorebookRecoveryPopup({
-        manualMode: resolvedManualMode,
         lorebookName,
         allowCreate,
         createContext,

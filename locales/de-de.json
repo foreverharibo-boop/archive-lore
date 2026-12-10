@@ -332,8 +332,8 @@
   "STMemoryBooks_ManualModeDesc": "Wenn aktiviert, muss ein Lorebook für Erinnerungen manuell angegeben werden, anstatt das an den Chat gebundene zu verwenden.",
   "STMemoryBooks_AutoCreateLorebook": "Lorebook automatisch erstellen, falls keines existiert",
   "STMemoryBooks_AutoCreateLorebookDesc": "Wenn aktiviert, wird automatisch ein Lorebook erstellt und an den Chat gebunden, falls keines vorhanden ist.",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "Memory Books beim Verzweigen kopieren",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Wenn aktiviert, erhalten neue Chat-Zweige unabhängige Kopien ihrer aktiven chatgebundenen oder manuellen Memory Books.",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "Lorebook beim Verzweigen kopieren",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Neue Chat-Verzweigungen erhalten eine unabhängige Kopie des verknüpften Lorebooks.",
   "STMemoryBooks_BranchCopySuccess": "Das verzweigte Memory Book „{{name}}“ wurde erstellt und gebunden.",
   "STMemoryBooks_BranchCopySuccessMultiple": "{{count}} verzweigte Memory Books wurden für „{{chat}}“ erstellt und gebunden.",
   "STMemoryBooks_BranchCopyNoBinding": "Der Zweig wurde erstellt, aber es war kein aktives Memory Book gebunden; daher wurde nichts kopiert.",
@@ -1392,7 +1392,7 @@
   "STMemoryBooks_NoChatLorebookSelected": "Derzeit ist kein chatgebundenes Lorebook ausgewählt.",
   "STMemoryBooks_NoExistingLorebooksAvailable": "Es sind keine bestehenden Lorebooks zur Auswahl verfügbar.",
   "STMemoryBooks_NoManualLorebookSelected": "Für diesen Chat ist derzeit kein manuelles Lorebook ausgewählt.",
-  "STMemoryBooks_NoVisibleMessages": "Die ausgewählte Szene enthält ausschließlich ausgeblendete Nachrichten. Wurde diese Szene bereits verarbeitet? Blende die Nachrichten entweder wieder ein oder aktiviere „Versteckte Nachrichten für die Erstellung von Erinnerungen einblenden“ in den Allgemeinen Einstellungen.",
+  "STMemoryBooks_NoVisibleMessages": "Alle Nachrichten im gewählten Bereich sind ausgeblendet. Führe im Chat /unhide X-Y für diesen Bereich aus und sammle erneut.",
   "STMemoryBooks_OK": "OK",
   "STMemoryBooks_Prompt_SaveAsNewProfileConfirm": "Aktuelle Einstellungen als neues Profil \"{{name}}\" speichern?",
   "STMemoryBooks_SelectExistingLorebookButton": "Bestehendes Lorebook auswählen",
@@ -1631,5 +1631,6 @@
     "ArchiveLore_Policy_MentionOnly": "Nur bei direkter Erwähnung in meiner Eingabe suchen",
     "ArchiveLore_Policy_Empty": "Füge eine Person hinzu, um Namen und Notiz gemeinsam zu speichern.",
     "ArchiveLore_Policy_Legacy": "Vorhandene Notizen ohne Namen werden bei Fragen- und Dialogsuche wie bisher berücksichtigt. Mit einem Namen werden sie automatisch mit ausgewählten Erinnerungen verknüpft.",
-    "ArchiveLore_Policy_NameRequired": "Gib einen Namen oder Alias für diese Notiz ein."
+    "ArchiveLore_Policy_NameRequired": "Gib einen Namen oder Alias für diese Notiz ein.",
+  "ArchiveLore_UnhideRangeManually": "Nachrichten {{start}}–{{end}} sind ausgeblendet. Führe im Chat /unhide {{start}}-{{end}} aus und versuche es erneut."
 }

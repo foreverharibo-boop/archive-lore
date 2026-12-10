@@ -32,12 +32,7 @@ import { translate, applyLocale } from '../../../i18n.js';
 import { tr } from './i18nHelpers.js';
 import { applySidePromptMacros, collectTemplateRuntimeMacros, extractMacroTokens } from './sidePromptMacros.js';
 import { getSceneMarkers, saveMetadataForCurrentContext } from './sceneManager.js';
-import {
-    getCurrentManualLorebookResolution,
-    getCurrentMemoryBooksContext,
-    markStmbPopup,
-    withGoBackButton,
-} from './utils.js';
+import { getCurrentMemoryBooksContext, markStmbPopup, withGoBackButton } from "./utils.js";
 import { runSidePrompt } from './sidePrompts.js';
 import {
     SIDE_PROMPT_AFTER_MEMORY_SET_KEY,
@@ -190,9 +185,7 @@ function getMemoryLorebookName() {
     const route = getArchiveLoreBookRoute();
     if (route) return route.name || '';
     const settings = extension_settings?.STMemoryBooks;
-    return settings?.moduleSettings?.manualModeEnabled
-        ? getCurrentManualLorebookResolution({ settings }).lorebookName
-        : (chat_metadata?.[METADATA_KEY] || null);
+    return chat_metadata?.[METADATA_KEY] || null;
 }
 
 function getChatSidePromptLorebookOverrides() {

@@ -332,8 +332,8 @@
   "STMemoryBooks_ManualModeDesc": "Cuando está activado, debe especificar un lorebook para las memorias en lugar de usar el vinculado al chat.",
   "STMemoryBooks_AutoCreateLorebook": "Crear automáticamente un lorebook si no existe",
   "STMemoryBooks_AutoCreateLorebookDesc": "Cuando está activado, crea y vincula automáticamente un lorebook al chat si no existe.",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "Copiar Libros de Memoria al crear ramas",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Cuando está activado, las nuevas ramas del chat reciben copias independientes de sus Libros de Memoria activos, ya sean vinculados al chat o manuales.",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "Copiar el libro de lore al crear una rama",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Las nuevas ramas del chat reciben una copia independiente del libro de lore conectado.",
   "STMemoryBooks_BranchCopySuccess": "Se creó y vinculó el Libro de Memoria de la rama «{{name}}».",
   "STMemoryBooks_BranchCopySuccessMultiple": "Se crearon y vincularon {{count}} Libros de Memoria de rama para «{{chat}}».",
   "STMemoryBooks_BranchCopyNoBinding": "Se creó la rama, pero no había ningún Libro de Memoria activo vinculado, así que no se copió nada.",
@@ -1392,7 +1392,7 @@
   "STMemoryBooks_NoChatLorebookSelected": "Actualmente no hay ningún lorebook vinculado al chat seleccionado.",
   "STMemoryBooks_NoExistingLorebooksAvailable": "No hay lorebooks existentes disponibles para seleccionar.",
   "STMemoryBooks_NoManualLorebookSelected": "Actualmente no hay ningún lorebook manual seleccionado para este chat.",
-  "STMemoryBooks_NoVisibleMessages": "La escena seleccionada solo contiene mensajes ocultos. ¿Se procesó esta escena anteriormente? Muestre los mensajes ocultos o active «Mostrar mensajes ocultos para la generación de memoria» en Ajustes generales.",
+  "STMemoryBooks_NoVisibleMessages": "Todos los mensajes del rango están ocultos. Ejecuta /unhide X-Y para ese rango en el chat y vuelve a recopilarlos.",
   "STMemoryBooks_OK": "OK",
   "STMemoryBooks_Prompt_SaveAsNewProfileConfirm": "¿Guardar la configuración actual como nuevo perfil \"{{name}}\"?",
   "STMemoryBooks_SelectExistingLorebookButton": "Seleccionar lorebook existente",
@@ -1631,5 +1631,6 @@
     "ArchiveLore_Policy_MentionOnly": "Buscar solo si lo menciono directamente en mi entrada",
     "ArchiveLore_Policy_Empty": "Añade una persona para registrar juntos sus nombres y su nota.",
     "ArchiveLore_Policy_Legacy": "Las notas anteriores sin nombre conservan su funcionamiento en búsquedas por preguntas y diálogo. Al añadir un nombre, se vinculan automáticamente a los recuerdos seleccionados.",
-    "ArchiveLore_Policy_NameRequired": "Introduce un nombre o alias para vincular esta nota."
+    "ArchiveLore_Policy_NameRequired": "Introduce un nombre o alias para vincular esta nota.",
+  "ArchiveLore_UnhideRangeManually": "Los mensajes {{start}}–{{end}} están ocultos. Ejecuta /unhide {{start}}-{{end}} en el chat y vuelve a intentarlo."
 }

@@ -332,8 +332,8 @@
   "STMemoryBooks_ManualModeDesc": "При включении вы должны указать лорбук для памятей вместо того, чтобы использовать привязанный к чату.",
   "STMemoryBooks_AutoCreateLorebook": "Автоматически создавать лорбук, если он не существует",
   "STMemoryBooks_AutoCreateLorebookDesc": "При включении автоматически создает и привязывает лорбук к чату, если он не существует.",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "Копировать Книги Памяти при создании ветки",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "При включении новые ветки чата получают независимые копии активных Книг Памяти, привязанных к чату или выбранных вручную.",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "Копировать лорбук при создании ветки",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Новые ветки чата получают независимую копию подключённого лорбука.",
   "STMemoryBooks_BranchCopySuccess": "Книга Памяти ветки «{{name}}» создана и привязана.",
   "STMemoryBooks_BranchCopySuccessMultiple": "Для «{{chat}}» созданы и привязаны Книги Памяти ветки: {{count}}.",
   "STMemoryBooks_BranchCopyNoBinding": "Ветка создана, но активная Книга Памяти не была привязана, поэтому ничего не скопировано.",
@@ -1392,7 +1392,7 @@
   "STMemoryBooks_NoChatLorebookSelected": "Сейчас не выбран lorebook, привязанный к чату.",
   "STMemoryBooks_NoExistingLorebooksAvailable": "Нет существующих lorebook для выбора.",
   "STMemoryBooks_NoManualLorebookSelected": "Для этого чата сейчас не выбран ручной lorebook.",
-  "STMemoryBooks_NoVisibleMessages": "Выбранная сцена содержит только скрытые сообщения. Возможно, эта сцена уже была обработана? Покажите сообщения или включите «Показывать скрытые сообщения для генерации памяти» в разделе «Общие настройки».",
+  "STMemoryBooks_NoVisibleMessages": "Все сообщения выбранного диапазона скрыты. Выполните /unhide X-Y для этого диапазона в чате и повторите сбор.",
   "STMemoryBooks_OK": "OK",
   "STMemoryBooks_Prompt_SaveAsNewProfileConfirm": "Сохранить текущие настройки как новый профиль «{{name}}»?",
   "STMemoryBooks_SelectExistingLorebookButton": "Выбрать существующий lorebook",
@@ -1631,5 +1631,6 @@
     "ArchiveLore_Policy_MentionOnly": "Искать только при прямом упоминании в моём вводе",
     "ArchiveLore_Policy_Empty": "Добавьте участника, чтобы сохранить его имена и заметку вместе.",
     "ArchiveLore_Policy_Legacy": "Старые заметки без имени используются по-прежнему при поиске по вопросам и диалогу. Укажите имя для автоматической привязки к выбранным воспоминаниям.",
-    "ArchiveLore_Policy_NameRequired": "Введите имя или псевдоним для привязки этой заметки."
+    "ArchiveLore_Policy_NameRequired": "Введите имя или псевдоним для привязки этой заметки.",
+  "ArchiveLore_UnhideRangeManually": "Сообщения {{start}}–{{end}} скрыты. Выполните /unhide {{start}}-{{end}} в чате и повторите попытку."
 }

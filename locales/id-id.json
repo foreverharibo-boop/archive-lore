@@ -331,8 +331,8 @@
   "STMemoryBooks_ManualModeDesc": "Saat diaktifkan, Anda harus menentukan buku latar untuk memori alih-alih menggunakan yang terikat pada obrolan.",
   "STMemoryBooks_AutoCreateLorebook": "Buat buku latar secara otomatis jika tidak ada",
   "STMemoryBooks_AutoCreateLorebookDesc": "Saat diaktifkan, secara otomatis membuat dan mengikat buku latar ke obrolan jika tidak ada.",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "Salin Buku Memori saat membuat cabang",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Saat diaktifkan, cabang obrolan baru menerima salinan independen dari Buku Memori aktif yang terikat ke obrolan atau dipilih secara manual.",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "Salin buku lore saat membuat cabang",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Cabang obrolan baru mendapat salinan terpisah dari buku lore yang terhubung.",
   "STMemoryBooks_BranchCopySuccess": "Buku Memori cabang “{{name}}” telah dibuat dan diikat.",
   "STMemoryBooks_BranchCopySuccessMultiple": "{{count}} Buku Memori cabang telah dibuat dan diikat untuk “{{chat}}”.",
   "STMemoryBooks_BranchCopyNoBinding": "Cabang dibuat, tetapi tidak ada Buku Memori aktif yang terikat, sehingga tidak ada yang disalin.",
@@ -1392,7 +1392,7 @@
   "STMemoryBooks_NoChatLorebookSelected": "Tidak ada lorebook terikat chat yang dipilih saat ini.",
   "STMemoryBooks_NoExistingLorebooksAvailable": "Tidak ada lorebook yang sudah ada untuk dipilih.",
   "STMemoryBooks_NoManualLorebookSelected": "Tidak ada lorebook manual yang dipilih untuk chat ini saat ini.",
-  "STMemoryBooks_NoVisibleMessages": "Adegan yang dipilih hanya berisi pesan tersembunyi. Apakah adegan ini pernah diproses sebelumnya? Tampilkan kembali pesan tersebut atau aktifkan “Tampilkan kembali pesan tersembunyi untuk pembuatan memori” di Pengaturan Umum.",
+  "STMemoryBooks_NoVisibleMessages": "Semua pesan dalam rentang terpilih disembunyikan. Jalankan /unhide X-Y untuk rentang itu di obrolan lalu kumpulkan kembali.",
   "STMemoryBooks_OK": "OK",
   "STMemoryBooks_Prompt_SaveAsNewProfileConfirm": "Simpan pengaturan saat ini sebagai profil baru \"{{name}}\"?",
   "STMemoryBooks_SelectExistingLorebookButton": "Pilih Lorebook yang Ada",
@@ -1631,5 +1631,6 @@
     "ArchiveLore_Policy_MentionOnly": "Cari hanya saat disebut langsung dalam input saya",
     "ArchiveLore_Policy_Empty": "Tambahkan subjek untuk mendaftarkan nama dan catatan bersama.",
     "ArchiveLore_Policy_Legacy": "Catatan lama tanpa nama tetap digunakan seperti sebelumnya dalam pencarian pertanyaan dan dialog. Isi nama untuk menautkannya otomatis ke ingatan terpilih.",
-    "ArchiveLore_Policy_NameRequired": "Masukkan nama atau alias untuk menghubungkan catatan ini."
+    "ArchiveLore_Policy_NameRequired": "Masukkan nama atau alias untuk menghubungkan catatan ini.",
+  "ArchiveLore_UnhideRangeManually": "Pesan {{start}}–{{end}} disembunyikan. Jalankan /unhide {{start}}-{{end}} di obrolan lalu coba lagi."
 }

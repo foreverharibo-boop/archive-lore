@@ -331,8 +331,8 @@
   "STMemoryBooks_ManualModeDesc": "활성화되면, 채팅에 바인딩된 로어북 대신 메모리를 위한 로어북을 지정해야 합니다.",
   "STMemoryBooks_AutoCreateLorebook": "로어북이 없으면 자동 생성",
   "STMemoryBooks_AutoCreateLorebookDesc": "활성화되면, 채팅에 바인딩된 로어북이 없는 경우 자동으로 생성하고 바인딩합니다.",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "브랜치 생성 시 메모리 북 복사",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "활성화하면 새 채팅 브랜치에 활성 채팅 바인딩 또는 수동 메모리 북의 독립 복사본이 생성됩니다.",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "브랜치 생성 시 로어북 복사",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "새 채팅 브랜치를 만들면 연결된 로어북의 독립 복사본을 만들어 연결합니다.",
   "STMemoryBooks_BranchCopySuccess": "브랜치 메모리 북 “{{name}}”을 생성하고 바인딩했습니다.",
   "STMemoryBooks_BranchCopySuccessMultiple": "“{{chat}}”에 대해 {{count}}개의 브랜치 메모리 북을 생성하고 바인딩했습니다.",
   "STMemoryBooks_BranchCopyNoBinding": "브랜치는 생성되었지만 활성 메모리 북이 바인딩되어 있지 않아 복사된 항목이 없습니다.",
@@ -1392,7 +1392,7 @@
   "STMemoryBooks_NoChatLorebookSelected": "현재 채팅에 연결된 lorebook이 선택되어 있지 않습니다.",
   "STMemoryBooks_NoExistingLorebooksAvailable": "선택할 수 있는 기존 lorebook이 없습니다.",
   "STMemoryBooks_NoManualLorebookSelected": "현재 이 채팅에 수동 lorebook이 선택되어 있지 않습니다.",
-  "STMemoryBooks_NoVisibleMessages": "선택한 장면에는 숨겨진 메시지만 있습니다. 이 장면을 이전에 처리했나요? 메시지 숨김을 해제하거나 일반 설정에서 “메모리 생성을 위해 숨겨진 메시지 숨김 해제”를 활성화하세요.",
+  "STMemoryBooks_NoVisibleMessages": "선택한 구간에는 숨겨진 메시지만 있습니다. 채팅에서 해당 구간에 /unhide X-Y를 실행한 뒤 다시 수집해 주세요.",
   "STMemoryBooks_OK": "OK",
   "STMemoryBooks_Prompt_SaveAsNewProfileConfirm": "현재 설정을 새 프로필 \"{{name}}\"(으)로 저장하시겠습니까?",
   "STMemoryBooks_SelectExistingLorebookButton": "기존 Lorebook 선택",
@@ -1631,5 +1631,6 @@
     "ArchiveLore_Policy_MentionOnly": "내 입력에 직접 언급할 때만 검색",
     "ArchiveLore_Policy_Empty": "대상을 추가해 이름과 메모를 함께 등록하세요.",
     "ArchiveLore_Policy_Legacy": "이름 없는 기존 메모는 질문·대화 검색에서 기존 방식으로 참고합니다. 이름을 입력하면 선택된 기억에 자동 연결됩니다.",
-    "ArchiveLore_Policy_NameRequired": "메모를 연결할 이름·별칭을 입력해 줘."
+    "ArchiveLore_Policy_NameRequired": "메모를 연결할 이름·별칭을 입력해 줘.",
+  "ArchiveLore_UnhideRangeManually": "{{start}}~{{end}}번 메시지가 숨겨져 있습니다. 채팅에서 /unhide {{start}}-{{end}}를 실행한 뒤 다시 시도해 주세요."
 }

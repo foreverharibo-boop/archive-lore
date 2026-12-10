@@ -39,7 +39,7 @@ function harness(entries) {
     for (const name of ['identifyMemoryEntries', 'getRangeFromMemoryEntry']) {
         vm.runInContext(extract(addSource, name), scope);
     }
-    for (const name of ['findOverlappingMemoryInLorebook', 'initiateMemoryCreation']) {
+    for (const name of ['initiateMemoryCreation']) {
         vm.runInContext(extract(source, name), scope);
     }
     return {scope, settings, errors, reachedSettings: () => reachedSettings};
@@ -51,11 +51,11 @@ test('screenshot reproduction: old chat 0–7 does not block new chat 0–46', a
     assert.equal(h.reachedSettings(), true);
     assert.deepEqual(h.errors, []);
 });
-test('same chat overlap still stops collection before settings or generation', async () => {
+test('same-chat overlapping selection proceeds even with the retired block setting stored', async () => {
     const h = harness({1: memory('new-chat')});
     await h.scope.initiateMemoryCreation();
-    assert.equal(h.reachedSettings(), false);
-    assert.match(h.errors[0], /Sociology Project Pairing.*0-7/);
+    assert.equal(h.reachedSettings(), true);
+    assert.deepEqual(h.errors, []);
     assert.equal(h.scope.isProcessingMemory, false);
 });
 test('overlap opt-in still allows recollection in the same chat', async () => {
@@ -70,26 +70,4 @@ test('legacy memories without a usable source chat do not block new chats', asyn
     await h.scope.initiateMemoryCreation();
     assert.equal(h.reachedSettings(), true);
     assert.deepEqual(h.errors, []);
-});
-test('queued checks use supplied source chat despite a different active chat', () => {
-    const h = harness({});
-    const book = {entries: {1: memory('old-chat'), 2: memory('new-chat', 20, 30)}};
-    const before = structuredClone(book);
-    const check = h.scope.findOverlappingMemoryInLorebook;
-    assert.equal(check(book, {sceneStart: 0, sceneEnd: 7}, 'old-chat').start, 0);
-    assert.equal(check(book, {sceneStart: 0, sceneEnd: 7}, 'new-chat'), null);
-    assert.deepEqual(book, before);
-});
-test('same-chat inclusive boundaries conflict; adjacent ranges and foreign entries do not', () => {
-    const {scope} = harness({});
-    const book = {entries: {1: memory('foreign', 0, 100), 2: memory('chat', 10, 19)}};
-    for (const [start, end, overlaps] of [[0,9,false],[0,10,true],[10,19,true],[19,20,true],[20,30,false]]) {
-        assert.equal(Boolean(scope.findOverlappingMemoryInLorebook(book, {sceneStart:start,sceneEnd:end}, 'chat')), overlaps);
-    }
-});
-test('missing source ID never guesses ownership, even if legacy IDs match', () => {
-    const {scope} = harness({});
-    for (const chatId of [undefined, null, '', 'unknown']) {
-        assert.equal(scope.findOverlappingMemoryInLorebook({entries:{1:memory(chatId)}}, {sceneStart:0,sceneEnd:46}, chatId), null);
-    }
 });

@@ -448,7 +448,7 @@ function computeLorebookEntryOrder(lorebookSettings, orderNumber, options = {}) 
         const clampedNum = Math.min(ORDER_MAX, Math.max(ORDER_MIN, Math.trunc(rawOrderNum)));
         finalOrder = clampedNum;
 
-        if (options.showOrderClampNotification && extension_settings.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
+        if (options.showOrderClampNotification) {
             toastr.info(
                 i18n(
                     'addlore.toast.orderClamped',
@@ -589,7 +589,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
         }
         const refreshEditor = options.refreshEditor !== undefined
             ? options.refreshEditor !== false
-            : settings.moduleSettings?.refreshEditor !== false;
+            : true;
 
         const lorebookSettings = memoryResult.lorebookSettings || {
             constVectMode: 'link',
@@ -654,7 +654,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
         }
 
         // Archive's collection receipt owns the completed-save result.
-        if (!globalThis.archiveLoreFork && options.showNotification !== false && settings.moduleSettings?.showNotifications !== false) {
+        if (!globalThis.archiveLoreFork && options.showNotification !== false) {
             toastr.success(
                 i18n('addlore.toast.added', 'Memory "{{entryTitle}}" added to "{{lorebookName}}"', { entryTitle: entryTitle, lorebookName: lorebookValidation.name }),
                 i18n('addlore.toast.title', 'STMemoryBooks')
@@ -687,7 +687,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
     } catch (error) {
         console.error(i18n('addlore.log.addFailed', `${MODULE_NAME}: Failed to add memory to lorebook:`), error);
 
-        if (globalThis.archiveLoreFork || extension_settings.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
+        {
             toastr.error(
                 i18n('addlore.toast.addFailed', 'Failed to add memory: {{message}}', { message: error.message }),
                 i18n('addlore.toast.title', 'STMemoryBooks')

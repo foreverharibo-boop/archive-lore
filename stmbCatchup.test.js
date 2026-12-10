@@ -153,7 +153,7 @@ test('an already-active queued collection cannot start another catch-up', async 
 test('catchup ignores the retired confirmation toggle and still honors previews', async () => {
     const source = section('async function validateStmbCatchupNonInteractive(', 'async function handleSceneMemoryCommand(');
     // Only the two early preflight branches are needed for these rejected runs.
-    const prefix = source.slice(0, source.indexOf('  const isManualMode')) + '\n}';
+    const prefix = source.slice(0, source.indexOf('  const lorebookName')) + '\n}';
     const validate = vm.runInNewContext(`(${prefix})`, { translate: text => text });
     assert.equal(await validate({ moduleSettings: { alwaysUseDefault: false } }, []), undefined);
     assert.match(await validate({ moduleSettings: { alwaysUseDefault: true, showMemoryPreviews: true } }, []), /Disable memory previews/);

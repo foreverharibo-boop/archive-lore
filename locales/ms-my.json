@@ -332,8 +332,8 @@
   "STMemoryBooks_ManualModeDesc": "Apabila didayakan, anda mesti menyatakan buku legenda untuk memori dan bukannya menggunakan yang terikat pada sembang.",
   "STMemoryBooks_AutoCreateLorebook": "Cipta buku legenda secara automatik jika tiada",
   "STMemoryBooks_AutoCreateLorebookDesc": "Apabila didayakan, secara automatik mencipta dan mengikat buku legenda pada sembang jika tiada.",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "Salin Buku Memori semasa mencipta cabang",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Apabila didayakan, cabang sembang baharu menerima salinan bebas Buku Memori aktif yang terikat pada sembang atau dipilih secara manual.",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "Salin buku lore apabila mencipta cabang",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Cabang sembang baharu menerima salinan berasingan bagi buku lore yang dipautkan.",
   "STMemoryBooks_BranchCopySuccess": "Buku Memori cabang “{{name}}” telah dicipta dan diikat.",
   "STMemoryBooks_BranchCopySuccessMultiple": "{{count}} Buku Memori cabang telah dicipta dan diikat untuk “{{chat}}”.",
   "STMemoryBooks_BranchCopyNoBinding": "Cabang telah dicipta, tetapi tiada Buku Memori aktif yang terikat, jadi tiada apa-apa disalin.",
@@ -1392,7 +1392,7 @@
   "STMemoryBooks_NoChatLorebookSelected": "Tiada lorebook terikat sembang dipilih pada masa ini.",
   "STMemoryBooks_NoExistingLorebooksAvailable": "Tiada lorebook sedia ada tersedia untuk dipilih.",
   "STMemoryBooks_NoManualLorebookSelected": "Tiada lorebook manual dipilih untuk sembang ini pada masa ini.",
-  "STMemoryBooks_NoVisibleMessages": "Babak yang dipilih hanya mengandungi mesej tersembunyi. Adakah babak ini pernah diproses sebelum ini? Nyahsembunyikan mesej tersebut atau dayakan “Nyahsembunyikan mesej tersembunyi untuk penjanaan memori” dalam Tetapan Umum.",
+  "STMemoryBooks_NoVisibleMessages": "Semua mesej dalam julat dipilih disembunyikan. Jalankan /unhide X-Y bagi julat itu dalam sembang kemudian kumpulkan semula.",
   "STMemoryBooks_OK": "OK",
   "STMemoryBooks_Prompt_SaveAsNewProfileConfirm": "Simpan tetapan semasa sebagai profil baharu \"{{name}}\"?",
   "STMemoryBooks_SelectExistingLorebookButton": "Pilih Lorebook Sedia Ada",
@@ -1631,5 +1631,6 @@
     "ArchiveLore_Policy_MentionOnly": "Cari hanya apabila disebut terus dalam input saya",
     "ArchiveLore_Policy_Empty": "Tambah subjek untuk mendaftarkan nama dan nota bersama.",
     "ArchiveLore_Policy_Legacy": "Nota lama tanpa nama kekal digunakan seperti dahulu dalam carian soalan dan dialog. Masukkan nama untuk memautkannya secara automatik kepada ingatan terpilih.",
-    "ArchiveLore_Policy_NameRequired": "Masukkan nama atau alias untuk memautkan nota ini."
+    "ArchiveLore_Policy_NameRequired": "Masukkan nama atau alias untuk memautkan nota ini.",
+  "ArchiveLore_UnhideRangeManually": "Mesej {{start}}–{{end}} disembunyikan. Jalankan /unhide {{start}}-{{end}} dalam sembang kemudian cuba lagi."
 }

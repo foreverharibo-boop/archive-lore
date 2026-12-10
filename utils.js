@@ -11,14 +11,11 @@ import { getContext, extension_settings } from '../../../extensions.js';
 import { selected_group } from "../../../group-chats.js";
 import { METADATA_KEY, world_names } from '../../../world-info.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
-import { getSceneMarkers, saveMetadataForCurrentContext } from './sceneManager.js';
+import { saveMetadataForCurrentContext } from "./sceneManager.js";
 import { getPrompt as getCustomPresetPrompt } from './summaryPromptManager.js';
 import { DISPLAY_NAME_DEFAULTS, DISPLAY_NAME_I18N_KEYS, MEMORY_TIER_CACHE_REFRESH_EVENT } from './constants.js';
 import { translate } from '../../../i18n.js';
 import { escapeHtml } from '../../../utils.js';
-import { tr } from './i18nHelpers.js';
-import { isNarratorModeActive } from './narratorMode.js';
-import { resolveManualLorebookForCharacter } from "./characterMemoryBookLocks.js";
 
 const MODULE_NAME = 'STMemoryBooks-Utils';
 const $ = window.jQuery;
@@ -219,12 +216,6 @@ export function getCurrentMemoryBooksContext() {
 
         // Check if we're in a group chat (following group-chats.js pattern)
         const isGroupChat = !!selected_group;
-        const isManualMode = extension_settings?.STMemoryBooks?.moduleSettings?.manualModeEnabled === true;
-        const isNarratorMode = isNarratorModeActive({
-            isGroupChat,
-            manualModeEnabled: isManualMode,
-            enabled: chat_metadata?.STMemoryBooks?.narratorMode?.enabled === true,
-        });
         const groupId = selected_group || null;
         let groupName = null;
 
@@ -315,14 +306,13 @@ export function getCurrentMemoryBooksContext() {
             chatName,
             groupId,
             isGroupChat,
-            isNarratorMode,
-            isMultiCharacter: isGroupChat || isNarratorMode,
-            chatMode: isGroupChat ? 'group' : isNarratorMode ? 'narrator' : 'solo',
+
+            isMultiCharacter: isGroupChat,
+            chatMode: isGroupChat ? 'group' : 'solo',
             supportsNativeCharacterFilters: isGroupChat,
             lorebookName,
             modelSettings
         };
-
 
         // Add group-specific properties when in group chat
 
@@ -337,26 +327,12 @@ export function getCurrentMemoryBooksContext() {
             groupId: null,
             groupName: null,
             isGroupChat: false,
-            isNarratorMode: false,
+
             isMultiCharacter: false,
             chatMode: 'solo',
             supportsNativeCharacterFilters: false,
         };
     }
-}
-
-export function getCurrentManualLorebookResolution(options = {}) {
-    const settings = options.settings || extension_settings.STMemoryBooks || {};
-    const markers = options.markers || getSceneMarkers() || {};
-    const context = options.context || getCurrentMemoryBooksContext();
-    const character = options.character || characters?.[this_chid] || null;
-    return resolveManualLorebookForCharacter({
-        manualModeEnabled: !!settings?.moduleSettings?.manualModeEnabled,
-        isGroupChat: !!context?.isGroupChat,
-        characterKey: character?.avatar,
-        manualLorebook: markers.manualLorebook,
-        locks: settings.characterMemoryBookLocks,
-    });
 }
 
 export function getArchiveLoreBookRoute() {
@@ -382,72 +358,7 @@ export function getArchiveLoreBookRoute() {
 export async function getEffectiveLorebookName() {
     const route = getArchiveLoreBookRoute();
     if (route) return route.name && world_names.includes(route.name) ? route.name : null;
-    const settings = extension_settings.STMemoryBooks;
-
-    // This helper keeps its legacy behavior on purpose. Passive read paths still
-    // use it to resolve a best-effort lorebook without invoking the shared
-    // interactive recovery flow, which is reserved for write/generation paths.
-
-    // If manual mode is OFF, use the default chat-bound lorebook
-    if (!settings.moduleSettings.manualModeEnabled) {
-        return chat_metadata?.[METADATA_KEY] || null;
-    }
-
-    // Manual mode is ON. A solo character lock overrides this chat's manual selection.
-    const stmbData = getSceneMarkers() || {}; // This function already gets the right metadata object
-    const resolution = getCurrentManualLorebookResolution({ settings, markers: stmbData });
-    if (resolution.lorebookName) {
-        // Ensure the designated lorebook still exists
-        if (world_names.includes(resolution.lorebookName)) {
-            return resolution.lorebookName;
-        } else if (resolution.source === 'character-lock') {
-            toastr.error(tr(
-                'STMemoryBooks_CharacterMemoryBookLockMissing',
-                'The locked Memory Book "{{lorebookName}}" no longer exists. Unlock this character and choose a valid Memory Book.',
-                { lorebookName: resolution.lorebookName },
-            ));
-            return null;
-        } else {
-            toastr.error(`The designated manual lorebook "${resolution.lorebookName}" no longer exists. Please select a new one.`);
-            delete stmbData.manualLorebook; // Clear the invalid entry
-        }
-    }
-
-    // No manual lorebook is set. We need to ask the user.
-    const lorebookOptions = world_names.map(name => `<option value="${name}">${name}</option>`).join('');
-
-    if (lorebookOptions.length === 0) {
-        toastr.error('No lorebooks found to select from.', 'STMemoryBooks');
-        return null;
-    }
-
-    const popupContent = `
-        <h4>${globalThis.archiveLoreFork?'저장할 로어북 선택':'Select a Memory Book'}</h4>
-        <div class="world_entry_form_control">
-            <p>Manual mode is enabled, but no lorebook has been designated for this chat's memories. Please select one.</p>
-            <select id="stmb-manual-lorebook-select" class="text_pole">
-                ${lorebookOptions}
-            </select>
-        </div>
-    `;
-
-    const popup = new Popup(popupContent, POPUP_TYPE.TEXT, '', { okButton: globalThis.archiveLoreFork?'선택':'Select', cancelButton: globalThis.archiveLoreFork?'취소':'Cancel' });
-    const result = await popup.show();
-
-    if (result === POPUP_RESULT.AFFIRMATIVE) {
-        const selectedLorebook = popup.dlg.querySelector('#stmb-manual-lorebook-select').value;
-
-        // Save the selection to the chat's metadata
-        stmbData.manualLorebook = selectedLorebook;
-        saveMetadataForCurrentContext(); // Use the existing function from sceneManager to save correctly for groups/single chats
-        void eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT);
-
-        toastr.success(`"${selectedLorebook}" is now the Memory Book for this chat.`, 'STMemoryBooks');
-        return selectedLorebook;
-    }
-
-    // User cancelled the selection
-    return null;
+    return chat_metadata?.[METADATA_KEY] || null;
 }
 
 /**
@@ -460,19 +371,7 @@ export async function getEffectiveLorebookName() {
  */
 export async function showLorebookSelectionPopup(currentLorebook = null, options = {}) {
     const originMetadata = getContext().chatMetadata;
-    const markers = getSceneMarkers() || {};
-    const ignoreCharacterBindings = false;
-    const currentCharacterLorebooks = markers.manualCharacterLorebooks
-        && typeof markers.manualCharacterLorebooks === 'object'
-        && !Array.isArray(markers.manualCharacterLorebooks)
-        ? Object.values(markers.manualCharacterLorebooks)
-        : [];
-    const lockedGroupLorebooks = [];
-    const excludedLorebooks = new Set([
-        ...(ignoreCharacterBindings ? [] : currentCharacterLorebooks),
-        ...(ignoreCharacterBindings ? [] : lockedGroupLorebooks),
-        ...(Array.isArray(options.excludedLorebookNames) ? options.excludedLorebookNames : []),
-    ].map(name => String(name || '').trim()).filter(Boolean));
+    const excludedLorebooks = new Set((options.excludedLorebookNames || []).map(name => String(name || '').trim()).filter(Boolean));
     const availableLorebooks = world_names.filter(name => !excludedLorebooks.has(name));
 
     // Check if lorebooks are available
@@ -498,7 +397,7 @@ export async function showLorebookSelectionPopup(currentLorebook = null, options
         <div class="world_entry_form_control">
             <p>${globalThis.archiveLoreFork?'이 채팅의 기억을 저장할 로어북을 선택합니다. 기존 로어북 내용은 그대로 유지됩니다.':"Choose which lorebook should be used for this chat’s memories."}</p>
             ${currentLorebook ? `<p><strong>Current:</strong> ${escapeHtml(currentLorebook)}</p>` : ''}
-            <select id="stmb-manual-lorebook-select" class="text_pole">
+            <select id="al-storage-lorebook-select" class="text_pole">
                 ${lorebookOptions}
             </select>
         </div>
@@ -510,9 +409,9 @@ export async function showLorebookSelectionPopup(currentLorebook = null, options
 
     if (result === POPUP_RESULT.AFFIRMATIVE) {
         if(globalThis.archiveLoreFork && getContext().chatMetadata !== originMetadata)throw new Error('채팅이 변경되었습니다. 해당 채팅에서 로어북을 다시 선택해 주세요.');
-        const selectedLorebook = popup.dlg.querySelector('#stmb-manual-lorebook-select').value;
+        const selectedLorebook = popup.dlg.querySelector('#al-storage-lorebook-select').value;
         if (!selectedLorebook) {
-            toastr.error(translate('Please select a lorebook for manual mode', 'STMemoryBooks_PleaseSelectLorebookForManualMode'), 'STMemoryBooks');
+            toastr.error(translate('Select Lorebook', 'STMemoryBooks_Button_SelectLorebook'), 'STMemoryBooks');
             return null;
         }
         if (excludedLorebooks.has(selectedLorebook)) {
@@ -525,13 +424,11 @@ export async function showLorebookSelectionPopup(currentLorebook = null, options
 
         // Only save and show success if a different lorebook was actually selected
         if (selectedLorebook !== currentLorebook) {
-            const stmbData = getSceneMarkers();
-            if (options.binding === 'chat') chat_metadata[METADATA_KEY] = selectedLorebook;
-            else stmbData.manualLorebook = selectedLorebook;
+            chat_metadata[METADATA_KEY] = selectedLorebook;
             saveMetadataForCurrentContext();
             void eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT);
 
-            toastr.success(`Manual lorebook changed to: ${selectedLorebook}`, 'STMemoryBooks');
+            toastr.success(`저장할 로어북을 변경했어: ${selectedLorebook}`, 'STMemoryBooks');
             return selectedLorebook;
         } else {
             // Same lorebook selected, no need to save or show success
@@ -542,7 +439,6 @@ export async function showLorebookSelectionPopup(currentLorebook = null, options
     // User cancelled the selection
     return null;
 }
-
 
 /**
  * Get current model and temperature settings with comprehensive validation
@@ -649,7 +545,6 @@ export function resolveEffectiveConnectionFromProfile(profile) {
     return { api, model, temperature, endpoint, apiKey, connectionProfileId, reverseProxy };
 }
 
-
 export function getCharacterFilterNameFromAvatar(avatar) {
     const trimmed = String(avatar || '').trim();
     if (!trimmed) {
@@ -658,7 +553,6 @@ export function getCharacterFilterNameFromAvatar(avatar) {
 
     return trimmed.replace(/\.[^/.]+$/, '');
 }
-
 
 /**
  * Localized built-in preset prompts via i18n.
@@ -732,7 +626,6 @@ export function validateProfile(profile) {
  * @param {Array} refs
  * @returns {{lorebookName: string, uid: string}[]}
  */
-
 
 export function generateProfileKey() {
     return `profile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -961,7 +854,6 @@ export function createProfileObject(data = {}) {
     if (data.isBuiltinCurrentST) {
         profile.isBuiltinCurrentST = true;
     }
-
 
     if (profile.connection.api !== 'full-manual') {
         profile.useChatCompletionService = parseBooleanFlag(data.useChatCompletionService, false);

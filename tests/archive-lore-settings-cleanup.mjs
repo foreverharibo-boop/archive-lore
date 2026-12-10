@@ -9,17 +9,22 @@ const fn=name=>{const match=source.match(new RegExp(`((?:async )?function ${name
 const recovery=source.slice(source.indexOf('function refreshRecoveryActions()'),source.indexOf('function refreshCollectionStatus()'));
 const harness=`
 import {generalSettingsTemplate} from '/templates.js';
-import {createNativePreferences,applyNativeTheme} from '/lore-native-preferences.js';
+import {createNativePreferences,applyNativeTheme,mountSceneButtonPreference} from '/lore-native-preferences.js';
+import {mountCollectionPreferences} from '/lore-collection-options.js';
+import {installSettingsHelp} from '/lore-help.js';
+import {createHomeContext} from '/lore-native-home.js';
 globalThis.archiveLoreFork=true;
+installSettingsHelp({read:()=>false,write:()=>{}});
+window.renderHome=()=>{document.querySelector('#home')?.remove();const home=createHomeContext({settings,markers:{},length:0,book:'Main',changeBook:async()=>{},changeProfile:async()=>{},editProfile:async()=>{},newProfile:async()=>{}});home.id='home';document.body.append(home);};
 Handlebars.registerHelper('eq',(a,b)=>a===b);
 window.errors=[];window.saves=0;window.pickerCalls=0;
-window.settings={moduleSettings:{manualModeEnabled:true,autoCreateLorebook:false,showNotifications:true,showMemoryPreviews:true,showConsolidationPreviews:true,archiveLoreBookMode:'fixed',archiveLoreBook:'Main'},profiles:[],defaultProfile:0};
+window.settings={moduleSettings:{manualModeEnabled:true,autoCreateLorebook:false,showNotifications:true,showMemoryPreviews:true,showConsolidationPreviews:true,archiveLoreBookMode:'fixed',archiveLoreBook:'Main'},profiles:[{name:"내 수집",isBuiltinCurrentST:true}],defaultProfile:0};
 const extension_settings={STMemoryBooks:settings},markers={manualLorebook:'Main'},narrator={enabled:false,members:[]};
 const initializeSettings=()=>settings,getSceneMarkers=()=>markers,getCurrentNarratorConfig=()=>narrator;
 const getCurrentMemoryBooksContext=()=>({}),getCurrentCanonicalLorebookName=()=>markers.manualLorebook,getArchiveLoreBookRoute=()=>null;
 const getCharacterMemoryBookLock=()=>null,characters=[],this_chid=0,chat_metadata={},METADATA_KEY='world_info';
 const captureSettingsForm=()=>{},acknowledgeSettingsControl=()=>{},persistMainPopupSettings=()=>{},handleSettingsFormPopupClose=()=>{},refreshPopupContent=async()=>{};
-const mountSceneButtonPreference=()=>{},mountCollectionPreferences=()=>{},mountInjectionPreference=()=>{};
+const mountInjectionPreference=()=>{};
 const translate=x=>x,DOMPurify={sanitize:x=>x},__st_t_tag=(parts,...values)=>parts.reduce((s,p,i)=>s+p+(values[i]??''),'');
 const toastr={error:x=>errors.push(x),warning:x=>errors.push(x),success(){}};
 const saveSettingsDebounced=()=>saves++,saveMetadataForCurrentContext=()=>saves++,refreshMemoryTierMacroCache=async()=>{},refreshNarratorCastDrawer=()=>{};
@@ -32,7 +37,7 @@ class Popup{
  complete(){this.options.onClose?.(this);this.dlg.close();this.dlg.remove();this.resolve();}
 }
 const markStmbPopup=p=>p;
-${['showGeneralSettingsPopup','setupSettingsEventListeners','populateManualLorebookButtons','updateLorebookStatusDisplay'].map(fn).join('\n')}
+${['showGeneralSettingsPopup','setupSettingsEventListeners','updateLorebookStatusDisplay'].map(fn).join('\n')}
 let currentPopupInstance=null,checkpoints=[],pending=false;
 const getUnfinishedConsolidationCheckpoints=()=>checkpoints,hasAnyPendingProgress=()=>pending;
 ${recovery}
@@ -63,16 +68,21 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 try{for(const width of [320,390,1000]){
  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')console.error(m.text());});
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
- await page.evaluate(()=>{void openGeneral();});await page.locator('#stmb-manual-mode-enabled').waitFor();
- assert(await page.locator('#stmb-select-manual-lorebook').isVisible());await page.locator('#stmb-select-manual-lorebook').click();await page.waitForFunction(()=>pickerCalls===1);
+ await page.evaluate(()=>{void openGeneral();});await page.locator('#stmb-show-memory-previews').waitFor();
  await page.locator('#stmb-show-memory-previews').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showMemoryPreviews),false);
  await page.locator('#stmb-show-consolidation-previews').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showConsolidationPreviews),false);
- await page.locator('#stmb-show-notifications').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showNotifications),false);
- await page.locator('#stmb-narrator-mode-enabled').check();assert(await page.locator('#stmb-manage-narrator-cast').isVisible());await page.locator('#stmb-narrator-mode-enabled').uncheck();
- await page.locator('#stmb-manual-mode-enabled').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.manualModeEnabled),false);assert(!await page.locator('#stmb-select-manual-lorebook').isVisible());
+ assert.equal(await page.locator('#stmb-manual-mode-enabled,#stmb-narrator-mode-enabled,#stmb-show-notifications,#stmb-refresh-editor,#stmb-allow-scene-overlap,#stmb-unhide-before-memory,#stmb-auto-rollback-enabled,#stmb-show-floating-clip-button,#stmb-memory-boundary-mode').count(),0);
+ assert.equal(await page.locator('#al-show-scene-buttons').isChecked(),false);
+ await page.locator('#al-show-scene-buttons').check();assert.equal(await page.evaluate(()=>settings.moduleSettings.archiveLoreShowSceneButtons),true);
+ await page.locator('#al-collection-no-keywords').check();assert.equal(await page.evaluate(()=>settings.moduleSettings.archiveLoreCollectionNoKeywords),true);
+ assert.equal(await page.locator('#al-collection-no-keywords-help').isVisible(),false);
+ await page.evaluate(()=>document.documentElement.classList.remove('al-detailed-help-off'));assert(await page.locator('#al-collection-no-keywords-help').isVisible());
+ await page.evaluate(()=>document.documentElement.classList.add('al-detailed-help-off'));assert.equal(await page.locator('#al-collection-no-keywords-help').isVisible(),false);
  await page.locator('#stmb-auto-create-lorebook').check();await page.locator('#stmb-lorebook-name-template').fill('My {{char}}');await page.locator('#stmb-lorebook-name-template').dispatchEvent('change');assert.equal(await page.evaluate(()=>settings.moduleSettings.lorebookNameTemplate),'My {{char}}');
  assert.equal(await page.locator('#stmb-always-use-default,[data-memory-reminder],#stmb-auto-summary-enabled').count(),0);
  await page.getByRole('button',{name:'닫기',exact:true}).click();await page.evaluate(()=>{void openGeneral();});assert.equal(await page.inputValue('#stmb-lorebook-name-template'),'My {{char}}');await page.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.evaluate(()=>renderHome());assert.equal(await page.locator('#al-quick-profile option:checked').innerText(),'내 수집');
+ await page.evaluate(()=>{settings.profiles[0].name='변경한 프로필';renderHome();});assert.equal(await page.locator('#al-quick-profile option:checked').innerText(),'변경한 프로필');
  await page.evaluate(()=>showRecovery(false,false));assert(!await page.locator('#stmb-consolidation-recovery').isVisible());assert(!await page.locator('#stmb-pending-progress').isVisible());
  await page.evaluate(()=>showRecovery(true,true));assert(await page.locator('#stmb-consolidation-recovery').isVisible());assert(await page.locator('#stmb-pending-progress').isVisible());
  await page.evaluate(()=>showRecovery(false,false));assert(!await page.locator('#recovery small').first().isVisible());

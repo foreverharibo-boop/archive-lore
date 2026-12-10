@@ -43,8 +43,8 @@ test('creation stays off for read-only checks, disabled settings, fixed destinat
  const h=harness();assert.equal((await h.scope.validateLorebookRequirement({skipAutoCreate:true})).valid,false);assert.equal(h.calls.length,0);
  const missing=harness({name:'Deleted'});missing.worlds.length=0;assert.equal((await missing.scope.validateLorebookRequirement()).valid,false);assert.equal(missing.calls.length,0);
 });
-test('manual legacy mode and explicit side destinations never silently create a replacement',async()=>{
- for(const [options,request] of [[{mode:'legacy',manual:true},{}],[{mode:'legacy'},{lorebookName:null}]]){
+test('explicit side destinations never silently create a replacement',async()=>{
+ for(const [options,request] of [[{mode:'legacy'},{lorebookName:null}]]){
   const h=harness(options);await h.scope.validateLorebookRequirement(request);assert.equal(h.calls.filter(c=>c[0]==='create').length,0);
  }
 });

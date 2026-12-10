@@ -1,7 +1,13 @@
 # Archive Lore 0.5.0 — Memory Books fork
 
-The active browser entry is `archive-lore-fork.js`. It loads the Memory Books-derived bundle (`index.build.js`) for manual collection, clips, side prompts, consolidation, compaction, regeneration, profiles, hiding and recovery. The Korean home has three tabs: 수집, 저장된 기억, 설정. Archive Lore is the only main screen. Storage/narrator controls live under 설정 → 일반·고급 설정 → 로어북 생성·인물 설정. Collection-profile import/export has been removed; deletion remains in the profile editor footer. Recovery buttons appear only while corresponding pending work exists. `archive-lore.js` is the search/embedding companion. Rebuild native changes with `npm install --ignore-scripts` and `npm run build:fork`.
+The active browser entry is `archive-lore-fork.js`. It loads the Memory Books-derived bundle (`index.build.js`) for manual collection, clips, side prompts, consolidation, compaction, regeneration, profiles, hiding and recovery. The Korean home has three tabs: 수집, 저장된 기억, 설정. Archive Lore is the only main screen. Lorebook auto-creation controls live under 설정 → 일반·고급 설정 → 로어북 생성 설정. Collection-profile import/export has been removed; deletion remains in the profile editor footer. Recovery buttons appear only while corresponding pending work exists. `archive-lore.js` is the search/embedding companion. Rebuild native changes with `npm install --ignore-scripts` and `npm run build:fork`.
 
+
+## General settings cleanup
+
+The main collection selector displays the saved profile name, including renamed built-in profiles. Progress and success notices are always enabled; completed collection uses one Archive completion receipt. Editor refresh is always enabled after saving (batch writes still refresh once and background jobs do not switch the active editor). The corresponding user switches are removed.
+
+Floating selection clips, memory boundary widgets, automatic rollback after message deletion, pre-collection automatic unhide, legacy manual storage mode and narrator mode are removed. Message deletion only maintains selection indexes; it never rolls back saved lorebooks. Manual “직전 수집 되돌리기” still restores the latest collection and unhides its source range, including interrupted undo recovery. Explicit collection ranges may overlap existing memories without a separate opt-in. Hidden source messages must be unhidden explicitly with `/unhide X-Y` before recollection. Next collection still starts after the highest committed range. Message range buttons default to hidden and may be enabled. Keyword-option help follows the global detailed-help switch. Branch copying remains, labelled “브랜치 생성 시 로어북 복사”.
 
 ## Settings cleanup and immediate updates
 
@@ -19,11 +25,11 @@ The profile editor uses a saved SillyTavern AI connection selector with the same
 
 Collection profile creation, edits, and deletion await the main view refresh. Summary and consolidation prompt saves publish `stmb-presets-updated` after updating the cache, including imports and programmatic changes. Open profile editors update their lists while retaining the selected prompt. Neither operation requires a page reload. Reload once after installing this code update.
 
-Group-specific settings, participant selection settings, character-book binding UI, separate group prompt selectors/defaults, and group prompt catalog entries are removed. Archive Lore does not start group collection or side prompts; automatic triggers and restored/queued group jobs are skipped, and the group-speaker lorebook injection hook is removed. Existing lorebook records and compatibility metadata remain readable; this is not a data deletion or migration. Solo narrator mode remains available.
+Group-specific settings, participant selection settings, character-book binding UI, separate group prompt selectors/defaults, and group prompt catalog entries are removed. Archive Lore does not start group collection or side prompts; automatic triggers and restored/queued group jobs are skipped, and the group-speaker lorebook injection hook is removed. Existing lorebook records and compatibility metadata remain readable; this is not a data deletion or migration. Narrator mode and legacy manual-lorebook mode are removed, including cast management, per-character routing and event hooks. Existing records retain their compatibility metadata.
 
 The Lorebook connection/theme dialog has no screen-layout selector, and the settings footer has no original Memory Books advanced drawer. The saved storage route is labelled “저장된 로어북 연결 사용”.
 
-Validation: real Chromium at 320/390/1000 px checks editor geometry, live prompt creation, immediate profile list updates, and preservation of existing connection credentials using mocked host services. Unit tests cover group entry points, queued group jobs and unchanged solo/narrator eligibility. No paid provider call is needed for these UI changes.
+Validation: real Chromium at 320/390/1000 px checks editor geometry, live prompt creation, immediate profile list updates, and preservation of existing connection credentials using mocked host services. Unit tests cover group entry points, queued group jobs and solo-chat eligibility. No paid provider call is needed for these UI changes.
 
 
 ## Manual memory compression
@@ -48,9 +54,9 @@ Browser connection-profile requests explicitly clear Google's `responseSchema`/`
 
 Selection detects explicit schema-support failures inside SillyTavern's wrapped `Error.cause` chain, including Google's `response_schema...enum[...] (TYPE_STRING)` request rejection. These trigger one request without structured-output constraints. For schema-bearing selection requests on Google AI Studio, the exact generic provider message `Request contains an invalid argument.` also triggers this single comparison request, without claiming the schema is the confirmed cause. It changes only the output constraint, preserving the model, prompt, evidence and token budget. The server adapter may expose HTTP 500 while retaining Google’s `{code:400,status:"INVALID_ARGUMENT"}` under `details.error`. Only this verified Google envelope is classified using the inner 400 for the comparison; the original error remains intact for diagnostics. Other HTTP 5xx failures, authentication/quota responses, cancellation and timeouts remain excluded. Compatibility is cached for the current route/session only after the unconstrained request succeeds; if it also fails, its error is returned, no compatibility state is saved and no additional retry occurs. Authentication, quota, transport, cancellation, unrelated malformed requests, non-Google generic errors and requests without a selection schema do not trigger this comparison. Diagnostics record comparison success or failure and disclose that generation-time count enforcement is unavailable in compatibility mode; existing prompt limits, returned reference counts, original source-ID validation and injection budgets still apply. The requested-schema diagnostic identifies the integer-bound priority format. Paid provider behavior and the installed user's runtime still require live verification.
 
-## Collection overlap checks
+## Explicit range recollection
 
-Message ranges are compared only against memories whose `STMB_chatId` matches the source chat. A new chat can collect messages starting at 0 into an existing book without colliding with another chat's ranges. This applies before generation and at ordinary, queued and date-batch saves; queued saves use the captured source chat rather than whichever chat is currently open. Memories with missing or `unknown` chat IDs are not treated as duplicates by range alone. Their content is preserved. The existing **장면 중첩 허용** setting still permits overlapping ranges within the same chat when enabled.
+Explicit collection ranges are allowed to overlap saved memories in the same or another chat. The retired overlap preference no longer blocks ordinary, queued or date-batch saves. Recollection creates new entries and does not replace earlier memories. Next-range collection still advances from the highest committed source message; manually recollecting an older range never moves that cursor backwards.
 
 ## Installation and feature groups
 
@@ -299,7 +305,11 @@ Copyright (C) 2024–2026 Aiko Hanasaki
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-# Memory Books: Complete AI Reference Manual
+# Historical upstream Memory Books reference
+
+> The following upstream reference describes Memory Books v8.5.0, not the current Archive Lore interface. The Archive Lore sections above take precedence. Automatic collection, group/narrator/manual storage modes, automatic rollback, floating clips and boundary widgets described below are retired in this fork.
+
+## Memory Books: Complete AI Reference Manual
 
 **Product:** SillyTavern Memory Books (STMB)  
 **Reference version:** v8.5.0, August 1, 2026  

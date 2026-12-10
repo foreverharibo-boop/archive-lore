@@ -331,8 +331,8 @@
   "STMemoryBooks_ManualModeDesc": "启用后，您必须为记忆指定一个故事书，而不是使用绑定到聊天的故事书。",
   "STMemoryBooks_AutoCreateLorebook": "自动创建故事书 (如果不存在)",
   "STMemoryBooks_AutoCreateLorebookDesc": "启用后，如果不存在故事书，则自动创建并绑定到聊天。",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "创建分支时复制记忆书",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "启用后，新聊天分支将获得当前聊天绑定或手动指定记忆书的独立副本。",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "创建分支时复制世界书",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "为新聊天分支创建并关联当前世界书的独立副本。",
   "STMemoryBooks_BranchCopySuccess": "已创建并绑定分支记忆书“{{name}}”。",
   "STMemoryBooks_BranchCopySuccessMultiple": "已为“{{chat}}”创建并绑定 {{count}} 本分支记忆书。",
   "STMemoryBooks_BranchCopyNoBinding": "分支已创建，但没有绑定当前使用的记忆书，因此未复制任何内容。",
@@ -1392,7 +1392,7 @@
   "STMemoryBooks_NoChatLorebookSelected": "当前未选择绑定到聊天的故事书。",
   "STMemoryBooks_NoExistingLorebooksAvailable": "没有可供选择的现有故事书。",
   "STMemoryBooks_NoManualLorebookSelected": "当前没有为此聊天选择手动故事书。",
-  "STMemoryBooks_NoVisibleMessages": "所选场景仅包含隐藏消息。此场景之前是否已处理过？请取消隐藏这些消息，或在“通用设置”中启用“生成记忆前取消隐藏的消息”。",
+  "STMemoryBooks_NoVisibleMessages": "所选范围内的消息均已隐藏。请在聊天中对该范围执行 /unhide X-Y 后重新收集。",
   "STMemoryBooks_OK": "确定",
   "STMemoryBooks_Prompt_SaveAsNewProfileConfirm": "将当前设置保存为新配置文件“{{name}}”？",
   "STMemoryBooks_SelectExistingLorebookButton": "选择现有故事书",
@@ -1631,5 +1631,6 @@
     "ArchiveLore_Policy_MentionOnly": "仅在我的输入直接提及时检索",
     "ArchiveLore_Policy_Empty": "添加对象以一起登记姓名与备注。",
     "ArchiveLore_Policy_Legacy": "没有姓名的旧备注仍按原方式用于问题和对话检索。填写姓名后，会自动关联选中的记忆。",
-    "ArchiveLore_Policy_NameRequired": "请输入要关联此备注的姓名或别名。"
+    "ArchiveLore_Policy_NameRequired": "请输入要关联此备注的姓名或别名。",
+  "ArchiveLore_UnhideRangeManually": "消息 {{start}}–{{end}} 已隐藏。请在聊天中执行 /unhide {{start}}-{{end}} 后重试。"
 }

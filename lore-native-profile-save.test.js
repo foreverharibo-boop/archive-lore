@@ -24,7 +24,11 @@ test('native profile form keeps selected title, preset, saved connection and ent
   '#stmb-profile-skip-structured-output':{checked:true},
   '#stmb-profile-use-chat-completion-service':{checked:true},'#stmb-profile-chat-completion-preset':{value:'collection-preset'},
  };
- const result=scope.buildProfileFromForm({querySelector:s=>form[s]},'fallback',{profileKey:'same-profile',archiveLoreConnectionProfileId:'saved-ai'});
+ const result=scope.buildProfileFromForm({querySelector:s=>form[s]},'fallback',{
+  profileKey:'same-profile',archiveLoreConnectionProfileId:'saved-ai',
+  connection:{api:'current_st',temperature:.35},skipStructuredOutput:true,
+  useChatCompletionService:true,chatCompletionPreset:'collection-preset',
+ });
  const saved=JSON.parse(JSON.stringify(result));
  const reloaded=JSON.parse(JSON.stringify(scope.createProfileObject(saved)));
  assert.equal(reloaded.titleFormat,ARCHIVE_LORE_TITLE_FORMAT);

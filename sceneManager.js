@@ -1,3 +1,4 @@
+import { isGroupChatContext } from './lore-solo-chat.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -24,6 +25,7 @@ let currentSceneState = {
 export function getSceneMarkers() {
     // Use SillyTavern's proper context API for both group chats and single chats
     const context = getContext();
+    if (globalThis.archiveLoreFork && isGroupChatContext(context)) return { sceneStart: null, sceneEnd: null };
     const chatMetadata = context.chatMetadata;
 
     if (!chatMetadata) {
@@ -466,6 +468,7 @@ export function handleMessageDeletion(deletion, settings) {
  * Create message action buttons with consistent styling
  */
 export function createSceneButtons(messageElement) {
+    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return false;
     const getCurrentMessageId = () => parseInt(messageElement.getAttribute('mesid'));
     let extraButtonsContainer = messageElement.querySelector('.extraMesButtons');
     let addedButton = false;

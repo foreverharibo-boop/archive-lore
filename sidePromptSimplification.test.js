@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { build } from 'esbuild';
 import { compileSideRefresh } from './lore-side-story.js';
 import { SIDE_PROMPT_CONCURRENCY } from './lore-side-write-mode.js';
+import { assertSoloChat } from './lore-solo-chat.js';
 
 const source=fs.readFileSync(new URL('./sidePrompts.js',import.meta.url),'utf8');
 function extract(text,name) {
@@ -17,6 +18,7 @@ function manualHarness({enabled=true,checkpoint=250,length=300}={}) {
  const tpl={key:'key',name:'Duplicate "quoted" name',enabled,triggers:{commands:[]},settings:{}};
  const jobs=[],ranges=[],errors=[],notices=[];
  const scope={
+  assertSoloChat,getContext:()=>({}),
   createStmbInFlightTask:()=>({epoch:1,finish(){}}), getTemplate:async key=>key==='key'?tpl:null,
   findTemplateByName:()=>{throw Error('button must use stable key')},
   collectTemplateRuntimeMacros:()=>[], resolveSidePromptLorebook:async()=>({name:'book',data:{}}),

@@ -1,3 +1,4 @@
+import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +7,8 @@ const source=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
 const extract=(name,async=false)=>{const start=source.indexOf(`${async?'async ':''}function ${name}(`);return source.slice(start,source.indexOf('\n}\n',start)+2);};
 function harness() {
  const calls=[];let busy=false,epoch=1,key='origin';
- const scope={archiveLoreFork:true,archiveSideIntervalRetry:null,autoSummaryJobRetryInFlight:false,
+ const scope={
+  assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveSideIntervalRetry:null,autoSummaryJobRetryInFlight:false,
   getStmbChatKey:()=>key,getStmbStopEpoch:()=>epoch,isMemoryProcessing:()=>busy,
   setTimeout(){},validateSceneMarkers(){},refreshMemoryBoundaryUi(){},SCENE_MANAGEMENT:{VALIDATION_DELAY_MS:0},
   handleAutoSummaryMessageReceived:async()=>calls.push('memory check'),

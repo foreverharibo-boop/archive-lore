@@ -80,7 +80,12 @@
 .al-native-connection label { display: grid; gap: 8px; }
 .al-native-connection select { width: 100%; min-width: 0; font-size: inherit; }
 .al-native-connection small { opacity: .7; line-height: 1.5; }
-.al-legacy-connection { margin: 12px 0; }
+.al-profile-editor { width: 100%; min-width: 0; }
+.al-profile-editor > .world_entry_form_control { min-width: 0; }
+.al-profile-editor label[for="al-native-connection"],
+.al-profile-editor label[for="stmb-profile-name"] { display: block; width: 100%; min-width: 0; }
+.al-profile-editor #al-native-connection,
+.al-profile-editor #stmb-profile-name { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
 
 .al-home-context {border:1px solid var(--SmartThemeBorderColor);border-radius:12px;padding:14px;display:grid;gap:12px;}
 .al-context-book {display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}

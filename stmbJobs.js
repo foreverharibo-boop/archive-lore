@@ -1,3 +1,4 @@
+import { isGroupChatJob } from './lore-solo-chat.js';
 import { isRetiredMemoryAssistanceJob } from './retiredMemoryAssistance.js';
 import { SIDE_PROMPT_CONCURRENCY } from './lore-side-write-mode.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
@@ -455,7 +456,7 @@ function startQueuedJob(chatKey, store) {
     job.updatedAt = job.startedAt;
     touchStore(store);
 
-    if (isRetiredMemoryAssistanceJob(job)) {
+    if (isRetiredMemoryAssistanceJob(job) || (globalThis.archiveLoreFork && isGroupChatJob(job))) {
         finishJob(store, job, 'skipped');
         return;
     }
@@ -520,6 +521,7 @@ export function enqueueStmbJob(input = {}) {
         return null;
     }
     const job = normalizeJobInput(input);
+    if (globalThis.archiveLoreFork && isGroupChatJob(job)) return null;
     if (job.type === 'memory' && !job.payload?.resumeSavedMemory && guardPendingProgress(job.chatKey)) return null;
     const store = ensureStore(job.chatKey);
     store.queue.push(job);

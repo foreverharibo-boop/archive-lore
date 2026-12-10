@@ -11,8 +11,6 @@ import { extension_settings, getContext } from '../../../extensions.js';
 import {
     validateProfile,
     generateSafeProfileName,
-    getCurrentApiInfo,
-    getCurrentMemoryBooksContext,
     createProfileObject,
     clampInt,
     readIntInput,
@@ -25,88 +23,27 @@ import {
 import { getDefaultTitleFormats } from './addlore.js';
 import * as SummaryPromptManager from './summaryPromptManager.js';
 import { t as __st_t_tag, translate } from '../../../i18n.js';
-import { getPresetManager } from '../../../preset-manager.js';
 import { loadWorldInfo, world_names } from '../../../world-info.js';
 import { escapeHtml, getSortableDelay } from '../../../utils.js';
-import { listCustomConnectionProfiles } from './customConnectionProfiles.js';
-import { setGroupSettingDisabled } from './groupChatSettingsUi.js';
 
 const MODULE_NAME = 'STMemoryBooks-ProfileManager';
 const BUILTIN_CURRENT_ST_NAME = 'Current SillyTavern Settings';
 const DEFAULT_REVERSE_START = 9999;
 
-function getChatCompletionPresetOptions(selectedPreset = '') {
-    const selected = String(selectedPreset || '').trim();
-    const options = [{
-        value: '',
-        displayName: translate('No Chat Completion preset', 'STMemoryBooks_NoChatCompletionPreset'),
-        selected: !selected,
-    }];
-
-    try {
-        const manager = getPresetManager('openai');
-        const presetList = manager?.getPresetList?.('openai');
-        const names = Array.isArray(presetList?.preset_names)
-            ? presetList.preset_names
-            : Object.keys(presetList?.preset_names || {});
-
-        for (const name of names) {
-            const value = String(name || '').trim();
-            if (!value) continue;
-            options.push({
-                value,
-                displayName: value,
-                selected: value === selected,
-            });
-        }
-    } catch (error) {
-        console.warn(`${MODULE_NAME}: Failed to load Chat Completion presets`, error);
-    }
-
-    if (selected && !options.some(option => option.value === selected)) {
-        options.push({
-            value: selected,
-            displayName: selected,
-            selected: true,
-        });
-    }
-
-    return options;
-}
-
-function getCustomConnectionProfileOptions(selectedProfileId = '') {
-    const selected = String(selectedProfileId || '').trim();
-    const profiles = listCustomConnectionProfiles(
-        extension_settings?.connectionManager?.profiles,
-    );
-    const options = profiles.map(profile => ({
-        value: String(profile.id),
-        displayName: String(profile.name || profile.id),
-        selected: String(profile.id) === selected,
-    }));
-
-    if (selected && !options.some(option => option.value === selected)) {
-        options.push({
-            value: selected,
-            displayName: translate('Missing connection profile', 'STMemoryBooks_MissingConnectionProfile'),
-            selected: true,
-            disabled: true,
-        });
-    }
-
-    return options;
-}
-
 /**
  * Profile edit template
  */
 const profileEditTemplate = Handlebars.compile(`
-    {{#if archiveLoreFork}}<label>수집·통합·사이드 AI 연결 프로필
-    <select id="al-native-connection" class="text_pole"><option value="">기존 연결 설정 사용</option>
-    {{#each archiveLoreConnections}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
-    <small>실리에 저장된 연결 프로필의 모델과 연결을 사용합니다. 모델명을 따로 입력하지 않아도 됩니다.</small></label>{{/if}}
-
-<div class="popup-content">
+<div class="popup-content al-profile-editor">
+    <div class="world_entry_form_control marginTop5">
+        <label for="al-native-connection">
+            <h4>AI 연결 프로필</h4>
+            <select id="al-native-connection" class="text_pole">
+                <option value="">{{connectionFallbackLabel}}</option>
+                {{#each archiveLoreConnections}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+            </select>
+        </label>
+    </div>
     <div class="world_entry_form_control marginTop5">
         <label for="stmb-profile-name">
             <h4 data-i18n="STMemoryBooks_ProfileName">Profile Name:</h4>
@@ -115,121 +52,6 @@ const profileEditTemplate = Handlebars.compile(`
     </div>
 
 
-    {{#if archiveLoreFork}}<details class="al-legacy-connection"><summary>기존 수동 연결 설정 · 고급</summary>{{/if}}
-    <div class="world_entry_form_control marginTop5">
-        <h4 data-i18n="STMemoryBooks_ModelAndTempSettings">Model & Temperature Settings:</h4>
-        <div class="info-block hint marginBot10" data-i18n="STMemoryBooks_ModelHint">
-            For model, copy-paste the exact model ID, eg. <code>gemini-2.5-pro</code>, <code>deepseek/deepseek-r1-0528:free</code>, <code>gpt-4o-mini-2024-07-18</code>, etc.
-        </div>
-
-        <label for="stmb-profile-api">
-            <h4 data-i18n="STMemoryBooks_APIProvider">API/Provider:</h4>
-            <select id="stmb-profile-api" class="text_pole" {{#if isProviderLocked}}disabled title="Provider locked for this profile"{{/if}}>
-                <option value="current_st" {{#if (eq connection.api "current_st")}}selected{{/if}} data-i18n="STMemoryBooks_CurrentSTSettings">Current SillyTavern Settings</option>
-
-                <option value="ai21" {{#if (eq connection.api "ai21")}}selected{{/if}}>AI21</option>
-                <option value="aimlapi" {{#if (eq connection.api "aimlapi")}}selected{{/if}}>AI/ML API</option>
-                <option value="claude" {{#if (eq connection.api "claude")}}selected{{/if}}>Anthropic/Claude</option>
-                <option value="azure_openai" {{#if (eq connection.api "azure_openai")}}selected{{/if}}>Azure OpenAI</option>
-                <option value="chutes" {{#if (eq connection.api "chutes")}}selected{{/if}}>Chutes</option>
-                <option value="cohere" {{#if (eq connection.api "cohere")}}selected{{/if}}>Cohere</option>
-                <option value="cometapi" {{#if (eq connection.api "cometapi")}}selected{{/if}}>Comet API</option>
-                <option value="deepseek" {{#if (eq connection.api "deepseek")}}selected{{/if}}>DeepSeek</option>
-                <option value="electronhub" {{#if (eq connection.api "electronhub")}}selected{{/if}}>Electron Hub</option>
-                <option value="fireworks" {{#if (eq connection.api "fireworks")}}selected{{/if}}>Fireworks</option>
-                <option value="makersuite" {{#if (eq connection.api "makersuite")}}selected{{/if}}>Google AI Studio</option>
-                <option value="groq" {{#if (eq connection.api "groq")}}selected{{/if}}>Groq</option>
-                <option value="mistralai" {{#if (eq connection.api "mistralai")}}selected{{/if}}>MistralAI</option>
-                <option value="moonshot" {{#if (eq connection.api "moonshot")}}selected{{/if}}>Moonshot</option>
-                <option value="nanogpt" {{#if (eq connection.api "nanogpt")}}selected{{/if}}>NanoGPT</option>
-                <option value="openai" {{#if (eq connection.api "openai")}}selected{{/if}}>OpenAI</option>
-                <option value="openrouter" {{#if (eq connection.api "openrouter")}}selected{{/if}}>OpenRouter</option>
-                <option value="perplexity" {{#if (eq connection.api "perplexity")}}selected{{/if}}>Perplexity</option>
-                <option value="pollinations" {{#if (eq connection.api "pollinations")}}selected{{/if}}>Pollinations</option>
-                <option value="siliconflow" {{#if (eq connection.api "siliconflow")}}selected{{/if}}>SiliconFlow</option>
-                <option value="vertexai" {{#if (eq connection.api "vertexai")}}selected{{/if}}>Vertex AI</option>
-                <option value="xai" {{#if (eq connection.api "xai")}}selected{{/if}}>xAI</option>
-                <option value="zai" {{#if (eq connection.api "zai")}}selected{{/if}}>Z.AI</option>
-
-                <option value="custom" {{#if (eq connection.api "custom")}}selected{{/if}} data-i18n="STMemoryBooks_CustomAPI">Custom OpenAI-Compatible API</option>
-                <option value="full-manual" {{#if (eq connection.api "full-manual")}}selected{{/if}}>Full Manual Configuration</option>
-            </select>
-        </label>
-
-        <div id="stmb-custom-connection-profile-section" class="{{#unless (eq connection.api 'custom')}}displayNone{{/unless}}">
-            <label for="stmb-profile-custom-connection-profile">
-                <h4 data-i18n="STMemoryBooks_UseThisConnectionProfile">Use this connection profile:</h4>
-                <select id="stmb-profile-custom-connection-profile" class="text_pole">
-                    <option value="" {{#unless connection.connectionProfileId}}selected{{/unless}} data-i18n="STMemoryBooks_UseActiveCustomConnection">Use active SillyTavern Custom connection</option>
-                    {{#each customConnectionProfileOptions}}
-                    <option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{displayName}}</option>
-                    {{/each}}
-                </select>
-                <small class="opacity50p" data-i18n="STMemoryBooks_CustomConnectionProfileDesc">Uses the selected SillyTavern connection profile's URL and secret. The model entered below remains the model override.</small>
-            </label>
-        </div>
-
-        <div class="info-block hint marginBot10">
-            <small data-i18n="STMemoryBooks_APIProfileConfigHint">💡 Profile Setup Hint: Configure and test connections in SillyTavern first. Custom API profiles can use the active Custom connection or bind a specific Custom connection profile above. Full Manual Configuration is only for exceptional direct-browser connections.</small>
-        </div>
-
-        <label class="checkbox_label marginTop5">
-            <input type="checkbox" id="stmb-profile-skip-structured-output" {{#if skipStructuredOutput}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_SkipStructuredOutput">Skip structured output and use plain-text completion</span>
-        </label>
-
-        <div id="stmb-profile-chat-completion-service-container" class="{{#if (eq connection.api 'full-manual')}}displayNone{{/if}}">
-            <label class="checkbox_label marginTop5">
-                <input type="checkbox" id="stmb-profile-use-chat-completion-service" {{#if useChatCompletionService}}checked{{/if}}>
-                <span data-i18n="STMemoryBooks_UseChatCompletionService">Use ST's ChatCompletionService</span>
-            </label>
-            <small class="opacity50p" data-i18n="STMemoryBooks_UseChatCompletionServiceDesc">Uses the selected SillyTavern Connection Manager profile, with STMB model and temperature overrides. Without a selected connection profile, uses the existing request helper. Full Manual profiles are not affected.</small>
-            <div id="stmb-profile-chat-completion-preset-container" class="marginTop5 {{#unless useChatCompletionService}}displayNone{{/unless}}">
-                <label for="stmb-profile-chat-completion-preset">
-                    <h4 data-i18n="STMemoryBooks_ChatCompletionPreset">Chat Completion Preset:</h4>
-                    <small class="opacity50p" data-i18n="STMemoryBooks_ChatCompletionPresetDesc">Optional. Applies only when no SillyTavern Connection Manager profile is selected. Otherwise, the connection profile supplies the preset.</small>
-                    <select id="stmb-profile-chat-completion-preset" class="text_pole">
-                        {{#each chatCompletionPresetOptions}}
-                        <option value="{{value}}" {{#if selected}}selected{{/if}}>{{displayName}}</option>
-                        {{/each}}
-                    </select>
-                </label>
-            </div>
-        </div>
-
-        <label for="stmb-profile-model">
-            <h4 data-i18n="STMemoryBooks_Model">Model:</h4>
-            <input type="text" id="stmb-profile-model" value="{{connection.model}}" class="text_pole" data-i18n="[placeholder]STMemoryBooks_ModelPlaceholder" placeholder="Paste model ID here" {{#if (eq connection.api "current_st")}}disabled title="Managed by SillyTavern UI"{{/if}}>
-        </label>
-
-        <label for="stmb-profile-temperature">
-            <h4 data-i18n="STMemoryBooks_TemperatureRange">Temperature (0.0 - 2.0):</h4>
-            <input type="number" id="stmb-profile-temperature" value="{{connection.temperature}}" class="text_pole" min="0" max="2" step="0.1" data-i18n="[placeholder]STMemoryBooks_TemperaturePlaceholder" placeholder="DO NOT LEAVE BLANK! If unsure put 0.8." {{#if (eq connection.api "current_st")}}disabled title="Managed by SillyTavern UI"{{/if}}>
-        </label>
-
-        <label class="checkbox_label marginTop5">
-            <input type="checkbox" id="stmb-profile-reverse-proxy" {{#if connection.reverseProxy}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_ReverseProxy">Use reverse proxy</span>
-        </label>
-
-        <div id="stmb-full-manual-section" class="{{#unless (eq connection.api 'full-manual')}}displayNone{{/unless}}">
-            <label for="stmb-profile-endpoint">
-                <h4 data-i18n="STMemoryBooks_APIEndpointURL">API Endpoint URL:</h4>
-                <input type="text" id="stmb-profile-endpoint" value="{{connection.endpoint}}" class="text_pole" data-i18n="[placeholder]STMemoryBooks_APIEndpointPlaceholder" placeholder="https://api.example.com/v1/chat/completions">
-            </label>
-
-            <label for="stmb-profile-apikey">
-                <h4 id="stmb-profile-apikey-label" data-i18n="{{#if connection.reverseProxy}}STMemoryBooks_ProxyPassword{{else}}STMemoryBooks_APIKey{{/if}}">{{#if connection.reverseProxy}}Proxy Password:{{else}}API Key:{{/if}}</h4>
-                <input type="password" id="stmb-profile-apikey" value="{{connection.apiKey}}" class="text_pole" data-i18n="[placeholder]{{#if connection.reverseProxy}}STMemoryBooks_ProxyPasswordPlaceholder{{else}}STMemoryBooks_APIKeyPlaceholder{{/if}}" placeholder="{{#if connection.reverseProxy}}Enter proxy password{{else}}Enter your API key{{/if}}">
-            </label>
-
-            <div class="info-block hint warning marginBot10" data-i18n="STMemoryBooks_FullManualConfig">
-                ⚠️ EXCEPTIONAL setup - Full Manual Configuration should ONLY be used when you need a separate API connection to a different endpoint. Most users should NOT need this option.
-            </div>
-        </div>
-    </div>
-
-    {{#if archiveLoreFork}}</details>{{/if}}
     <div class="world_entry_form_control marginTop5">
         <label for="stmb-profile-preset">
             <h4 data-i18n="STMemoryBooks_Profile_MemoryMethod">Memory Creation Method:</h4>
@@ -240,47 +62,22 @@ const profileEditTemplate = Handlebars.compile(`
                 {{/each}}
             </select>
         </label>
-        <label class="checkbox_label marginTop5">
-            <input type="checkbox" id="stmb-profile-use-group-specific-prompts" {{#if useGroupSpecificPrompts}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_Profile_UseGroupSpecificPrompts">Use separate group and character prompts in group chats</span>
-        </label>
-        <small class="opacity50p" data-i18n="STMemoryBooks_Profile_UseGroupSpecificPromptsDesc">When enabled, group-chat memories use the group prompt for the group lorebook and the character prompt for character-focused targets.</small>
-        <div id="stmb-profile-group-specific-prompts" class="marginTop5 {{#unless useGroupSpecificPrompts}}displayNone{{/unless}}">
-            <label for="stmb-profile-group-preset">
-                <h4 data-i18n="STMemoryBooks_Profile_GroupPreset">Group Summary Prompt:</h4>
-                <select id="stmb-profile-group-preset" class="text_pole">
-                    {{#each groupPresetOptions}}
-                    <option value="{{value}}" {{#if selected}}selected{{/if}}>{{displayName}}</option>
-                    {{/each}}
-                </select>
-            </label>
-            <label for="stmb-profile-character-preset">
-                <h4 data-i18n="STMemoryBooks_Profile_CharacterPreset">Character Summary Prompt:</h4>
-                <select id="stmb-profile-character-preset" class="text_pole">
-                    {{#each characterPresetOptions}}
-                    <option value="{{value}}" {{#if selected}}selected{{/if}}>{{displayName}}</option>
-                    {{/each}}
-                </select>
-            </label>
-        </div>
         {{#if hasLegacyCustomPrompt}}
         <div id="stmb-legacy-custom-prompt" class="displayNone">{{prompt}}</div>
         {{/if}}
     </div>
 
+    {{#if hasLegacyCustomPrompt}}
     <div class="world_entry_form_control marginTop5">
         <div class="buttons_block justifyCenter gap10px whitespacenowrap">
-            <div id="stmb-open-prompt-manager" class="menu_button interactable" data-i18n="STMemoryBooks_OpenPromptManager">🧩 Open Summary Prompt Manager</div>
-            <div id="stmb-refresh-presets" class="menu_button interactable" data-i18n="STMemoryBooks_RefreshPresets">🔄 Refresh Presets</div>
-            {{#if hasLegacyCustomPrompt}}
             <div id="stmb-move-to-preset" class="menu_button interactable" data-i18n="STMemoryBooks_MoveToPreset">📌 Move Current Custom Prompt to Preset</div>
-            {{/if}}
         </div>
     </div>
+    {{/if}}
 
     <div class="world_entry_form_control marginTop5">
         <h4 data-i18n="STMemoryBooks_TitleFormat">Memory Title Format:</h4>
-        <small class="opacity50p" data-i18n="STMemoryBooks_TitleFormatDesc">Use [0], [00], etc. for numbering. Available tags: \{{title}}, \{{scene}}, \{{char}}, \{{groupname}}, \{{present}}, \{{user}}, \{{messages}}, \{{profile}}, \{{date}}, \{{time}}</small>
+        <small class="opacity50p">[0], [00], [000]은 자동 번호입니다. 제목·장면·인물·사용자·메시지·프로필·날짜·시간 태그를 사용할 수 있습니다.</small>
         <select id="stmb-profile-title-format-select" class="text_pole">
             {{#each titleFormats}}
             <option value="{{value}}" {{#if isSelected}}selected{{/if}}>{{#if label}}{{label}}{{else}}{{value}}{{/if}}</option>
@@ -390,23 +187,12 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
     }
 
     try {
-        const apiInfo = getCurrentApiInfo();
         await SummaryPromptManager.firstRunInitIfMissing(settings);
         const presetList = await SummaryPromptManager.listPresets();
         const presetOptions = presetList.map(p => ({
             value: p.key,
             displayName: p.displayName,
             selected: p.key === (profile.preset || '')
-        }));
-        const groupPresetOptions = presetList.map(p => ({
-            value: p.key,
-            displayName: p.displayName,
-            selected: p.key === (profile.groupPreset || 'group')
-        }));
-        const characterPresetOptions = presetList.map(p => ({
-            value: p.key,
-            displayName: p.displayName,
-            selected: p.key === (profile.characterPreset || 'char')
         }));
         const connection = profile.connection || { temperature: 0.7 };
         const profileTitleFormat = profile.titleFormat || settings.titleFormat || '[000] - {{title}}';
@@ -418,17 +204,11 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
                 ? translate(BUILTIN_CURRENT_ST_NAME, 'STMemoryBooks_Profile_CurrentST')
                 : profile.name,
             connection: connection,
-            api: 'openai',
             prompt: profile.prompt || '',
             preset: profile.preset || '',
-            currentApi: apiInfo.api || 'Unknown',
             presetOptions: presetOptions,
-            groupPresetOptions,
-            characterPresetOptions,
-            useGroupSpecificPrompts: Boolean(profile.useGroupSpecificPrompts),
             isNameLocked: isBuiltinCurrentST,
-            isProviderLocked: isBuiltinCurrentST,
-            archiveLoreFork:!!globalThis.archiveLoreFork,
+            connectionFallbackLabel: connection.api && connection.api !== 'current_st' ? '저장된 연결 유지' : '현재 실리태번 연결 사용',
             archiveLoreConnections:savedConnectionOptions(extension_settings.connectionManager?.profiles || [], profile.archiveLoreConnectionProfileId),
             // Pass title format data to the template
             titleFormat: profileTitleFormat,
@@ -446,10 +226,6 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
             reverseStart: Number.isFinite(profile.reverseStart) ? profile.reverseStart : DEFAULT_REVERSE_START,
             preventRecursion: profile.preventRecursion,
             delayUntilRecursion: profile.delayUntilRecursion,
-            skipStructuredOutput: Boolean(profile.skipStructuredOutput),
-            useChatCompletionService: Boolean(profile.useChatCompletionService) && connection.api !== 'full-manual',
-            chatCompletionPresetOptions: getChatCompletionPresetOptions(profile.chatCompletionPreset || ''),
-            customConnectionProfileOptions: getCustomConnectionProfileOptions(connection.connectionProfileId),
             outletName: profile.outletName || '',
             hasLegacyCustomPrompt: (profile.prompt && profile.prompt.trim()) ? true : false,
             canUseAdditionalContext: false,
@@ -490,7 +266,7 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
             settings.profiles[profileIndex] = updatedProfile;
             saveSettingsDebounced();
 
-            if (refreshCallback) refreshCallback();
+            if (refreshCallback) await refreshCallback();
 
             toastr.success(translate('Profile updated successfully', 'STMemoryBooks_ProfileUpdatedSuccess'), 'STMemoryBooks');
         }
@@ -508,8 +284,6 @@ export async function newProfile(settings, refreshCallback) {
         const existingNames = settings.profiles.map(p => p.name);
         const defaultName = generateSafeProfileName('New Profile', existingNames);
 
-        const apiInfo = getCurrentApiInfo();
-
         // Logic to handle title format for the template
         const currentTitleFormat = settings.profiles?.[settings.defaultProfile]?.titleFormat || settings.titleFormat || '[000] - {{title}}';
         const allTitleFormats = getDefaultTitleFormats();
@@ -521,31 +295,15 @@ export async function newProfile(settings, refreshCallback) {
             displayName: p.displayName,
             selected: false
         }));
-        const groupPresetOptions = presetList.map(p => ({
-            value: p.key,
-            displayName: p.displayName,
-            selected: p.key === 'group'
-        }));
-        const characterPresetOptions = presetList.map(p => ({
-            value: p.key,
-            displayName: p.displayName,
-            selected: p.key === 'char'
-        }));
 
         const templateData = {
             name: defaultName,
             connection: { temperature: 0.7, ...(globalThis.archiveLoreFork ? {api:'current_st'} : {}) },
-            api: '',
             prompt: '',
             preset: '',
-            currentApi: apiInfo.api || 'Unknown',
             presetOptions: presetOptions,
-            groupPresetOptions,
-            characterPresetOptions,
-            useGroupSpecificPrompts: false,
             isNameLocked: false,
-            isProviderLocked: false,
-            archiveLoreFork: !!globalThis.archiveLoreFork,
+            connectionFallbackLabel: '현재 실리태번 연결 사용',
             archiveLoreConnections: savedConnectionOptions(extension_settings.connectionManager?.profiles || []),
             // Pass title format data to the template
             titleFormat: currentTitleFormat,
@@ -563,10 +321,6 @@ export async function newProfile(settings, refreshCallback) {
             reverseStart: DEFAULT_REVERSE_START,
             preventRecursion: false,
             delayUntilRecursion: false,
-            skipStructuredOutput: false,
-            useChatCompletionService: false,
-            chatCompletionPresetOptions: getChatCompletionPresetOptions(''),
-            customConnectionProfileOptions: getCustomConnectionProfileOptions(''),
             outletName: '',
             canUseAdditionalContext: false,
         };
@@ -601,7 +355,7 @@ export async function newProfile(settings, refreshCallback) {
             settings.profiles.push(newProfileData);
             saveSettingsDebounced();
 
-            if (refreshCallback) refreshCallback();
+            if (refreshCallback) await refreshCallback();
 
             toastr.success(translate('Profile created successfully', 'STMemoryBooks_ProfileCreatedSuccess'), 'STMemoryBooks');
         }
@@ -650,7 +404,7 @@ export async function deleteProfile(settings, profileIndex, refreshCallback) {
 
             saveSettingsDebounced();
 
-            if (refreshCallback) refreshCallback();
+            if (refreshCallback) await refreshCallback();
 
             toastr.success(translate('Profile deleted successfully', 'STMemoryBooks_ProfileDeletedSuccess'), 'STMemoryBooks');
         }
@@ -708,7 +462,7 @@ export function importProfiles(event, settings, refreshCallback) {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
         try {
             const importData = JSON.parse(e.target.result);
 
@@ -752,7 +506,7 @@ export function importProfiles(event, settings, refreshCallback) {
 
             if (importedCount > 0) {
                 saveSettingsDebounced();
-                if (refreshCallback) refreshCallback();
+                if (refreshCallback) await refreshCallback();
 
                 let message = __st_t_tag`Imported ${importedCount} profile${importedCount === 1 ? '' : 's'}`;
                 if (skippedCount > 0) {
@@ -989,53 +743,9 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
     const popupElement = popupInstance.dlg;
     setupAdditionalContextControls(popupElement, options.additionalContextEntries);
 
-    function syncFullManualReverseProxyFields() {
-        const reverseProxyInput = popupElement.querySelector('#stmb-profile-reverse-proxy');
-        const apiKeyLabel = popupElement.querySelector('#stmb-profile-apikey-label');
-        const apiKeyInput = popupElement.querySelector('#stmb-profile-apikey');
-        const isReverseProxy = !!reverseProxyInput?.checked;
-
-        if (apiKeyLabel) {
-            apiKeyLabel.textContent = isReverseProxy
-                ? translate('Proxy Password:', 'STMemoryBooks_ProxyPassword')
-                : translate('API Key:', 'STMemoryBooks_APIKey');
-            apiKeyLabel.setAttribute('data-i18n', isReverseProxy ? 'STMemoryBooks_ProxyPassword' : 'STMemoryBooks_APIKey');
-        }
-
-        if (apiKeyInput) {
-            apiKeyInput.placeholder = isReverseProxy
-                ? translate('Enter proxy password', 'STMemoryBooks_ProxyPasswordPlaceholder')
-                : translate('Enter your API key', 'STMemoryBooks_APIKeyPlaceholder');
-            apiKeyInput.setAttribute('data-i18n', `[placeholder]${isReverseProxy ? 'STMemoryBooks_ProxyPasswordPlaceholder' : 'STMemoryBooks_APIKeyPlaceholder'}`);
-        }
-    }
-
-    function syncChatCompletionPresetFields() {
-        const apiSelect = popupElement.querySelector('#stmb-profile-api');
-        const useServiceInput = popupElement.querySelector('#stmb-profile-use-chat-completion-service');
-        const presetContainer = popupElement.querySelector('#stmb-profile-chat-completion-preset-container');
-        const isEligible = apiSelect?.value !== 'full-manual' && !!useServiceInput?.checked;
-        presetContainer?.classList.toggle('displayNone', !isEligible);
-    }
-
-    function syncGroupSpecificPromptFields() {
-        const disabled = extension_settings?.STMemoryBooks?.moduleSettings?.characterAwareMemories === false
-            && !getCurrentMemoryBooksContext().isNarratorMode;
-        const enabled = !!popupElement.querySelector('#stmb-profile-use-group-specific-prompts')?.checked;
-        const fields = popupElement.querySelector('#stmb-profile-group-specific-prompts');
-        fields?.classList.toggle('displayNone', !enabled && !disabled);
-        const reason = translate("Disabled and not applied because ‘character-aware memories’ is unchecked in General Settings.", 'STMemoryBooks_CharacterAwareDisabled');
-        setGroupSettingDisabled(popupElement.querySelector('#stmb-profile-use-group-specific-prompts')?.closest('label'), disabled, reason);
-        for (const label of fields?.querySelectorAll('label') || []) {
-            setGroupSettingDisabled(label, disabled, reason);
-        }
-    }
-
-    async function refreshSummaryPresetSelects(showToast = false) {
+    async function refreshSummaryPresetSelects() {
         const selectors = [
             '#stmb-profile-preset',
-            '#stmb-profile-group-preset',
-            '#stmb-profile-character-preset',
         ];
         const previousValues = new Map();
         for (const selector of selectors) {
@@ -1061,40 +771,12 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
             }
         }
 
-        if (showToast) {
-            toastr.success(translate('Preset list refreshed', 'STMemoryBooks_PresetListRefreshed'), 'STMemoryBooks');
-        }
     }
-
-    // Open Summary Prompt Manager from profile editor
-    popupElement.querySelector('#stmb-open-prompt-manager')?.addEventListener('click', () => {
-        try {
-            const btn = document.querySelector('#stmb-prompt-manager');
-            if (btn) {
-                btn.click();
-            } else {
-                toastr.error(translate('Prompt Manager button not found. Open main settings and try again.', 'STMemoryBooks_PromptManagerNotFound'), 'STMemoryBooks');
-            }
-        } catch (err) {
-            console.error(`${MODULE_NAME}: Error opening prompt manager from profile editor:`, err);
-            toastr.error(translate('Failed to open Summary Prompt Manager', 'STMemoryBooks_FailedToOpenSummaryPromptManager'), 'STMemoryBooks');
-        }
-    });
-
-    // Refresh presets list in the dropdown (useful after creating a new preset)
-    popupElement.querySelector('#stmb-refresh-presets')?.addEventListener('click', async () => {
-        try {
-            await refreshSummaryPresetSelects(true);
-        } catch (err) {
-            console.error(`${MODULE_NAME}: Error refreshing presets:`, err);
-            toastr.error(translate('Failed to refresh presets', 'STMemoryBooks_FailedToRefreshPresets'), 'STMemoryBooks');
-        }
-    });
 
     // Auto-refresh presets when Prompt Manager updates presets
     const stmbOnPresetsUpdated = async () => {
         try {
-            await refreshSummaryPresetSelects(false);
+            await refreshSummaryPresetSelects();
         } catch (e) {
             console.error(`${MODULE_NAME}: Error auto-refreshing presets on update:`, e);
         }
@@ -1157,58 +839,6 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
             customInput.classList.add('displayNone');
         }
     });
-
-    popupElement.querySelector('#stmb-profile-temperature')?.addEventListener('input', (e) => {
-        const value = parseFloat(e.target.value);
-        if (!isNaN(value)) {
-            if (value < 0) e.target.value = 0;
-            if (value > 2) e.target.value = 2;
-        }
-    });
-
-    popupElement.querySelector('#stmb-profile-model')?.addEventListener('input', (e) => {
-        e.target.value = e.target.value.replace(/[<>]/g, '');
-    });
-
-    popupElement.querySelector('#stmb-profile-api')?.addEventListener('change', (e) => {
-        const fullManualSection = popupElement.querySelector('#stmb-full-manual-section');
-        const customConnectionProfileSection = popupElement.querySelector('#stmb-custom-connection-profile-section');
-        const chatCompletionServiceContainer = popupElement.querySelector('#stmb-profile-chat-completion-service-container');
-        const chatCompletionServiceInput = popupElement.querySelector('#stmb-profile-use-chat-completion-service');
-        const modelInput = popupElement.querySelector('#stmb-profile-model');
-        const tempInput = popupElement.querySelector('#stmb-profile-temperature');
-        if (e.target.value === 'full-manual') {
-            fullManualSection.classList.remove('displayNone');
-            chatCompletionServiceContainer?.classList.add('displayNone');
-            if (chatCompletionServiceInput) {
-                chatCompletionServiceInput.checked = false;
-            }
-        } else {
-            fullManualSection.classList.add('displayNone');
-            chatCompletionServiceContainer?.classList.remove('displayNone');
-        }
-        customConnectionProfileSection?.classList.toggle('displayNone', e.target.value !== 'custom');
-        syncChatCompletionPresetFields();
-        // Disable model/temp when using Current SillyTavern Settings provider
-        const isCurrentST = e.target.value === 'current_st';
-        if (modelInput) {
-            modelInput.disabled = isCurrentST;
-            modelInput.title = isCurrentST ? 'Managed by SillyTavern UI' : '';
-        }
-        if (tempInput) {
-            tempInput.disabled = isCurrentST;
-            tempInput.title = isCurrentST ? 'Managed by SillyTavern UI' : '';
-        }
-    });
-
-    popupElement.querySelector('#stmb-profile-use-chat-completion-service')?.addEventListener('change', syncChatCompletionPresetFields);
-    syncChatCompletionPresetFields();
-
-    popupElement.querySelector('#stmb-profile-use-group-specific-prompts')?.addEventListener('change', syncGroupSpecificPromptFields);
-    syncGroupSpecificPromptFields();
-
-    popupElement.querySelector('#stmb-profile-reverse-proxy')?.addEventListener('change', syncFullManualReverseProxyFields);
-    syncFullManualReverseProxyFields();
 
     function syncOrderModeInputs(mode) {
         const orderValueInput = popupElement.querySelector('#stmb-profile-order-value');
@@ -1296,15 +926,10 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
 function buildProfileFromForm(popupElement, fallbackName, existingProfile = {}) {
     // Step 1: Gather all the raw data from the form into a single object.
     const data = {
+        additionalContextEntries: existingProfile.additionalContextEntries,
         profileKey: existingProfile?.profileKey,
         name: popupElement.querySelector('#stmb-profile-name')?.value.trim() || fallbackName,
-        api: popupElement.querySelector('#stmb-profile-api')?.value,
-        model: popupElement.querySelector('#stmb-profile-model')?.value,
-        temperature: popupElement.querySelector('#stmb-profile-temperature')?.value,
-        endpoint: popupElement.querySelector('#stmb-profile-endpoint')?.value,
-        apiKey: popupElement.querySelector('#stmb-profile-apikey')?.value,
-        connectionProfileId: popupElement.querySelector('#stmb-profile-custom-connection-profile')?.value,
-        reverseProxy: popupElement.querySelector('#stmb-profile-reverse-proxy')?.checked,
+        connection: existingProfile.connection || { api: 'current_st', temperature: 0.7 },
         constVectMode: popupElement.querySelector('#stmb-profile-const-vect')?.value,
         position: popupElement.querySelector('#stmb-profile-position')?.value,
         orderMode: popupElement.querySelector('input[name="order-mode"]:checked')?.value,
@@ -1312,20 +937,14 @@ function buildProfileFromForm(popupElement, fallbackName, existingProfile = {}) 
         reverseStart: popupElement.querySelector('#stmb-profile-reverse-start')?.value,
         preventRecursion: popupElement.querySelector('#stmb-profile-prevent-recursion')?.checked,
         delayUntilRecursion: popupElement.querySelector('#stmb-profile-delay-recursion')?.checked,
-        skipStructuredOutput: popupElement.querySelector('#stmb-profile-skip-structured-output')?.checked,
-        useGroupSpecificPrompts: popupElement.querySelector('#stmb-profile-use-group-specific-prompts')?.checked,
-        groupPreset: popupElement.querySelector('#stmb-profile-group-preset')?.value || 'group',
-        characterPreset: popupElement.querySelector('#stmb-profile-character-preset')?.value || 'char',
+        skipStructuredOutput: existingProfile.skipStructuredOutput,
+        useChatCompletionService: existingProfile.useChatCompletionService,
+        chatCompletionPreset: existingProfile.chatCompletionPreset,
     };
 
     const additionalContextList = popupElement.querySelector('#stmb-profile-additional-context-list');
     if (additionalContextList) {
         data.additionalContextEntries = readAdditionalContextEntriesFromList(additionalContextList);
-    }
-
-    if (data.api !== 'full-manual') {
-        data.useChatCompletionService = popupElement.querySelector('#stmb-profile-use-chat-completion-service')?.checked;
-        data.chatCompletionPreset = popupElement.querySelector('#stmb-profile-chat-completion-preset')?.value || '';
     }
 
     // Step 2: Intelligently determine whether to use the selected preset or the custom prompt.

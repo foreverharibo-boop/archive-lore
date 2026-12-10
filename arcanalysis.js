@@ -37,7 +37,7 @@ import {
 } from "./memoryRegeneration.js";
 import { tr } from "./i18nHelpers.js";
 import { DEFAULT_CONSOLIDATION_KEYWORD_PROMPT } from "./consolidationPromptDefaults.js";
-import { collectNarratorSourceMetadata } from "./narratorMode.js";
+import { collectNarratorSourceMetadata } from "./legacyMemoryMetadata.js";
 import { getCompressionTitle } from "./manualCompressionPolicy.js";
 
 /**

@@ -29,7 +29,7 @@ export function applyNativeTheme(root, settings) {
 }
 export function applySceneButtonVisibility(settings, root=globalThis.document?.documentElement) {
     if(!root)return;
-    const hidden=settings?.moduleSettings?.archiveLoreShowSceneButtons===false;
+    const hidden=settings?.moduleSettings?.archiveLoreShowSceneButtons!==true;
     // A theme can override stylesheet-only hiding when extra message actions open.
     // Keep the prior inline display on the element: bundled and unbundled callers
     // share the same DOM and must restore exactly the same original value.
@@ -46,12 +46,12 @@ export function applySceneButtonVisibility(settings, root=globalThis.document?.d
     }
 }
 export function mountSceneButtonPreference(root, {settings,save}) {
-    const boundary=root?.querySelector('#stmb-memory-boundary-mode')?.closest('label');
+    const boundary=root?.querySelector('#al-general-display-options');
     if(!boundary || root.querySelector('#al-show-scene-buttons'))return;
     const doc=root.ownerDocument,row=doc.createElement('label'),input=doc.createElement('input'),text=doc.createElement('span');
     row.className='checkbox_label';input.type='checkbox';input.id='al-show-scene-buttons';
-    input.checked=settings.moduleSettings?.archiveLoreShowSceneButtons!==false;
-    text.textContent='메시지에 수집 구간 버튼 (▶ ◀) 표시';row.append(input,text);boundary.after(row);
+    input.checked=settings.moduleSettings?.archiveLoreShowSceneButtons===true;
+    text.textContent='메시지에 수집 구간 버튼 (▶ ◀) 표시';row.append(input,text);boundary.append(row);
     input.onchange=()=>{
         settings.moduleSettings ||= {};
         settings.moduleSettings.archiveLoreShowSceneButtons=input.checked;

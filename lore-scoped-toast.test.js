@@ -12,7 +12,6 @@ test('notification module can load with DOM, global toastr and observers unavail
         }
         const module = await import(${JSON.stringify(url)});
         module.configureArchiveToastTheme(()=>{throw Error('Theme reader accessed during cold startup')});
-        module.configureArchiveToastNotifications(()=>{throw Error('Preference reader accessed during cold startup')});
         module.refreshArchiveToastTheme();
     `]);
 });

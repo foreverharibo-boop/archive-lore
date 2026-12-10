@@ -380,45 +380,7 @@ test('visibility preflight respects visible-only ranges when unhide is disabled'
     );
 });
 
-test('visibility preflight handles successful and failed automatic unhide', async () => {
-    const messages = [{ mes: 'hidden', is_system: true }];
-    const success = await preflightRegenerationVisibility({
-        messages,
-        start: 0,
-        end: 0,
-        unhideBeforeMemory: true,
-        executeUnhide: async () => {
-            messages[0].is_system = false;
-        },
-    });
-    assert.deepEqual(success, { ok: true, reason: null, visibleCount: 1 });
 
-    messages[0].is_system = true;
-    const failure = await preflightRegenerationVisibility({
-        messages,
-        start: 0,
-        end: 0,
-        unhideBeforeMemory: true,
-        executeUnhide: async () => {
-            throw new Error('unhide unavailable');
-        },
-    });
-    assert.equal(failure.ok, false);
-    assert.equal(failure.reason, 'unhide-failed');
-
-    const ineffective = await preflightRegenerationVisibility({
-        messages,
-        start: 0,
-        end: 0,
-        unhideBeforeMemory: true,
-        executeUnhide: async () => {},
-    });
-    assert.deepEqual(ineffective, {
-        ok: false,
-        reason: 'no-visible-messages',
-        visibleCount: 0,
-    });
-});
 
 test('settings focus scrolls, focuses, highlights, and never checks the checkbox', () => {
     const events = [];
@@ -664,4 +626,11 @@ test('tierless compression can be regenerated from mixed sources without a seque
     assert.equal(options.manualCompression,true);assert.equal(Object.hasOwn(options,'targetTier'),false);
     entries[4]={uid:4,stmemorybooks:true,stmbCompression:true,stmbSourceEntryUids:['3']};
     assert.equal(getRegenerationEligibility(entries[3],book).reason,'active-parent');
+});
+
+test('visibility preflight never changes hidden messages even with retired settings supplied', async () => {
+ const messages=[{mes:'hidden',is_system:true}];let calls=0;
+ const result=await preflightRegenerationVisibility({messages,start:0,end:0,unhideBeforeMemory:true,executeUnhide:()=>calls++});
+ assert.equal(result.reason,'no-visible-messages');assert.equal(calls,0);assert.equal(messages[0].is_system,true);
+ messages[0].is_system=false;assert.equal((await preflightRegenerationVisibility({messages,start:0,end:0})).ok,true);
 });

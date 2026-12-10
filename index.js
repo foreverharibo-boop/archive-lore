@@ -21,25 +21,11 @@ import {collectionResetInventory,planCollectionReset,createCollectionResetForm} 
 import {matchesRange as matchesUndoSource,sourceRange as collectionRecoverySource} from './lore-core.js';
 import { createConnectionPicker } from './lore-native-connection.js';
 import { organizeMemoryBooks, restoreFeatureButtons } from './lore-fork-layout.js';
-import { generateProfileKey } from './utils.js';
+
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-
-import {
-  eventSource,
-  event_types,
-  chat,
-  chat_metadata,
-  getCurrentChatId,
-  saveMetadata,
-  saveChatDebounced,
-  saveSettingsDebounced,
-  characters,
-  this_chid,
-  streamingProcessor,
-  settings as st_settings,
-} from "../../../../script.js";
+import { eventSource, event_types, chat, chat_metadata, getCurrentChatId, saveMetadata, saveSettingsDebounced, characters, this_chid, streamingProcessor } from "../../../../script.js";
 import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import {
   getContext,
@@ -62,7 +48,7 @@ import {
   updateWorldInfoList,
   reloadEditor,
 } from "../../../world-info.js";
-import { lodash, Handlebars, DOMPurify } from "../../../../lib.js";
+import { Handlebars, DOMPurify } from "../../../../lib.js";
 import { escapeHtml } from "../../../utils.js";
 import {
   compileScene,
@@ -83,7 +69,7 @@ import {
   generateEntryTitleAtNumber,
   normalizeLorebookEntrySettings,
 } from "./addlore.js";
-import { autoCreateLorebook } from "./autocreate.js";
+
 import { createBranchLorebookController } from "./branchLorebooks.js";
 import { initializePendingProgress, progressChatLoaded, captureProgressSource, buildProgressOrigin, guardPendingProgress, hasPendingProgress, hasAnyPendingProgress, invalidatePendingProgress, discardPendingCollectionProgress, showPendingProgress, pendingProgressLabel } from "./stmbProgress.js";
 
@@ -105,7 +91,7 @@ import {
 } from "./sceneManager.js";
 import { generalSettingsTemplate, settingsTemplate } from "./templates.js";
 import { fetchPreviousSummaries, showMemoryPreviewPopup, showConsolidationPreviewPopup, showRegenerationReviewPopup, closeActiveMemoryPreviewPopups } from "./confirmationPopup.js";
-import { getDefaultPrompt, deepClone, getUIModelSettings, getCurrentApiInfo, SELECTORS, getCurrentMemoryBooksContext, getCurrentManualLorebookResolution, getEffectiveLorebookName, showLorebookSelectionPopup, readIntInput, clampInt, createStmbInFlightTask, stmbStopAllInFlight, getStmbInFlightCount, getStmbStopEpoch, isStmbStopError, markStmbPopup, throwIfStmbStopped, withGoBackButton } from "./utils.js";
+import { getDefaultPrompt, deepClone, getUIModelSettings, getCurrentApiInfo, SELECTORS, getCurrentMemoryBooksContext, getEffectiveLorebookName, showLorebookSelectionPopup, readIntInput, clampInt, createStmbInFlightTask, stmbStopAllInFlight, getStmbInFlightCount, getStmbStopEpoch, isStmbStopError, markStmbPopup, throwIfStmbStopped, withGoBackButton } from "./utils.js";
 import * as SummaryPromptManager from "./summaryPromptManager.js";
 import { CONSOLIDATION_REGENERATION_PRESET_KEY, MEMORY_TIER_CACHE_REFRESH_EVENT, MEMORY_GENERATION, SCENE_MANAGEMENT, UI_SETTINGS } from "./constants.js";
 import { buildConsolidationWorkItemOptions } from "./consolidationWorkItemPolicy.js";
@@ -120,12 +106,7 @@ import {
   runSidePrompt,
   runSidePromptSet,
 } from "./sidePrompts.js";
-import {
-  hideFloatingClipButton,
-  initializeFloatingClipButton,
-  refreshFloatingClipButtonSetting,
-  showStmbEntryReviewPopup,
-} from "./clipManager.js";
+import { showStmbEntryReviewPopup } from "./clipManager.js";
 import {
   DEFAULT_COMPACTION_PROMPT_TEMPLATE,
 } from "./clipPromptDefaults.js";
@@ -135,7 +116,6 @@ import {
   normalizeDefaultSidePromptSetKeys,
   normalizeSidePromptSetKey,
 } from "./sidePromptSetDefaults.js";
-
 
 import {
   runSummaryAnalysisSequential,
@@ -191,41 +171,8 @@ import { localeData, loadLocaleJson } from "./locales.js";
 import { tr } from "./i18nHelpers.js";
 import { validateLorebookRequirement } from "./lorebookValidation.js";
 import { getRegexScripts } from "../../../extensions/regex/engine.js";
-import {
-  areStmbJobsEnabled,
-  awaitStmbJobCompletion,
-  awaitStmbJobApproval,
-  cancelAllStmbJobs,
-  cancelStmbJobsForChat,
-  enqueueStmbJob,
-  getCurrentStmbChatRef,
-  getCurrentStoreRows,
-  getStmbChatKey,
-  hasActiveStmbJobs,
-  initStmbJobsIfTopInfoBarEnabled,
-  registerStmbJobExecutor,
-  subscribeToStmbJobs,
-  updateHighestMemoryProcessedForChatRef,
-  withStmbWriteLane,
-} from "./stmbJobs.js";
-import {
-  ROLLBACK_SCOPE_AFFECTED,
-  ROLLBACK_SCOPE_FULL,
-  applyLorebookRollback,
-  applySidePromptRestoration,
-  reconcileSidePromptHistoryStates,
-  collectConsolidationRollbackPlan,
-  collectRollbackMemories,
-  computeRollbackCheckpoint,
-  getChildRollbackUnhideRanges,
-  getDeletedMessageRollbackUnhideRanges,
-  fingerprintRollbackChatPrefix,
-  isRollbackBaseMemory,
-  createMessageDeletionTracker,
-  fingerprintRollbackEntry,
-  planSidePromptRestorations,
-  validateAndExpandLinkedRollbackSelections,
-} from "./memoryRollback.js";
+import { areStmbJobsEnabled, awaitStmbJobCompletion, awaitStmbJobApproval, cancelAllStmbJobs, enqueueStmbJob, getCurrentStmbChatRef, getCurrentStoreRows, getStmbChatKey, hasActiveStmbJobs, initStmbJobsIfTopInfoBarEnabled, registerStmbJobExecutor, subscribeToStmbJobs, updateHighestMemoryProcessedForChatRef, withStmbWriteLane } from "./stmbJobs.js";
+import { createMessageDeletionTracker } from "./memoryRollback.js";
 import {
   buildSidePromptMacroSuggestion,
   collectTemplateRuntimeMacros,
@@ -238,24 +185,8 @@ import {
   filterManualGroupEntriesForRole,
   getEntrySourceCanonicalNumbers,
 } from "./manualGroupLorebookPolicy.js";
-import { ensureCharacterMemoryBookLocks, getCharacterMemoryBookLock, getCharacterMemoryBookLockStatus, moveCharacterMemoryBookLock, refreshCharacterMemoryBookLockName, removeCharacterMemoryBookLock, setCharacterMemoryBookLock } from "./characterMemoryBookLocks.js";
-import {
-  buildNarratorCopyTargets,
-  createNarratorMember,
-  ensureNarratorConfig,
-  getNarratorCastFromMessage,
-  getNarratorParticipantNames,
-  getNarratorSceneParticipants,
-  mergeNarratorLorebookEntries,
-  setNarratorActiveCast,
-  setNarratorMemberLorebook,
-  setNarratorMemberName,
-  stampNarratorCast,
-  validateNarratorBindings,
-} from "./narratorMode.js";
-import { createNarratorGenerationState } from "./narratorGenerationState.js";
-import "../../../../lib/select2.min.js";
 
+import "../../../../lib/select2.min.js";
 
 const summaryPromptViewSort = createViewSort();
 const consolidationPromptViewSort = createViewSort();
@@ -302,7 +233,7 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
     delete stmbData.highestMemoryProcessedManuallySet;
     saveMetadataForCurrentContext();
     await refreshPopupContent();
-    refreshMemoryBoundaryUi();
+
     toastr.success(
       translate(
         "Last processed message cleared (no memories processed).",
@@ -365,7 +296,6 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
   stmbData.highestMemoryProcessedManuallySet = true;
   saveMetadataForCurrentContext();
   await refreshPopupContent();
-  refreshMemoryBoundaryUi();
 
   toastr.success(
     tr(
@@ -469,37 +399,17 @@ const STLO_EXTENSION_KEYS = new Set([
   "st-lorebookordering",
   "stlo",
 ]);
-const MEMORY_BOUNDARY_MODES = Object.freeze({
-  OFF: "",
-  DIVIDER: "divider",
-  BUTTON: "button",
-  BOTH: "both",
-});
-const MEMORY_BOUNDARY_MODE_VALUES = new Set(Object.values(MEMORY_BOUNDARY_MODES));
-const DEFAULT_MEMORY_BOUNDARY_MODE = MEMORY_BOUNDARY_MODES.BOTH;
-const MEMORY_BOUNDARY_BUTTON_SIZE = 36;
-const MEMORY_BOUNDARY_BUTTON_MARGIN = 12;
-const MEMORY_BOUNDARY_BUTTON_DEFAULT_BOTTOM = 112;
-const MEMORY_BOUNDARY_BUTTON_DEFAULT_RIGHT = 18;
 
 const defaultSettings = {
   moduleSettings: {
     showMemoryPreviews: false,
     showConsolidationPreviews: false,
-    showNotifications: true,
-    showFloatingClipButton: true,
-    memoryBoundaryMode: DEFAULT_MEMORY_BOUNDARY_MODE,
-    memoryBoundaryButtonPosition: null,
-    narratorCastDrawerPosition: null,
-    narratorCastDrawerCollapsed: true,
-    unhideBeforeMemory: false,
-    refreshEditor: true,
+
     maxTokens: DEFAULT_MAX_TOKENS,
     tokenWarningThreshold: 50000,
     defaultMemoryCount: 0,
     autoClearSceneAfterMemory: false,
-    manualModeEnabled: false,
-    allowSceneOverlap: false,
+
     autoHideMode: "all",
     unhiddenEntriesCount: 2,
 
@@ -507,11 +417,7 @@ const defaultSettings = {
     copyMemoryBooksOnBranch: true,
     characterAwareMemories: true,
     useSeparateGroupSidePrompts: true,
-    autoRollbackEnabled: false,
-    autoRollbackApplyToBranches: false,
-    autoRollbackUpdateLastProcessed: true,
-    autoRollbackDeleteLastMemory: true,
-    autoRollbackRestorePreviousSidePrompts: true,
+
     lorebookNameTemplate: "LTM - {{char}} - {{chat}}",
     compactionPromptTemplate: "",
     compactionProfileIndex: 0,
@@ -532,7 +438,6 @@ const defaultSettings = {
       ...DEFAULT_LOREBOOK_ENTRY_SETTINGS,
     },
   },
-  characterMemoryBookLocks: {},
   titleFormat: DEFAULT_TITLE_FORMAT,
   profiles: [], // Will be populated dynamically with current ST settings
   defaultProfile: 0,
@@ -550,23 +455,14 @@ function getBranchLorebookController() {
     getChatMetadata: () => chat_metadata,
     getSettings: initializeSettings,
     isGroupChat: () => !!getCurrentMemoryBooksContext()?.isGroupChat,
-    isNarratorMode: () => !!getCurrentMemoryBooksContext()?.isNarratorMode,
-    getNarratorCharacterLorebooks: () => Object.fromEntries(
-      getCurrentNarratorConfig().members
-        .filter(member => member.lorebookName)
-        .map(member => [member.id, member.lorebookName]),
-    ),
+
     getWorldNames: () => world_names || [],
     loadWorldInfo,
     saveWorldInfo,
     updateWorldInfoList,
     saveMetadata,
     getEffectiveLorebookName,
-    getLockedLorebookName: () => {
-      const resolution = getCurrentManualLorebookResolution({ settings: initializeSettings() });
-      return resolution.source === "character-lock" ? resolution.lorebookName : "";
-    },
-    getLockedCharacterBindingKeys: () => [],
+
     translate,
     notify: (level, message, options) => {
       const method = level === "error"
@@ -580,7 +476,7 @@ function getBranchLorebookController() {
     },
     clearNotification: notification => toastr.clear(notification),
     afterSuccess: () => eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT),
-    afterChildReady: ({ chatId, boundary }) => { void executeChildChatAutoRollback({ chatId, boundary }); },
+
     logger: console,
   });
   return branchLorebookController;
@@ -620,534 +516,14 @@ let lastFailedAIContext = null;
 let lastFailedArcError = null;
 let lastArcFailureToast = null;
 let lastFailedArcContext = null;
-let memoryBoundaryButton = null;
-let memoryBoundaryButtonDragState = null;
-let narratorCastDrawer = null;
-let narratorCastDrawerDragState = null;
-let narratorGenerationSnapshot = null;
-const narratorResponseGeneration = createNarratorGenerationState();
+
 let lorebookRegenerationObserver = null;
-const memoryRollbackDeletionTracker = createMessageDeletionTracker();
-const memoryRollbackChains = new Map();
+const messageDeletionTracker = createMessageDeletionTracker();
+
 const childMemoryRollbackInFlight = new Set();
 let lorebookRegenerationRefreshTimer = null;
 
-function normalizeMemoryBoundaryMode(mode) {
-  const value = String(mode ?? DEFAULT_MEMORY_BOUNDARY_MODE);
-  return MEMORY_BOUNDARY_MODE_VALUES.has(value) ? value : DEFAULT_MEMORY_BOUNDARY_MODE;
-}
-
-function isMemoryBoundaryDividerEnabled(mode = null) {
-  const normalized = normalizeMemoryBoundaryMode(mode ?? extension_settings?.STMemoryBooks?.moduleSettings?.memoryBoundaryMode);
-  return normalized === MEMORY_BOUNDARY_MODES.DIVIDER || normalized === MEMORY_BOUNDARY_MODES.BOTH;
-}
-
-function isMemoryBoundaryButtonEnabled(mode = null) {
-  const normalized = normalizeMemoryBoundaryMode(mode ?? extension_settings?.STMemoryBooks?.moduleSettings?.memoryBoundaryMode);
-  return normalized === MEMORY_BOUNDARY_MODES.BUTTON || normalized === MEMORY_BOUNDARY_MODES.BOTH;
-}
-
-function getMemoryBoundaryModeOptions(selectedMode) {
-  const selected = normalizeMemoryBoundaryMode(selectedMode);
-  return [
-    {
-      value: MEMORY_BOUNDARY_MODES.OFF,
-      label: translate("Off", "STMemoryBooks_MemoryBoundaryModeOff"),
-      isSelected: selected === MEMORY_BOUNDARY_MODES.OFF,
-    },
-    {
-      value: MEMORY_BOUNDARY_MODES.DIVIDER,
-      label: translate("Memory boundary", "STMemoryBooks_MemoryBoundaryModeDivider"),
-      isSelected: selected === MEMORY_BOUNDARY_MODES.DIVIDER,
-    },
-    {
-      value: MEMORY_BOUNDARY_MODES.BUTTON,
-      label: translate("Jump button", "STMemoryBooks_MemoryBoundaryModeButton"),
-      isSelected: selected === MEMORY_BOUNDARY_MODES.BUTTON,
-    },
-    {
-      value: MEMORY_BOUNDARY_MODES.BOTH,
-      label: translate("Memory boundary + jump button", "STMemoryBooks_MemoryBoundaryModeBoth"),
-      isSelected: selected === MEMORY_BOUNDARY_MODES.BOTH,
-    },
-  ];
-}
-
-function getMemoryBoundaryTargetId() {
-  const highest = getHighestMemoryProcessed();
-  if (!Number.isFinite(highest)) {
-    return null;
-  }
-
-  const nextId = highest + 1;
-  if (chat[nextId]) {
-    return nextId;
-  }
-
-  if (chat[highest]) {
-    return highest;
-  }
-
-  return null;
-}
-
-function getRenderedMessageElement(messageId) {
-  if (!Number.isFinite(messageId)) return null;
-  return document.querySelector(`#chat .mes[mesid="${messageId}"]`);
-}
-
-function clearMemoryBoundaryDivider() {
-  document.querySelectorAll(".stmb_memory_boundary_divider").forEach((element) => element.remove());
-  document.querySelectorAll(".stmb_memory_boundary_target").forEach((element) => {
-    element.classList.remove("stmb_memory_boundary_target");
-  });
-}
-
-function refreshMemoryBoundaryDivider() {
-  clearMemoryBoundaryDivider();
-
-  if (!isMemoryBoundaryDividerEnabled()) {
-    return;
-  }
-
-  const targetId = getMemoryBoundaryTargetId();
-  const targetElement = getRenderedMessageElement(targetId);
-  if (!targetElement) {
-    return;
-  }
-
-  const divider = document.createElement("div");
-  divider.classList.add("stmb_memory_boundary_divider");
-  divider.setAttribute("data-i18n", "STMemoryBooks_MemoryBoundaryLabel");
-  divider.textContent = translate("Memory Books boundary", "STMemoryBooks_MemoryBoundaryLabel");
-  targetElement.classList.add("stmb_memory_boundary_target");
-  targetElement.prepend(divider);
-}
-
-function clampMemoryBoundaryButtonPosition(position = {}) {
-  const maxLeft = Math.max(MEMORY_BOUNDARY_BUTTON_MARGIN, window.innerWidth - MEMORY_BOUNDARY_BUTTON_SIZE - MEMORY_BOUNDARY_BUTTON_MARGIN);
-  const maxTop = Math.max(MEMORY_BOUNDARY_BUTTON_MARGIN, window.innerHeight - MEMORY_BOUNDARY_BUTTON_SIZE - MEMORY_BOUNDARY_BUTTON_MARGIN);
-  const fallbackLeft = window.innerWidth - MEMORY_BOUNDARY_BUTTON_SIZE - MEMORY_BOUNDARY_BUTTON_DEFAULT_RIGHT;
-  const fallbackTop = window.innerHeight - MEMORY_BOUNDARY_BUTTON_SIZE - MEMORY_BOUNDARY_BUTTON_DEFAULT_BOTTOM;
-  const rawLeft = Number.isFinite(Number(position.left)) ? Number(position.left) : fallbackLeft;
-  const rawTop = Number.isFinite(Number(position.top)) ? Number(position.top) : fallbackTop;
-
-  return {
-    left: Math.round(clampInt(rawLeft, MEMORY_BOUNDARY_BUTTON_MARGIN, maxLeft)),
-    top: Math.round(clampInt(rawTop, MEMORY_BOUNDARY_BUTTON_MARGIN, maxTop)),
-  };
-}
-
-function applyMemoryBoundaryButtonPosition() {
-  if (!memoryBoundaryButton) return;
-  const settings = initializeSettings();
-  const position = clampMemoryBoundaryButtonPosition(settings.moduleSettings.memoryBoundaryButtonPosition || {});
-  memoryBoundaryButton.style.left = `${position.left}px`;
-  memoryBoundaryButton.style.top = `${position.top}px`;
-}
-
-function saveMemoryBoundaryButtonPosition(position) {
-  const settings = initializeSettings();
-  settings.moduleSettings.memoryBoundaryButtonPosition = clampMemoryBoundaryButtonPosition(position);
-  saveSettingsDebounced();
-}
-
-function getCurrentNarratorConfig() {
-  const stmbData = getSceneMarkers() || {};
-  const { config, changed } = ensureNarratorConfig(stmbData);
-  if (changed) saveMetadataForCurrentContext();
-  return config;
-}
-
-function getCurrentCanonicalLorebookName() {
-  const route=getArchiveLoreBookRoute();
-  if(route)return route.name;
-  const settings = initializeSettings();
-  if (settings.moduleSettings.manualModeEnabled) {
-    return getCurrentManualLorebookResolution({ settings, markers: getSceneMarkers() || {} }).lorebookName || "";
-  }
-  return String(chat_metadata?.[METADATA_KEY] || "").trim();
-}
-
-function getNarratorDrawerPosition() {
-  const settings = initializeSettings();
-  const collapsed = settings.moduleSettings.narratorCastDrawerCollapsed !== false;
-  const width = collapsed ? 48 : 280;
-  const height = collapsed ? 48 : Math.min(420, Math.max(160, narratorCastDrawer?.offsetHeight || 260));
-  const margin = 12;
-  const source = settings.moduleSettings.narratorCastDrawerPosition || {};
-  return {
-    left: Math.round(clampInt(Number.isFinite(Number(source.left)) ? Number(source.left) : window.innerWidth - width - 72, margin, Math.max(margin, window.innerWidth - width - margin))),
-    top: Math.round(clampInt(Number.isFinite(Number(source.top)) ? Number(source.top) : window.innerHeight - height - 170, margin, Math.max(margin, window.innerHeight - height - margin))),
-  };
-}
-
-function applyNarratorDrawerPosition() {
-  if (!narratorCastDrawer) return;
-  const position = getNarratorDrawerPosition();
-  narratorCastDrawer.style.left = `${position.left}px`;
-  narratorCastDrawer.style.top = `${position.top}px`;
-}
-
-function saveNarratorDrawerPosition() {
-  if (!narratorCastDrawer) return;
-  const settings = initializeSettings();
-  const rect = narratorCastDrawer.getBoundingClientRect();
-  settings.moduleSettings.narratorCastDrawerPosition = { left: Math.round(rect.left), top: Math.round(rect.top) };
-  saveSettingsDebounced();
-}
-
-function beginNarratorDrawerDrag(event) {
-  if (event.button !== undefined && event.button !== 0) return;
-  const collapsed = narratorCastDrawer?.classList.contains("collapsed");
-  if (!collapsed && event.target.closest("button, input, label")) return;
-  const rect = narratorCastDrawer.getBoundingClientRect();
-  narratorCastDrawerDragState = {
-    offsetX: event.clientX - rect.left,
-    offsetY: event.clientY - rect.top,
-    startX: event.clientX,
-    startY: event.clientY,
-    moved: false,
-  };
-  const move = (moveEvent) => {
-    if (!narratorCastDrawerDragState || !narratorCastDrawer) return;
-    if (Math.hypot(moveEvent.clientX - narratorCastDrawerDragState.startX, moveEvent.clientY - narratorCastDrawerDragState.startY) > 4) {
-      narratorCastDrawerDragState.moved = true;
-    }
-    narratorCastDrawer.style.left = `${clampInt(moveEvent.clientX - narratorCastDrawerDragState.offsetX, 12, Math.max(12, window.innerWidth - narratorCastDrawer.offsetWidth - 12))}px`;
-    narratorCastDrawer.style.top = `${clampInt(moveEvent.clientY - narratorCastDrawerDragState.offsetY, 12, Math.max(12, window.innerHeight - narratorCastDrawer.offsetHeight - 12))}px`;
-  };
-  const up = () => {
-    document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerup", up);
-    narratorCastDrawer.dataset.dragged = narratorCastDrawerDragState?.moved ? "true" : "false";
-    narratorCastDrawerDragState = null;
-    saveNarratorDrawerPosition();
-  };
-  document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", up);
-}
-
-function createNarratorCastDrawer() {
-  const drawer = document.createElement("section");
-  drawer.id = "stmb-narrator-cast-drawer";
-  drawer.className = "stmb_narrator_cast_drawer";
-  drawer.addEventListener("pointerdown", beginNarratorDrawerDrag);
-  document.body.appendChild(drawer);
-  return drawer;
-}
-
-function refreshNarratorCastDrawer() {
-  const context = getCurrentMemoryBooksContext();
-  if (!context.isNarratorMode || context.isGroupChat) {
-    narratorCastDrawer?.remove();
-    narratorCastDrawer = null;
-    return;
-  }
-  if (!narratorCastDrawer) narratorCastDrawer = createNarratorCastDrawer();
-  const config = getCurrentNarratorConfig();
-  const settings = initializeSettings();
-  const collapsed = settings.moduleSettings.narratorCastDrawerCollapsed !== false;
-  const active = new Set(config.activeCastIds);
-  const members = config.members.filter(member => !member.retired);
-  narratorCastDrawer.classList.toggle("collapsed", collapsed);
-  narratorCastDrawer.innerHTML = collapsed
-    ? `<button type="button" class="stmb-narrator-cast-expand interactable" title="${escapeHtml(translate("Active Cast", "STMemoryBooks_ActiveCast"))}"><i class="fa-solid fa-users"></i><span>${active.size}</span></button>`
-    : `<header class="stmb-narrator-cast-header"><strong>${escapeHtml(translate("Active Cast", "STMemoryBooks_ActiveCast"))} (${active.size})</strong><button type="button" class="menu_button stmb-narrator-cast-collapse" title="${escapeHtml(translate("Collapse", "STMemoryBooks_Collapse"))}"><i class="fa-solid fa-chevron-down"></i></button></header><div class="stmb-narrator-cast-list">${members.length ? members.map(member => `<label class="checkbox_label"><input type="checkbox" data-narrator-member-id="${escapeHtml(member.id)}"${active.has(member.id) ? " checked" : ""}><span>${escapeHtml(member.name)}</span></label>`).join("") : `<small class="opacity50p">${escapeHtml(translate("No cast members declared.", "STMemoryBooks_NoNarratorCast"))}</small>`}</div><div class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap"><button type="button" class="menu_button interactable whitespacenowrap stmb-narrator-manage"><i class="fa-solid fa-gear"></i> ${escapeHtml(translate("Manage Cast", "STMemoryBooks_ManageCast"))}</button></div>`;
-  narratorCastDrawer.querySelector(".stmb-narrator-cast-expand, .stmb-narrator-cast-collapse")?.addEventListener("click", event => {
-    event.stopPropagation();
-    if (narratorCastDrawer.dataset.dragged === "true") {
-      narratorCastDrawer.dataset.dragged = "false";
-      return;
-    }
-    settings.moduleSettings.narratorCastDrawerCollapsed = !collapsed;
-    saveSettingsDebounced();
-    refreshNarratorCastDrawer();
-  });
-  narratorCastDrawer.querySelector(".stmb-narrator-manage")?.addEventListener("click", event => {
-    event.stopPropagation();
-    void showNarratorCastManager();
-  });
-  narratorCastDrawer.querySelectorAll("[data-narrator-member-id]").forEach(checkbox => {
-    checkbox.addEventListener("change", () => {
-      const selected = Array.from(narratorCastDrawer.querySelectorAll("[data-narrator-member-id]:checked")).map(item => item.dataset.narratorMemberId);
-      setNarratorActiveCast(config, selected);
-      saveMetadataForCurrentContext();
-      refreshNarratorCastDrawer();
-    });
-  });
-  applyLocale(narratorCastDrawer);
-  applyNarratorDrawerPosition();
-}
-
-function restoreNarratorCastFromTimeline(messageId = null) {
-  if (!getCurrentMemoryBooksContext().isNarratorMode) return false;
-  const message = messageId !== null && Number.isInteger(Number(messageId))
-    ? chat?.[Number(messageId)]
-    : [...(chat || [])].reverse().find(item =>
-        !item?.is_user && !item?.is_system && item?.extra?.STMemoryBooks?.narratorCast,
-      );
-  if (!message?.extra?.STMemoryBooks?.narratorCast) return false;
-  const changed = setNarratorActiveCast(getCurrentNarratorConfig(), getNarratorCastFromMessage(message));
-  if (changed) saveMetadataForCurrentContext();
-  refreshNarratorCastDrawer();
-  return changed;
-}
-
-function formatNarratorBindingIssue(issue) {
-  if (!issue) return translate("Invalid Narrator cast configuration.", "STMemoryBooks_NarratorInvalidConfig");
-  if (issue.type === "canonical") return translate("A cast member cannot use the omniscient Memory Book.", "STMemoryBooks_NarratorCanonicalConflict");
-  if (issue.type === "duplicate") return translate("Every cast member must use a different Memory Book.", "STMemoryBooks_NarratorDuplicateBook");
-  return translate("A declared cast Memory Book is missing.", "STMemoryBooks_NarratorMissingBook");
-}
-
-async function editNarratorCastMember(member, config, canonicalLorebookName) {
-  const bookOptions = (world_names || []).map(name => {
-    const selected = name === member.lorebookName ? " selected" : "";
-    return `<option value="${escapeHtml(name)}"${selected}>${escapeHtml(name)}</option>`;
-  }).join("");
-  const content = DOMPurify.sanitize(`
-    <h3>${escapeHtml(translate("Edit", "STMemoryBooks_Edit"))}: ${escapeHtml(member.name)}</h3>
-    <label for="stmb-narrator-edit-name">${escapeHtml(translate("Character name", "STMemoryBooks_CharacterName"))}</label>
-    <input id="stmb-narrator-edit-name" class="text_pole" type="text" value="${escapeHtml(member.name)}">
-    <label for="stmb-narrator-edit-book">${escapeHtml(translate("Select Memory Book", "STMemoryBooks_SelectMemoryBook"))}</label>
-    <select id="stmb-narrator-edit-book" class="text_pole">
-      <option value="">${escapeHtml(translate("Select Memory Book", "STMemoryBooks_SelectMemoryBook"))}</option>
-      ${bookOptions}
-    </select>
-  `);
-  const popup = new Popup(content, POPUP_TYPE.TEXT, "", {
-    okButton: translate("Save", "STMemoryBooks_Save"),
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
-  });
-  markStmbPopup(popup);
-
-  if (await popup.show() !== POPUP_RESULT.AFFIRMATIVE) return false;
-
-  const name = String(popup.dlg.querySelector("#stmb-narrator-edit-name")?.value || "").trim();
-  const lorebookName = String(popup.dlg.querySelector("#stmb-narrator-edit-book")?.value || "").trim();
-  if (!name || !lorebookName) {
-    toastr.error(translate("Enter a character name and select a Memory Book.", "STMemoryBooks_EnterCharacterAndBook"), "STMemoryBooks");
-    return false;
-  }
-  if (config.members.some(item => item.id !== member.id && item.name.localeCompare(name, undefined, { sensitivity: "base" }) === 0)) {
-    toastr.error(translate("That character is already declared.", "STMemoryBooks_NarratorCharacterExists"), "STMemoryBooks");
-    return false;
-  }
-  const proposedMembers = config.members.map(item => item.id === member.id
-    ? { ...item, name, lorebookName }
-    : item);
-  const validation = validateNarratorBindings({ ...config, members: proposedMembers }, canonicalLorebookName, world_names);
-  if (!validation.valid) {
-    toastr.error(formatNarratorBindingIssue(validation.issues[0]), "STMemoryBooks");
-    return false;
-  }
-
-  const nameChanged = setNarratorMemberName(config, member.id, name);
-  const lorebookChanged = setNarratorMemberLorebook(config, member.id, lorebookName);
-  if (!nameChanged && !lorebookChanged) return false;
-  saveMetadataForCurrentContext();
-  return true;
-}
-
-async function showNarratorCastManager(sortState = createViewSort()) {
-  const config = getCurrentNarratorConfig();
-  const canonical = getCurrentCanonicalLorebookName();
-  const bookOptions = (world_names || []).map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
-  const rows = config.members.map(member => `<div class="stmb-narrator-manager-row"><span>${escapeHtml(member.name)}</span><span>${escapeHtml(member.lorebookName)}</span><span class="stmb-button-row"><button type="button" class="menu_button" data-edit-narrator-member="${escapeHtml(member.id)}">${escapeHtml(translate("Edit", "STMemoryBooks_Edit"))}</button><button type="button" class="menu_button" data-retire-narrator-member="${escapeHtml(member.id)}">${escapeHtml(translate(member.retired ? "Restore" : "Remove", member.retired ? "STMemoryBooks_Restore" : "STMemoryBooks_Remove"))}</button></span></div>`).join("");
-  const content = DOMPurify.sanitize(`<h3>${escapeHtml(translate("Narrator Cast", "STMemoryBooks_NarratorCast"))}</h3><p class="opacity50p">${escapeHtml(translate("Each declared character must use a unique Memory Book separate from the omniscient book.", "STMemoryBooks_NarratorCastDesc"))}</p><div class="stmb-narrator-manager-add"><input id="stmb-narrator-character-name" class="text_pole" type="text" placeholder="${escapeHtml(translate("Character name", "STMemoryBooks_CharacterName"))}"><select id="stmb-narrator-book" class="text_pole"><option value="">${escapeHtml(translate("Select Memory Book", "STMemoryBooks_SelectMemoryBook"))}</option>${bookOptions}</select><button type="button" id="stmb-narrator-add" class="menu_button">${escapeHtml(translate("Add", "STMemoryBooks_Add"))}</button></div><div class="stmb-narrator-manager-list">${rows || `<small class="opacity50p">${escapeHtml(translate("No cast members declared.", "STMemoryBooks_NoNarratorCast"))}</small>`}</div>`);
-  const popup = new Popup(content, POPUP_TYPE.TEXT, "", { wide: true, cancelButton: translate("Close", "STMemoryBooks_Close"), okButton: false });
-  markStmbPopup(popup);
-  mountListSort(popup.dlg?.querySelector('.stmb-narrator-manager-list'), sortState, {
-    character: translate('Character name', 'STMemoryBooks_CharacterName'),
-    book: translate('Memory Book', 'STMemoryBooks_Compaction_MemoryBook'),
-  }, {
-    character: row => row.children[0]?.textContent.trim(),
-    book: row => row.children[1]?.textContent.trim(),
-  }, ':scope > .stmb-narrator-manager-row');
-  popup.dlg.addEventListener("click", async event => {
-    const editButton = event.target.closest("[data-edit-narrator-member]");
-    if (editButton) {
-      const member = config.members.find(item => item.id === editButton.dataset.editNarratorMember);
-      if (member && await editNarratorCastMember(member, config, canonical)) {
-        await popup.complete(POPUP_RESULT.CANCELLED);
-        await showNarratorCastManager(sortState);
-        refreshNarratorCastDrawer();
-      }
-      return;
-    }
-    const retireButton = event.target.closest("[data-retire-narrator-member]");
-    if (retireButton) {
-      const member = config.members.find(item => item.id === retireButton.dataset.retireNarratorMember);
-      if (member) {
-        member.retired = !member.retired;
-        setNarratorActiveCast(config, config.activeCastIds);
-        saveMetadataForCurrentContext();
-        await popup.complete(POPUP_RESULT.CANCELLED);
-        await showNarratorCastManager(sortState);
-        refreshNarratorCastDrawer();
-      }
-      return;
-    }
-    if (!event.target.closest("#stmb-narrator-add")) return;
-    const name = String(popup.dlg.querySelector("#stmb-narrator-character-name")?.value || "").trim();
-    const lorebookName = String(popup.dlg.querySelector("#stmb-narrator-book")?.value || "").trim();
-    if (!name || !lorebookName) return toastr.error(translate("Enter a character name and select a Memory Book.", "STMemoryBooks_EnterCharacterAndBook"), "STMemoryBooks");
-    if (config.members.some(member => member.name.localeCompare(name, undefined, { sensitivity: "base" }) === 0)) return toastr.error(translate("That character is already declared.", "STMemoryBooks_NarratorCharacterExists"), "STMemoryBooks");
-    const candidate = createNarratorMember({ name, lorebookName });
-    const validation = validateNarratorBindings({ ...config, members: [...config.members, candidate] }, canonical, world_names);
-    if (!validation.valid) return toastr.error(formatNarratorBindingIssue(validation.issues[0]), "STMemoryBooks");
-    config.members.push(candidate);
-    saveMetadataForCurrentContext();
-    await popup.complete(POPUP_RESULT.CANCELLED);
-    await showNarratorCastManager(sortState);
-    refreshNarratorCastDrawer();
-  });
-  await popup.show();
-}
-
-function showNoMemoryBoundaryToast() {
-  toastr.info(
-    translate(
-      "No memories have been processed for this chat yet.",
-      "STMemoryBooks_NoMemoriesProcessedYet",
-    ),
-    translate("STMemoryBooks", "index.toast.title"),
-  );
-}
-
-function scrollToMemoryBoundaryTarget() {
-  const highest = getHighestMemoryProcessed();
-  const targetId = getMemoryBoundaryTargetId();
-
-  if (!Number.isFinite(highest) || !Number.isFinite(targetId)) {
-    showNoMemoryBoundaryToast();
-    return;
-  }
-
-  const targetElement = getRenderedMessageElement(targetId);
-  if (targetElement) {
-    targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-    return;
-  }
-
-  const chatContainer = document.getElementById("chat");
-  if (chatContainer) {
-    chatContainer.scrollTop = 0;
-  }
-  toastr.info(
-    tr(
-      "STMemoryBooks_TargetNotRendered",
-      "Highest memory is #{{messageId}}. Scroll up or load more messages to reach it.",
-      { messageId: highest },
-    ),
-    translate("STMemoryBooks", "index.toast.title"),
-  );
-}
-
-function handleMemoryBoundaryButtonPointerMove(event) {
-  if (!memoryBoundaryButtonDragState || !memoryBoundaryButton) return;
-
-  const position = clampMemoryBoundaryButtonPosition({
-    left: event.clientX - memoryBoundaryButtonDragState.offsetX,
-    top: event.clientY - memoryBoundaryButtonDragState.offsetY,
-  });
-
-  if (
-    Math.abs(position.left - memoryBoundaryButtonDragState.startLeft) > 2 ||
-    Math.abs(position.top - memoryBoundaryButtonDragState.startTop) > 2
-  ) {
-    memoryBoundaryButtonDragState.moved = true;
-  }
-
-  memoryBoundaryButton.style.left = `${position.left}px`;
-  memoryBoundaryButton.style.top = `${position.top}px`;
-}
-
-function handleMemoryBoundaryButtonPointerUp() {
-  if (!memoryBoundaryButtonDragState || !memoryBoundaryButton) return;
-
-  const moved = memoryBoundaryButtonDragState.moved;
-  const position = {
-    left: parseInt(memoryBoundaryButton.style.left, 10),
-    top: parseInt(memoryBoundaryButton.style.top, 10),
-  };
-
-  document.removeEventListener("pointermove", handleMemoryBoundaryButtonPointerMove);
-  document.removeEventListener("pointerup", handleMemoryBoundaryButtonPointerUp);
-  memoryBoundaryButtonDragState = null;
-  saveMemoryBoundaryButtonPosition(position);
-
-  if (moved) {
-    memoryBoundaryButton.dataset.stmbDragged = "true";
-    setTimeout(() => {
-      if (memoryBoundaryButton) {
-        delete memoryBoundaryButton.dataset.stmbDragged;
-      }
-    }, 0);
-  }
-}
-
-function createMemoryBoundaryButton() {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.id = "stmb-memory-boundary-jump";
-  button.classList.add("stmb_memory_boundary_button", "interactable");
-  button.title = translate("Jump to first unprocessed message", "STMemoryBooks_JumpToUnprocessedMemory");
-  button.setAttribute("data-i18n", "[title]STMemoryBooks_JumpToUnprocessedMemory");
-  button.innerHTML = '<i class="fa-solid fa-angles-up" aria-hidden="true"></i>';
-
-  button.addEventListener("pointerdown", (event) => {
-    if (event.button !== undefined && event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const rect = button.getBoundingClientRect();
-    memoryBoundaryButtonDragState = {
-      offsetX: event.clientX - rect.left,
-      offsetY: event.clientY - rect.top,
-      startLeft: rect.left,
-      startTop: rect.top,
-      moved: false,
-    };
-    document.addEventListener("pointermove", handleMemoryBoundaryButtonPointerMove);
-    document.addEventListener("pointerup", handleMemoryBoundaryButtonPointerUp);
-  });
-
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (button.dataset.stmbDragged === "true") {
-      return;
-    }
-    scrollToMemoryBoundaryTarget();
-  });
-
-  document.body.appendChild(button);
-  applyLocale(button);
-  return button;
-}
-
-function refreshMemoryBoundaryButton() {
-  if (!isMemoryBoundaryButtonEnabled()) {
-    memoryBoundaryButton?.remove();
-    memoryBoundaryButton = null;
-    return;
-  }
-
-  if (!memoryBoundaryButton) {
-    memoryBoundaryButton = createMemoryBoundaryButton();
-  }
-
-  applyMemoryBoundaryButtonPosition();
-  memoryBoundaryButton.style.display = "inline-flex";
-}
-
-
-function refreshMemoryBoundaryUi() {
-
-  refreshMemoryBoundaryDivider();
-  refreshMemoryBoundaryButton();
-}
+function getCurrentCanonicalLorebookName() { return getArchiveLoreBookRoute()?.name ?? chat_metadata?.[METADATA_KEY] ?? ''; }
 
 function getDefaultProfileTitleFormat(settings) {
   const defaultProfile = settings?.profiles?.[settings.defaultProfile];
@@ -1254,7 +630,7 @@ function initializeChatObserver() {
         try {
           // Use partial update for new messages only
           updateNewMessageButtonStates(newlyProcessedMessages);
-          refreshMemoryBoundaryUi();
+
         } catch (error) {
           console.error(
             translate(
@@ -1305,15 +681,9 @@ function cleanupChatObserver() {
 
 let lastContextPromptChatKey = null;
 
-
 async function handleChatChanged(chatId) {
 
   if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) {
-    hideFloatingClipButton();
-    narratorGenerationSnapshot = null;
-    narratorResponseGeneration.clear();
-    refreshNarratorCastDrawer();
-    refreshMemoryBoundaryUi();
 
     return;
   }
@@ -1334,18 +704,12 @@ async function handleChatChanged(chatId) {
       translate("STMemoryBooks", "index.toast.title"),
     );
   }
-  hideFloatingClipButton();
-  narratorGenerationSnapshot = null;
-  narratorResponseGeneration.clear();
 
-  refreshNarratorCastDrawer();
-  refreshMemoryBoundaryUi();
   updateSceneStateCache();
 
-  memoryRollbackDeletionTracker.snapshot(getStmbChatKey(), chat);
-  queueDeletedMessageRollbackUnhideRecovery(getStmbChatKey(), getMemoryRollbackChatId());
-  void refreshMemoryTierMacroCache();
+  messageDeletionTracker.snapshot(getStmbChatKey(), chat);
 
+  void refreshMemoryTierMacroCache();
 
   setTimeout(() => {
     try {
@@ -1370,15 +734,12 @@ async function handleChatChanged(chatId) {
  * Validate and clean up orphaned scene markers
  */
 
-
 async function handleMessageReceived() {
   if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
   const reminderChatKey = getStmbChatKey();
   const intervalEpoch = getStmbStopEpoch();
   try {
     setTimeout(validateSceneMarkers, SCENE_MANAGEMENT.VALIDATION_DELAY_MS);
-    setTimeout(refreshMemoryBoundaryUi, SCENE_MANAGEMENT.VALIDATION_DELAY_MS);
-
 
     if (getStmbChatKey() === reminderChatKey && getStmbStopEpoch() === intervalEpoch) {
       if (globalThis.archiveLoreFork && isMemoryProcessing()) {
@@ -1414,9 +775,7 @@ async function handleStmbJobStateChanged() {
  * Slash command handlers
  */
 async function handleCreateMemoryCommand(namedArgs, unnamedArgs) {
-  // Don't call getSceneData() here because it compiles the scene and will
-  // return null for fully-hidden selections (which prevents /unhideBeforeMemory
-  // from running inside initiateMemoryCreation).
+  // Validate selection here; compilation and hidden-range errors belong to collection.
   const markers = getSceneMarkers() || {};
   if (markers.sceneStart == null || markers.sceneEnd == null) {
     console.error(
@@ -1551,11 +910,11 @@ async function collectArchiveDates({ start, end, ranges, onProgress }) {
   }
 }
 
-async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings,sceneData,dateCollection,automaticGroupAddOptions,groupOptions}) {
+async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings,sceneData,dateCollection,automaticGroupAddOptions}) {
   const memories = memoryResult.dateMemories;
   if (!Array.isArray(memories) || memories.length !== dateCollection.ranges.length)
     throw Error('날짜별 결과가 모두 준비되지 않아 저장하지 않았습니다.');
-  const names = [...new Set([lorebookValidation.name,...(groupOptions?.copyTargets || []).map(t=>t.lorebookName)])];
+  const names = [lorebookValidation.name];
   return withLorebookWriteLanes(names,async()=>{
     dateCollection.assertCurrent();
     const states=[];
@@ -1566,8 +925,7 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
     }
     const stagedBooks=new Map(states.map(s=>[s.name,s.data]));
     const primary=stagedBooks.get(lorebookValidation.name);
-    if (!settings.moduleSettings.allowSceneOverlap && findOverlappingMemoryInLorebook(primary,sceneData,memoryResult.metadata?.chatId))
-      throw Error('수집 중 같은 범위의 기억이 저장되어 중복 저장을 멈췄습니다.');
+
     const batchMetadata={id:globalThis.crypto?.randomUUID?.() || `dates-${Date.now()}-${Math.random().toString(36).slice(2)}`,start:sceneData.sceneStart,end:sceneData.sceneEnd};
     let copiedCount=0;
     for (let i=0;i<memories.length;i++) {
@@ -1578,19 +936,7 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
       memory.extractedTitle=range.date || '날짜 미상'; memory.titleFormat=ARCHIVE_LORE_TITLE_FORMAT;
       const validation={...lorebookValidation,data:primary};
       let result;
-      if (groupOptions) {
-        const characterMemoryResultsByLorebookName=new Map();
-        for (const [name,focused] of groupOptions.characterMemoryResultsByLorebookName || []) {
-          const item=focused.dateMemories?.[i];
-          if (!item || item.metadata.sceneRange !== memory.metadata.sceneRange)
-            throw Error('캐릭터별 날짜 기억의 구간이 일치하지 않습니다.');
-          characterMemoryResultsByLorebookName.set(name,item);
-        }
-        result=await addMemoryToManualGroupLorebooks(memory,validation,{
-          ...groupOptions,characterMemoryResultsByLorebookName,stageOnly:true,writeLanesHeld:true,stagedBooks,
-          entryMetadata:{STMB_dateCollection:batchMetadata},
-        });
-      } else result=await addMemoryToLorebook(memory,validation,{
+      result=await addMemoryToLorebook(memory,validation,{
         ...automaticGroupAddOptions,stageOnly:true,
         entryMetadata:{...automaticGroupAddOptions?.entryMetadata,STMB_dateCollection:batchMetadata},
       });
@@ -1602,7 +948,7 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
     // Reuse the existing optimistic checks and compensating multi-book writer.
     await saveCollectionUndo(states,{load:loadWorldInfo,save:saveSidePromptLorebookChecked,assertCurrent:dateCollection.assertCurrent});
     Object.assign(lorebookValidation.data,primary);
-    if (settings.moduleSettings.refreshEditor !== false) for (const name of names) {
+    for (const name of names) {
       try { await reloadEditor(name); } catch (error) { console.warn('Archive Lore: saved date memories, editor refresh failed',error); }
     }
     return {success:true,entryTitle:memoryResult.extractedTitle,lorebookName:lorebookValidation.name,
@@ -1610,33 +956,10 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
   });
 }
 
-function compileSceneForCatchupPreflight(sceneRequest, unhideBeforeMemory) {
-  if (!unhideBeforeMemory) {
-    return compileScene(sceneRequest);
-  }
-
-  const restoredMessages = [];
-
-  try {
-    for (let i = sceneRequest.sceneStart; i <= sceneRequest.sceneEnd; i++) {
-      const message = chat[i];
-      if (message?.is_system) {
-        restoredMessages.push(message);
-        message.is_system = false;
-      }
-    }
-
-    return compileScene(sceneRequest);
-  } finally {
-    for (const message of restoredMessages) {
-      message.is_system = true;
-    }
-  }
-}
+function compileSceneForCatchupPreflight(sceneRequest) { return compileScene(sceneRequest); }
 
 async function validateStmbCatchupNonInteractive(settings, chunks) {
   const moduleSettings = settings?.moduleSettings || {};
-
 
   if (moduleSettings.showMemoryPreviews) {
     return translate(
@@ -1644,18 +967,15 @@ async function validateStmbCatchupNonInteractive(settings, chunks) {
       "STMemoryBooks_CatchupRequiresNoPreviews",
     );
   }
-
-  const isManualMode = !!moduleSettings.manualModeEnabled;
-  const stmbData = isManualMode ? getSceneMarkers() || {} : null;
   const lorebookName = getCurrentCanonicalLorebookName();
   const bookRoute = getArchiveLoreBookRoute();
   const canAutoCreateLorebook =
     !!moduleSettings.autoCreateLorebook && (bookRoute
       ? bookRoute.mode === 'chat' || (bookRoute.mode === 'character' && !getCurrentMemoryBooksContext().isGroupChat)
-      : !isManualMode);
+      : true);
 
   if (!lorebookName && !canAutoCreateLorebook) {
-    return __st_t_tag`/stmb-catchup is non-interactive. Select a valid ${isManualMode ? "manual" : "chat-bound"} lorebook before running it.`;
+    return __st_t_tag`/stmb-catchup is non-interactive. Select a valid chat-bound lorebook before running it.`;
   }
 
   if (lorebookName) {
@@ -1669,7 +989,7 @@ async function validateStmbCatchupNonInteractive(settings, chunks) {
         world_names.length > 0 &&
         !world_names.includes(lorebookName)
       ) {
-        return __st_t_tag`/stmb-catchup is non-interactive. Select a valid ${isManualMode ? "manual" : "chat-bound"} lorebook before running it.`;
+        return __st_t_tag`/stmb-catchup is non-interactive. Select a valid chat-bound lorebook before running it.`;
       }
     } catch (error) {
       return __st_t_tag`/stmb-catchup is non-interactive. The selected lorebook "${lorebookName}" could not be loaded: ${error.message}`;
@@ -1677,13 +997,6 @@ async function validateStmbCatchupNonInteractive(settings, chunks) {
   }
 
   const context = getCurrentMemoryBooksContext();
-  const manualGroupLorebooks = await validateMultiCharacterLorebookBindingsForMemory(
-    settings,
-    context,
-  );
-  if (!manualGroupLorebooks.valid) {
-    return manualGroupLorebooks.error;
-  }
 
   const tokenThreshold = moduleSettings.tokenWarningThreshold ?? 30000;
 
@@ -1692,19 +1005,10 @@ async function validateStmbCatchupNonInteractive(settings, chunks) {
       const sceneRequest = createSceneRequest(chunk.start, chunk.end);
       const compiledScene = compileSceneForCatchupPreflight(
         sceneRequest,
-        !!moduleSettings.unhideBeforeMemory,
       );
       const validation = validateCompiledScene(compiledScene);
       if (!validation.valid) {
         return __st_t_tag`/stmb-catchup cannot run non-interactively because chunk ${chunk.start}-${chunk.end} cannot be compiled: ${validation.errors.join(", ")}`;
-      }
-
-      applyNarratorSceneMetadata(compiledScene, context);
-      if (context.isNarratorMode && compiledScene.metadata.narratorHasUntaggedMessages) {
-        return translate(
-          "/stmb-catchup cannot process legacy Narrator messages without cast metadata. Open the scene manually once to confirm its cast.",
-          "STMemoryBooks_NarratorCatchupUntagged",
-        );
       }
 
       const stats = await getSceneStats(compiledScene);
@@ -2404,11 +1708,6 @@ function initializeSettings() {
     saveSettingsDebounced();
   }
 
-  const lockNormalization = ensureCharacterMemoryBookLocks(extension_settings.STMemoryBooks);
-  if (lockNormalization.changed) {
-    saveSettingsDebounced();
-  }
-
   // Migration logic for versions 3-4: Add dynamic profile and clean up titleFormat
   const currentVersion = extension_settings.STMemoryBooks.migrationVersion ?? 1;
   if (currentVersion < 4) {
@@ -2552,45 +1851,19 @@ function validateSettings(settings) {
 
   // Discard retired preferences; collection is always explicitly requested.
   let retiredSettingsChanged = false;
-  for (const key of ['alwaysUseDefault','autoSummaryEnabled','autoSummaryInterval','autoSummaryTriggerMode','autoSummaryTokenThreshold','autoSummaryBuffer','automaticMemoryReminders','automaticMemoryReminderInterval','manualMemoryReminders','manualMemoryReminderInterval','autoAcceptGroupParticipants','characterAwareMemories','useSeparateGroupSidePrompts']) {
+  for (const key of ["showNotifications","showFloatingClipButton","memoryBoundaryMode","memoryBoundaryButtonPosition","narratorCastDrawerPosition","narratorCastDrawerCollapsed","unhideBeforeMemory","refreshEditor","manualModeEnabled","allowSceneOverlap","autoRollbackEnabled","autoRollbackApplyToBranches","autoRollbackUpdateLastProcessed","autoRollbackDeleteLastMemory","autoRollbackRestorePreviousSidePrompts",'alwaysUseDefault','autoSummaryEnabled','autoSummaryInterval','autoSummaryTriggerMode','autoSummaryTokenThreshold','autoSummaryBuffer','automaticMemoryReminders','automaticMemoryReminderInterval','manualMemoryReminders','manualMemoryReminderInterval','autoAcceptGroupParticipants','characterAwareMemories','useSeparateGroupSidePrompts']) {
     if (Object.hasOwn(settings.moduleSettings, key)) { delete settings.moduleSettings[key]; retiredSettingsChanged = true; }
   }
   if (retiredSettingsChanged) saveSettingsDebounced();
 
-
   if (settings.moduleSettings.showConsolidationPreviews === undefined) {
     settings.moduleSettings.showConsolidationPreviews = false;
   }
-  if (settings.moduleSettings.showFloatingClipButton === undefined) {
-    settings.moduleSettings.showFloatingClipButton = true;
-  }
+
   delete settings.moduleSettings.archiveLoreLayout;
   delete settings.moduleSettings.memoryAssistanceMode;
   delete settings.moduleSettings.clipReviewAlwaysAfterMemory;
-  settings.moduleSettings.memoryBoundaryMode = normalizeMemoryBoundaryMode(
-    settings.moduleSettings.memoryBoundaryMode,
-  );
-  if (
-    settings.moduleSettings.memoryBoundaryButtonPosition !== null &&
-    (
-      typeof settings.moduleSettings.memoryBoundaryButtonPosition !== "object" ||
-      Array.isArray(settings.moduleSettings.memoryBoundaryButtonPosition)
-    )
-  ) {
-    settings.moduleSettings.memoryBoundaryButtonPosition = null;
-  }
-  if (
-    settings.moduleSettings.narratorCastDrawerPosition !== null &&
-    (
-      typeof settings.moduleSettings.narratorCastDrawerPosition !== "object" ||
-      Array.isArray(settings.moduleSettings.narratorCastDrawerPosition)
-    )
-  ) {
-    settings.moduleSettings.narratorCastDrawerPosition = null;
-  }
-  if (settings.moduleSettings.narratorCastDrawerCollapsed === undefined) {
-    settings.moduleSettings.narratorCastDrawerCollapsed = true;
-  }
+
   // Validate auto-create lorebook setting - always defaults to false
   if (settings.moduleSettings.autoCreateLorebook === undefined) {
     settings.moduleSettings.autoCreateLorebook = false;
@@ -2601,31 +1874,6 @@ function validateSettings(settings) {
 
   for (const key of ["characterAwareMemories", "useSeparateGroupSidePrompts"]) {
     if (settings.moduleSettings[key] === undefined) settings.moduleSettings[key] = true;
-  }
-  let autoRollbackSettingsMigrated = false;
-  if (typeof settings.moduleSettings.autoRollbackEnabled !== "boolean") {
-    settings.moduleSettings.autoRollbackEnabled = false;
-    autoRollbackSettingsMigrated = true;
-  }
-  if (typeof settings.moduleSettings.autoRollbackApplyToBranches !== "boolean") {
-    settings.moduleSettings.autoRollbackApplyToBranches = false;
-    autoRollbackSettingsMigrated = true;
-  }
-  for (const key of [
-    "autoRollbackUpdateLastProcessed",
-    "autoRollbackDeleteLastMemory",
-    "autoRollbackRestorePreviousSidePrompts",
-  ]) {
-    if (typeof settings.moduleSettings[key] !== "boolean") {
-      settings.moduleSettings[key] = true;
-      autoRollbackSettingsMigrated = true;
-    }
-  }
-  if (autoRollbackSettingsMigrated) saveSettingsDebounced();
-
-  // Validate unhide-before-memory setting (defaults to false)
-  if (settings.moduleSettings.unhideBeforeMemory === undefined) {
-    settings.moduleSettings.unhideBeforeMemory = false;
   }
 
   // Validate lorebook name template
@@ -2709,19 +1957,6 @@ function validateSettings(settings) {
     settings.moduleSettings.summaryReverseStart;
 
   // Ensure mutual exclusion: both cannot be true at the same time
-  if (
-    settings.moduleSettings.manualModeEnabled &&
-    settings.moduleSettings.autoCreateLorebook
-  ) {
-    // If both are somehow true, prioritize manual mode (since it was added first)
-    settings.moduleSettings.autoCreateLorebook = false;
-    console.warn(
-      translate(
-        "STMemoryBooks: Both manualModeEnabled and autoCreateLorebook were true - setting autoCreateLorebook to false",
-        "index.warn.mutualExclusion",
-      ),
-    );
-  }
 
   // Migrate to version 2 if needed (JSON-based architecture)
   if (!settings.migrationVersion || settings.migrationVersion < 2) {
@@ -2745,7 +1980,6 @@ export async function validateLorebook(skipAutoCreate = false) {
     createContext: "chat",
   });
 }
-
 
 function normalizeCharacterFilterNamesForGroup(value) {
   const seen = new Set();
@@ -2806,74 +2040,6 @@ function sanitizeInclusionGroupPart(value, fallback = "Memory") {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
   return sanitized || fallback;
-}
-
-function createCanonicalMemoryInclusionGroup(memoryResult, lorebookData = null, context = null) {
-  const number = getNextCanonicalMemoryNumber(lorebookData || { entries: {} });
-  const chatName = context?.groupName || context?.chatName || context?.chatId || "Chat";
-  return `${sanitizeInclusionGroupPart(chatName, "Chat")}-Memory-${String(number).padStart(3, "0")}`;
-}
-
-function getCanonicalMemoryCopyMetadata({ inclusionGroup, canonicalLorebookName, canonicalEntryId = null }) {
-  const match = String(inclusionGroup || "").match(/Memory-(\d+)$/);
-  const canonicalMemoryNumber = match ? Number(match[1]) : null;
-  return {
-    STMB_canonical: true,
-    STMB_canonicalLorebook: canonicalLorebookName || "",
-    STMB_canonicalEntryUid: canonicalEntryId,
-    STMB_canonicalMemoryNumber: Number.isFinite(canonicalMemoryNumber) ? canonicalMemoryNumber : null,
-    STMB_inclusionGroup: inclusionGroup || "",
-  };
-}
-
-
-function applyNarratorSceneMetadata(compiledScene, context = getCurrentMemoryBooksContext()) {
-  if (!context?.isNarratorMode || !compiledScene?.metadata) return null;
-  const start = Number(compiledScene.metadata.sceneStart);
-  const end = Number(compiledScene.metadata.sceneEnd);
-  const sourceMessages = Number.isInteger(start) && Number.isInteger(end)
-    ? chat.slice(Math.max(0, start), Math.min(chat.length, end + 1))
-    : [];
-  const participants = getNarratorSceneParticipants(sourceMessages);
-  const narratorConfig = context?.isNarratorMode ? getCurrentNarratorConfig() : null;
-  compiledScene.metadata = {
-    ...compiledScene.metadata,
-    stmbPromptTarget: "group",
-    narratorParticipantIds: participants.memberIds,
-    presentCharacterNames: getNarratorParticipantNames(narratorConfig, participants.memberIds),
-    narratorHasUntaggedMessages: participants.hasUntaggedMessages,
-  };
-  return participants;
-}
-
-async function confirmNarratorSceneParticipants(compiledScene, narratorLorebooks) {
-  if (!compiledScene?.metadata?.narratorHasUntaggedMessages) return true;
-  const members = narratorLorebooks?.members || [];
-  const selected = new Set([
-    ...(compiledScene.metadata.narratorParticipantIds || []),
-    ...(narratorLorebooks?.config?.activeCastIds || []),
-  ]);
-  const rows = members.filter(member => !member.retired).map(member => {
-    const checked = selected.has(member.id) ? " checked" : "";
-    return `<label class="checkbox_label"><input type="checkbox" class="stmb-narrator-participant" value="${escapeHtml(member.id)}"${checked}> <span>${escapeHtml(member.name)}</span></label>`;
-  }).join("");
-  const content = `
-    <h3>${escapeHtml(translate("Confirm Narrator scene cast", "STMemoryBooks_NarratorParticipants_Title"))}</h3>
-    <p>${escapeHtml(translate("This scene contains legacy messages without cast metadata. Select the characters who were present; an empty selection means no individual cast members were present.", "STMemoryBooks_NarratorParticipants_Desc"))}</p>
-    <div class="world_entry_form_control"><div class="flex-container flexFlowColumn">${rows}</div></div>`;
-  const popup = new Popup(DOMPurify.sanitize(content), POPUP_TYPE.CONFIRM, "", {
-    okButton: translate("Save", "STMemoryBooks_Save"),
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
-  });
-  if (await popup.show() !== POPUP_RESULT.AFFIRMATIVE) return false;
-  compiledScene.metadata.narratorParticipantIds = Array.from(
-    popup.dlg.querySelectorAll(".stmb-narrator-participant"),
-  ).filter(input => input.checked).map(input => input.value);
-  compiledScene.metadata.presentCharacterNames = getNarratorParticipantNames(
-    { members },
-    compiledScene.metadata.narratorParticipantIds,
-  );
-  return true;
 }
 
 function normalizeExtensionKey(value) {
@@ -2983,7 +2149,6 @@ function getStloExtensionState() {
   };
 }
 
-
 async function syncStloCharacterFilterTargets(targets) {
   const safeTargets = Array.isArray(targets) ? targets : [];
   const lorebookNames = safeTargets.map((target) => target?.lorebookName);
@@ -3026,7 +2191,6 @@ async function syncStloCharacterFilterTargets(targets) {
   });
 }
 
-
 function removeLorebookEntryByUid(lorebookData, uid) {
   if (!lorebookData?.entries || uid === undefined || uid === null) {
     return false;
@@ -3064,92 +2228,6 @@ function removeLorebookEntriesByInclusionGroup(lorebookData, inclusionGroup) {
   return removed;
 }
 
-async function rollbackManualGroupLorebookWrites(writtenEntries, lorebookDataByName, inclusionGroup) {
-  const touchedLorebooks = new Set();
-
-  for (const written of writtenEntries) {
-    const lorebookData = lorebookDataByName.get(written.lorebookName);
-    if (!lorebookData) {
-      continue;
-    }
-
-    if (removeLorebookEntryByUid(lorebookData, written.entryId)) {
-      touchedLorebooks.add(written.lorebookName);
-    }
-  }
-
-  for (const [lorebookName, lorebookData] of lorebookDataByName.entries()) {
-    if (removeLorebookEntriesByInclusionGroup(lorebookData, inclusionGroup)) {
-      touchedLorebooks.add(lorebookName);
-    }
-  }
-
-  for (const lorebookName of touchedLorebooks) {
-    await saveWorldInfo(lorebookName, lorebookDataByName.get(lorebookName), true);
-    try {
-      await Promise.resolve(reloadEditor(lorebookName));
-    } catch (e) {
-      console.warn(`STMemoryBooks: reloadEditor failed after rolling back "${lorebookName}":`, e);
-    }
-  }
-}
-
-function getManualGroupCopyTargets(memoryResult, options = {}) {
-  const { members = [], bindings = {} } = options;
-  const speakerNames = ensureGroupMemoryParticipantFilters(memoryResult, options);
-  const membersByFilterName = new Map(
-    members.map((member) => [member.characterFilterName, member]),
-  );
-  const targetsByLorebook = new Map();
-
-  for (const speakerName of speakerNames) {
-    const member = membersByFilterName.get(speakerName);
-    if (!member) {
-      continue;
-    }
-
-    const lorebookName = String(bindings[member.key] || "").trim();
-    if (!lorebookName) {
-      continue;
-    }
-
-    let target = targetsByLorebook.get(lorebookName);
-    if (!target) {
-      target = {
-        speakerName,
-        member,
-        lorebookName,
-        speakerNames: [],
-        members: [],
-      };
-      targetsByLorebook.set(lorebookName, target);
-    }
-
-    if (target.speakerNames.includes(speakerName)) {
-      continue;
-    }
-    target.speakerNames.push(speakerName);
-    target.members.push(member);
-  }
-
-  return Array.from(targetsByLorebook.values());
-}
-
-function getManualGroupTouchedLorebookNames(primaryLorebookName, copyTargets = []) {
-  const names = new Set();
-  const primaryName = String(primaryLorebookName || "").trim();
-  if (primaryName) {
-    names.add(primaryName);
-  }
-  for (const target of copyTargets) {
-    const lorebookName = String(target?.lorebookName || "").trim();
-    if (lorebookName) {
-      names.add(lorebookName);
-    }
-  }
-  return Array.from(names);
-}
-
 function getMemoryWriteResultLorebookNames(addResult, fallbackName = '') {
   return Array.from(new Set([
     addResult?.lorebookName,
@@ -3157,25 +2235,6 @@ function getMemoryWriteResultLorebookNames(addResult, fallbackName = '') {
     ...(Array.isArray(addResult?.copiedResults) ? addResult.copiedResults.map(result => result?.lorebookName) : []),
     fallbackName,
   ].map(name => String(name || '').trim()).filter(Boolean)));
-}
-
-function getManualGroupCopyTargetSpeakerNames(target, fallbackNames = []) {
-  const names = normalizeCharacterFilterNamesForGroup([
-    ...(Array.isArray(target?.speakerNames) ? target.speakerNames : []),
-    target?.speakerName,
-  ]);
-  return names.length > 0
-    ? names
-    : normalizeCharacterFilterNamesForGroup(fallbackNames);
-}
-
-function getManualGroupCopyTargetMembers(target) {
-  const members = Array.isArray(target?.members)
-    ? target.members.filter(Boolean)
-    : [];
-  return members.length > 0
-    ? members
-    : (target?.member ? [target.member] : []);
 }
 
 function formatManualGroupMemberNames(members, fallback = "{{char}}") {
@@ -3199,68 +2258,8 @@ function formatManualGroupMemberNames(members, fallback = "{{char}}") {
   }
 }
 
-async function getManualGroupConsolidationLorebooks(primaryLorebookName, lorebookData, manualGroupLorebooks = null, context = getCurrentMemoryBooksContext()) {
-  const settings = initializeSettings();
-  if (!shouldWriteMultiCharacterLorebooks(settings, context)) {
-    return [{
-      role: "group",
-      lorebookName: primaryLorebookName,
-      lorebookData,
-      member: null,
-      members: [],
-      sameLorebook: false,
-    }];
-  }
-
-  const validation = manualGroupLorebooks?.valid
-    ? manualGroupLorebooks
-    : await validateMultiCharacterLorebookBindingsForMemory(settings, context);
-  if (!validation?.valid) {
-    throw new Error(validation?.error || "Group manual lorebooks are not configured.");
-  }
-
-  const items = [{
-    role: "group",
-    lorebookName: primaryLorebookName,
-    lorebookData,
-    member: null,
-    members: [],
-    sameLorebook: false,
-  }];
-  const itemsByLorebook = new Map();
-  const primaryName = String(primaryLorebookName);
-  for (const member of validation.members || []) {
-    const memberLorebookName = String(validation.bindings?.[member.key] || "").trim();
-    if (!memberLorebookName) {
-      continue;
-    }
-
-    let item = itemsByLorebook.get(memberLorebookName);
-    if (!item) {
-      const memberLorebookData = memberLorebookName === primaryName
-        ? lorebookData
-        : await loadWorldInfo(memberLorebookName);
-      if (!memberLorebookData?.entries) {
-        throw new Error(__st_t_tag`Lorebook "${memberLorebookName}" could not be loaded.`);
-      }
-      if (migrateLorebookSummarySchema(memberLorebookData)) {
-        await saveWorldInfo(memberLorebookName, memberLorebookData, true);
-      }
-      item = {
-        role: "character",
-        lorebookName: memberLorebookName,
-        lorebookData: memberLorebookData,
-        member,
-        members: [],
-        sameLorebook: memberLorebookName === primaryName,
-      };
-      itemsByLorebook.set(memberLorebookName, item);
-      items.push(item);
-    }
-
-    item.members.push(member);
-  }
-  return items;
+async function getManualGroupConsolidationLorebooks(primaryLorebookName, lorebookData) {
+  return [{role:'group',lorebookName:primaryLorebookName,lorebookData,member:null,members:[],sameLorebook:false}];
 }
 
 async function confirmPartialGroupConsolidation(readyItems, skippedItems, targetLabel) {
@@ -3379,182 +2378,6 @@ async function withLorebookWriteLanes(lorebookNames, task) {
   return await runAt(0);
 }
 
-async function addMemoryToManualGroupLorebooks(memoryResult, lorebookValidation, options = {}) {
-  const primaryLorebookName = String(lorebookValidation?.name || "").trim();
-  const copyTargets = (Array.isArray(options.copyTargets)
-    ? options.copyTargets
-    : getManualGroupCopyTargets(memoryResult, options));
-  const touchedLorebookNames = getManualGroupTouchedLorebookNames(
-    lorebookValidation.name,
-    copyTargets,
-  );
-
-  if (!options.writeLanesHeld) {
-    return await withLorebookWriteLanes(touchedLorebookNames, () =>
-      addMemoryToManualGroupLorebooks(memoryResult, lorebookValidation, {
-        ...options,
-        copyTargets,
-        writeLanesHeld: true,
-      }),
-    );
-  }
-
-  const context = options.memoryBooksContext || getCurrentMemoryBooksContext();
-  const applyNativeCharacterFilters = options.applyNativeCharacterFilters !== false;
-  if (applyNativeCharacterFilters) ensureGroupMemoryParticipantFilters(memoryResult, options);
-  const inclusionGroup = createCanonicalMemoryInclusionGroup(
-    memoryResult,
-    lorebookValidation.data,
-    context,
-  );
-  const lorebookDataByName = new Map();
-  for (const target of copyTargets) {
-    if (lorebookDataByName.has(target.lorebookName)) {
-      continue;
-    }
-
-    const lorebookData = options.stagedBooks?.get(target.lorebookName) || (target.lorebookName === lorebookValidation.name
-      ? lorebookValidation.data
-      : await loadWorldInfo(target.lorebookName));
-    if (!lorebookData) {
-      const memberNames = formatManualGroupMemberNames(getManualGroupCopyTargetMembers(target), target.lorebookName);
-      throw new Error(__st_t_tag`Failed to load manual lorebook "${target.lorebookName}" for ${memberNames}.`);
-    }
-
-    lorebookDataByName.set(target.lorebookName, lorebookData);
-  }
-  lorebookDataByName.set(lorebookValidation.name, lorebookValidation.data);
-
-  const baseEntryMetadata = getCanonicalMemoryCopyMetadata({
-    inclusionGroup,
-    canonicalLorebookName: lorebookValidation.name,
-  });
-  Object.assign(baseEntryMetadata, options.entryMetadata || {});
-  Object.assign(baseEntryMetadata, buildManualGroupRoleMetadata("group"));
-  if (Array.isArray(options.narratorParticipantIds)) {
-    baseEntryMetadata.STMB_narratorParticipantIds = [...options.narratorParticipantIds];
-  }
-
-  const addResult = await addMemoryToLorebook(memoryResult, lorebookValidation, {
-    stageOnly: options.stageOnly,
-    updateHighestMemoryProcessed: false,
-    ...(options.primaryAddOptions || {}),
-    inclusionGroup,
-    characterFilterNames: applyNativeCharacterFilters ? memoryResult.metadata.characterFilterNames : undefined,
-    entryMetadata: baseEntryMetadata,
-  });
-
-  if (!addResult.success) {
-    return addResult;
-  }
-
-  const canonicalEntry = Object.values(lorebookValidation.data?.entries || {})
-    .find((entry) => String(entry?.uid ?? "") === String(addResult.entryId));
-  if (canonicalEntry) {
-    canonicalEntry.STMB_canonicalEntryUid = addResult.entryId;
-  }
-
-  const writtenEntries = [{
-    lorebookName: addResult.lorebookName,
-    entryId: addResult.entryId,
-    entryTitle: addResult.entryTitle,
-    inclusionGroup,
-  }];
-  const copiedResults = [];
-
-  try {
-    for (const target of copyTargets) {
-      const targetMemoryResult = options.characterMemoryResultsByLorebookName instanceof Map
-        ? options.characterMemoryResultsByLorebookName.get(target.lorebookName)
-        : null;
-      const ownerIds = getManualGroupCopyTargetSpeakerNames(target);
-      const sharesCanonicalLorebook = target.lorebookName === primaryLorebookName;
-      const characterFilterNames = applyNativeCharacterFilters
-        ? targetMemoryResult?.metadata?.characterFilterNames ||
-          getManualGroupCopyTargetSpeakerNames(target, memoryResult.metadata?.characterFilterNames)
-        : undefined;
-      const copyResult = await addMemoryToLorebook(
-        deepClone(targetMemoryResult || memoryResult),
-        { valid: true, name: target.lorebookName, data: lorebookDataByName.get(target.lorebookName) },
-        {
-          stageOnly: options.stageOnly,
-          inclusionGroup,
-          entryTitle: targetMemoryResult ? undefined : addResult.entryTitle,
-          characterFilterNames,
-          entryMetadata: {
-            ...(options.entryMetadata || {}),
-            ...getCanonicalMemoryCopyMetadata({
-              inclusionGroup,
-              canonicalLorebookName: lorebookValidation.name,
-              canonicalEntryId: addResult.entryId,
-            }),
-            STMB_canonical: false,
-            ...buildManualGroupRoleMetadata("character", {
-              prioritizeCharacter: sharesCanonicalLorebook,
-            }),
-            ...(applyNativeCharacterFilters ? {} : { STMB_narratorOwnerIds: ownerIds }),
-          },
-          autoHide: false,
-          updateHighestMemoryProcessed: false,
-          refreshEditor: false,
-          showNotification: false,
-        },
-      );
-
-      if (!copyResult.success) {
-        throw new Error(copyResult.error || __st_t_tag`Failed to add memory copy to "${target.lorebookName}".`);
-      }
-
-      writtenEntries.push({
-        lorebookName: copyResult.lorebookName,
-        entryId: copyResult.entryId,
-        entryTitle: copyResult.entryTitle,
-        inclusionGroup,
-      });
-      copiedResults.push(copyResult);
-    }
-
-    if (canonicalEntry && !options.stageOnly) {
-      await saveWorldInfo(lorebookValidation.name, lorebookValidation.data, true);
-    }
-  } catch (error) {
-    if (options.stageOnly) throw error; // Discard staged copies; no external writes occurred.
-    try {
-      await rollbackManualGroupLorebookWrites(writtenEntries, lorebookDataByName, inclusionGroup);
-    } catch (rollbackError) {
-      console.error("STMemoryBooks: Failed to roll back partial manual group lorebook writes:", rollbackError);
-      return {
-        success: false,
-        error: error.message,
-        message: error.message,
-        inclusionGroup,
-        partialFailure: true,
-        rollbackSucceeded: false,
-        writtenEntries,
-        rollbackError: rollbackError.message,
-      };
-    }
-
-    return {
-      success: false,
-      error: error.message,
-      message: error.message,
-      inclusionGroup,
-      partialFailure: false,
-      rollbackSucceeded: true,
-      writtenEntries,
-    };
-  }
-
-  return {
-    ...addResult,
-    inclusionGroup,
-    copiedCount: copiedResults.length,
-    copiedResults,
-  };
-}
-
-
 /**
  * Extract and validate settings from confirmation popup or defaults
  */
@@ -3567,9 +2390,7 @@ async function showAndGetMemorySettings(
   const settings = initializeSettings();
   const tokenThreshold = settings.moduleSettings.tokenWarningThreshold ?? 30000;
 
-
   let confirmationResult = null;
-
 
     // Use the selected profile when provided; otherwise use the default profile without confirmation.
     const profileIndex =
@@ -3588,7 +2409,6 @@ async function showAndGetMemorySettings(
         overrideSettings: false,
       },
     };
-
 
   // Build effective connection settings
   const { profileSettings, advancedOptions } = confirmationResult;
@@ -3631,71 +2451,6 @@ async function showAndGetMemorySettings(
     settings,
   };
 }
-
-async function validateNarratorLorebookBindingsForMemory(context) {
-  if (!context?.isNarratorMode) return { valid: true, members: [], bindings: {} };
-  const snapshot = context?.manualGroupLorebookBindings?.isNarratorMode
-    ? context.manualGroupLorebookBindings
-    : null;
-  const canonicalLorebookName = String(
-    snapshot?.canonicalLorebookName || await getEffectiveLorebookName() || "",
-  ).trim();
-  const config = snapshot
-    ? {
-        version: 1,
-        enabled: true,
-        members: snapshot.members || [],
-        activeCastIds: snapshot.activeCastIds || [],
-      }
-    : getCurrentNarratorConfig();
-  const validation = validateNarratorBindings(config, canonicalLorebookName, world_names || []);
-  if (!canonicalLorebookName) {
-    return { valid: false, handled: true, error: translate("Narrator Mode requires a canonical Memory Book.", "STMemoryBooks_NarratorNeedsCanonical") };
-  }
-  if (!validation.valid) {
-    return { valid: false, handled: true, error: validation.issues.map(formatNarratorBindingIssue).join("; ") };
-  }
-  const members = config.members.map(member => ({
-    ...deepClone(member),
-    key: member.id,
-    characterFilterName: member.id,
-  }));
-  const bindings = Object.fromEntries(members.map(member => [member.id, member.lorebookName]));
-  const bindingSnapshot = {
-    isNarratorMode: true,
-    members: deepClone(members),
-    bindings: deepClone(bindings),
-    canonicalLorebookName,
-  };
-  return {
-    valid: true,
-    isNarratorMode: true,
-    config: deepClone(config),
-    members,
-    bindings,
-    canonicalLorebookName,
-    manualGroupLorebookBindings: bindingSnapshot,
-    memoryBooksContext: deepClone(context),
-  };
-}
-
-
-function shouldWriteMultiCharacterLorebooks(settings, context) { return !!context?.isNarratorMode; }
-
-function getMultiCharacterCopyTargets(memoryResult, validation, context) { return context?.isNarratorMode ? buildNarratorCopyTargets(validation?.config, memoryResult?.metadata?.narratorParticipantIds) : []; }
-
-function getMultiCharacterWriteOptions(validation, memoryResult, context, extra = {}) {
-  return {
-    ...validation,
-    ...extra,
-    applyNativeCharacterFilters: !context?.isNarratorMode,
-    narratorParticipantIds: context?.isNarratorMode
-      ? [...(memoryResult?.metadata?.narratorParticipantIds || [])]
-      : undefined,
-  };
-}
-
-async function validateMultiCharacterLorebookBindingsForMemory(settings, context) { return context?.isNarratorMode ? await validateNarratorLorebookBindingsForMemory(context) : { valid: true }; }
 
 function getCurrentLorebookEditorName() {
   const index = Number($("#world_editor_select").val());
@@ -3835,41 +2590,10 @@ function fingerprintChatRange(start, end) {
   );
 }
 
-async function showRegenerationVisibilityGuidance(start, end, entryKind = "memory") {
-  const path = translate(
-    'Memory Books → General Settings → Token Saving (Hide/Unhide Messages) → "Unhide hidden messages for memory generation (runs /unhide X-Y)"',
-    "STMemoryBooks_Regeneration_UnhideSettingPath",
-  );
-  const noVisibleBody = entryKind === "sidePrompt"
-    ? tr(
-        "STMemoryBooks_SidePromptRegeneration_NoVisibleBody",
-        "Messages {{start}}-{{end}} are all hidden. Restore their visibility manually, or enable this setting: {{path}}. Then click Regenerate side prompt again.",
-        { start, end, path },
-      )
-    : tr(
-        "STMemoryBooks_Regeneration_NoVisibleBody",
-        "Messages {{start}}-{{end}} are all hidden. Restore their visibility manually, or enable this setting: {{path}}. Then click Regenerate memory again.",
-        { start, end, path },
-      );
-  const content = DOMPurify.sanitize(`
-    <h3>${escapeHtml(translate("No visible messages in the original range", "STMemoryBooks_Regeneration_NoVisibleTitle"))}</h3>
-    <p>${escapeHtml(noVisibleBody)}</p>
-  `);
-  const popup = new Popup(content, POPUP_TYPE.TEXT, "", {
-    okButton: false,
-    cancelButton: translate("Close", "STMemoryBooks_Close"),
-    customButtons: [{
-      text: translate("Open General Settings", "STMemoryBooks_Regeneration_OpenGeneralSettings"),
-      result: POPUP_RESULT.CUSTOM1,
-      classes: ["menu_button"],
-      action: null,
-    }],
-  });
-  markStmbPopup(popup);
-  const result = await popup.show();
-  if (result === POPUP_RESULT.CUSTOM1) {
-    await showGeneralSettingsPopup({ focusControlId: "stmb-unhide-before-memory" });
-  }
+async function showRegenerationVisibilityGuidance(start, end) {
+  const body = tr('ArchiveLore_UnhideRangeManually', 'Messages {{start}}–{{end}} are hidden. Run /unhide {{start}}-{{end}} in chat, then try again.', { start, end });
+  const content = '<h3>' + escapeHtml(translate('No visible messages in the original range', 'STMemoryBooks_Regeneration_NoVisibleTitle')) + '</h3><p>' + escapeHtml(body) + '</p>';
+  await markStmbPopup(new Popup(content, POPUP_TYPE.TEXT, '', {okButton:false,cancelButton:translate('Close','STMemoryBooks_Close')})).show();
 }
 
 function getCurrentChatLorebookNames(settings, route = getArchiveLoreBookRoute()) {
@@ -3880,15 +2604,9 @@ function getCurrentChatLorebookNames(settings, route = getArchiveLoreBookRoute()
   };
   add(route ? route.name : chat_metadata?.[METADATA_KEY]);
   const markers = getSceneMarkers() || {};
-  if (settings?.moduleSettings?.manualModeEnabled) {
-    if(!route)add(getCurrentManualLorebookResolution({ settings, markers }).lorebookName);
-    const groupSnapshot = ({ bindings: {} });
-    Object.values(groupSnapshot.bindings || {}).forEach(add);
-  }
+
   const context = getCurrentMemoryBooksContext();
-  if (context.isNarratorMode) {
-    getCurrentNarratorConfig().members.forEach(member => add(member.lorebookName));
-  }
+
   return names;
 }
 
@@ -3897,15 +2615,13 @@ async function findLinkedManualGroupEntries(lorebookName, entry) {
 
   const markers = getSceneMarkers() || {};
   const groupSnapshot = ({ bindings: {} });
-  const narratorBooks = getCurrentMemoryBooksContext().isNarratorMode
-    ? getCurrentNarratorConfig().members.map(member => member.lorebookName)
-    : [];
+
   const candidates = new Set([
     String(entry?.STMB_canonicalLorebook || "").trim(),
     String(markers.manualLorebook || "").trim(),
     ...Object.values(groupSnapshot.bindings || {})
       .map(value => String(value || "").trim()),
-    ...narratorBooks.map(value => String(value || "").trim()),
+
   ]);
   candidates.delete("");
 
@@ -3997,11 +2713,7 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
     messages: chat,
     start: eligibility.sceneStart,
     end: eligibility.sceneEnd,
-    unhideBeforeMemory: !!settings.moduleSettings?.unhideBeforeMemory,
-    executeUnhide: async (start, end) => {
-      await executeSlashCommands(`/unhide ${start}-${end}`);
-    },
-  });
+    });
   if (!visibility.ok) {
     if (visibility.error) {
       console.warn("STMemoryBooks: regeneration /unhide failed:", visibility.error);
@@ -4060,7 +2772,7 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
   const narratorParticipantIds = narratorOwnerIds.length > 0
     ? narratorOwnerIds
     : (Array.isArray(entry?.STMB_narratorParticipantIds) ? entry.STMB_narratorParticipantIds.filter(Boolean) : []);
-  const narratorConfig = context?.isNarratorMode ? getCurrentNarratorConfig() : null;
+
   compiledScene.metadata = {
     ...(compiledScene.metadata || {}),
     groupName: context?.groupName || compiledScene.metadata?.groupName,
@@ -4069,11 +2781,8 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
       : context?.isMultiCharacter ? "group" : "character",
     characterFilterNames: characterNames,
     narratorParticipantIds,
-    ...(context?.isNarratorMode ? {
-      presentCharacterNames: getNarratorParticipantNames(narratorConfig, narratorParticipantIds),
-    } : {}),
+    ...({}),
   };
-
 
   compiledScene.previousSummariesContext = selectPreviousMemoryContext(
     lorebookData,
@@ -4234,11 +2943,7 @@ async function prepareSidePromptRegenerationDraft(entry, eligibility, options = 
     messages: chat,
     start: eligibility.sceneStart,
     end: eligibility.sceneEnd,
-    unhideBeforeMemory: !!settings.moduleSettings?.unhideBeforeMemory,
-    executeUnhide: async (start, end) => {
-      await executeSlashCommands(`/unhide ${start}-${end}`);
-    },
-  });
+    });
   if (!visibility.ok) {
     if (visibility.error) {
       console.warn("STMemoryBooks: side-prompt regeneration /unhide failed:", visibility.error);
@@ -4807,7 +3512,7 @@ async function executeMemoryGeneration(
   effectiveSettings,
   retryCount = 0,
   stmbTask = null,
-  manualGroupLorebookValidation = null,
+  collectionContext = null,
   retryState = null,
 ) {
   const ownsTask = !stmbTask;
@@ -4821,7 +3526,7 @@ async function executeMemoryGeneration(
   const memoryOriginSnapshot =
     generationRetryState.memoryOriginSnapshot ||
     captureMemoryOriginSnapshot(
-      manualGroupLorebookValidation?.memoryBooksContext,
+      collectionContext?.memoryBooksContext,
     );
   generationRetryState.memoryOriginSnapshot = memoryOriginSnapshot;
   let collectionReceipt = null;
@@ -4878,7 +3583,7 @@ async function executeMemoryGeneration(
               lorebookValidation.data,
               true,
             );
-            if (settings.moduleSettings?.refreshEditor) {
+            {
               try {
                 reloadEditor(lorebookValidation.name);
               } catch (e) {
@@ -4930,8 +3635,6 @@ async function executeMemoryGeneration(
       groupName: promptContext?.groupName || compiledScene.metadata?.groupName,
       stmbPromptTarget: promptContext?.isMultiCharacter ? "group" : "character",
     };
-    applyNarratorSceneMetadata(compiledScene, promptContext);
-
 
     // Validate compiled scene
     const validation = validateCompiledScene(compiledScene);
@@ -4940,15 +3643,6 @@ async function executeMemoryGeneration(
         `Scene compilation failed: ${validation.errors.join(", ")}`,
       );
     }
-
-
-    if (
-      promptContext?.isNarratorMode &&
-      !await confirmNarratorSceneParticipants(compiledScene, manualGroupLorebookValidation)
-    ) {
-      return false;
-    }
-
 
     // Fetch previous memories if requested
     let previousMemories = [];
@@ -5062,7 +3756,7 @@ async function executeMemoryGeneration(
           effectiveSettings,
           nextRetryCount,
           effectiveSettings.dateCollection ? stmbTask : null,
-          manualGroupLorebookValidation,
+          collectionContext,
           generationRetryState,
         );
       }
@@ -5118,46 +3812,19 @@ async function executeMemoryGeneration(
 
     // Add to lorebook silently
     const saveContext = memoryOriginSnapshot.sceneContext;
-    const resolvedManualGroupLorebooks =
-      manualGroupLorebookValidation ||
-      await validateMultiCharacterLorebookBindingsForMemory(settings, saveContext);
-    if (!resolvedManualGroupLorebooks.valid) {
-      throw new Error(resolvedManualGroupLorebooks.error);
-    }
-    const shouldWriteManualGroupLorebooks = shouldWriteMultiCharacterLorebooks(settings, saveContext);
-    const automaticGroupAddOptions = shouldWriteManualGroupLorebooks
-      ? {}
-      : {};
-    const copyTargets = shouldWriteManualGroupLorebooks
-      ? getMultiCharacterCopyTargets(finalMemoryResult, resolvedManualGroupLorebooks, saveContext)
-      : [];
-    const characterFocusedMemories = null;
+
+    const automaticGroupAddOptions = {};
+    const copyTargets = [];
 
     const addResult = effectiveSettings.dateCollection
       ? await saveArchiveDateMemories({memoryResult:finalMemoryResult,lorebookValidation,settings,sceneData,
           dateCollection:effectiveSettings.dateCollection,automaticGroupAddOptions,
-          groupOptions:shouldWriteManualGroupLorebooks ? {
-            ...resolvedManualGroupLorebooks,
-            ...getMultiCharacterWriteOptions(resolvedManualGroupLorebooks,finalMemoryResult,saveContext),
-            copyTargets:characterFocusedMemories?.copyTargets || copyTargets,
-            characterMemoryResultsByLorebookName:characterFocusedMemories?.characterMemoryResultsByLorebookName,
-          } : null})
-      : shouldWriteManualGroupLorebooks
-        ? await addMemoryToManualGroupLorebooks(
-            finalMemoryResult,
-            lorebookValidation,
-            {
-              ...resolvedManualGroupLorebooks,
-              ...getMultiCharacterWriteOptions(resolvedManualGroupLorebooks, finalMemoryResult, saveContext),
-              copyTargets: characterFocusedMemories?.copyTargets || copyTargets,
-              characterMemoryResultsByLorebookName: characterFocusedMemories?.characterMemoryResultsByLorebookName,
-            },
-          )
-        : await withStmbWriteLane({type:'lorebook',name:lorebookValidation.name},async()=>{
+})
+      : await withStmbWriteLane({type:'lorebook',name:lorebookValidation.name},async()=>{
             const data=await loadWorldInfo(lorebookValidation.name);
             effectiveSettings.dateCollection?.assertCurrent();
             if(!data?.entries)throw Error('저장할 로어북을 다시 불러오지 못했어.');
-            if(!settings.moduleSettings.allowSceneOverlap && findOverlappingMemoryInLorebook(data,sceneData,compiledScene.metadata?.chatId))throw Error('수집 중 같은 범위의 기억이 저장됐어. 중복 저장을 멈췄어.');
+
             return addMemoryToLorebook(finalMemoryResult,{...lorebookValidation,data},automaticGroupAddOptions);
           });
 
@@ -5211,16 +3878,13 @@ async function executeMemoryGeneration(
       else stmbData.highestMemoryProcessed = sceneData.sceneEnd;
       delete stmbData.highestMemoryProcessedManuallySet;
       saveMetadataForCurrentContext();
-      refreshMemoryBoundaryUi();
+
     } catch (e) {
       console.warn(
         "STMemoryBooks: Failed to update highestMemoryProcessed baseline:",
         e,
       );
     }
-
-
-
 
     // Success notification
     const contextMsg =
@@ -5276,7 +3940,7 @@ async function executeMemoryGeneration(
         effectiveSettings,
         retryCount + 1,
         stmbTask,
-        manualGroupLorebookValidation,
+        collectionContext,
         generationRetryState,
       );
     }
@@ -5312,9 +3976,6 @@ async function executeMemoryGeneration(
         chatKey: memoryOriginSnapshot.chatKey,
         sceneMarkers: deepClone(memoryOriginSnapshot.sceneMarkers),
         memoryBooksContext: deepClone(memoryOriginSnapshot.sceneContext),
-        manualGroupLorebookBindings: deepClone(
-          manualGroupLorebookValidation?.manualGroupLorebookBindings,
-        ),
         summaryCount,
         tokenThreshold,
         sceneRange:
@@ -5378,27 +4039,26 @@ async function executeMemoryGeneration(
   }
 }
 
-
 async function buildQueuedMemoryJob(
   sceneData,
   lorebookValidation,
   effectiveSettings,
-  manualGroupLorebookValidation = null,
+  collectionContext = null,
   memoryOriginSnapshot = null,
 ) {
   const { profileSettings, summaryCount, tokenThreshold, settings } = effectiveSettings;
   const originSnapshot =
     memoryOriginSnapshot ||
     captureMemoryOriginSnapshot(
-      manualGroupLorebookValidation?.memoryBooksContext,
+      collectionContext?.memoryBooksContext,
     );
   const chatRef = originSnapshot.chatRef;
   const progressOrigin = buildProgressOrigin(originSnapshot.progressSource, sceneData.sceneEnd);
   const memoryBooksContext =
-    manualGroupLorebookValidation?.memoryBooksContext ||
+    collectionContext?.memoryBooksContext ||
     originSnapshot.sceneContext;
   const manualGroupLorebookBindings =
-    manualGroupLorebookValidation?.manualGroupLorebookBindings ||
+    collectionContext?.manualGroupLorebookBindings ||
     (
       null
     );
@@ -5411,19 +4071,10 @@ async function buildQueuedMemoryJob(
     groupName: promptContext?.groupName || compiledScene.metadata?.groupName,
     stmbPromptTarget: promptContext?.isMultiCharacter ? "group" : "character",
   };
-  applyNarratorSceneMetadata(compiledScene, promptContext);
 
   const validation = validateCompiledScene(compiledScene);
   if (!validation.valid) {
     throw new Error(`Scene compilation failed: ${validation.errors.join(", ")}`);
-  }
-
-
-  if (
-    promptContext?.isNarratorMode &&
-    !await confirmNarratorSceneParticipants(compiledScene, manualGroupLorebookValidation)
-  ) {
-    return null;
   }
 
   let memoryFetchResult = { summaries: [], actualCount: 0, requestedCount: 0 };
@@ -5435,7 +4086,6 @@ async function buildQueuedMemoryJob(
     : [];
 
   const profileSnapshot = await snapshotProfilePrompts(profileSettings, promptContext);
-
 
   const lorebookName = String(lorebookValidation?.name || "").trim();
 
@@ -5466,27 +4116,6 @@ async function buildQueuedMemoryJob(
       manualGroupLorebookBindings,
     },
   };
-}
-
-function findOverlappingMemoryInLorebook(lorebookData, sceneData, chatId) {
-  // Message numbers are local to a chat. Unattributed legacy memories cannot
-  // establish a duplicate, and queued saves must use their captured chat ID.
-  const sourceChatId = String(chatId ?? "").trim();
-  if (!sourceChatId || sourceChatId === "unknown") return null;
-  const allMemories = identifyMemoryEntries(lorebookData);
-  const ns = Number(sceneData.sceneStart);
-  const ne = Number(sceneData.sceneEnd);
-  for (const mem of allMemories) {
-    if (String(mem.entry.STMB_chatId ?? "").trim() !== sourceChatId) continue;
-    const existingRange = getRangeFromMemoryEntry(mem.entry);
-    if (!existingRange || existingRange.start === null || existingRange.end === null) continue;
-    const s = Number(existingRange.start);
-    const e = Number(existingRange.end);
-    if (ns <= e && ne >= s) {
-      return { title: mem.title, start: s, end: e };
-    }
-  }
-  return null;
 }
 
 function getStmbChatKeySafe(chatRef = null) {
@@ -5712,57 +4341,20 @@ async function executeQueuedMemoryJob(job, jobContext) {
   jobContext.setState("saving", { detail: lorebookName });
   let addResult = null;
   let latestLorebookData = null;
-  const manualGroupLorebooks = await validateMultiCharacterLorebookBindingsForMemory(
-    settings,
-    queuedContext,
-  );
-  if (!manualGroupLorebooks.valid) {
-    throw new Error(manualGroupLorebooks.error);
-  }
-  const shouldWriteManualGroupLorebooks = shouldWriteMultiCharacterLorebooks(settings, queuedContext);
-  const automaticGroupAddOptions = shouldWriteManualGroupLorebooks
-    ? {}
-    : {};
-  const manualGroupCopyTargets = shouldWriteManualGroupLorebooks
-    ? getMultiCharacterCopyTargets(finalMemoryResult, manualGroupLorebooks, queuedContext)
-    : [];
-  const characterFocusedMemories = null;
-  const lorebookWriteLaneNames = shouldWriteManualGroupLorebooks
-    ? getManualGroupTouchedLorebookNames(lorebookName, manualGroupCopyTargets)
-    : [lorebookName];
+
+  const automaticGroupAddOptions = {};
+
+  const lorebookWriteLaneNames = [lorebookName];
 
   await withLorebookWriteLanes(lorebookWriteLaneNames, async () => {
     const freshLorebook = await loadWorldInfo(lorebookName);
     if (!freshLorebook?.entries) {
       throw new Error(`「${lorebookName}」 로어북을 불러오지 못했어요.`);
     }
-    if (!settings.moduleSettings?.allowSceneOverlap) {
-      const overlap = findOverlappingMemoryInLorebook(freshLorebook, sceneData, compiledScene.metadata?.chatId);
-      if (overlap) {
-        const error = new Error(`Scene overlaps with existing memory: "${overlap.title}" (messages ${overlap.start}-${overlap.end})`);
-        error.name = "StmbJobNeedsReview";
-        throw error;
-      }
-    }
+
     const baseValidation = { valid: true, name: lorebookName, data: freshLorebook };
     addResult =
-      shouldWriteManualGroupLorebooks
-        ? await addMemoryToManualGroupLorebooks(
-            finalMemoryResult,
-            baseValidation,
-            {
-              ...getMultiCharacterWriteOptions(manualGroupLorebooks, finalMemoryResult, queuedContext),
-              copyTargets: manualGroupCopyTargets,
-              characterMemoryResultsByLorebookName: characterFocusedMemories?.characterMemoryResultsByLorebookName,
-              writeLanesHeld: true,
-              primaryAddOptions: {
-                autoHide: false,
-                refreshEditor: getStmbChatKey(job.chatRef) === getStmbChatKey(),
-                updateHighestMemoryProcessed: false,
-              },
-            },
-          )
-        : await addMemoryToLorebook(
+      await addMemoryToLorebook(
             finalMemoryResult,
             baseValidation,
             {
@@ -6328,16 +4920,6 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
     // Optionally unhide hidden messages before any scene compilation/token estimation.
     // getSceneData() compiles a scene for token estimation and can fail with "No visible messages"
     // when the selected range is hidden.
-    if (settings?.moduleSettings?.unhideBeforeMemory) {
-      const markers = getSceneMarkers() || {};
-      if (markers.sceneStart !== null && markers.sceneEnd !== null) {
-        try {
-          await executeSlashCommands(`/unhide ${markers.sceneStart}-${markers.sceneEnd}`);
-        } catch (e) {
-          console.warn("STMemoryBooks: /unhide command failed or unavailable:", e);
-        }
-      }
-    }
 
     // All the validation and processing logic
     const sceneData = await getSceneData();
@@ -6379,37 +4961,7 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
       return false;
     }
 
-    const manualGroupLorebookValidation =
-      await validateMultiCharacterLorebookBindingsForMemory(settings, context);
-    if (!manualGroupLorebookValidation.valid) {
-      toastr.error(manualGroupLorebookValidation.error, "STMemoryBooks");
-      try {
-        if (currentPopupInstance) {
-          await refreshPopupContent();
-        } else {
-          void showSettingsPopup();
-        }
-      } catch (e) {
-        console.warn("STMemoryBooks: Failed to refresh manual group lorebook UI:", e);
-      }
-      isProcessingMemory = false;
-      return false;
-    }
-
-    if (!settings.moduleSettings.allowSceneOverlap) {
-      const overlap = findOverlappingMemoryInLorebook(
-        lorebookValidation.data, sceneData, memoryOriginSnapshot.sceneContext?.chatId,
-      );
-      if (overlap) {
-        const { title, start, end } = overlap;
-        toastr.error(
-          __st_t_tag`Scene overlaps with existing memory: "${title}" (messages ${start}-${end})`,
-          "STMemoryBooks",
-        );
-        isProcessingMemory = false;
-        return false;
-      }
-    }
+    const collectionContext = {memoryBooksContext: context};
 
     const effectiveSettings = await showAndGetMemorySettings(
       sceneData,
@@ -6446,7 +4998,7 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
         sceneData,
         lorebookValidation,
         effectiveSettings,
-        manualGroupLorebookValidation,
+        collectionContext,
         memoryOriginSnapshot,
       );
       if (!job) {
@@ -6469,7 +5021,7 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
       effectiveSettings,
       0,
       dateCollection?.batch.task || null,
-      manualGroupLorebookValidation,
+      collectionContext,
       { memoryOriginSnapshot },
     );
   } catch (error) {
@@ -6515,222 +5067,16 @@ function getAutoHideMode(moduleSettings) {
 function updateLorebookStatusDisplay() {
   const settings = extension_settings.STMemoryBooks;
   if (!settings) return;
-
-  const stmbData = getSceneMarkers() || {};
-  const isManualMode = settings.moduleSettings.manualModeEnabled;
-  const route = getArchiveLoreBookRoute();
-
-  // Update mode badge
-  const modeBadge = document.querySelector("#stmb-mode-badge");
-  if (modeBadge) {
-    modeBadge.textContent = route ? BOOK_MODES.find(([id])=>id===route.mode)?.[1] : isManualMode
-      ? translate("Manual", "STMemoryBooks_Manual")
-      : translate("Automatic (Chat-bound)", "STMemoryBooks_AutomaticChatBound");
-  }
-
-  // Update active lorebook display
-  const activeLorebookSpan = document.querySelector("#stmb-active-lorebook");
-  if (activeLorebookSpan) {
-    const currentLorebook = getCurrentCanonicalLorebookName();
-
-    activeLorebookSpan.textContent =
-      currentLorebook ||
-      translate("None selected", "STMemoryBooks_NoneSelected");
-    activeLorebookSpan.className = currentLorebook ? "" : "opacity50p";
-  }
-
-  // Manual lorebook buttons are now handled by populateInlineButtons()
-
-  // Show/hide manual controls and automatic info sections based on mode
-  const manualControls = document.querySelector("#stmb-manual-controls");
-  if (manualControls) {
-    manualControls.style.display = isManualMode ? "block" : "none";
-  }
-
-  const automaticInfo = document.querySelector("#stmb-automatic-info");
-  if (automaticInfo) {
-    automaticInfo.style.display = isManualMode ? "none" : "block";
-
-    // Update automatic mode info text
-    const infoText = automaticInfo.querySelector("small");
-    if (infoText) {
-      const chatBoundLorebook = chat_metadata?.[METADATA_KEY] ?? null;
-      if(route)infoText.textContent = `저장·검색 대상 · ${route.name || "연결된 로어북 없음"}`;
-      else infoText.innerHTML = chatBoundLorebook
-        ? __st_t_tag`Using chat-bound lorebook "<strong>${chatBoundLorebook}</strong>"`
-        : translate(
-            "No chat-bound lorebook. Memories will require lorebook selection.",
-            "STMemoryBooks_NoChatBoundLorebook",
-          );
-    }
-  }
-
-  // Mutual exclusion: Enable/disable checkboxes based on each other's state
-  const autoCreateCheckbox = document.querySelector(
-    "#stmb-auto-create-lorebook",
-  );
-  const manualModeCheckbox = document.querySelector(
-    "#stmb-manual-mode-enabled",
-  );
-  const nameTemplateInput = document.querySelector(
-    "#stmb-lorebook-name-template",
-  );
-
-  if (autoCreateCheckbox && manualModeCheckbox) {
-    const autoCreateEnabled = settings.moduleSettings.autoCreateLorebook;
-
-    // Manual mode disables auto-create and vice versa
-    autoCreateCheckbox.disabled = isManualMode;
-    manualModeCheckbox.disabled = autoCreateEnabled;
-
-    // Name template is only enabled when auto-create is enabled
-    if (nameTemplateInput) {
-      nameTemplateInput.disabled = !autoCreateEnabled;
-    }
-  }
-
-  // Manual lorebook button visibility is now handled by populateInlineButtons()
+  const route = getArchiveLoreBookRoute(), name = getCurrentCanonicalLorebookName();
+  const badge = document.querySelector('#stmb-mode-badge');
+  if (badge) badge.textContent = route ? BOOK_MODES.find(([id]) => id === route.mode)?.[1] : '채팅 로어북';
+  const status = document.querySelector('#stmb-lorebook-status');
+  if (status) status.textContent = name || '연결된 로어북 없음';
+  const info = document.querySelector('#stmb-automatic-info small');
+  if (info) info.textContent = '저장·검색 대상 · ' + (name || '연결된 로어북 없음');
+  const template = document.querySelector('#stmb-lorebook-name-template');
+  if (template) template.disabled = !settings.moduleSettings.autoCreateLorebook;
 }
-
-function appendLorebookSelectOptions(select, currentLorebook = null, options = {}) {
-  const excludedLorebooks = new Set(
-    (Array.isArray(options.excludedLorebookNames) ? options.excludedLorebookNames : [])
-      .map((name) => String(name || "").trim())
-      .filter(Boolean),
-  );
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = translate("None selected", "STMemoryBooks_NoneSelected");
-  placeholder.selected = !currentLorebook;
-  placeholder.disabled = true;
-  select.appendChild(placeholder);
-
-  if (currentLorebook && excludedLorebooks.has(currentLorebook)) {
-    const unavailableOption = document.createElement("option");
-    unavailableOption.value = currentLorebook;
-    unavailableOption.textContent = tr(
-      "STMemoryBooks_CharacterLorebookUnavailableGroupBook",
-      "Unavailable group Memory Book: {{name}}",
-      { name: currentLorebook },
-    );
-    unavailableOption.selected = true;
-    unavailableOption.disabled = true;
-    select.appendChild(unavailableOption);
-  }
-
-  if (
-    currentLorebook &&
-    !excludedLorebooks.has(currentLorebook) &&
-    (!Array.isArray(world_names) || !world_names.includes(currentLorebook))
-  ) {
-    const missingOption = document.createElement("option");
-    missingOption.value = currentLorebook;
-    missingOption.textContent = __st_t_tag`Missing: ${currentLorebook}`;
-    missingOption.selected = true;
-    select.appendChild(missingOption);
-  }
-
-  for (const name of world_names || []) {
-    if (excludedLorebooks.has(name)) continue;
-    const option = document.createElement("option");
-    option.value = name;
-    option.textContent = name;
-    option.selected = name === currentLorebook;
-    select.appendChild(option);
-  }
-}
-
-function createCharacterMemoryBookLockButton({
-  settings,
-  characterKey,
-  characterName,
-  selectedLorebook,
-  disabledReason = "",
-  onChanged,
-}) {
-  const lockStatus = getCharacterMemoryBookLockStatus(
-    settings?.characterMemoryBookLocks,
-    characterKey,
-    world_names,
-  );
-  const lock = lockStatus.lock;
-  const lockIsMissing = lockStatus.state === "broken";
-  const canCreateLock = !!selectedLorebook && (world_names || []).includes(selectedLorebook);
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = `menu_button menu_button_icon fa-solid ${lock ? "fa-lock" : "fa-lock-open"} stmb-character-memory-book-lock`;
-  button.setAttribute("aria-pressed", lock ? "true" : "false");
-
-  if (lockIsMissing) {
-    button.classList.add("stmb-character-memory-book-lock-broken");
-    button.title = tr(
-      "STMemoryBooks_CharacterMemoryBookLockBrokenTitle",
-      'Locked Memory Book "{{lorebookName}}" is missing. Unlock this character to repair the assignment.',
-      { lorebookName: lock.lorebookName },
-    );
-  } else if (lock) {
-    button.title = tr(
-      "STMemoryBooks_CharacterMemoryBookUnlockTitle",
-      'Unlock {{characterName}} from "{{lorebookName}}"',
-      { characterName, lorebookName: lock.lorebookName },
-    );
-  } else if (!canCreateLock) {
-    button.disabled = true;
-    button.title = disabledReason || translate(
-      "Select a valid character Memory Book before locking.",
-      "STMemoryBooks_CharacterMemoryBookLockNeedsSelection",
-    );
-  } else {
-    button.title = tr(
-      "STMemoryBooks_CharacterMemoryBookLockTitle",
-      'Always use "{{lorebookName}}" as {{characterName}}\'s Memory Book',
-      { characterName, lorebookName: selectedLorebook },
-    );
-  }
-  button.setAttribute("aria-label", button.title);
-
-  button.addEventListener("click", async (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (button.disabled) return;
-
-    const liveSettings = initializeSettings();
-    const liveLocks = liveSettings.characterMemoryBookLocks;
-    const liveLock = getCharacterMemoryBookLock(liveLocks, characterKey);
-    if (liveLock) {
-      removeCharacterMemoryBookLock(liveLocks, characterKey);
-      toastr.success(
-        tr(
-          "STMemoryBooks_CharacterMemoryBookUnlocked",
-          "{{characterName}} no longer has a locked Memory Book.",
-          { characterName },
-        ),
-        "STMemoryBooks",
-      );
-    } else if (canCreateLock) {
-      setCharacterMemoryBookLock(
-        liveLocks,
-        characterKey,
-        characterName,
-        selectedLorebook,
-      );
-      toastr.success(
-        tr(
-          "STMemoryBooks_CharacterMemoryBookLocked",
-          '{{characterName}} will always use "{{lorebookName}}" as their Memory Book in manual mode.',
-          { characterName, lorebookName: selectedLorebook },
-        ),
-        "STMemoryBooks",
-      );
-    }
-
-    saveSettingsDebounced();
-    void refreshMemoryTierMacroCache();
-    await onChanged?.();
-  });
-  return button;
-}
-
 
 /**
  * Populate inline button containers with dynamic buttons (profile and manual lorebook buttons)
@@ -6744,9 +5090,7 @@ function populateInlineButtons() {
   const stmbData = getSceneMarkers() || {};
 
   // Get all button containers
-  const manualLorebookContainer = currentPopupInstance.content.querySelector(
-    "#stmb-manual-lorebook-buttons",
-  );
+
   const profileButtonsContainer = currentPopupInstance.content.querySelector(
     "#stmb-profile-buttons",
   );
@@ -6758,7 +5102,6 @@ function populateInlineButtons() {
   );
 
   // Populate manual lorebook buttons if container exists and manual mode is enabled
-  populateManualLorebookButtons(currentPopupInstance);
 
   if (!profileButtonsContainer || !extraFunctionContainer) return;
 
@@ -7033,7 +5376,6 @@ function populateInlineButtons() {
   refreshRecoveryActions();
   }
 
-
 }
 
 /**
@@ -7237,9 +5579,6 @@ function setupPromptManagerEventHandlers(popup) {
       await importPrompts(e, popup);
     });
 
-
-
-
   // Apply selected preset to current profile
   dlg.querySelector("#stmb-pm-apply")?.addEventListener("click", async () => {
     if (selectedPresetKey === null) {
@@ -7387,7 +5726,6 @@ async function createNewPreset(popup) {
         "STMemoryBooks",
       );
 
-
       // Refresh the manager popup
       popup.completeAffirmative();
       await showPromptManagerPopup();
@@ -7468,7 +5806,6 @@ async function editPreset(popup, presetKey) {
         "STMemoryBooks",
       );
 
-
       // Refresh the manager popup
       popup.completeAffirmative();
       await showPromptManagerPopup();
@@ -7495,7 +5832,6 @@ async function duplicatePreset(popup, presetKey) {
       ),
       "STMemoryBooks",
     );
-
 
     // Refresh the manager popup
     popup.completeAffirmative();
@@ -7545,7 +5881,6 @@ async function deletePreset(popup, presetKey) {
         ),
         "STMemoryBooks",
       );
-
 
       // Refresh the manager popup
       popup.completeAffirmative();
@@ -7612,7 +5947,6 @@ async function importPrompts(event, popup) {
       ),
       "STMemoryBooks",
     );
-
 
     // Refresh the manager popup
     popup.completeAffirmative();
@@ -8682,7 +7016,6 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       entryMetadata: applyCharacterFilters ? buildManualGroupRoleMetadata("group") : null,
     }];
 
-
     try {
       const boundLorebooks = lorebookName === configuredLorebookName
         ? await getManualGroupConsolidationLorebooks(lorebookName, lorebookData, null, memoryBooksContext)
@@ -9238,7 +7571,7 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
   if(!lightweight)await SummaryPromptManager.firstRunInitIfMissing(settings);
   const sceneMarkers = getSceneMarkers();
   const sceneData = lightweight ? scenePreview(sceneMarkers,chat) : await getSceneData({
-    includeHiddenMessages: !!settings.moduleSettings.unhideBeforeMemory,
+    includeHiddenMessages: !!false,
   });
 
   // Build Regex script options (Global, Scoped, Preset), include disabled too.
@@ -9272,18 +7605,10 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
   const selectedProfile = settings.profiles[settings.defaultProfile];
   const defaultProfileTitleFormat = getDefaultProfileTitleFormat(settings);
   const isCustomTitleFormat = !getDefaultTitleFormats().includes(defaultProfileTitleFormat);
-  const isManualMode = settings.moduleSettings.manualModeEnabled;
   const chatBoundLorebook = chat_metadata?.[METADATA_KEY] ?? null;
-  const manualLorebook = getCurrentManualLorebookResolution({
-    settings,
-    markers: sceneMarkers || {},
-  }).lorebookName;
+
   const memoryBooksContext = getCurrentMemoryBooksContext();
-  const narratorConfig = !memoryBooksContext.isGroupChat ? getCurrentNarratorConfig() : null;
-  if (!isManualMode && narratorConfig?.enabled) {
-    narratorConfig.enabled = false;
-    saveMetadataForCurrentContext();
-  }
+
   const sidePromptSets = includeSidePromptSets ? await listSets() : [];
   const buildDefaultSidePromptSetOptions = (selectedKey) => {
     const normalizedSelectedKey = normalizeSidePromptSetKey(selectedKey);
@@ -9331,34 +7656,19 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
     hasHighestMemoryProcessed: Number.isFinite(sceneMarkers?.highestMemoryProcessed),
     highestMemoryProcessedManuallySet:
       !!sceneMarkers?.highestMemoryProcessedManuallySet,
-    autoRollbackEnabled: settings.moduleSettings.autoRollbackEnabled === true,
-    autoRollbackApplyToBranches: settings.moduleSettings.autoRollbackApplyToBranches === true,
-    autoRollbackUpdateLastProcessed:
-      settings.moduleSettings.autoRollbackUpdateLastProcessed !== false,
-    autoRollbackDeleteLastMemory:
-      settings.moduleSettings.autoRollbackDeleteLastMemory !== false,
-    autoRollbackRestorePreviousSidePrompts:
-      settings.moduleSettings.autoRollbackRestorePreviousSidePrompts !== false,
+
     showMemoryPreviews: settings.moduleSettings.showMemoryPreviews,
     showConsolidationPreviews: settings.moduleSettings.showConsolidationPreviews,
-    showNotifications: settings.moduleSettings.showNotifications,
-    showFloatingClipButton: settings.moduleSettings.showFloatingClipButton !== false,
-    memoryBoundaryMode: normalizeMemoryBoundaryMode(settings.moduleSettings.memoryBoundaryMode),
-    memoryBoundaryModeOptions: getMemoryBoundaryModeOptions(settings.moduleSettings.memoryBoundaryMode),
-    unhideBeforeMemory: settings.moduleSettings.unhideBeforeMemory,
-    refreshEditor: settings.moduleSettings.refreshEditor,
-    allowSceneOverlap: settings.moduleSettings.allowSceneOverlap,
-    manualModeEnabled: settings.moduleSettings.manualModeEnabled,
+
     isGroupChat: memoryBooksContext.isGroupChat,
-    narratorModeEnabled: isManualMode && narratorConfig?.enabled === true,
-    narratorMemberCount: narratorConfig?.members?.filter(member => !member.retired).length || 0,
+
     maxTokens:
       settings.moduleSettings.maxTokens ?? DEFAULT_MAX_TOKENS,
 
     // Lorebook status information
-    lorebookMode: getArchiveLoreBookRoute() ? BOOK_MODES.find(([id])=>id===getArchiveLoreBookRoute().mode)?.[1] : isManualMode ? "Manual" : "Automatic (Chat-bound)",
+    lorebookMode: getArchiveLoreBookRoute() ? BOOK_MODES.find(([id])=>id===getArchiveLoreBookRoute().mode)?.[1] : "Chat-bound",
     currentLorebookName: getCurrentCanonicalLorebookName(),
-    manualLorebookName: manualLorebook,
+
     chatBoundLorebookName: chatBoundLorebook,
     availableLorebooks: world_names ?? [],
     autoHideMode: getAutoHideMode(settings.moduleSettings),
@@ -9444,7 +7754,7 @@ function mountArchiveLoreLazyDetails(popup) {
     loadScene:()=>{
       const current=getSceneMarkers();
       if(current?.sceneStart!==start || current?.sceneEnd!==end)return null;
-      return getSceneData({includeHiddenMessages:!!settings.moduleSettings.unhideBeforeMemory});
+      return getSceneData({includeHiddenMessages:!!false});
     },
   });
 }
@@ -9459,11 +7769,10 @@ async function showArchiveLorePreferences() {
     changeLegacyBook:async()=>{
       if(search && search.context().key!==sourceKey)throw new Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
       if(isMemoryProcessing() || search?.controller.state().busy || (streamingProcessor && !streamingProcessor.isFinished))throw new Error('작업이 끝난 뒤 연결을 변경해 주세요.');
-      const manual=settings.moduleSettings.manualModeEnabled;
+
       const character=characters?.[this_chid];
-      if(manual && getCharacterMemoryBookLock(settings.characterMemoryBookLocks,character?.avatar))throw new Error('고급 설정에서 캐릭터 로어북 잠금을 해제해 주세요.');
-      const before=manual?getCurrentManualLorebookResolution({settings,markers:getSceneMarkers()}).lorebookName:chat_metadata?.[METADATA_KEY];
-      const selected=await showLorebookSelectionPopup(before,{binding:manual?'manual':'chat'});
+      const before=chat_metadata?.[METADATA_KEY];
+      const selected=await showLorebookSelectionPopup(before,{binding:'chat'});
       if(search && search.context().key!==sourceKey)throw new Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
       if(selected){
         search?.clearPrompts();search?.controller.clearRecall();search?.controller.invalidateEmbeddingCounts();
@@ -9479,8 +7788,7 @@ async function showArchiveLorePreferences() {
     const sourcesChanged=additional!==undefined && JSON.stringify(additional)!==JSON.stringify(search.additionalBooks());
     if((routeChanged || sourcesChanged) && (isMemoryProcessing() || search?.controller.state().busy || (streamingProcessor && !streamingProcessor.isFinished)))throw new Error('작업이 끝난 뒤 연결을 변경해 주세요.');
     if(patch.archiveLoreBookMode==='fixed' && !world_names.includes(patch.archiveLoreBook))throw new Error('선택한 로어북을 찾을 수 없습니다. 다시 선택해 주세요.');
-    const locked=getCharacterMemoryBookLock(settings.characterMemoryBookLocks,characters?.[this_chid]?.avatar);
-    if(routeChanged && patch.archiveLoreBookMode!=='legacy' && settings.moduleSettings.manualModeEnabled && locked)throw new Error('캐릭터 로어북 잠금을 해제한 뒤 연결 방식을 변경해 주세요.');
+
     if(additional!==undefined && resolveSearchBooks(sourceBooks(patch),additional,world_names).length>100)throw new Error(translate('검색할 로어북은 기본 연결을 포함하여 최대 100개입니다.','ArchiveLore_SearchBookLimit'));
     if(sourcesChanged)await search.saveAdditionalBooks(additional,sourceKey);
     Object.assign(settings.moduleSettings,patch);saveSettingsDebounced();
@@ -9566,7 +7874,7 @@ async function showGeneralSettingsPopup(options = {}) {
       }, 100);
     }
     const closed=popup.show();
-    populateManualLorebookButtons(popup);
+
     updateLorebookStatusDisplay();
     await closed;
   } catch (error) {
@@ -9580,7 +7888,6 @@ async function showGeneralSettingsPopup(options = {}) {
     );
   }
 }
-
 
 /** Setup event listeners for settings popups using full event delegation. */
 function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
@@ -9651,12 +7958,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.closest("#stmb-manage-narrator-cast")) {
-      e.preventDefault();
-      await showNarratorCastManager();
-      return;
-    }
-
     // Note: Manual lorebook and profile management buttons are now handled via customButtons
   });
 
@@ -9664,66 +7965,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
   popupElement.addEventListener("change", async (e) => {
     try {
     const settings = initializeSettings();
-
-    if (e.target.matches("#stmb-narrator-mode-enabled")) {
-      const context = getCurrentMemoryBooksContext();
-      if (context.isGroupChat) {
-        e.target.checked = false;
-        return;
-      }
-      if (e.target.checked && !settings.moduleSettings.manualModeEnabled) {
-        e.target.checked = false;
-        toastr.error(
-          translate(
-            "Enable Manual Lorebook Mode before enabling Narrator Mode. Automatic chat-bound lorebooks are not supported in Narrator Mode.",
-            "STMemoryBooks_NarratorRequiresManualMode",
-          ),
-          "STMemoryBooks",
-        );
-        return;
-      }
-      if (e.target.checked && !getCurrentCanonicalLorebookName()) {
-        e.target.checked = false;
-        toastr.error(translate("Select an omniscient Memory Book before enabling Narrator Mode.", "STMemoryBooks_NarratorNeedsCanonical"), "STMemoryBooks");
-        return;
-      }
-      const config = getCurrentNarratorConfig();
-      config.enabled = e.target.checked;
-      saveMetadataForCurrentContext();
-      popupElement
-        .querySelector("#stmb-manage-narrator-cast-container")
-        ?.classList.toggle("displayNone", !config.enabled);
-      refreshNarratorCastDrawer();
-      return;
-    }
-
-
-
-
-
-    if (e.target.matches("#stmb-auto-rollback-enabled")) {
-      settings.moduleSettings.autoRollbackEnabled = e.target.checked;
-      const rollbackOptions = popupElement.querySelector("#stmb-auto-rollback-options");
-      rollbackOptions?.classList.toggle("opacity50p", !e.target.checked);
-      for (const control of rollbackOptions?.querySelectorAll("input[type='checkbox']") || []) {
-        control.disabled = !e.target.checked;
-      }
-      saveSettingsDebounced();
-      return;
-    }
-
-    const rollbackSettingBySelector = {
-      "#stmb-auto-rollback-update-last-processed": "autoRollbackUpdateLastProcessed",
-      "#stmb-auto-rollback-delete-last-memory": "autoRollbackDeleteLastMemory",
-      "#stmb-auto-rollback-restore-side-prompts": "autoRollbackRestorePreviousSidePrompts",
-      "#stmb-auto-rollback-branches": "autoRollbackApplyToBranches",
-    };
-    for (const [selector, settingKey] of Object.entries(rollbackSettingBySelector)) {
-      if (!e.target.matches(selector)) continue;
-      settings.moduleSettings[settingKey] = e.target.checked;
-      saveSettingsDebounced();
-      return;
-    }
 
     if (e.target.matches("#stmb-show-memory-previews")) {
       settings.moduleSettings.showMemoryPreviews = e.target.checked;
@@ -9737,32 +7978,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-show-notifications")) {
-      settings.moduleSettings.showNotifications = e.target.checked;
-      saveSettingsDebounced();
-      return;
-    }
-
-    if (e.target.matches("#stmb-show-floating-clip-button")) {
-      settings.moduleSettings.showFloatingClipButton = e.target.checked;
-      saveSettingsDebounced();
-      refreshFloatingClipButtonSetting();
-      return;
-    }
-
-    if (e.target.matches("#stmb-memory-boundary-mode")) {
-      settings.moduleSettings.memoryBoundaryMode = normalizeMemoryBoundaryMode(e.target.value);
-      saveSettingsDebounced();
-      refreshMemoryBoundaryUi();
-      return;
-    }
-
-    if (e.target.matches("#stmb-refresh-editor")) {
-      settings.moduleSettings.refreshEditor = e.target.checked;
-      saveSettingsDebounced();
-      return;
-    }
-
     if (e.target.matches("#stmb-default-solo-side-prompt-set")) {
       settings.moduleSettings.defaultSoloSidePromptSetKey = normalizeSidePromptSetKey(
         e.target.value,
@@ -9770,7 +7985,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       saveSettingsDebounced();
       return;
     }
-
 
     // Use regex gate
     if (e.target.matches("#stmb-use-regex")) {
@@ -9813,136 +8027,9 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-
-    if (e.target.matches("#stmb-allow-scene-overlap")) {
-      settings.moduleSettings.allowSceneOverlap = e.target.checked;
-      saveSettingsDebounced();
-      return;
-    }
-
-    if (e.target.matches("#stmb-unhide-before-memory")) {
-      settings.moduleSettings.unhideBeforeMemory = e.target.checked;
-      saveSettingsDebounced();
-      return;
-    }
-
-
     if (e.target.matches("#stmb-copy-memory-books-on-branch")) {
       settings.moduleSettings.copyMemoryBooksOnBranch = e.target.checked;
       saveSettingsDebounced();
-      return;
-    }
-
-    if (e.target.matches("#stmb-manual-mode-enabled")) {
-      const isEnabling = e.target.checked;
-
-      if (
-        !isEnabling &&
-        !getCurrentMemoryBooksContext().isGroupChat &&
-        getCurrentNarratorConfig().enabled
-      ) {
-        e.target.checked = true;
-        toastr.error(
-          translate(
-            "Disable Narrator Mode before disabling Manual Lorebook Mode.",
-            "STMemoryBooks_DisableNarratorBeforeManualMode",
-          ),
-          "STMemoryBooks",
-        );
-        return;
-      }
-
-      // Mutual exclusion: If enabling manual mode, disable auto-create
-      if (isEnabling) {
-        settings.moduleSettings.autoCreateLorebook = false;
-        const autoCreateCheckbox = document.querySelector(
-          "#stmb-auto-create-lorebook",
-        );
-        if (autoCreateCheckbox) {
-          autoCreateCheckbox.checked = false;
-        }
-      }
-
-      if (isEnabling) {
-        // Check if there's a chat-bound lorebook
-        const chatBoundLorebook = chat_metadata?.[METADATA_KEY];
-        const stmbData = getSceneMarkers() || {};
-        const context = getCurrentMemoryBooksContext();
-
-        // If switching to manual mode and no manual lorebook is set
-        const soloCharacterLock = !context.isGroupChat
-          ? getCharacterMemoryBookLock(
-              settings.characterMemoryBookLocks,
-              characters?.[this_chid]?.avatar,
-            )
-          : null;
-
-        if (!stmbData.manualLorebook && !soloCharacterLock) {
-          if (chatBoundLorebook) {
-            const popupContent = `
-                            <h4 data-i18n="STMemoryBooks_ManualLorebookSetupTitle">Manual Lorebook Setup</h4>
-                            <div class="world_entry_form_control">
-                                <p data-i18n="STMemoryBooks_ManualLorebookSetupDesc1" data-i18n-params='{"name": "${chatBoundLorebook}"}'>You have a chat-bound lorebook "<strong>${chatBoundLorebook}</strong>".</p>
-                                <p data-i18n="STMemoryBooks_ManualLorebookSetupDesc2">Would you like to use it for manual mode or select a different one?</p>
-                            </div>
-                        `;
-
-            const popup = new Popup(popupContent, POPUP_TYPE.TEXT, "", {
-              okButton: translate(
-                "Use Chat-bound",
-                "STMemoryBooks_UseChatBound",
-              ),
-              cancelButton: translate(
-                "Select Different",
-                "STMemoryBooks_SelectDifferent",
-              ),
-            });
-            const result = await popup.show();
-
-            if (result === POPUP_RESULT.AFFIRMATIVE) {
-              // Use the chat-bound lorebook as manual lorebook
-              stmbData.manualLorebook = chatBoundLorebook;
-              saveMetadataForCurrentContext();
-              toastr.success(
-                __st_t_tag`Manual lorebook set to "${chatBoundLorebook}"`,
-                "STMemoryBooks",
-              );
-            } else {
-              // Let user select a different lorebook
-              const selectedLorebook =
-                await showLorebookSelectionPopup(chatBoundLorebook);
-              if (!selectedLorebook) {
-                // User cancelled, revert the checkbox
-                e.target.checked = false;
-                return;
-              }
-              // showLorebookSelectionPopup already saved the selection and showed success message
-            }
-          } else {
-            // No chat-bound lorebook, prompt to select one
-            toastr.info(
-              translate(
-                "Please select a lorebook for manual mode",
-                "STMemoryBooks_PleaseSelectLorebookForManualMode",
-              ),
-              "STMemoryBooks",
-            );
-            const selectedLorebook = await showLorebookSelectionPopup();
-            if (!selectedLorebook) {
-              // User cancelled, revert the checkbox
-              e.target.checked = false;
-              return;
-            }
-            // showLorebookSelectionPopup already saved the selection and showed success message
-          }
-        }
-      }
-
-      settings.moduleSettings.manualModeEnabled = e.target.checked;
-      void refreshMemoryTierMacroCache();
-      saveSettingsDebounced();
-      updateLorebookStatusDisplay();
-      populateManualLorebookButtons(popupInstance);
       return;
     }
 
@@ -10043,40 +8130,17 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-
     if (e.target.matches("#stmb-auto-create-lorebook")) {
       const isEnabling = e.target.checked;
 
-      if (isEnabling && getCurrentNarratorConfig().enabled) {
-        e.target.checked = false;
-        toastr.error(
-          translate(
-            "Disable Narrator Mode before disabling Manual Lorebook Mode.",
-            "STMemoryBooks_DisableNarratorBeforeManualMode",
-          ),
-          "STMemoryBooks",
-        );
-        return;
-      }
-
       // Mutual exclusion: If enabling auto-create, disable manual mode
-      if (isEnabling) {
-        settings.moduleSettings.manualModeEnabled = false;
-        const manualModeCheckbox = document.querySelector(
-          "#stmb-manual-mode-enabled",
-        );
-        if (manualModeCheckbox) {
-          manualModeCheckbox.checked = false;
-        }
-      }
 
       settings.moduleSettings.autoCreateLorebook = e.target.checked;
       saveSettingsDebounced();
       updateLorebookStatusDisplay();
-      populateManualLorebookButtons(popupInstance);
+
       return;
     }
-
 
     if (e.target.matches("#stmb-max-tokens")) {
       const value = readIntInput(e.target, DEFAULT_MAX_TOKENS);
@@ -10158,7 +8222,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
   });
 }
 
-
 /** Persist all main popup settings currently present in the DOM. */
 function persistMainPopupSettings(popupElement) {
   if (!popupElement) {
@@ -10170,56 +8233,17 @@ function persistMainPopupSettings(popupElement) {
   const settings = initializeSettings();
   let hasChanges = false;
 
-
-  const autoRollbackValues = {
-    autoRollbackEnabled:
-      popupElement.querySelector("#stmb-auto-rollback-enabled")?.checked ??
-      settings.moduleSettings.autoRollbackEnabled,
-    autoRollbackApplyToBranches:
-      popupElement.querySelector("#stmb-auto-rollback-branches")?.checked ??
-      settings.moduleSettings.autoRollbackApplyToBranches,
-    autoRollbackUpdateLastProcessed:
-      popupElement.querySelector("#stmb-auto-rollback-update-last-processed")?.checked ??
-      settings.moduleSettings.autoRollbackUpdateLastProcessed,
-    autoRollbackDeleteLastMemory:
-      popupElement.querySelector("#stmb-auto-rollback-delete-last-memory")?.checked ??
-      settings.moduleSettings.autoRollbackDeleteLastMemory,
-    autoRollbackRestorePreviousSidePrompts:
-      popupElement.querySelector("#stmb-auto-rollback-restore-side-prompts")?.checked ??
-      settings.moduleSettings.autoRollbackRestorePreviousSidePrompts,
-  };
   const showMemoryPreviews =
     popupElement.querySelector("#stmb-show-memory-previews")?.checked ??
     settings.moduleSettings.showMemoryPreviews;
   const showConsolidationPreviews =
     popupElement.querySelector("#stmb-show-consolidation-previews")?.checked ??
     settings.moduleSettings.showConsolidationPreviews;
-  const showNotifications =
-    popupElement.querySelector("#stmb-show-notifications")?.checked ??
-    settings.moduleSettings.showNotifications;
-  const showFloatingClipButton =
-    popupElement.querySelector("#stmb-show-floating-clip-button")?.checked ??
-    (settings.moduleSettings.showFloatingClipButton !== false);
-  const memoryBoundaryMode = normalizeMemoryBoundaryMode(
-    popupElement.querySelector("#stmb-memory-boundary-mode")?.value ??
-      settings.moduleSettings.memoryBoundaryMode,
-  );
-  const unhideBeforeMemory =
-    popupElement.querySelector("#stmb-unhide-before-memory")?.checked ??
-    settings.moduleSettings.unhideBeforeMemory;
-  const refreshEditor =
-    popupElement.querySelector("#stmb-refresh-editor")?.checked ??
-    settings.moduleSettings.refreshEditor;
-  const allowSceneOverlap =
-    popupElement.querySelector("#stmb-allow-scene-overlap")?.checked ??
-    settings.moduleSettings.allowSceneOverlap;
+
   const defaultSoloSidePromptSetKey = normalizeSidePromptSetKey(
     popupElement.querySelector("#stmb-default-solo-side-prompt-set")?.value ??
       settings.moduleSettings.defaultSoloSidePromptSetKey,
   );
-  const manualModeEnabled =
-    popupElement.querySelector("#stmb-manual-mode-enabled")?.checked ??
-    settings.moduleSettings.manualModeEnabled;
 
   const autoCreateLorebook =
     popupElement.querySelector("#stmb-auto-create-lorebook")?.checked ??
@@ -10250,7 +8274,6 @@ function persistMainPopupSettings(popupElement) {
     settings.moduleSettings.unhiddenEntriesCount ?? 0,
   );
 
-
   const maxTokens = readIntInput(
     popupElement.querySelector("#stmb-max-tokens"),
     settings.moduleSettings.maxTokens ?? DEFAULT_MAX_TOKENS,
@@ -10258,13 +8281,6 @@ function persistMainPopupSettings(popupElement) {
   const maxTokensNormalized =
     Number.isFinite(maxTokens) && maxTokens >= 0 ? maxTokens : DEFAULT_MAX_TOKENS;
 
-
-
-  for (const [key, value] of Object.entries(autoRollbackValues)) {
-    if (value === settings.moduleSettings[key]) continue;
-    settings.moduleSettings[key] = value;
-    hasChanges = true;
-  }
   if (showMemoryPreviews !== settings.moduleSettings.showMemoryPreviews) {
     settings.moduleSettings.showMemoryPreviews = showMemoryPreviews;
     hasChanges = true;
@@ -10279,38 +8295,6 @@ function persistMainPopupSettings(popupElement) {
     hasChanges = true;
   }
 
-  if (showNotifications !== settings.moduleSettings.showNotifications) {
-    settings.moduleSettings.showNotifications = showNotifications;
-    hasChanges = true;
-  }
-
-  if (showFloatingClipButton !== (settings.moduleSettings.showFloatingClipButton !== false)) {
-    settings.moduleSettings.showFloatingClipButton = showFloatingClipButton;
-    refreshFloatingClipButtonSetting();
-    hasChanges = true;
-  }
-
-  if (memoryBoundaryMode !== normalizeMemoryBoundaryMode(settings.moduleSettings.memoryBoundaryMode)) {
-    settings.moduleSettings.memoryBoundaryMode = memoryBoundaryMode;
-    refreshMemoryBoundaryUi();
-    hasChanges = true;
-  }
-
-  if (unhideBeforeMemory !== settings.moduleSettings.unhideBeforeMemory) {
-    settings.moduleSettings.unhideBeforeMemory = unhideBeforeMemory;
-    hasChanges = true;
-  }
-
-  if (refreshEditor !== settings.moduleSettings.refreshEditor) {
-    settings.moduleSettings.refreshEditor = refreshEditor;
-    hasChanges = true;
-  }
-
-  if (allowSceneOverlap !== settings.moduleSettings.allowSceneOverlap) {
-    settings.moduleSettings.allowSceneOverlap = allowSceneOverlap;
-    hasChanges = true;
-  }
-
   if (
     defaultSoloSidePromptSetKey !==
     settings.moduleSettings.defaultSoloSidePromptSetKey
@@ -10319,13 +8303,6 @@ function persistMainPopupSettings(popupElement) {
       defaultSoloSidePromptSetKey;
     hasChanges = true;
   }
-
-
-  if (manualModeEnabled !== settings.moduleSettings.manualModeEnabled) {
-    settings.moduleSettings.manualModeEnabled = manualModeEnabled;
-    hasChanges = true;
-  }
-
 
   if (autoCreateLorebook !== settings.moduleSettings.autoCreateLorebook) {
     settings.moduleSettings.autoCreateLorebook = autoCreateLorebook;
@@ -10372,7 +8349,6 @@ function persistMainPopupSettings(popupElement) {
     settings.moduleSettings.unhiddenEntriesCount = unhiddenEntriesCount;
     hasChanges = true;
   }
-
 
   if (
     maxTokensNormalized !==
@@ -10507,7 +8483,6 @@ function processExistingMessages() {
     updateAllButtonStates();
   }
 
-  refreshMemoryBoundaryUi();
 }
 
 /**
@@ -10850,7 +8825,7 @@ async function finishArchiveCollectionReset(receipt,search,context,markers,asser
     }
     await saveCollectionUndo(cleanup,{load:search.loadBook,save:search.saveBook,assertCurrent:check});
   });
-  check();refreshMemoryBoundaryUi();dismissCollectionResult(receipt.chatKey);
+  check();dismissCollectionResult(receipt.chatKey);
   search.controller.clearRecall();search.clearPrompts();search.controller.invalidateEmbeddingCounts?.();
   for(const name of receipt.books)try{await reloadEditor(name);}catch(error){console.warn('Archive Lore: reset editor refresh failed',error);}
   toastr.success('선택한 항목의 복구·초기화를 완료했어. 다시 수집하려면 저장할 로어북과 수집 범위를 확인해 줘.','Archive Lore');
@@ -10995,606 +8970,13 @@ async function undoLastArchiveCollection() {
     });
     assertCurrent();
     search.controller.clearRecall();search.clearPrompts();search.controller.invalidateEmbeddingCounts?.();
-    refreshMemoryBoundaryUi();
+
     for(const name of receipt.books)try{await reloadEditor(name);}catch(e){console.warn('Archive Lore: undo editor refresh failed',e);}
     toastr.success('직전 수집을 되돌렸어. 로어북과 수집 위치에 반영했어.','Archive Lore');
     if(globalThis.archiveLoreFork)dismissCollectionResult(chatKey);
   } finally {globalThis.archiveLoreUndoing=false;await refreshPopupContent();}
 }
 
-function getLorebookDataFingerprint(data) {
-  return fingerprintRollbackEntry(data);
-}
-
-async function loadMemoryRollbackLorebooks(settings, namesOverride = null, { skipUnavailable = false } = {}) {
-  const names = Array.from(namesOverride || getCurrentChatLorebookNames(settings))
-    .sort((left, right) => left.localeCompare(right));
-  const states = [];
-  for (const name of names) {
-    let data;
-    try {
-      data = await loadWorldInfo(name);
-      if (!data || typeof data !== "object") {
-        throw new Error(tr(
-          "STMemoryBooks_AutoRollback_LoadFailed",
-          "Memory rollback could not safely load Memory Book {{name}}. Repair or remove the unavailable book, then try again.",
-          { name },
-        ));
-      }
-    } catch (error) {
-      if (!skipUnavailable) throw error;
-      console.warn("STMemoryBooks: Skipping unavailable Memory Book during rollback unhide recovery:", name, error);
-      continue;
-    }
-    states.push({
-      name,
-      data,
-      originalData: deepClone(data),
-      originalFingerprint: getLorebookDataFingerprint(data),
-    });
-  }
-  return states;
-}
-
-function describeRollbackMemory(item, lorebookName) {
-  const title = String(item?.entry?.comment || item?.entry?.key?.[0] || item?.uid || "Memory").trim();
-  return `${title} (${lorebookName}, #${item.range.start}-${item.range.end})`;
-}
-
-async function chooseMiddleDeletionRollbackScope(deletion, affectedCount) {
-  const content = DOMPurify.sanitize(`
-    <h3>${escapeHtml(translate("Choose memory rollback scope", "STMemoryBooks_AutoRollback_ScopeTitle"))}</h3>
-    <p>${escapeHtml(tr(
-      "STMemoryBooks_AutoRollback_ScopeBody",
-      "Deleting {{count}} message(s) from the middle of the chat affects {{memories}} Memory entry or entries.",
-      { count: deletion.count, memories: affectedCount },
-    ))}</p>
-    <p><strong>${escapeHtml(translate("Full rollback", "STMemoryBooks_AutoRollback_Full"))}:</strong> ${escapeHtml(translate(
-      "Delete affected and newer Memories.",
-      "STMemoryBooks_AutoRollback_FullDesc",
-    ))}</p>
-    <p><strong>${escapeHtml(translate("Affected only", "STMemoryBooks_AutoRollback_Affected"))}:</strong> ${escapeHtml(translate(
-      "Delete only overlapping Memories and shift newer ranges. This leaves a permanent Memory gap.",
-      "STMemoryBooks_AutoRollback_AffectedDesc",
-    ))}</p>
-  `);
-  const popup = new Popup(content, POPUP_TYPE.TEXT, "", {
-    okButton: false,
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
-    customButtons: [
-      {
-        text: translate("Full rollback", "STMemoryBooks_AutoRollback_Full"),
-        result: POPUP_RESULT.CUSTOM1,
-        classes: ["menu_button"],
-        action: null,
-      },
-      {
-        text: translate("Affected only", "STMemoryBooks_AutoRollback_Affected"),
-        result: POPUP_RESULT.CUSTOM2,
-        classes: ["menu_button"],
-        action: null,
-      },
-    ],
-  });
-  markStmbPopup(popup);
-  const result = await popup.show();
-  if (result === POPUP_RESULT.CUSTOM1) return ROLLBACK_SCOPE_FULL;
-  if (result === POPUP_RESULT.CUSTOM2) return ROLLBACK_SCOPE_AFFECTED;
-  return null;
-}
-
-async function confirmConsolidationRollback(parentItems) {
-  if (parentItems.length === 0) return true;
-  const rows = parentItems.map(({ state, parent, plan }) => {
-    const title = String(parent.entry?.comment || parent.uid || "Consolidation").trim();
-    const sourceTitles = parent.sourceUids
-      .map(uid => plan.byUid.get(String(uid))?.entry)
-      .filter(source => source && String(source.disabledBySummaryId ?? "") === String(parent.uid))
-      .map(source => String(source.comment || source.uid || "Memory").trim());
-    const sourceLine = sourceTitles.length > 0
-      ? `<br><small>↳ ${sourceTitles.map(escapeHtml).join(", ")}</small>`
-      : "";
-    const tierSuffix = parent.manualCompression ? '' : ` (${escapeHtml(tr(
-      "STMemoryBooks_AutoRollback_Tier",
-      "tier {{tier}}",
-      { tier: parent.tier },
-    ))})`;
-    return `<li>${escapeHtml(title)} — ${escapeHtml(state.name)}${tierSuffix}${sourceLine}</li>`;
-  }).join("");
-  const content = DOMPurify.sanitize(`
-    <h3>${escapeHtml(translate("Delete dependent consolidations?", "STMemoryBooks_AutoRollback_ConsolidationTitle"))}</h3>
-    <p>${escapeHtml(translate(
-      "Rollback requires deleting the following consolidations and re-enabling their existing direct sources. Memory deletion is irreversible.",
-      "STMemoryBooks_AutoRollback_ConsolidationBody",
-    ))}</p>
-    <ul>${rows}</ul>
-  `);
-  const popup = new Popup(content, POPUP_TYPE.CONFIRM, "", {
-    okButton: translate("Delete and roll back", "STMemoryBooks_AutoRollback_ConfirmDelete"),
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
-  });
-  markStmbPopup(popup);
-  return await popup.show() === POPUP_RESULT.AFFIRMATIVE;
-}
-
-async function saveMemoryRollbackLorebooks(changedStates) {
-  const saved = [];
-  try {
-    for (const state of changedStates.slice().sort((left, right) => left.name.localeCompare(right.name))) {
-      await withStmbWriteLane({ type: "lorebook", name: state.name }, async () => {
-        const fresh = await loadWorldInfo(state.name);
-        if (getLorebookDataFingerprint(fresh) !== state.originalFingerprint) {
-          throw new Error(tr(
-            "STMemoryBooks_AutoRollback_Conflict",
-            "Memory Book {{name}} changed while rollback was being prepared. Nothing else was changed.",
-            { name: state.name },
-          ));
-        }
-        await saveWorldInfo(state.name, state.data, true);
-      });
-      saved.push(state);
-    }
-  } catch (error) {
-    const compensationFailures = [];
-    for (const state of saved.reverse()) {
-      try {
-        await withStmbWriteLane({ type: "lorebook", name: state.name }, async () => {
-          await saveWorldInfo(state.name, state.originalData, true);
-        });
-      } catch (compensationError) {
-        compensationFailures.push(`${state.name}: ${compensationError?.message || compensationError}`);
-      }
-    }
-    if (compensationFailures.length > 0) {
-      throw new Error(`${error?.message || error} ${tr(
-        "STMemoryBooks_AutoRollback_CompensationFailed",
-        "Rollback recovery also failed for: {{books}}. Restore these Memory Books from backup before continuing.",
-        { books: compensationFailures.join(", ") },
-      )}`);
-    }
-    throw error;
-  }
-}
-
-async function revalidateMemoryRollbackLorebooks(states) {
-  for (const state of states.slice().sort((left, right) => left.name.localeCompare(right.name))) {
-    await withStmbWriteLane({ type: "lorebook", name: state.name }, async () => {
-      const fresh = await loadWorldInfo(state.name);
-      if (getLorebookDataFingerprint(fresh) !== state.originalFingerprint) {
-        throw new Error(tr(
-          "STMemoryBooks_AutoRollback_Conflict",
-          "Memory Book {{name}} changed while rollback was being prepared. Nothing else was changed.",
-          { name: state.name },
-        ));
-      }
-    });
-  }
-}
-
-async function waitForMemoryRollbackIdle(chatKey) {
-  cancelStmbJobsForChat(chatKey, "memory-auto-rollback");
-  while (isProcessingMemory || hasActiveStmbJobs(chatKey)) {
-    if (getStmbChatKey() !== chatKey) return false;
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  return getStmbChatKey() === chatKey;
-}
-
-const pendingDeletedUnhideKey = "STMB_pendingDeletedMessageRollbackUnhide";
-
-function unsafeDeletedUnhideError(records) {
-  const error = new Error(translate(
-    "Messages changed since Memory rollback. Hidden messages could not be restored safely; review the remaining chat before unhiding them manually.",
-    "STMemoryBooks_AutoRollback_UnhideUnsafe",
-  ));
-  error.code = "STMB_UNSAFE_DELETED_UNHIDE";
-  error.records = records;
-  return error;
-}
-
-async function validateDeletedMessageUnhideRecords(records, chatKey, chatId) {
-  if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return false;
-  const unsafeRecords = [];
-  for (const record of records) {
-    const end = Array.isArray(record.ranges) ? record.ranges.at(-1)?.end : undefined;
-    if (!Number.isInteger(end) || record.prefixEnd !== end
-      || !Array.isArray(record.ranges)
-      || record.ranges.some(range => !range || !Number.isInteger(range.start)
-        || !Number.isInteger(range.end) || range.start < 0 || range.end < range.start)
-      || await fingerprintRollbackChatPrefix(chat, end) !== record.fingerprint) {
-      unsafeRecords.push(record);
-    }
-  }
-  if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return false;
-  if (unsafeRecords.length > 0) throw unsafeDeletedUnhideError(unsafeRecords);
-  return true;
-}
-
-async function replayDeletedMessageRollbackUnhide(states, chatKey, chatId) {
-  const pending = states.filter(state => state.data[pendingDeletedUnhideKey]?.version === 1
-    && state.data[pendingDeletedUnhideKey].chatId === chatId);
-  if (pending.length === 0) return;
-  const records = pending.map(state => state.data[pendingDeletedUnhideKey]);
-  if (!await validateDeletedMessageUnhideRecords(records, chatKey, chatId)) return;
-  const ranges = getChildRollbackUnhideRanges(records.flatMap(record => record.ranges), chat.length);
-  for (const range of ranges) {
-    if (!await validateDeletedMessageUnhideRecords(records, chatKey, chatId)) return;
-    await executeSlashCommands(`/unhide ${range.start}-${range.end}`);
-  }
-  if (!await validateDeletedMessageUnhideRecords(records, chatKey, chatId)) return;
-  await clearDeletedMessageRollbackUnhide(pending);
-}
-
-async function clearDeletedMessageRollbackUnhide(states) {
-  const cleanup = states.map(state => {
-    const data = structuredClone(state.data);
-    delete data[pendingDeletedUnhideKey];
-    return { ...state, data, originalData: state.data,
-      originalFingerprint: getLorebookDataFingerprint(state.data) };
-  });
-  await saveMemoryRollbackLorebooks(cleanup);
-}
-
-async function recoverDeletedMessageRollbackUnhide(chatKey, chatId) {
-  if (!chatKey || !chatId) return;
-  const settings = initializeSettings();
-  if (settings.moduleSettings?.autoRollbackEnabled !== true) return;
-  let states = await loadMemoryRollbackLorebooks(settings, null, { skipUnavailable: true });
-  if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-  let warned = false;
-  while (states.length > 0) {
-    try {
-      await replayDeletedMessageRollbackUnhide(states, chatKey, chatId);
-      return;
-    } catch (error) {
-      if (error?.code !== "STMB_UNSAFE_DELETED_UNHIDE") throw error;
-      const unsafe = states.filter(state => error.records.includes(state.data[pendingDeletedUnhideKey]));
-      if (unsafe.length === 0) throw error;
-      if (!warned) {
-        toastr.warning(error.message, undefined, { timeOut: 10000, extendedTimeOut: 1000 });
-        warned = true;
-      }
-      await clearDeletedMessageRollbackUnhide(unsafe);
-      states = states.filter(state => !unsafe.includes(state));
-      if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-    }
-  }
-}
-
-function queueDeletedMessageRollbackUnhideRecovery(chatKey, chatId) {
-  if (!chatKey || !chatId) return;
-  const previous = memoryRollbackChains.get(chatKey) || Promise.resolve();
-  const current = previous.catch(() => {}).then(() => recoverDeletedMessageRollbackUnhide(chatKey, chatId));
-  memoryRollbackChains.set(chatKey, current);
-  current.catch(error => {
-    console.error("STMemoryBooks: Message rollback unhide recovery failed:", error);
-    toastr.error(error?.message || String(error), translate("Memory rollback failed", "STMemoryBooks_AutoRollback_Failed"), {
-      timeOut: 0, extendedTimeOut: 0,
-    });
-  }).finally(() => {
-    if (memoryRollbackChains.get(chatKey) === current) memoryRollbackChains.delete(chatKey);
-  });
-}
-
-async function executeMemoryAutoRollback({ chatKey, chatId, deletion, childBoundary = null }) {
-  const isChildChatRollback = Number.isInteger(childBoundary) && childBoundary >= 0;
-  const settings = initializeSettings();
-  const options = {
-    autoRollbackEnabled: settings.moduleSettings?.autoRollbackEnabled === true,
-    autoRollbackUpdateLastProcessed: settings.moduleSettings?.autoRollbackUpdateLastProcessed === true,
-    autoRollbackDeleteLastMemory: settings.moduleSettings?.autoRollbackDeleteLastMemory === true,
-    autoRollbackRestorePreviousSidePrompts:
-      settings.moduleSettings?.autoRollbackRestorePreviousSidePrompts === true,
-    refreshEditor: settings.moduleSettings?.refreshEditor !== false,
-  };
-  if (!options.autoRollbackEnabled) return;
-  if (!isChildChatRollback) {
-    await recoverDeletedMessageRollbackUnhide(chatKey, chatId);
-    if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-  }
-  if (!isChildChatRollback && !options.autoRollbackUpdateLastProcessed
-    && !options.autoRollbackDeleteLastMemory
-    && !options.autoRollbackRestorePreviousSidePrompts) return;
-
-  if (isChildChatRollback) {
-    deletion = { start: childBoundary, end: Number.MAX_SAFE_INTEGER, count: 0, isTail: true };
-  }
-  const markers = getSceneMarkers() || {};
-  const oldCheckpoint = markers.highestMemoryProcessed;
-  if (!isChildChatRollback && (!Number.isFinite(oldCheckpoint) || deletion.start > oldCheckpoint)) return;
-  if (!await waitForMemoryRollbackIdle(chatKey)) return;
-
-  const states = await loadMemoryRollbackLorebooks(settings);
-  if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-  const affectedPreview = states.flatMap(state => {
-    const result = collectRollbackMemories(state.data, {
-      chatId,
-      deletion,
-      scope: ROLLBACK_SCOPE_AFFECTED,
-    });
-    return result.selected.map(item => ({ state, item }));
-  });
-
-  let scope = ROLLBACK_SCOPE_AFFECTED;
-  if (!deletion.isTail) {
-    scope = await chooseMiddleDeletionRollbackScope(deletion, affectedPreview.length);
-    if (!scope || getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-  }
-
-  const selectionsByBook = new Map();
-  const ambiguous = [];
-  for (const state of states) {
-    const result = collectRollbackMemories(state.data, { chatId, deletion, scope });
-    selectionsByBook.set(state.name, new Set(result.selected.map(item => item.uid)));
-    ambiguous.push(...result.ambiguous.map(item => ({ state, item })));
-  }
-  if (ambiguous.length > 0) {
-    const sample = ambiguous.slice(0, 5).map(({ state, item }) => describeRollbackMemory(item, state.name)).join("; ");
-    throw new Error(tr(
-      "STMemoryBooks_AutoRollback_Ambiguous",
-      "Rollback found Memories without sufficient chat/range metadata: {{entries}}. Repair their STMB_chatId, STMB_start, and STMB_end metadata before retrying.",
-      { entries: sample },
-    ));
-  }
-
-  const linkedIssues = validateAndExpandLinkedRollbackSelections(states, selectionsByBook, chatId);
-  if (linkedIssues.length > 0) {
-    throw new Error(tr(
-      "STMemoryBooks_AutoRollback_LinkedIncomplete",
-      "Rollback found incomplete linked Memory copies: {{details}}. Repair the canonical/link metadata before retrying.",
-      { details: linkedIssues.slice(0, 5).join("; ") },
-    ));
-  }
-
-  const selectedCount = Array.from(selectionsByBook.values()).reduce((total, set) => total + set.size, 0);
-  const knownCheckpoint = computeRollbackCheckpoint(states, chatId);
-  if (!isChildChatRollback && selectedCount === 0 && knownCheckpoint === null && !markers.highestMemoryProcessedManuallySet) {
-    throw new Error(translate(
-      "No exact Memory entries were found for the processed range. Repair legacy or missing Memory metadata before retrying.",
-      "STMemoryBooks_AutoRollback_NoMemories",
-    ));
-  }
-
-  const consolidationPlans = new Map();
-  const consolidationParents = [];
-  if (options.autoRollbackDeleteLastMemory) {
-    const dependencyIssues = [];
-    for (const state of states) {
-      const plan = collectConsolidationRollbackPlan(state.data, selectionsByBook.get(state.name));
-      consolidationPlans.set(state.name, plan);
-      consolidationParents.push(...plan.parents.map(parent => ({ state, parent, plan })));
-      dependencyIssues.push(...plan.issues.map(issue => `${state.name}: ${issue.reason} ${issue.uid}`));
-    }
-    if (dependencyIssues.length > 0) {
-      throw new Error(tr(
-        "STMemoryBooks_AutoRollback_ConsolidationIncomplete",
-        "Rollback found incomplete consolidation dependencies: {{details}}. Repair them before retrying.",
-        { details: dependencyIssues.slice(0, 8).join("; ") },
-      ));
-    }
-    if (!await confirmConsolidationRollback(consolidationParents)
-      || getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-  }
-
-  await revalidateMemoryRollbackLorebooks(states);
-  if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-
-  const rollbackRanges = states.flatMap(state => Object.entries(state.data?.entries || {})
-    .filter(([entryKey, entry]) => isRollbackBaseMemory(entry)
-      && selectionsByBook.get(state.name)?.has(String(entry.uid ?? entryKey)))
-    .map(([, entry]) => getRangeFromMemoryEntry(entry))
-    .filter(Boolean))
-    .filter((range, index, all) => all.findIndex(candidate =>
-      candidate.start === range.start && candidate.end === range.end) === index);
-  if (isChildChatRollback) rollbackRanges.push({ start: childBoundary, end: Number.MAX_SAFE_INTEGER });
-  const deletedUnhideRanges = !isChildChatRollback && options.autoRollbackDeleteLastMemory
-    ? getDeletedMessageRollbackUnhideRanges(rollbackRanges, deletion, chat.length) : [];
-  const deletedUnhideFingerprint = deletedUnhideRanges.length > 0
-    ? await fingerprintRollbackChatPrefix(chat, deletedUnhideRanges.at(-1).end) : null;
-  if (deletedUnhideRanges.length > 0 && !deletedUnhideFingerprint) {
-    throw new Error("STMemoryBooks: Could not identify retained messages for rollback.");
-  }
-  let restoredSidePrompts = 0;
-  let skippedChangedSidePrompts = 0;
-  let legacySidePrompts = 0;
-  if (options.autoRollbackRestorePreviousSidePrompts) {
-    for (const state of states) {
-      const plan = planSidePromptRestorations(state.data, { chatId, rollbackRanges });
-      legacySidePrompts += plan.legacy.length;
-      for (const item of plan.restorable) {
-        const result = applySidePromptRestoration(state.data, item);
-        if (result.changed) restoredSidePrompts++;
-        else if (result.reason === "entry-changed") skippedChangedSidePrompts++;
-      }
-    }
-    for (const state of states) reconcileSidePromptHistoryStates(state.data);
-  }
-
-  const affectedOnlyMiddle = !deletion.isTail && scope === ROLLBACK_SCOPE_AFFECTED;
-  for (const state of states) {
-    applyLorebookRollback(state.data, {
-      selectedMemoryUids: options.autoRollbackDeleteLastMemory
-        ? selectionsByBook.get(state.name)
-        : new Set(),
-      consolidationPlan: options.autoRollbackDeleteLastMemory
-        ? consolidationPlans.get(state.name)
-        : null,
-      deletion,
-      chatId,
-      reindexLaterEntries: affectedOnlyMiddle,
-    });
-  }
-
-  const changedStates = states.filter(state =>
-    getLorebookDataFingerprint(state.data) !== state.originalFingerprint);
-  // Keep recovery data in the same write as the deletions it describes. Chat
-  // metadata saves are debounced and cannot provide that guarantee.
-  const pendingUnhideKey = "STMB_pendingChildRollbackUnhide";
-  const pendingUnhideStates = isChildChatRollback ? states.filter(state =>
-    state.data[pendingUnhideKey]?.version === 1
-      && state.data[pendingUnhideKey].chatId === chatId) : [];
-  const unhideRanges = isChildChatRollback ? getChildRollbackUnhideRanges([
-    ...pendingUnhideStates.flatMap(state => state.data[pendingUnhideKey].ranges),
-    ...(options.autoRollbackDeleteLastMemory ? rollbackRanges : []),
-  ], childBoundary) : [];
-  if (unhideRanges.length > 0) {
-    for (const state of changedStates) {
-      state.data[pendingUnhideKey] = { version: 1, chatId, ranges: unhideRanges };
-      if (!pendingUnhideStates.includes(state)) pendingUnhideStates.push(state);
-    }
-  }
-  if (deletedUnhideRanges.length > 0) {
-    const record = { version: 1, chatId, ranges: deletedUnhideRanges,
-      prefixEnd: deletedUnhideRanges.at(-1).end, fingerprint: deletedUnhideFingerprint };
-    for (const state of changedStates) state.data[pendingDeletedUnhideKey] = record;
-  }
-  await saveMemoryRollbackLorebooks(changedStates);
-  if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-
-  // Match the saved rollback before unhide replay can fail or switch chats.
-  if (options.autoRollbackUpdateLastProcessed) {
-    invalidatePendingProgress();
-    const checkpoint = computeRollbackCheckpoint(states, chatId, selectionsByBook);
-    if (checkpoint === null) delete markers.highestMemoryProcessed;
-    else markers.highestMemoryProcessed = checkpoint;
-    delete markers.highestMemoryProcessedManuallySet;
-    saveMetadataForCurrentContext();
-  }
-
-  if (deletedUnhideRanges.length > 0) {
-    await replayDeletedMessageRollbackUnhide(changedStates, chatKey, chatId);
-    if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-  }
-
-  for (const range of unhideRanges) {
-    await executeSlashCommands(`/unhide ${range.start}-${range.end}`);
-    if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-  }
-  // Replay the whole receipt after interruption: /unhide is idempotent. Only
-  // discard receipts once every range has run in the intended chat.
-  if (pendingUnhideStates.length > 0) {
-    const cleanupStates = pendingUnhideStates.map(state => {
-      const data = structuredClone(state.data);
-      delete data[pendingUnhideKey];
-      return { ...state, data, originalData: state.data,
-        originalFingerprint: getLorebookDataFingerprint(state.data) };
-    });
-    await saveMemoryRollbackLorebooks(cleanupStates);
-    if (getStmbChatKey() !== chatKey || getMemoryRollbackChatId() !== chatId) return;
-  }
-
-  if (options.refreshEditor) {
-    for (const state of changedStates) {
-      try {
-        await Promise.resolve(reloadEditor(state.name));
-      } catch (error) {
-        console.warn(`STMemoryBooks: rollback saved ${state.name}, but its editor did not refresh:`, error);
-      }
-    }
-  }
-  if (isChildChatRollback) {
-    const stmbMetadata = chat_metadata.STMemoryBooks && typeof chat_metadata.STMemoryBooks === "object"
-      ? chat_metadata.STMemoryBooks
-      : (chat_metadata.STMemoryBooks = {});
-    stmbMetadata.autoRollbackForChild = {
-      version: 1,
-      childChatId: chatId,
-      retainedBoundary: childBoundary,
-      status: "completed",
-      completedAt: new Date().toISOString(),
-    };
-    saveMetadataForCurrentContext();
-  }
-  eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT);
-  refreshMemoryBoundaryUi();
-  await refreshPopupContent();
-
-  if (legacySidePrompts > 0) {
-    toastr.warning(translate(
-      "Legacy Side Prompt snapshots cannot be rolled back and were skipped.",
-      "STMemoryBooks_AutoRollback_LegacySidePrompts",
-    ), "STMemoryBooks");
-  }
-  if (skippedChangedSidePrompts > 0) {
-    toastr.warning(translate(
-      "Some Side Prompts changed after Memory creation and were left unchanged.",
-      "STMemoryBooks_AutoRollback_ChangedSidePrompts",
-    ), "STMemoryBooks");
-  }
-  if (rollbackRanges.length > 1 && restoredSidePrompts > 0) {
-    toastr.warning(translate(
-      "Only the latest available before-state was restored for each Side Prompt; older rolled-back information may remain.",
-      "STMemoryBooks_AutoRollback_MultipleSidePrompts",
-    ), "STMemoryBooks");
-  }
-  toastr.success(tr(
-    "STMemoryBooks_AutoRollback_Complete",
-    "Memory rollback completed for {{count}} Memory entry or entries.",
-    { count: selectedCount },
-  ), "STMemoryBooks");
-}
-
-async function executeChildChatAutoRollback({ chatId, boundary }) {
-  const settings = initializeSettings();
-  if (settings.moduleSettings?.autoRollbackEnabled !== true
-    || settings.moduleSettings?.autoRollbackApplyToBranches !== true) return;
-  const stmbMetadata = chat_metadata?.STMemoryBooks;
-  const branchMarker = stmbMetadata?.branchLorebookCopies;
-  if (!getBranchLorebookController().hasVerifiedCopies(chatId)) {
-    toastr.warning(translate(
-      "Branch/checkpoint auto-rollback was skipped because independent copies of every active Memory Book could not be verified.",
-      "STMemoryBooks_AutoRollbackBranchIsolation",
-    ), "STMemoryBooks");
-    return;
-  }
-  const prior = stmbMetadata.autoRollbackForChild;
-  if (prior?.version === 1 && prior.status === "completed"
-    && String(prior.childChatId || "") === String(chatId || "")) return;
-
-  const chatKey = getStmbChatKey();
-  const runKey = JSON.stringify([chatKey, chatId, boundary]);
-  if (childMemoryRollbackInFlight.has(runKey)) return;
-  childMemoryRollbackInFlight.add(runKey);
-  const previous = memoryRollbackChains.get(chatKey) || Promise.resolve();
-  const current = previous.catch(() => {}).then(() => executeMemoryAutoRollback({
-    chatKey,
-    chatId,
-    childBoundary: boundary,
-  }));
-  memoryRollbackChains.set(chatKey, current);
-  try {
-    await current;
-  } catch (error) {
-    console.error("STMemoryBooks: Branch/checkpoint auto-rollback failed:", error);
-    toastr.error(error?.message || String(error), translate("Memory rollback failed", "STMemoryBooks_AutoRollback_Failed"), {
-      timeOut: 0,
-      extendedTimeOut: 0,
-    });
-  } finally {
-    childMemoryRollbackInFlight.delete(runKey);
-    if (memoryRollbackChains.get(chatKey) === current) memoryRollbackChains.delete(chatKey);
-  }
-}
-
-function queueMemoryAutoRollback({ chatKey, chatId, deletion }) {
-  const previous = memoryRollbackChains.get(chatKey) || Promise.resolve();
-  const current = previous.catch(() => {}).then(() =>
-    executeMemoryAutoRollback({ chatKey, chatId, deletion }));
-  memoryRollbackChains.set(chatKey, current);
-  current.catch(error => {
-    console.error("STMemoryBooks: Memory auto-rollback failed:", error);
-    toastr.error(error?.message || String(error), translate("Memory rollback failed", "STMemoryBooks_AutoRollback_Failed"), {
-      timeOut: 0,
-      extendedTimeOut: 0,
-    });
-  }).finally(() => {
-    if (memoryRollbackChains.get(chatKey) === current) memoryRollbackChains.delete(chatKey);
-  });
-}
-
-/**
- * Setup event listeners
- */
 function setupEventListeners() {
   $(document).on("click", SELECTORS.menuItem, showSettingsPopup);
   $(document).on("click", ".stmb-regenerate-entry", function (event) {
@@ -11611,49 +8993,12 @@ function setupEventListeners() {
     scheduleLorebookRegenerationActionsRefresh();
     populateInlineButtons();
   });
-  eventSource.on(event_types.CHARACTER_RENAMED, (oldAvatar, newAvatar) => {
-    const settings = initializeSettings();
-    const renamedCharacter = characters?.find(character => character?.avatar === newAvatar);
-    if (moveCharacterMemoryBookLock(
-      settings.characterMemoryBookLocks,
-      oldAvatar,
-      newAvatar,
-      renamedCharacter?.name,
-    )) {
-      saveSettingsDebounced();
-      populateInlineButtons();
-    }
-  });
-  eventSource.on(event_types.CHARACTER_EDITED, (payload) => {
-    const character = payload?.detail?.character || payload?.character;
-    if (!character?.avatar) return;
-    const settings = initializeSettings();
-    if (refreshCharacterMemoryBookLockName(
-      settings.characterMemoryBookLocks,
-      character.avatar,
-      character.name,
-    )) {
-      saveSettingsDebounced();
-      populateInlineButtons();
-    }
-  });
-  eventSource.on(event_types.CHARACTER_DELETED, (payload) => {
-    const character = payload?.detail?.character || payload?.character;
-    if (!character?.avatar) return;
-    const settings = initializeSettings();
-    if (removeCharacterMemoryBookLock(
-      settings.characterMemoryBookLocks,
-      character.avatar,
-    )) {
-      saveSettingsDebounced();
-      populateInlineButtons();
-    }
-  });
+
   eventSource.on(event_types.MESSAGE_DELETED, (deletedId) => {
     if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
     const settings = initializeSettings();
     const chatKey = getStmbChatKey();
-    const deletion = memoryRollbackDeletionTracker.detect(chatKey, chat) || {
+    const deletion = messageDeletionTracker.detect(chatKey, chat) || {
       start: Number(deletedId),
       end: Number(deletedId),
       count: 1,
@@ -11662,49 +9007,16 @@ function setupEventListeners() {
       isTail: Number(deletedId) === chat.length,
     };
     handleMessageDeletion(deletion, settings);
-    refreshMemoryBoundaryUi();
-    if (deletion.isTail) restoreNarratorCastFromTimeline();
-    else refreshNarratorCastDrawer();
-    if (settings.moduleSettings?.autoRollbackEnabled) {
-      queueMemoryAutoRollback({
-        chatKey,
-        chatId: getMemoryRollbackChatId(),
-        deletion,
-      });
-    }
+
   });
-  eventSource.on(event_types.MESSAGE_SENT, (messageId) => {
-    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
-    memoryRollbackDeletionTracker.snapshot(getStmbChatKey(), chat);
-    if (!getCurrentMemoryBooksContext().isNarratorMode) return;
-    const message = chat?.[messageId];
-    if (!message) return;
-    stampNarratorCast(message, getCurrentNarratorConfig().activeCastIds);
-    saveChatDebounced();
-  });
-  eventSource.on(event_types.MESSAGE_RECEIVED, (messageId, type) => {
-    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
-    memoryRollbackDeletionTracker.snapshot(getStmbChatKey(), chat);
-    const generation = narratorResponseGeneration.receive({
-      messageId, type, chatKey: getStmbChatKey(), chat,
-      narratorMode: getCurrentMemoryBooksContext().isNarratorMode,
-      processor: streamingProcessor,
-    });
-    if (!generation) return;
-    const message = chat?.[messageId];
-    stampNarratorCast(message, generation.castIds, { merge: generation.merge });
-    saveChatDebounced();
-  });
+
   eventSource.on(event_types.MESSAGE_RECEIVED, handleMessageReceived);
-  eventSource.on(event_types.MESSAGE_EDITED, () => {
-    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
-    memoryRollbackDeletionTracker.snapshot(getStmbChatKey(), chat);
-  });
-  eventSource.on(event_types.MESSAGE_SWIPED, (messageId) => {
-    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
-    memoryRollbackDeletionTracker.snapshot(getStmbChatKey(), chat);
-    restoreNarratorCastFromTimeline(messageId);
-  });
+  for (const event of [event_types.MESSAGE_SENT, event_types.MESSAGE_RECEIVED, event_types.MESSAGE_EDITED, event_types.MESSAGE_SWIPED]) {
+    eventSource.on(event, () => {
+      if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
+      messageDeletionTracker.snapshot(getStmbChatKey(), chat);
+    });
+  }
 
   // Track dry-run state for generation events
   eventSource.on(event_types.GENERATION_STARTED, (type, options, dryRun) => {
@@ -11722,48 +9034,7 @@ function setupEventListeners() {
     lastFailedAIError = null;
     lastFailedAIContext = null;
     const context = getCurrentMemoryBooksContext();
-    narratorGenerationSnapshot = context.isNarratorMode
-      ? [...getCurrentNarratorConfig().activeCastIds]
-      : null;
-    narratorResponseGeneration.start({
-      castIds: narratorGenerationSnapshot || [], type, chatKey: getStmbChatKey(), chat,
-      dryRun, narratorMode: context.isNarratorMode,
-    });
-  });
 
-  const clearGenerationLorebookSnapshots = () => {
-    narratorGenerationSnapshot = null;
-
-  };
-  eventSource.on(event_types.GENERATION_ENDED, () => {
-    narratorResponseGeneration.end({ processor: streamingProcessor, chat });
-    clearGenerationLorebookSnapshots();
-  });
-  eventSource.on(event_types.GENERATION_STOPPED, () => {
-    narratorResponseGeneration.clear();
-    clearGenerationLorebookSnapshots();
-  });
-
-  eventSource.on(event_types.WORLDINFO_ENTRIES_LOADED, async ({ globalLore, characterLore, chatLore, personaLore }) => {
-    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
-    const arrays = [globalLore, characterLore, chatLore, personaLore].filter(Array.isArray);
-    const existingKeys = new Set(arrays.flatMap(entries => entries.map(entry => `${entry?.world}.${entry?.uid}`)));
-
-    if (narratorGenerationSnapshot && getCurrentMemoryBooksContext().isNarratorMode) {
-      const config = getCurrentNarratorConfig();
-      const members = config.members.filter(member => !member.retired && narratorGenerationSnapshot.includes(member.id));
-      for (const member of members) {
-        const data = await loadWorldInfo(member.lorebookName);
-        if (!data?.entries) continue;
-        mergeNarratorLorebookEntries(characterLore, data, member.lorebookName, existingKeys);
-      }
-      return;
-    }
-
-  });
-
-  window.addEventListener("resize", () => {
-    applyNarratorDrawerPosition();
   });
 
   // Model settings change handlers
@@ -11827,7 +9098,7 @@ function setupEventListeners() {
 
   window.addEventListener("beforeunload", cleanupChatObserver);
   window.addEventListener("beforeunload", cleanupLorebookRegenerationObserver);
-  window.addEventListener("resize", refreshMemoryBoundaryButton);
+
 }
 
 /**
@@ -12022,25 +9293,10 @@ async function applyManualFixedJson(correctedRaw) {
       ...(context.memoryBooksContext || getCurrentMemoryBooksContext()),
       manualGroupLorebookBindings: context.manualGroupLorebookBindings || null,
     };
-    const manualGroupLorebooks =
-      await validateMultiCharacterLorebookBindingsForMemory(settings, saveContext);
-    if (!manualGroupLorebooks.valid) {
-      throw new Error(manualGroupLorebooks.error);
-    }
-    const shouldWriteManualGroupLorebooks = shouldWriteMultiCharacterLorebooks(settings, saveContext);
-    const automaticGroupAddOptions = shouldWriteManualGroupLorebooks
-      ? {}
-      : {};
+
+    const automaticGroupAddOptions = {};
     const addResult =
-      shouldWriteManualGroupLorebooks
-        ? await addMemoryToManualGroupLorebooks(
-            memoryResult,
-            context.lorebookValidation,
-            getMultiCharacterWriteOptions(manualGroupLorebooks, memoryResult, saveContext, {
-              copyTargets: getMultiCharacterCopyTargets(memoryResult, manualGroupLorebooks, saveContext),
-            }),
-          )
-        : await addMemoryToLorebook(
+      await addMemoryToLorebook(
             memoryResult,
             context.lorebookValidation,
             automaticGroupAddOptions,
@@ -12084,14 +9340,13 @@ async function applyManualFixedJson(correctedRaw) {
       else stmbData.highestMemoryProcessed = context.sceneData.sceneEnd;
       delete stmbData.highestMemoryProcessedManuallySet;
       saveMetadataForCurrentContext();
-      refreshMemoryBoundaryUi();
+
     } catch (e) {
       console.warn(
         "STMemoryBooks: Failed to update highestMemoryProcessed baseline:",
         e,
       );
     }
-
 
     const contextMsg =
       context.memoryFetchResult?.actualCount > 0
@@ -12772,8 +10027,6 @@ async function init() {
   // Create UI now that extensions menu is available
   createUI();
 
-  refreshNarratorCastDrawer();
-
   // Apply locale to any initial DOM injected by this module
   try {
     applyLocale();
@@ -12793,11 +10046,10 @@ async function init() {
     getChatKey: getStmbChatKey,
     resolved: (chatKey) => {
       if (getStmbChatKey() !== chatKey) return;
-      refreshMemoryBoundaryUi();
+
       refreshCollectionStatus();
     },
   });
-
 
   if (!profileValidation.valid) {
     console.warn(
@@ -12809,11 +10061,8 @@ async function init() {
     }
   }
 
-
   // Initialize scene state
   updateSceneStateCache();
-
-  initializeFloatingClipButton();
 
   // Initialize chat observer
   try {
@@ -12831,9 +10080,9 @@ async function init() {
   }
 
   // Setup event listeners
-  memoryRollbackDeletionTracker.snapshot(getStmbChatKey(), chat);
+  messageDeletionTracker.snapshot(getStmbChatKey(), chat);
   setupEventListeners();
-  queueDeletedMessageRollbackUnhideRecovery(getStmbChatKey(), getMemoryRollbackChatId());
+
   initializeLorebookRegenerationObserver();
   registerMemoryTierMacros();
   await refreshMemoryTierMacroCache();
@@ -13031,129 +10280,3 @@ if (globalThis.archiveLoreFork) globalThis.archiveLoreMemoryBooks = {
   collectionKey:getStmbChatKey,
   subscribeJobs:subscribeToStmbJobs,
 };
-
-function populateManualLorebookButtons(popupInstance) {
-  const settings=initializeSettings(),stmbData=getSceneMarkers() || {};
-  const manualLorebookContainer=popupInstance?.dlg?.querySelector('#stmb-manual-lorebook-buttons');
-  if (!manualLorebookContainer) return;
-  manualLorebookContainer.replaceChildren();
-  const refreshManualControls=()=>{ updateLorebookStatusDisplay(); populateManualLorebookButtons(popupInstance); void refreshPopupContent(); };
-  if (manualLorebookContainer && settings.moduleSettings.manualModeEnabled) {
-    const hasManualLorebook = stmbData.manualLorebook ?? null;
-    const context = getCurrentMemoryBooksContext();
-    const character = !context.isGroupChat ? characters?.[this_chid] : null;
-    const characterLock = getCharacterMemoryBookLock(
-      settings.characterMemoryBookLocks,
-      character?.avatar,
-    );
-
-    const manualLorebookButtons = [
-      {
-        text:
-          `📕 ${hasManualLorebook ? translate("Change", "STMemoryBooks_ChangeManualLorebook") : translate("Select", "STMemoryBooks_SelectManualLorebook")} ` +
-          translate("Manual Lorebook", "STMemoryBooks_ManualLorebook"),
-        id: "stmb-select-manual-lorebook",
-        disabled: !!characterLock,
-        action: async () => {
-          try {
-            // Use the dedicated selection popup that always shows options
-            const selectedLorebook = await showLorebookSelectionPopup(
-              hasManualLorebook ? stmbData.manualLorebook : null,
-            );
-            if (selectedLorebook) {
-              // Refresh the popup content to reflect the new selection
-              refreshManualControls();
-            }
-          } catch (error) {
-            console.error(
-              "STMemoryBooks: Error selecting manual lorebook:",
-              error,
-            );
-            toastr.error(
-              translate(
-                "Failed to select manual lorebook",
-                "STMemoryBooks_FailedToSelectManualLorebook",
-              ),
-              "STMemoryBooks",
-            );
-          }
-        },
-      },
-    ];
-
-    // Add clear button if manual lorebook is set
-    if (hasManualLorebook) {
-      manualLorebookButtons.push({
-        text:
-          "❌ " +
-          translate(
-            "Clear Manual Lorebook",
-            "STMemoryBooks_ClearManualLorebook",
-          ),
-        id: "stmb-clear-manual-lorebook",
-        disabled: !!characterLock,
-        action: () => {
-          try {
-            const stmbData = getSceneMarkers() || {};
-            delete stmbData.manualLorebook;
-            saveMetadataForCurrentContext();
-            void refreshMemoryTierMacroCache();
-
-            // Refresh the popup content
-            refreshManualControls();
-            toastr.success(
-              translate(
-                "Manual lorebook cleared",
-                "STMemoryBooks_ManualLorebookCleared",
-              ),
-              "STMemoryBooks",
-            );
-          } catch (error) {
-            console.error(
-              "STMemoryBooks: Error clearing manual lorebook:",
-              error,
-            );
-            toastr.error(
-              translate(
-                "Failed to clear manual lorebook",
-                "STMemoryBooks_FailedToClearManualLorebook",
-              ),
-              "STMemoryBooks",
-            );
-          }
-        },
-      });
-    }
-
-    // Clear container and populate with buttons
-    manualLorebookContainer.innerHTML = "";
-    manualLorebookButtons.forEach((buttonConfig) => {
-      const button = document.createElement("div");
-      button.className = "menu_button interactable whitespacenowrap";
-      button.id = buttonConfig.id;
-      button.textContent = buttonConfig.text;
-      if (buttonConfig.disabled) {
-        button.classList.add("disabled");
-        button.setAttribute("aria-disabled", "true");
-        button.title = translate(
-          "Unlock this character before changing their manual Memory Book.",
-          "STMemoryBooks_CharacterMemoryBookUnlockBeforeChange",
-        );
-      } else {
-        button.addEventListener("click", buttonConfig.action);
-      }
-      manualLorebookContainer.appendChild(button);
-    });
-
-    if (character?.avatar) {
-      manualLorebookContainer.appendChild(createCharacterMemoryBookLockButton({
-        settings,
-        characterKey: character.avatar,
-        characterName: character.name,
-        selectedLorebook: String(hasManualLorebook || "").trim(),
-        onChanged: refreshManualControls,
-      }));
-    }
-
-  }
-}

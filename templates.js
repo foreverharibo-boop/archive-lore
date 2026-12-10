@@ -80,7 +80,7 @@ export const settingsTemplate = Handlebars.compile(`
                 {{/if}}
             </h5>
 
-            <div id="stmb-automatic-info" class="marginTop5" style="display: {{#if manualModeEnabled}}none{{else}}block{{/if}};">
+            <div id="stmb-automatic-info" class="marginTop5" style="display: block;">
                 <small class="opacity50p">
                     {{#if archiveLoreRoute}}
                         저장·검색 대상 · {{#if archiveLoreRoute.name}}{{archiveLoreRoute.name}}{{else}}연결된 로어북 없음{{/if}}
@@ -155,34 +155,10 @@ export const settingsTemplate = Handlebars.compile(`
 /** General collection and lorebook settings. */
 export const generalSettingsTemplate = Handlebars.compile(`
     <h3 class="stmb-section-title" data-i18n="STMemoryBooks_Preferences">General Settings</h3>
-    <h4>로어북 생성·인물 설정</h4>
+    <h4>로어북 생성 설정</h4>
         <div class="world_entry_form_control">
             <label class="checkbox_label">
-                <input type="checkbox" id="stmb-manual-mode-enabled" {{#if manualModeEnabled}}checked{{/if}} {{#if autoCreateLorebook}}disabled{{/if}}>
-                <span data-i18n="STMemoryBooks_EnableManualMode">Enable Manual Lorebook Mode</span>
-            </label>
-            <small class="opacity50p" data-i18n="STMemoryBooks_ManualModeDesc">When enabled, you must specify a lorebook for memories instead of using the one bound to the chat.</small>
-        </div>
-
-        
-        <div class="world_entry_form_control">
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-narrator-mode-enabled" {{#if narratorModeEnabled}}checked{{/if}}>
-                <span data-i18n="STMemoryBooks_NarratorMode">Narrator Mode</span>
-            </label>
-            <small class="opacity50p" data-i18n="STMemoryBooks_NarratorModeDesc">Use one omniscient Memory Book plus separate Memory Books for a manually selected cast.</small>
-            <div id="stmb-manage-narrator-cast-container" class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap {{#unless narratorModeEnabled}}displayNone{{/unless}}">
-                <button type="button" id="stmb-manage-narrator-cast" class="menu_button interactable whitespacenowrap">
-                    <i class="fa-solid fa-users"></i>
-                    <span data-i18n="STMemoryBooks_ManageNarratorCast">Manage Narrator Cast</span>
-                    {{#if narratorMemberCount}} ({{narratorMemberCount}}){{/if}}
-                </button>
-            </div>
-        </div>
-
-        <div class="world_entry_form_control">
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-auto-create-lorebook" {{#if autoCreateLorebook}}checked{{/if}} {{#if manualModeEnabled}}disabled{{/if}}>
+                <input type="checkbox" id="stmb-auto-create-lorebook" {{#if autoCreateLorebook}}checked{{/if}}>
                 <span data-i18n="STMemoryBooks_AutoCreateLorebook">Auto-create lorebook if none exists</span>
             </label>
             <small class="opacity50p" data-i18n="STMemoryBooks_AutoCreateLorebookDesc">When enabled, automatically creates and binds a lorebook to the chat if none exists.</small>
@@ -199,12 +175,6 @@ export const generalSettingsTemplate = Handlebars.compile(`
             </label>
         </div>
 
-            <div id="stmb-manual-controls" style="display: {{#if manualModeEnabled}}block{{else}}none{{/if}};">
-                <div class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap" id="stmb-manual-lorebook-buttons">
-                    <!-- Manual lorebook buttons will be dynamically inserted here -->
-                </div>
-            </div>
-
 
 
     <div class="world_entry_form_control">
@@ -216,64 +186,14 @@ export const generalSettingsTemplate = Handlebars.compile(`
             <input type="checkbox" id="stmb-show-consolidation-previews" {{#if showConsolidationPreviews}}checked{{/if}}>
             <span data-i18n="STMemoryBooks_ShowConsolidationPreviews;[title]STMemoryBooks_ShowConsolidationPreviewsTooltip" title="Shows previews for consolidation summaries returned from the AI.">Show consolidation previews</span>
         </label>
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-show-notifications" {{#if showNotifications}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_ShowNotifications">Show notifications</span>
-        </label>
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-show-floating-clip-button" {{#if showFloatingClipButton}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_ShowFloatingClipButton">Show floating Clip button when text is highlighted</span>
-        </label>
-        <label for="stmb-memory-boundary-mode">
-            <span data-i18n="STMemoryBooks_MemoryBoundaryMode">Memory boundary indicator</span>
-            <small class="opacity50p" data-i18n="STMemoryBooks_MemoryBoundaryModeDesc">Show a chat divider, a jump button, or both at the Memory Books processed boundary.</small>
-            <select id="stmb-memory-boundary-mode" class="text_pole">
-                {{#each memoryBoundaryModeOptions}}
-                    <option value="{{value}}" {{#if isSelected}}selected{{/if}}>{{label}}</option>
-                {{/each}}
-            </select>
-        </label>
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-allow-scene-overlap" {{#if allowSceneOverlap}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_AllowSceneOverlap;[title]STMemoryBooks_AllowSceneOverlapTooltip" title="By default, STMB avoids message ID overlap between memories. Select this box to skip that check.">Allow scene overlap</span>
-        </label>
-        <small class="opacity50p" data-i18n="STMemoryBooks_AllowSceneOverlapDesc">Check this box to skip checking for overlapping memories/scenes.</small>
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-refresh-editor" {{#if refreshEditor}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_RefreshEditor">Refresh lorebook editor after adding memories</span>
-        </label>
+        <div id="al-general-display-options"></div>
+        <div id="al-general-collection-options"></div>
         <label class="checkbox_label">
             <input type="checkbox" id="stmb-copy-memory-books-on-branch" {{#if copyMemoryBooksOnBranch}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_CopyMemoryBooksOnBranch">Copy Memory Books when branching</span>
+            <span data-i18n="STMemoryBooks_CopyMemoryBooksOnBranch">Copy lorebook when branching</span>
         </label>
-        <small class="opacity50p" data-i18n="STMemoryBooks_CopyMemoryBooksOnBranchDesc">When enabled, new chat branches receive independent copies of their active chat-bound or manual Memory Books.</small>
-        <div class="padding10 marginTop5 stmb-box">
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-auto-rollback-enabled" {{#if autoRollbackEnabled}}checked{{/if}}>
-                <span data-i18n="STMemoryBooks_AutoRollbackEnabled">Auto-rollback after message deletion</span>
-            </label>
-            <small class="opacity50p" data-i18n="STMemoryBooks_AutoRollbackDesc">When deleted messages invalidate processed Memories, apply the selected rollback actions. Deleting Memories or consolidations is irreversible.</small>
-            <div id="stmb-auto-rollback-options" class="padding10 {{#unless autoRollbackEnabled}}opacity50p{{/unless}}">
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-auto-rollback-update-last-processed" {{#if autoRollbackUpdateLastProcessed}}checked{{/if}} {{#unless autoRollbackEnabled}}disabled{{/unless}}>
-                    <span data-i18n="STMemoryBooks_AutoRollbackUpdateLastProcessed">Update last message ID processed</span>
-                </label>
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-auto-rollback-delete-last-memory" {{#if autoRollbackDeleteLastMemory}}checked{{/if}} {{#unless autoRollbackEnabled}}disabled{{/unless}}>
-                    <span data-i18n="STMemoryBooks_AutoRollbackDeleteLastMemory">Delete last Memory</span>
-                </label>
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-auto-rollback-restore-side-prompts" {{#if autoRollbackRestorePreviousSidePrompts}}checked{{/if}} {{#unless autoRollbackEnabled}}disabled{{/unless}}>
-                    <span data-i18n="STMemoryBooks_AutoRollbackRestoreSidePrompts">Restore previous Side Prompts</span>
-                </label>
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-auto-rollback-branches" {{#if autoRollbackApplyToBranches}}checked{{/if}} {{#unless autoRollbackEnabled}}disabled{{/unless}}>
-                    <span data-i18n="STMemoryBooks_AutoRollbackBranches">Apply auto-rollback to branches/checkpoints</span>
-                </label>
-                <small class="opacity50p" data-i18n="STMemoryBooks_AutoRollbackBranchesDesc">When a branch or checkpoint is opened, roll back Memories beyond its retained messages. This requires independent Memory Book copies.</small>
-                <small class="warning" data-i18n="STMemoryBooks_AutoRollbackSidePromptLimit">Side Prompts can be rolled back only once, to their latest exact saved state. Older rollback layers are not retained.</small>
-            </div>
-        </div>
+        <small class="opacity50p" data-i18n="STMemoryBooks_CopyMemoryBooksOnBranchDesc">New chat branches receive independent copies of their connected lorebook.</small>
+
     </div>
 
 
@@ -371,13 +291,6 @@ export const generalSettingsTemplate = Handlebars.compile(`
     <div class="world_entry_form_control">
         <button type="button" id="stmb-apply-auto-hide-now" class="menu_button">저장된 수집 구간에 숨기기 지금 적용</button>
         <small class="opacity70p">설정 변경만으로는 즉시 숨기지 않습니다. 자동 숨기기는 기억 저장 후 실행됩니다. 이 버튼은 현재 설정을 이미 저장된 수집 구간에 적용하며 미수집 대화는 숨기지 않습니다.</small>
-    </div>
-
-    <div class="world_entry_form_control">
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-unhide-before-memory" {{#if unhideBeforeMemory}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_UnhideBeforeMemory">Unhide hidden messages for memory generation (runs /unhide X-Y)</span>
-        </label>
     </div>
 `);
 

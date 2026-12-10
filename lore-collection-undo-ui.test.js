@@ -9,7 +9,7 @@ import {collectionResetInventory,planCollectionReset,createCollectionResetForm} 
 import {nextCollectionRange} from './lore-native-progress.js';
 const text=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
 const start=text.indexOf('async function loadArchiveCollectionBooks(');
-const code=text.slice(start,text.indexOf('\nfunction getLorebookDataFingerprint(',start))
+const code=text.slice(start,text.indexOf('\nfunction setupEventListeners(',start))
     .replace("const manager=await import('./sidePromptsManager.js');",'const manager=sideManager;');
 function harness() {
     const state={chatKey:'chat',messages:[{mes:'a',is_system:true},{mes:'b',is_system:true}],markers:{highestMemoryProcessed:1},

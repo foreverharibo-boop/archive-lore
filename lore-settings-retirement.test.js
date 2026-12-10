@@ -37,6 +37,6 @@ test('initialization keeps pending-save recovery hooks after removing automatic 
  assert(start>0);let hooks,boundaries=0,refreshes=0,current='origin';
  const scope={initializePendingProgress:value=>hooks=value,getCurrentStmbChatRef:()=>({chatId:current}),getStmbChatKey:()=>current,refreshMemoryBoundaryUi:()=>boundaries++,refreshCollectionStatus:()=>refreshes++};
  vm.runInNewContext(source.slice(start,end),scope);
- assert.equal(hooks.getChatKey(),'origin');hooks.resolved('origin');assert.equal(boundaries,1);assert.equal(refreshes,1);
- current='other';hooks.resolved('origin');assert.equal(boundaries,1);assert.equal(refreshes,1);
+ assert.equal(hooks.getChatKey(),'origin');hooks.resolved('origin');assert.equal(boundaries,0);assert.equal(refreshes,1);
+ current='other';hooks.resolved('origin');assert.equal(boundaries,0);assert.equal(refreshes,1);
 });

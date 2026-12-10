@@ -36,7 +36,7 @@ export function applyCollectionEntryOptions(entry, options) {
 }
 
 export function mountCollectionPreferences(root, { settings, save, translate = text => text }) {
-    const anchor = root?.querySelector('#stmb-allow-scene-overlap')?.closest('label');
+    const anchor = root?.querySelector('#al-general-collection-options');
     if (!anchor || root.querySelector('#al-collection-options')) return;
     const doc = root.ownerDocument, box = doc.createElement('div');
     box.id = 'al-collection-options';
@@ -50,7 +50,7 @@ export function mountCollectionPreferences(root, { settings, save, translate = t
         row.className = 'checkbox_label'; input.type = 'checkbox'; input.id = id;
         input.checked = settings.moduleSettings?.[key] === true;
         text.textContent = translate(label, labelKey);
-        hint.textContent = translate(help, helpKey); hint.className = 'opacity50p'; hint.id = `${id}-help`;
+        hint.textContent = translate(help, helpKey); hint.className = 'opacity50p al-optional-help'; hint.id = `${id}-help`;
         input.setAttribute('aria-describedby', hint.id);
         row.append(input, text); box.append(row, hint);
         input.onchange = () => {
@@ -59,5 +59,5 @@ export function mountCollectionPreferences(root, { settings, save, translate = t
             save();
         };
     }
-    anchor.before(box);
+    anchor.append(box);
 }

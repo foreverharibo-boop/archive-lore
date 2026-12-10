@@ -23,7 +23,7 @@ test('dynamic side editors and library operation settings resolve to the correct
  assert.equal(helpFor(control('unknown-host-setting')),'');
 });
 test('guidance distinguishes hidden-message inclusion, budgets, profile roles and optional server scope',()=>{
- assert.match(HELP['stmb-unhide-before-memory'],/실제로 해제/);
+ assert.equal(HELP['stmb-unhide-before-memory'],undefined);
  assert.equal(HELP['stmb-topical-clip-include-hidden-messages'],undefined);
  assert.match(HELP['stmb-max-tokens'],/출력 토큰/);
  assert.match(HELP.injectionTokens,/최종 토큰 예산/);

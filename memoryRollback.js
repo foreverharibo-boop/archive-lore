@@ -3,8 +3,6 @@
 
 import { getSidePromptHistoryStreamKey } from './sidePromptHistory.js';
 
-export const ROLLBACK_SCOPE_FULL = 'full';
-export const ROLLBACK_SCOPE_AFFECTED = 'affected';
 
 const SIDE_PROMPT_SNAPSHOT_KEY = 'STMB_sidePromptRegeneration';
 const SIDE_PROMPT_HISTORY_KEY = 'STMB_sidePromptHistory';
@@ -43,75 +41,16 @@ export function getRollbackEntryRange(entry) {
     return { start, end };
 }
 
-function rangesIntersect(left, right) {
-    return left.start <= right.end && right.start <= left.end;
-}
+
 
 /** Limit removed Memory ranges to messages retained in a branch/checkpoint. */
-export function getChildRollbackUnhideRanges(ranges, retainedBoundary) {
-    if (!Number.isInteger(retainedBoundary) || retainedBoundary <= 0) return [];
-    const retained = ranges
-        .filter(range => Number.isInteger(range?.start) && Number.isInteger(range?.end)
-            && range.start >= 0 && range.end >= range.start && range.start < retainedBoundary)
-        .map(range => ({ start: range.start, end: Math.min(range.end, retainedBoundary - 1) }))
-        .sort((left, right) => left.start - right.start);
-    const merged = [];
-    for (const range of retained) {
-        const previous = merged.at(-1);
-        if (previous && range.start <= previous.end + 1) previous.end = Math.max(previous.end, range.end);
-        else merged.push(range);
-    }
-    return merged;
-}
+
 
 /** Map removed Memories' original source ranges onto the chat after deletion. */
-export function getDeletedMessageRollbackUnhideRanges(ranges, deletion, currentLength) {
-    if (!Number.isInteger(deletion?.start) || !Number.isInteger(deletion?.end)
-        || !Number.isInteger(deletion?.count) || deletion.count < 1
-        || deletion.end !== deletion.start + deletion.count - 1
-        || !Number.isInteger(currentLength) || currentLength < 0) return [];
-    const retained = [];
-    for (const range of ranges || []) {
-        if (!Number.isInteger(range?.start) || !Number.isInteger(range?.end)
-            || range.start < 0 || range.end < range.start) continue;
-        const beforeEnd = Math.min(range.end, deletion.start - 1, currentLength - 1);
-        if (range.start <= beforeEnd) retained.push({ start: range.start, end: beforeEnd });
-        const afterStart = Math.max(range.start, deletion.end + 1) - deletion.count;
-        const afterEnd = Math.min(range.end - deletion.count, currentLength - 1);
-        if (afterStart <= afterEnd) retained.push({ start: afterStart, end: afterEnd });
-    }
-    retained.sort((left, right) => left.start - right.start);
-    const merged = [];
-    for (const range of retained) {
-        const previous = merged.at(-1);
-        if (previous && range.start <= previous.end + 1) previous.end = Math.max(previous.end, range.end);
-        else merged.push(range);
-    }
-    return merged;
-}
+
 
 /** Hash only stable chat content/identity, never visibility or attachment data. */
-export async function fingerprintRollbackChatPrefix(messages, end) {
-    if (!Number.isInteger(end) || end < 0 || !Array.isArray(messages) || messages.length <= end) return null;
-    const identity = messages.slice(0, end + 1).map(message => [
-        message?.send_date ?? null,
-        message?.name ?? null,
-        message?.is_user ?? null,
-        message?.original_avatar ?? null,
-        message?.mes ?? null,
-        message?.swipe_id ?? null,
-    ]);
-    const bytes = new TextEncoder().encode(JSON.stringify(identity));
-    if (!globalThis.crypto?.subtle) {
-        // FNV-1a detects accidental chat changes on HTTP/LAN installations.
-        // Prefix the non-cryptographic hash so it cannot match a SHA-256 record.
-        let hash = 0xcbf29ce484222325n;
-        for (const byte of bytes) hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
-        return `fnv1a64:${hash.toString(16).padStart(16, '0')}`;
-    }
-    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-}
+
 
 function clone(value) {
     return structuredClone(value);
@@ -254,43 +193,7 @@ export function createMessageDeletionTracker() {
     };
 }
 
-export function collectRollbackMemories(lorebookData, { chatId, deletion, scope }) {
-    const selected = [];
-    const ambiguous = [];
-    const exactChatId = String(chatId || '').trim();
-    const deletionRange = { start: deletion.start, end: deletion.end };
 
-    for (const [entryKey, entry] of Object.entries(lorebookData?.entries || {})) {
-        if (!isRollbackBaseMemory(entry)) continue;
-        const storedChatId = String(entry.STMB_chatId || '').trim();
-        const range = getRollbackEntryRange(entry);
-        if (!range) {
-            if (storedChatId === exactChatId) {
-                ambiguous.push({
-                    entryKey,
-                    uid: getEntryUid(entry, entryKey),
-                    entry,
-                    range: { start: '?', end: '?' },
-                    reason: 'invalid-range',
-                });
-            }
-            continue;
-        }
-        const isCandidate = scope === ROLLBACK_SCOPE_FULL
-            ? range.end >= deletion.start
-            : rangesIntersect(range, deletionRange);
-        if (!isCandidate) continue;
-        if (!storedChatId) {
-            ambiguous.push({ entryKey, uid: getEntryUid(entry, entryKey), entry, range });
-            continue;
-        }
-        if (storedChatId !== exactChatId) continue;
-        selected.push({ entryKey, uid: getEntryUid(entry, entryKey), entry, range });
-    }
-
-    selected.sort((left, right) => right.range.end - left.range.end || right.range.start - left.range.start);
-    return { selected, ambiguous };
-}
 
 export function validateAndExpandLinkedRollbackSelections(states, selectionsByBook, chatId) {
     const exactChatId = String(chatId || '').trim();
@@ -425,107 +328,15 @@ function deleteEntryByUid(lorebookData, uid) {
     return false;
 }
 
-function shiftNumericField(entry, field, deletion) {
-    const value = Number(entry?.[field]);
-    if (!Number.isInteger(value) || value <= deletion.end) return false;
-    entry[field] = value - deletion.count;
-    return true;
-}
 
-export function reindexEntryAfterMiddleDeletion(entry, deletion, chatId = '') {
-    let changed = false;
-    const exactChatId = String(chatId || '').trim();
-    const entryChatId = String(entry?.STMB_chatId || '').trim();
-    const range = getRollbackEntryRange(entry);
-    if (isRollbackBaseMemory(entry) && entryChatId === exactChatId && range?.start > deletion.end) {
-        entry.STMB_start -= deletion.count;
-        entry.STMB_end -= deletion.count;
-        changed = true;
-    }
 
-    const snapshot = entry?.[SIDE_PROMPT_SNAPSHOT_KEY];
-    const isMatchingSidePrompt = snapshot && typeof snapshot === 'object'
-        && String(snapshot.chatId || '').trim() === exactChatId;
-    if (isMatchingSidePrompt && snapshot.sceneStart > deletion.end) {
-        snapshot.sceneStart -= deletion.count;
-        snapshot.sceneEnd -= deletion.count;
-        changed = true;
-    }
 
-    for (const field of isMatchingSidePrompt ? Object.keys(entry || {}) : []) {
-        if (/^STMB_sp_.+_(?:lastMsgId)$/.test(field) || field === 'STMB_tracker_lastMsgId' || field === 'STMB_score_lastMsgId') {
-            changed = shiftNumericField(entry, field, deletion) || changed;
-        }
-    }
-    return changed;
-}
 
-export function applyLorebookRollback(lorebookData, {
-    selectedMemoryUids,
-    consolidationPlan,
-    deletion,
-    chatId,
-    reindexLaterEntries = false,
-}) {
-    const selected = new Set(Array.from(selectedMemoryUids || [], String));
-    const removedParents = consolidationPlan?.parentUids || new Set();
-    let changed = false;
 
-    for (const parent of consolidationPlan?.parents || []) {
-        for (const sourceUid of parent.sourceUids) {
-            const source = consolidationPlan.byUid.get(String(sourceUid))?.entry;
-            if (!source || String(source.disabledBySummaryId ?? '') !== String(parent.uid)) continue;
-            source.disable = false;
-            delete source.disabledBySummaryId;
-            changed = true;
-        }
-    }
-    for (const parentUid of removedParents) changed = deleteEntryByUid(lorebookData, parentUid) || changed;
-    for (const memoryUid of selected) changed = deleteEntryByUid(lorebookData, memoryUid) || changed;
 
-    if (reindexLaterEntries) {
-        for (const entry of Object.values(lorebookData?.entries || {})) {
-            changed = reindexEntryAfterMiddleDeletion(entry, deletion, chatId) || changed;
-        }
-    }
-    return changed;
-}
 
-export function computeRollbackCheckpoint(lorebookStates, chatId, excludedUidsByLorebook = new Map()) {
-    const exactChatId = String(chatId || '').trim();
-    let checkpoint = null;
-    for (const state of lorebookStates || []) {
-        const excluded = excludedUidsByLorebook.get(String(state?.name || '')) || new Set();
-        for (const [entryKey, entry] of Object.entries(state?.data?.entries || {})) {
-            if (!isRollbackBaseMemory(entry) || String(entry.STMB_chatId || '').trim() !== exactChatId) continue;
-            if (excluded.has(getEntryUid(entry, entryKey))) continue;
-            const range = getRollbackEntryRange(entry);
-            if (!range) continue;
-            checkpoint = checkpoint === null ? range.end : Math.max(checkpoint, range.end);
-        }
-    }
-    return checkpoint;
-}
 
-export function planSidePromptRestorations(lorebookData, { chatId, rollbackRanges }) {
-    const exactChatId = String(chatId || '').trim();
-    const ranges = Array.from(rollbackRanges || []);
-    const restorable = [];
-    const legacy = [];
 
-    for (const [entryKey, entry] of Object.entries(lorebookData?.entries || {})) {
-        const snapshot = entry?.[SIDE_PROMPT_SNAPSHOT_KEY];
-        if (!snapshot || typeof snapshot !== 'object') continue;
-        if (String(snapshot.chatId || '').trim() !== exactChatId) continue;
-        const range = { start: Number(snapshot.sceneStart), end: Number(snapshot.sceneEnd) };
-        if (!Number.isInteger(range.start) || !Number.isInteger(range.end)) continue;
-        if (!ranges.some(candidate => rangesIntersect(range, candidate))) continue;
-        const item = { entryKey, uid: getEntryUid(entry, entryKey), entry, snapshot, range };
-        if (snapshot.version === 2) restorable.push(item);
-        else legacy.push(item);
-    }
-    return { restorable, legacy };
-}
 
 export function applySidePromptRestoration(lorebookData, item) {
     const current = lorebookData?.entries?.[item.entryKey];

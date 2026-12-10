@@ -449,7 +449,7 @@ export function handleMessageDeletion(deletion, settings) {
         saveMetadataForCurrentContext();
         updateAffectedButtonStates(oldStart, oldEnd, newStart, newEnd);
 
-        if (globalThis.archiveLoreFork || settings?.moduleSettings?.showNotifications) {
+        {
             const cleared = (oldStart != null && newStart == null) || (oldEnd != null && newEnd == null);
             toastr.warning(
                 cleared
@@ -573,7 +573,7 @@ export async function getSceneData({ includeHiddenMessages = false } = {}) {
             if (msg.includes('No visible messages')) {
                 toastr?.error?.(
                     translate(
-                        'The selected scene contains only hidden messages. Was this scene previously processed? Either unhide the messages or enable "Unhide hidden messages for memory generation" in General Settings.',
+                        'The selected range contains only hidden messages. Run /unhide X-Y for that range in chat, then collect again.',
                         'STMemoryBooks_NoVisibleMessages'
                     ),
                     'STMemoryBooks',

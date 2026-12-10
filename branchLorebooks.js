@@ -74,88 +74,12 @@ export function shouldCopyForChatChange(previous, current) {
     return true;
 }
 
-export function isChildChatForAutoRollback(current) {
-    return !!current?.autoRollbackEnabled
-        && current.copyEnabled !== false
-        && !!current.chatId
-        && !!current.mainChat
-        && current.chatId !== current.mainChat;
-}
+
 
 export function resolveActiveLorebookBindings(snapshot, resolvedPrimary = undefined) {
     if (!snapshot) return null;
-    if (snapshot.isNarratorMode) {
-        const primaryValue = resolvedPrimary === undefined
-            ? (snapshot.manualModeEnabled ? snapshot.manualLorebook : snapshot.chatBoundLorebook)
-            : resolvedPrimary;
-        const primary = String(primaryValue || '').trim();
-        if (!primary) return null;
-        const characterBindings = snapshot.narratorCharacterLorebooks
-            && typeof snapshot.narratorCharacterLorebooks === 'object'
-            && !Array.isArray(snapshot.narratorCharacterLorebooks)
-            ? cloneValue(snapshot.narratorCharacterLorebooks)
-            : {};
-        const sourceNames = [primary];
-        for (const value of Object.values(characterBindings)) {
-            const name = String(value || '').trim();
-            if (name && !sourceNames.includes(name)) sourceNames.push(name);
-        }
-        return {
-            mode: 'narrator',
-            primaryMode: snapshot.manualModeEnabled ? 'manual' : 'chat-bound',
-            primary,
-            characterBindings,
-            preservedCharacterBindings: {},
-            sourceNames,
-        };
-    }
-    if (!snapshot.manualModeEnabled) {
-        const primaryValue = resolvedPrimary === undefined ? snapshot.chatBoundLorebook : resolvedPrimary;
-        const primary = String(primaryValue || '').trim();
-        return primary
-            ? { mode: 'chat-bound', primary, characterBindings: {}, sourceNames: [primary] }
-            : null;
-    }
-
-    if (!snapshot.isGroupChat && String(snapshot.lockedLorebookName || '').trim()) {
-        return null;
-    }
-
-    const primaryValue = resolvedPrimary === undefined ? snapshot.manualLorebook : resolvedPrimary;
-    const primary = String(primaryValue || '').trim();
-    if (!primary) return null;
-
-    const allCharacterBindings = snapshot.isGroupChat && snapshot.manualCharacterLorebooks
-        && typeof snapshot.manualCharacterLorebooks === 'object'
-        && !Array.isArray(snapshot.manualCharacterLorebooks)
-        ? cloneValue(snapshot.manualCharacterLorebooks)
-        : {};
-    const lockedCharacterBindingKeys = new Set(
-        (snapshot.lockedCharacterBindingKeys || []).map(key => String(key || '').trim()).filter(Boolean),
-    );
-    const characterBindingEntries = [];
-    const preservedCharacterBindingEntries = [];
-    for (const [key, value] of Object.entries(allCharacterBindings)) {
-        if (lockedCharacterBindingKeys.has(key)) {
-            preservedCharacterBindingEntries.push([key, value]);
-        } else {
-            characterBindingEntries.push([key, value]);
-        }
-    }
-    const characterBindings = Object.fromEntries(characterBindingEntries);
-    const preservedCharacterBindings = Object.fromEntries(preservedCharacterBindingEntries);
-    const sourceNames = [primary];
-    for (const value of Object.values(characterBindings)) {
-        const name = String(value || '').trim();
-        if (name && !sourceNames.includes(name)) sourceNames.push(name);
-    }
-    return {
-        mode: 'manual',
-        primary,
-        characterBindings,
-        preservedCharacterBindings,
-        sourceNames,
-    };
+    const primary = String((resolvedPrimary === undefined ? snapshot.chatBoundLorebook : resolvedPrimary) || '').trim();
+    return primary ? { mode: 'chat-bound', primary, characterBindings: {}, sourceNames: [primary] } : null;
 }
 
 function getLineageRoot(sourceName, marker) {
@@ -212,70 +136,11 @@ export function cloneLorebookForBranch(data, { parentChatId, branchChatId, copyN
 }
 
 export function applyBranchLorebookBindings(chatMetadata, bindings, copyNameBySource) {
-    if (bindings.mode === 'chat-bound') {
-        chatMetadata.world_info = copyNameBySource.get(bindings.primary);
-        return;
-    }
-
-    const stmbData = getStmbMetadata(chatMetadata, { create: true });
-    if (bindings.mode === 'narrator') {
-        if (bindings.primaryMode === 'chat-bound') {
-            chatMetadata.world_info = copyNameBySource.get(bindings.primary);
-        } else {
-            stmbData.manualLorebook = copyNameBySource.get(bindings.primary);
-        }
-        const mapped = new Map(Object.entries(bindings.characterBindings || {}).map(([id, sourceName]) => [
-            id,
-            copyNameBySource.get(String(sourceName || '').trim()) || sourceName,
-        ]));
-        for (const member of stmbData.narratorMode?.members || []) {
-            if (mapped.has(member.id)) member.lorebookName = mapped.get(member.id);
-        }
-        return;
-    }
-    stmbData.manualLorebook = copyNameBySource.get(bindings.primary);
-    const copiedCharacterBindings = Object.keys(bindings.characterBindings || {}).length > 0
-        ? Object.fromEntries(
-            Object.entries(bindings.characterBindings).map(([key, sourceName]) => [
-                key,
-                copyNameBySource.get(String(sourceName || '').trim()) || sourceName,
-            ]),
-        )
-        : {};
-    const effectiveCharacterBindings = {
-        ...(bindings.preservedCharacterBindings || {}),
-        ...copiedCharacterBindings,
-    };
-    if (Object.keys(effectiveCharacterBindings).length > 0) {
-        stmbData.manualCharacterLorebooks = effectiveCharacterBindings;
-    } else if (stmbData.manualCharacterLorebooks) {
-        stmbData.manualCharacterLorebooks = {};
-    }
+    chatMetadata.world_info = copyNameBySource.get(bindings.primary);
 }
 
 export function clearActiveBranchLorebookBindings(chatMetadata, bindings) {
-    if (!chatMetadata || !bindings) return;
-    if (bindings.mode === 'chat-bound') {
-        delete chatMetadata.world_info;
-        return;
-    }
-
-    const stmbData = getStmbMetadata(chatMetadata, { create: true });
-    if (bindings.mode === 'narrator') {
-        if (bindings.primaryMode === 'chat-bound') delete chatMetadata.world_info;
-        else delete stmbData.manualLorebook;
-        if (stmbData.narratorMode) stmbData.narratorMode.enabled = false;
-        return;
-    }
-    delete stmbData.manualLorebook;
-    if (
-        Object.keys(bindings.characterBindings || {}).length > 0 ||
-        Object.keys(bindings.preservedCharacterBindings || {}).length > 0
-    ) {
-        stmbData.manualCharacterLorebooks = cloneValue(
-            bindings.preservedCharacterBindings || {},
-        );
-    }
+    if (chatMetadata && bindings) delete chatMetadata.world_info;
 }
 
 export function createBranchLorebookController(dependencies) {
@@ -313,41 +178,19 @@ export function createBranchLorebookController(dependencies) {
     }
 
     function capture(chatIdOverride = null) {
-        const chatMetadata = deps.getChatMetadata?.() || {};
-        const settings = deps.getSettings?.() || {};
-        const moduleSettings = settings.moduleSettings || {};
-        const stmbData = getStmbMetadata(chatMetadata) || {};
-        const chatId = String(chatIdOverride || deps.getCurrentChatId?.() || '').trim();
-        const lockedCharacterBindingKeys = cloneValue(
-            deps.getLockedCharacterBindingKeys?.() || [],
-        );
-        const lockedLorebookName = String(deps.getLockedLorebookName?.() || '').trim();
-        const lockedLorebookNames = new Set(lockedLorebookName ? [lockedLorebookName] : []);
-        for (const key of lockedCharacterBindingKeys) {
-            const name = String(stmbData.manualCharacterLorebooks?.[key] || '').trim();
-            if (name) lockedLorebookNames.add(name);
-        }
-        return {
-            chatId,
-            mainChat: String(chatMetadata.main_chat || '').trim(),
-            knownBranchNames: collectKnownBranchNames(deps.getChatMessages?.()),
-            activeLorebookNames: Array.from(deps.getActiveLorebookNames?.() || []),
-            copyEnabled: moduleSettings.copyMemoryBooksOnBranch !== false,
-            autoRollbackEnabled: moduleSettings.autoRollbackEnabled === true
-                && moduleSettings.autoRollbackApplyToBranches === true,
-            manualModeEnabled: !!moduleSettings.manualModeEnabled,
-            isGroupChat: !!deps.isGroupChat?.(),
-            isNarratorMode: !!deps.isNarratorMode?.(),
-            chatBoundLorebook: String(chatMetadata.world_info || '').trim(),
-            manualLorebook: String(stmbData.manualLorebook || '').trim(),
-            lockedLorebookName,
-            lockedLorebookNames,
-            lockedCharacterBindingKeys,
-            manualCharacterLorebooks: cloneValue(stmbData.manualCharacterLorebooks || {}),
-            narratorCharacterLorebooks: cloneValue(deps.getNarratorCharacterLorebooks?.() || {}),
-            branchMarker: cloneValue(stmbData[BRANCH_LOREBOOK_METADATA_KEY] || null),
-        };
-    }
+    const chatMetadata = deps.getChatMetadata?.() || {};
+    const moduleSettings = deps.getSettings?.()?.moduleSettings || {};
+    const stmbData = getStmbMetadata(chatMetadata) || {};
+    return {
+        chatId: String(chatIdOverride || deps.getCurrentChatId?.() || '').trim(),
+        mainChat: String(chatMetadata.main_chat || '').trim(),
+        knownBranchNames: collectKnownBranchNames(deps.getChatMessages?.()),
+        activeLorebookNames: Array.from(deps.getActiveLorebookNames?.() || []),
+        copyEnabled: moduleSettings.copyMemoryBooksOnBranch !== false,
+        chatBoundLorebook: String(chatMetadata.world_info || '').trim(),
+        branchMarker: cloneValue(stmbData[BRANCH_LOREBOOK_METADATA_KEY] || null),
+    };
+}
 
     function setMarker(chatMetadata, marker) {
         const stmbData = getStmbMetadata(chatMetadata, { create: true });
@@ -401,8 +244,8 @@ export function createBranchLorebookController(dependencies) {
             { timeOut: 0, extendedTimeOut: 0 },
         );
         try {
-            // Resolve the primary book through STMB's established manual/chat-bound
-            // selection path. Recapture afterward because manual selection may update
+            // Resolve the primary book through STMB's established connected
+            // selection path. Recapture afterward because selection may update
             // the child chat's metadata before returning.
             const resolvedPrimary = typeof deps.getEffectiveLorebookName === 'function'
                 ? await deps.getEffectiveLorebookName()
@@ -546,33 +389,12 @@ export function createBranchLorebookController(dependencies) {
             return hasVerifiedCopies(capture(chatId));
         },
         async handleChatChanged(chatId = null) {
-            const current = capture(chatId);
-            const previous = previousSnapshot;
+            const current = capture(chatId), previous = previousSnapshot;
             previousSnapshot = current;
-            const autoRollbackRequested = !!current.autoRollbackEnabled
-                && !!current.chatId && !!current.mainChat && current.chatId !== current.mainChat;
-            const autoRollbackChild = isChildChatForAutoRollback(current);
-            const alreadyCopied = hasVerifiedCopies(current);
-            const alreadySkipped = current.branchMarker?.status === 'skipped'
-                && String(current.branchMarker.branchChatId || '') === current.chatId;
-            if (autoRollbackRequested && !current.copyEnabled) {
-                notify('warning', translate(
-                    'Auto-rollback for this branch or checkpoint was skipped because Memory Book copying is disabled.',
-                    'STMemoryBooks_AutoRollbackBranchCopyDisabled',
-                ));
-                return false;
-            }
-            if (autoRollbackChild && !alreadyCopied && !alreadySkipped) {
-                await processBranch(previous || current, current);
-            } else if (!alreadySkipped && shouldCopyForChatChange(previous, current)) {
-                await processBranch(previous, current);
-            }
-            const refreshed = capture();
-            if (autoRollbackChild && refreshed.branchMarker?.status === 'completed') {
-                await deps.afterChildReady?.({ chatId: current.chatId, boundary: deps.getMessageCount?.() ?? 0 });
-            }
+            const shouldCopy = shouldCopyForChatChange(previous, current);
+            if (shouldCopy) await processBranch(previous, current);
             previousSnapshot = capture();
-            return autoRollbackChild || shouldCopyForChatChange(previous, current);
+            return shouldCopy;
         },
     };
 }

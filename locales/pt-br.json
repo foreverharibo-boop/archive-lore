@@ -343,7 +343,7 @@
   "STMemoryBooks_EstimatedTokens": "Tokens estimados",
   "STMemoryBooks_MostlyHiddenSceneWarning": "Mais de 50% das mensagens desta cena estão ocultas. Verifique se a seleção da cena está correta.",
   "STMemoryBooks_NoSceneMarkers": "Nenhum marcador de cena foi definido. Use os botões de chevron nas mensagens do chat para marcar os pontos inicial (►) e final (◄).",
-  "STMemoryBooks_NoVisibleMessages": "A cena selecionada contém apenas mensagens ocultas. Esta cena já foi processada? Reexiba as mensagens ou ative “Reexibir mensagens ocultas para gerar memórias” em Configurações Gerais.",
+  "STMemoryBooks_NoVisibleMessages": "Todas as mensagens no intervalo estão ocultas. Execute /unhide X-Y para esse intervalo na conversa e colete novamente.",
   "STMemoryBooks_MemoryStatus": "Status da Memória",
   "STMemoryBooks_ProcessedUpTo": "Processado até a mensagem",
   "STMemoryBooks_LastProcessedManuallySet": "última mensagem processada definida manualmente como",
@@ -383,8 +383,8 @@
   "STMemoryBooks_ManualModeDesc": "Quando ativado, você deve especificar um lorebook para as memórias em vez de usar o lorebook vinculado ao chat.",
   "STMemoryBooks_AutoCreateLorebook": "Criar lorebook automaticamente se nenhum existir",
   "STMemoryBooks_AutoCreateLorebookDesc": "Quando ativado, cria e vincula automaticamente um lorebook ao chat caso nenhum exista.",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "Copiar Livros de Memória ao criar ramificações",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Quando ativado, novas ramificações do chat recebem cópias independentes dos Livros de Memória ativos, vinculados ao chat ou manuais.",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "Copiar o livro de lore ao criar uma ramificação",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "Novas ramificações da conversa recebem uma cópia independente do livro de lore vinculado.",
   "STMemoryBooks_BranchCopySuccess": "O Livro de Memória da ramificação “{{name}}” foi criado e vinculado.",
   "STMemoryBooks_BranchCopySuccessMultiple": "{{count}} Livros de Memória da ramificação foram criados e vinculados para “{{chat}}”.",
   "STMemoryBooks_BranchCopyNoBinding": "A ramificação foi criada, mas nenhum Livro de Memória ativo estava vinculado; portanto, nada foi copiado.",
@@ -1628,5 +1628,6 @@
     "ArchiveLore_Policy_MentionOnly": "Buscar apenas quando eu mencionar diretamente na minha entrada",
     "ArchiveLore_Policy_Empty": "Adicione uma pessoa para registrar seus nomes e sua nota juntos.",
     "ArchiveLore_Policy_Legacy": "Notas antigas sem nome mantêm o funcionamento anterior nas buscas por perguntas e diálogo. Adicione um nome para vinculá-las automaticamente às memórias selecionadas.",
-    "ArchiveLore_Policy_NameRequired": "Digite um nome ou apelido para vincular esta nota."
+    "ArchiveLore_Policy_NameRequired": "Digite um nome ou apelido para vincular esta nota.",
+  "ArchiveLore_UnhideRangeManually": "As mensagens {{start}}–{{end}} estão ocultas. Execute /unhide {{start}}-{{end}} na conversa e tente novamente."
 }

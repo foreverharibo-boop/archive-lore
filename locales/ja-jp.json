@@ -332,8 +332,8 @@
   "STMemoryBooks_ManualModeDesc": "有効にすると、チャットにバインドされたものではなく、メモリ用のロアブックを指定する必要があります。",
   "STMemoryBooks_AutoCreateLorebook": "ロアブックが存在しない場合に自動作成",
   "STMemoryBooks_AutoCreateLorebookDesc": "有効にすると、チャットにロアブックが存在しない場合に自動的に作成してバインドします。",
-  "STMemoryBooks_CopyMemoryBooksOnBranch": "ブランチ作成時にメモリーブックをコピー",
-  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "有効にすると、新しいチャットブランチには、チャットにバインドされた、または手動指定された有効なメモリーブックの独立したコピーが作成されます。",
+  "STMemoryBooks_CopyMemoryBooksOnBranch": "分岐作成時にロアブックをコピー",
+  "STMemoryBooks_CopyMemoryBooksOnBranchDesc": "新しいチャット分岐に、接続されたロアブックの独立したコピーを作成して接続します。",
   "STMemoryBooks_BranchCopySuccess": "ブランチ用メモリーブック「{{name}}」を作成してバインドしました。",
   "STMemoryBooks_BranchCopySuccessMultiple": "「{{chat}}」用に{{count}}冊のブランチ用メモリーブックを作成してバインドしました。",
   "STMemoryBooks_BranchCopyNoBinding": "ブランチは作成されましたが、有効なメモリーブックがバインドされていなかったため、コピーは作成されませんでした。",
@@ -1392,7 +1392,7 @@
   "STMemoryBooks_NoChatLorebookSelected": "現在、チャットに紐づいた lorebook が選択されていません。",
   "STMemoryBooks_NoExistingLorebooksAvailable": "選択できる既存の lorebook がありません。",
   "STMemoryBooks_NoManualLorebookSelected": "このチャットには現在、手動 lorebook が選択されていません。",
-  "STMemoryBooks_NoVisibleMessages": "選択したシーンには非表示のメッセージしかありません。このシーンは以前に処理済みではありませんか？メッセージを再表示するか、一般設定で「メモリ生成のために非表示のメッセージを再表示」を有効にしてください。",
+  "STMemoryBooks_NoVisibleMessages": "選択範囲のメッセージはすべて非表示です。チャットで対象範囲に /unhide X-Y を実行してから再収集してください。",
   "STMemoryBooks_OK": "OK",
   "STMemoryBooks_Prompt_SaveAsNewProfileConfirm": "現在の設定を新しいプロファイル「{{name}}」として保存しますか？",
   "STMemoryBooks_SelectExistingLorebookButton": "既存の Lorebook を選択",
@@ -1631,5 +1631,6 @@
     "ArchiveLore_Policy_MentionOnly": "自分の入力で直接言及した場合のみ検索",
     "ArchiveLore_Policy_Empty": "対象を追加して名前とメモを登録してください。",
     "ArchiveLore_Policy_Legacy": "名前のない既存メモは質問・会話検索で従来どおり参照します。名前を入力すると、選択した記憶に自動で関連付けます。",
-    "ArchiveLore_Policy_NameRequired": "メモに関連付ける名前・別名を入力してください。"
+    "ArchiveLore_Policy_NameRequired": "メモに関連付ける名前・別名を入力してください。",
+  "ArchiveLore_UnhideRangeManually": "メッセージ{{start}}〜{{end}}は非表示です。チャットで /unhide {{start}}-{{end}} を実行してから再試行してください。"
 }

@@ -138,30 +138,14 @@ test('all-date preview opens once; retry regenerates the batch without reopening
  let previews=0;h.scope.showMemoryPreviewPopup=async(result)=>{assert.equal(result.dateMemories.length,2);return{action:++previews===1?'retry':'accept'};};
  assert.equal((await h.run()).saved,2,h.errors.join('\n'));assert.equal(previews,2);assert.deepEqual(h.counts,{confirm:1,generate:2,write:1});assert.equal(h.sides.length,1);
 });
-test('group copies stage every date and write once per book; secondary-book failure compensates the primary',async()=>{
- for(const fail of [false,true]){
-  const h=nativeHarness(),s=h.scope,disk=new Map([['Book',{entries:{}}],['Other',{entries:{}}]]),writes=[];
-  Object.assign(s,{
-   getManualGroupTouchedLorebookNames:(name,targets)=>[name,...targets.map(t=>t.lorebookName)],
-   ensureGroupMemoryParticipantFilters(){},createCanonicalMemoryInclusionGroup:m=>'group-'+m.metadata.sceneRange,
-   getCanonicalMemoryCopyMetadata:({inclusionGroup,canonicalLorebookName,canonicalEntryId})=>({STMB_inclusionGroup:inclusionGroup,STMB_canonicalLorebook:canonicalLorebookName,...canonicalEntryId!==undefined?{STMB_canonicalEntryUid:canonicalEntryId}:{}}),
-   buildManualGroupRoleMetadata:role=>({role}),getManualGroupCopyTargetSpeakerNames:()=>['Char'],deepClone:structuredClone,
-   loadWorldInfo:async name=>structuredClone(disk.get(name)),saveWorldInfo:()=>assert.fail('staging must not save'),
-   saveSidePromptLorebookChecked:async(name,data)=>{writes.push(name);if(fail&&name==='Other')throw Error('secondary failed');disk.set(name,structuredClone(data));},
-  });
-  vm.runInContext(extract('addMemoryToManualGroupLorebooks'),s);
-  const ranges=planDateCollection(h.messages,0,3),scene=s.compileScene({sceneStart:0,sceneEnd:3});scene.metadata.archiveLoreDateRanges=ranges;
-  const memoryResult=await s.createMemory(scene,{});
-  const save=()=>s.saveArchiveDateMemories({memoryResult,lorebookValidation:{valid:true,name:'Book',data:{entries:{}}},settings:s.initializeSettings(),sceneData:{sceneStart:0,sceneEnd:3},
-    dateCollection:{ranges,assertCurrent(){}},automaticGroupAddOptions:{},groupOptions:{copyTargets:[{lorebookName:'Other'}]}});
-  if(fail){await assert.rejects(save(),/secondary failed/);assert.equal(Object.keys(disk.get('Book').entries).length,0);assert.deepEqual(writes,['Book','Other','Book']);}
-  else {
-   assert.equal((await save()).memoryCount,4);assert.deepEqual(writes,['Book','Other']);
-   for(const book of disk.values())assert.equal(Object.keys(book.entries).length,2);
-   assert.equal(disk.get('Other').entries[1].STMB_canonicalEntryUid,1);
-   assert.equal(disk.get('Book').entries[0].STMB_dateCollection.id,disk.get('Other').entries[1].STMB_dateCollection.id);
-  }
- }
+test('retired group targets cannot fan out a date collection to other books',async()=>{
+ const h=nativeHarness(),s=h.scope,disk=new Map([['Book',{entries:{}}],['Other',{entries:{keep:{content:'untouched'}}}]]),writes=[];
+ s.loadWorldInfo=async name=>structuredClone(disk.get(name));
+ s.saveSidePromptLorebookChecked=async(name,data)=>{writes.push(name);disk.set(name,structuredClone(data));};
+ const ranges=planDateCollection(h.messages,0,3),scene=s.compileScene({sceneStart:0,sceneEnd:3});scene.metadata.archiveLoreDateRanges=ranges;
+ const memoryResult=await s.createMemory(scene,{});
+ const result=await s.saveArchiveDateMemories({memoryResult,lorebookValidation:{valid:true,name:'Book',data:{entries:{}}},settings:s.initializeSettings(),sceneData:{sceneStart:0,sceneEnd:3},dateCollection:{ranges,assertCurrent(){}},automaticGroupAddOptions:{},groupOptions:{copyTargets:[{lorebookName:'Other'}]}});
+ assert.equal(result.memoryCount,2);assert.deepEqual(writes,['Book']);assert.equal(disk.get('Other').entries.keep.content,'untouched');
 });
 test('an entirely hidden date range stops before generation instead of fabricating its content',async()=>{
  const h=nativeHarness(),compile=h.scope.compileScene;

@@ -1,19 +1,13 @@
+import { getEffectiveLorebookName } from './utils.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
-import { getArchiveLoreBookRoute } from './utils.js';
+
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Popup, POPUP_RESULT, POPUP_TYPE } from './lore-popup.js';
-import { chat, chat_metadata, eventSource, event_types, saveSettingsDebounced } from '../../../../script.js';
+import { saveSettingsDebounced } from "../../../../script.js";
 import { extension_settings } from '../../../extensions.js';
-import {
-    createWorldInfoEntry,
-    loadWorldInfo,
-    METADATA_KEY,
-    reloadEditor,
-    saveWorldInfo,
-    world_names,
-} from '../../../world-info.js';
+import { createWorldInfoEntry, loadWorldInfo, reloadEditor, saveWorldInfo, world_names } from "../../../world-info.js";
 import { DOMPurify } from '../../../../lib.js';
 import { oai_settings } from '../../../openai.js';
 import { translate } from '../../../i18n.js';
@@ -23,16 +17,7 @@ import { getEntryByTitle, isMemoryEntry } from './addlore.js';
 import { validateLorebookRequirement } from './lorebookValidation.js';
 import { isSidePromptEntryTitle } from './sidePrompts.js';
 import { requestCompletion } from './stmemory.js';
-import {
-    getCurrentApiInfo,
-    getCurrentManualLorebookResolution,
-    getUIModelSettings,
-    markStmbPopup,
-    normalizeCompletionSource,
-    readIntInput,
-    resolveEffectiveConnectionFromProfile,
-    withGoBackButton,
-} from './utils.js';
+import { getCurrentApiInfo, getUIModelSettings, markStmbPopup, normalizeCompletionSource, readIntInput, resolveEffectiveConnectionFromProfile, withGoBackButton } from "./utils.js";
 import {
     DEFAULT_COMPACTION_PROMPT_TEMPLATE,
 } from './clipPromptDefaults.js';
@@ -45,16 +30,8 @@ export {
 const MODULE_NAME = 'STMemoryBooks-ClipManager';
 const CREATE_NEW_VALUE = '__stmb_create_new_clip_entry__';
 const TOKEN_WARNING_THRESHOLD = 500;
-const FLOATING_CLIP_X_OFFSET = 6;
-const FLOATING_CLIP_Y_OFFSET = -4;
-const FLOATING_CLIP_VIEWPORT_PADDING = 8;
 
 export const STMB_CLIP_TITLE_SUFFIX = ' [STMB Clip]';
-
-let floatingClipButton = null;
-let floatingClipSelection = '';
-let floatingClipListenersBound = false;
-let floatingClipUpdateTimer = null;
 
 function tr(key, fallback, params = null) {
     let value = translate(fallback, key);
@@ -277,38 +254,7 @@ function getElementForNode(node) {
     return node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
 }
 
-function getSelectionChatMessage(selection) {
-    const anchorMessage = getElementForNode(selection?.anchorNode)?.closest?.('#chat .mes[mesid]');
-    const focusMessage = getElementForNode(selection?.focusNode)?.closest?.('#chat .mes[mesid]');
-    return anchorMessage && anchorMessage === focusMessage ? anchorMessage : anchorMessage || focusMessage || null;
-}
-
-function getSelectionDirection(selection) {
-    const messageElement = getSelectionChatMessage(selection);
-    const element = getElementForNode(selection?.focusNode) || messageElement;
-    const direction = element ? getComputedStyle(element).direction : 'ltr';
-    return direction === 'rtl' ? 'rtl' : 'ltr';
-}
-
-function getSelectionAttachRect(range, direction = 'ltr') {
-    const rects = Array.from(range.getClientRects())
-        .filter(rect => rect.width > 0 && rect.height > 0);
-
-    if (rects.length > 0) {
-        return direction === 'rtl' ? rects[0] : rects[rects.length - 1];
-    }
-
-    return range.getBoundingClientRect();
-}
-
-function isFloatingClipEnabled() {
-    return extension_settings?.STMemoryBooks?.moduleSettings?.showFloatingClipButton !== false;
-}
-
-function getSelectedChatText(messageElement = null, options = {}) {
-    if (options.requireFloatingEnabled && !isFloatingClipEnabled()) {
-        throw new Error(tr('STMemoryBooks_Clip_FloatingDisabled', 'Floating Clip button is disabled.'));
-    }
+function getSelectedChatText(messageElement = null) {
 
     const selection = window.getSelection?.();
     if (!selection || selection.rangeCount === 0) {
@@ -334,31 +280,6 @@ function getSelectedChatText(messageElement = null, options = {}) {
     return selectedText;
 }
 
-function getFloatingSelectionState() {
-    if (!isFloatingClipEnabled()) return null;
-
-    const selection = document.getSelection?.();
-    if (!selection || selection.rangeCount === 0) return null;
-
-    const selectedText = normalizeSelectedText(selection.toString?.() || '');
-    if (!selectedText) return null;
-
-    const chatElement = document.querySelector('#chat');
-    if (!chatElement || !nodeIsInside(selection.anchorNode, chatElement) || !nodeIsInside(selection.focusNode, chatElement)) {
-        return null;
-    }
-
-    const messageElement = getSelectionChatMessage(selection);
-    if (!messageElement) return null;
-
-    const range = selection.getRangeAt(0);
-    const direction = getSelectionDirection(selection);
-    const rect = getSelectionAttachRect(range, direction);
-    if (!rect || (rect.width === 0 && rect.height === 0)) return null;
-
-    return { selectedText, rect, direction, messageElement };
-}
-
 function getClipEntries(lorebookData) {
     return Object.values(lorebookData?.entries || {})
         .filter(entry => isClipEntryTitle(entry?.comment || ''))
@@ -381,15 +302,9 @@ function parseKeywords(text) {
         .filter(Boolean);
 }
 
-function shouldRefreshEditor() {
-    return extension_settings?.STMemoryBooks?.moduleSettings?.refreshEditor !== false;
-}
-
 async function saveLorebook(lorebookName, lorebookData) {
     await saveWorldInfo(lorebookName, lorebookData, true);
-    if (shouldRefreshEditor()) {
-        await Promise.resolve(reloadEditor(lorebookName));
-    }
+    await Promise.resolve(reloadEditor(lorebookName));
 }
 
 async function confirmDuplicateBullet() {
@@ -718,7 +633,7 @@ export async function openClipModalFromSelection({ selectedText, source = 'messa
         try {
             getSelectedChatText(null, { requireFloatingEnabled: true });
         } catch (error) {
-            hideFloatingClipButton();
+
             if (error?.message !== tr('STMemoryBooks_Clip_FloatingDisabled', 'Floating Clip button is disabled.')) {
                 toastr.warning(error.message, 'STMemoryBooks');
             }
@@ -732,7 +647,6 @@ export async function openClipModalFromSelection({ selectedText, source = 'messa
         return;
     }
 
-    hideFloatingClipButton();
     const validation = await validateLorebookRequirement({ createContext: 'clip' });
     if (!validation?.valid || !validation?.data || !validation?.name) {
         if (!validation?.handled) {
@@ -782,123 +696,6 @@ export async function handleClipButtonClick(messageElement) {
     } catch (error) {
         toastr.warning(error.message, 'STMemoryBooks');
     }
-}
-
-export function hideFloatingClipButton() {
-    if (floatingClipUpdateTimer) {
-        clearTimeout(floatingClipUpdateTimer);
-        floatingClipUpdateTimer = null;
-    }
-    floatingClipButton?.remove();
-    floatingClipButton = null;
-}
-
-function scheduleFloatingClipUpdate() {
-    if (!isFloatingClipEnabled()) {
-        hideFloatingClipButton();
-        return;
-    }
-
-    if (floatingClipUpdateTimer) clearTimeout(floatingClipUpdateTimer);
-    floatingClipUpdateTimer = setTimeout(updateFloatingClipButton, 60);
-}
-
-function createFloatingClipButton() {
-    const button = document.createElement('div');
-    button.classList.add('stmb_floating_clip_button');
-    button.addEventListener('mousedown', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-    });
-    {
-        const action = document.createElement('button');
-        action.type = 'button';
-        action.className = 'menu_button';
-        action.textContent = tr('STMemoryBooks_Compaction_TypeClip', 'Clip');
-        action.addEventListener('click', async event => {
-            event.preventDefault();
-            event.stopPropagation();
-            const selectedText = getFloatingSelectionState()?.selectedText || floatingClipSelection;
-            hideFloatingClipButton();
-            if (!selectedText) return;
-            await openClipModalFromSelection({ selectedText, source: 'floating' });
-        });
-        button.append(action);
-    }
-    document.body.appendChild(button);
-    return button;
-}
-
-function updateFloatingClipButton() {
-    floatingClipUpdateTimer = null;
-    const state = getFloatingSelectionState();
-    if (!state) {
-        hideFloatingClipButton();
-        return;
-    }
-
-    if (!floatingClipButton) {
-        floatingClipButton = createFloatingClipButton();
-    }
-    floatingClipSelection = state.selectedText;
-
-    const buttonWidth = floatingClipButton.offsetWidth || 32;
-    const buttonHeight = floatingClipButton.offsetHeight || 32;
-    const edgeLeft = state.direction === 'rtl'
-        ? state.rect.left - buttonWidth - FLOATING_CLIP_X_OFFSET
-        : state.rect.right + FLOATING_CLIP_X_OFFSET;
-    const edgeTop = state.rect.top + (state.rect.height / 2) - (buttonHeight / 2) + FLOATING_CLIP_Y_OFFSET;
-    const left = Math.min(
-        window.innerWidth - buttonWidth - FLOATING_CLIP_VIEWPORT_PADDING,
-        Math.max(FLOATING_CLIP_VIEWPORT_PADDING, edgeLeft),
-    );
-    const top = Math.min(
-        window.innerHeight - buttonHeight - FLOATING_CLIP_VIEWPORT_PADDING,
-        Math.max(FLOATING_CLIP_VIEWPORT_PADDING, edgeTop),
-    );
-
-    floatingClipButton.style.top = `${Math.round(top)}px`;
-    floatingClipButton.style.left = `${Math.round(left)}px`;
-    floatingClipButton.style.display = 'flex';
-}
-
-function handleFloatingClipDocumentMouseDown(event) {
-    if (floatingClipButton?.contains(event.target)) return;
-    hideFloatingClipButton();
-}
-
-function bindFloatingClipListeners() {
-    if (floatingClipListenersBound) return;
-    document.addEventListener('selectionchange', scheduleFloatingClipUpdate);
-    document.addEventListener('mouseup', scheduleFloatingClipUpdate);
-    document.addEventListener('keyup', scheduleFloatingClipUpdate);
-    document.addEventListener('mousedown', handleFloatingClipDocumentMouseDown, true);
-    window.addEventListener('scroll', hideFloatingClipButton, true);
-    floatingClipListenersBound = true;
-}
-
-function unbindFloatingClipListeners() {
-    if (!floatingClipListenersBound) return;
-    document.removeEventListener('selectionchange', scheduleFloatingClipUpdate);
-    document.removeEventListener('mouseup', scheduleFloatingClipUpdate);
-    document.removeEventListener('keyup', scheduleFloatingClipUpdate);
-    document.removeEventListener('mousedown', handleFloatingClipDocumentMouseDown, true);
-    window.removeEventListener('scroll', hideFloatingClipButton, true);
-    floatingClipListenersBound = false;
-}
-
-export function refreshFloatingClipButtonSetting() {
-    if (isFloatingClipEnabled()) {
-        bindFloatingClipListeners();
-        scheduleFloatingClipUpdate();
-    } else {
-        unbindFloatingClipListeners();
-        hideFloatingClipButton();
-    }
-}
-
-export function initializeFloatingClipButton() {
-    refreshFloatingClipButtonSetting();
 }
 
 function getModuleSettings() {
@@ -1305,19 +1102,7 @@ export async function showCompactReviewPopup(lorebookName, lorebookData, entry, 
     return true;
 }
 
-async function getDefaultCompactionLorebookName() {
-    const route = getArchiveLoreBookRoute();
-    if (route) return route.name || '';
-    const settings = extension_settings?.STMemoryBooks;
-    const manualMode = !!settings?.moduleSettings?.manualModeEnabled;
-    const lorebookName = manualMode
-        ? getCurrentManualLorebookResolution().lorebookName
-        : chat_metadata?.[METADATA_KEY];
-
-    return lorebookName && Array.isArray(world_names) && world_names.includes(lorebookName)
-        ? lorebookName
-        : '';
-}
+async function getDefaultCompactionLorebookName() { return await getEffectiveLorebookName(); }
 
 async function loadCompactionEntriesForLorebook(lorebookName) {
     if (!lorebookName) return { lorebookName: '', lorebookData: null, entries: [] };
@@ -1393,9 +1178,6 @@ function notifyCompactionRequestSettled(options) {
         console.warn(`${MODULE_NAME}: Failed to clear Compaction loading state:`, error);
     }
 }
-
-
-
 
 export async function showStmbEntryReviewPopup(options = {}) {
     if (!Array.isArray(world_names) || world_names.length === 0) {

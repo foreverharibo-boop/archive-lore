@@ -1,4 +1,3 @@
-import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { refreshArchiveToastTheme } from './lore-scoped-toast.js';
 // Archive Lore — AGPL-3.0-only. Legacy binding changes use the native lorebook picker.
 import { createBookSourcePicker } from './lore-book-sources.js';
@@ -10,7 +9,6 @@ export const PALETTES = [['default','실리태번 기본'],['rose','로즈'],['l
 export function nativePreferences(settings = {}) {
     const m=settings.moduleSettings || {};
     return {
-        layout:m.archiveLoreLayout==='original'?'original':'archive',
         palette:PALETTES.some(([id])=>id===m.archiveLorePalette)?m.archiveLorePalette:'default',
         mode:BOOK_MODES.some(([id])=>id===m.archiveLoreBookMode)?m.archiveLoreBookMode:'legacy',
         book:typeof m.archiveLoreBook==='string'?m.archiveLoreBook:'',
@@ -23,10 +21,10 @@ export function resolveBookPreference(settings, {chatBook='',characterBook='',is
 }
 export function applyNativeTheme(root, settings) {
     if(!root)return;
-    const {layout,palette}=nativePreferences(settings);
-    root.classList.toggle('al-fork-surface',layout!=='original');
-    root.classList.toggle('al-original-memorybooks',layout==='original');
-    root.dataset.alPalette=layout==='original'?'default':palette;
+    const {palette}=nativePreferences(settings);
+    root.classList.add('al-fork-surface');
+    root.classList.remove('al-original-memorybooks');
+    root.dataset.alPalette=palette;
     if(globalThis.archiveLoreFork)refreshArchiveToastTheme();
 }
 export function applySceneButtonVisibility(settings, root=globalThis.document?.documentElement) {
@@ -60,7 +58,7 @@ export function mountSceneButtonPreference(root, {settings,save}) {
         applySceneButtonVisibility(settings,doc.documentElement);save();
     };
 }
-export function createNativePreferences({settings,books=[],activeBook='',save,switchLayout,changeLegacyBook,searchSources,translate=text=>text}) {
+export function createNativePreferences({settings,books=[],activeBook='',save,changeLegacyBook,searchSources,translate=text=>text}) {
     const p=nativePreferences(settings), box=document.createElement('section');box.className='al-native-preferences';
     const heading=document.createElement('h4');heading.textContent='로어북 연결·테마';box.append(heading);
     const field=(label,id,items,value)=>{
@@ -78,12 +76,10 @@ export function createNativePreferences({settings,books=[],activeBook='',save,sw
     const help=document.createElement('small');help.textContent='지정한 책은 모든 새 채팅에서도 유지됩니다. 캐릭터 모드는 해당 캐릭터에 연결된 월드 로어북을 따릅니다. 수집 위치는 채팅별로 따로 저장됩니다. 그룹 채팅은 채팅 연결이나 지정한 책을 선택해 주세요.';box.append(help);
     const sources=searchSources?createBookSourcePicker({books,selected:searchSources.selected,translate}):null;
     if(sources)box.append(sources.node);
-    const layout=field('화면 구성','al-layout',[['archive','아카이브 로어'],['original','오리지널 메모리북']],p.layout);
-    const layoutHelp=document.createElement('small');layoutHelp.textContent='오리지널 메모리북은 원래 메모리북의 화면·메뉴·하단 버튼을 불러옵니다. 원본 스타일을 사용하며 아카이브 로어의 색상을 덧씌우지 않습니다. 화면 구성은 선택하면 바로 전환됩니다.';box.append(layoutHelp);
     const palette=field('아카이브 로어 색상','al-palette',PALETTES,p.palette);
     const message=document.createElement('p');message.setAttribute('role','status');box.append(message);
     const sync=()=>{
-        book.parentElement.hidden=mode.value!=='fixed';palette.parentElement.hidden=layout.value==='original';
+        book.parentElement.hidden=mode.value!=='fixed';
         legacyButton.hidden=!changeLegacyBook || p.mode!=='legacy' || mode.value!=='legacy';
         sources?.updateBase(searchSources.baseBooks({archiveLoreBookMode:mode.value,archiveLoreBook:book.value}));
     };sync();
@@ -92,37 +88,16 @@ export function createNativePreferences({settings,books=[],activeBook='',save,sw
     mode.onchange=sync;
     book.onchange=sync;
     legacyButton.onclick=async()=>{
-        legacyButton.disabled=true;button.disabled=true;mode.disabled=true;layout.disabled=true;
+        legacyButton.disabled=true;button.disabled=true;mode.disabled=true;
         try{const name=await changeLegacyBook();status.textContent='현재 대상 · '+(name || '연결된 로어북 없음');sync();}
         catch(e){message.textContent=e.message;}
-        finally{legacyButton.disabled=false;button.disabled=false;mode.disabled=false;layout.disabled=false;}
-    };
-    layout.onchange=async()=>{
-        sync();
-        if(!switchLayout)return;
-        layout.disabled=true;button.disabled=true;message.textContent='화면 전환 중…';
-        try{await switchLayout(layout.value);}
-        catch(e){layout.value=nativePreferences(settings).layout;sync();message.textContent=e.message;}
-        finally{layout.disabled=false;button.disabled=false;}
+        finally{legacyButton.disabled=false;button.disabled=false;mode.disabled=false;}
     };
     button.onclick=async()=>{
         if(mode.value==='fixed' && !books.includes(book.value)){message.textContent='사용할 로어북을 선택해 주세요.';return;}
         button.disabled=true;
-        try{await save({archiveLoreBookMode:mode.value,archiveLoreBook:book.value,archiveLoreLayout:layout.value,archiveLorePalette:palette.value},sources?.value());message.textContent='적용했습니다.';}
+        try{await save({archiveLoreBookMode:mode.value,archiveLoreBook:book.value,archiveLorePalette:palette.value},sources?.value());message.textContent='적용했습니다.';}
         catch(e){message.textContent=e.message;}finally{button.disabled=false;}
     };
     return box;
-}
-
-// Original native markup and listeners stay in place; only our extra tools are appended.
-export function appendOriginalTools(root, actions, content) {
-    root.querySelector('.al-original-addons')?.remove();
-    const box=document.createElement('section');box.className='al-original-addons';
-    const title=document.createElement('h4');title.textContent='아카이브 로어 추가 기능';box.append(title);
-    for(const [id,label] of [['al-native-collect','지금 수집'],['al-native-range','범위 지정·지난 대화 수집'],['al-native-undo','직전 수집 되돌리기'],['al-native-recover','수집 복구·초기화'],['al-native-books','저장된 기억'],['al-search-settings','검색·임베딩 설정'],['al-search-tools','임베딩·주입 확인'],['al-preferences','로어북 연결·테마']]) {
-        if(!actions[id])continue;
-        const b=document.createElement('button');b.type='button';b.id=id;b.className='menu_button';b.textContent=label;
-        b.onclick=async()=>{b.disabled=true;try{const result=await actions[id]();if(typeof result==='string')toastr?.success(result);}catch(e){toastr?.error(e.message);}finally{b.disabled=false;}};box.append(b);
-    }
-    content.append(box);
 }

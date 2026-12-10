@@ -5,7 +5,7 @@ import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
 import { mountInjectionPreference } from './lore-injection-view.js';
 import { applyAutoHideRanges } from './lore-auto-hide.js';
 import { captureIntervalScene } from './lore-side-after-memory.js';
-import { nativePreferences, resolveBookPreference, createNativePreferences, appendOriginalTools, mountSceneButtonPreference, BOOK_MODES } from './lore-native-preferences.js';
+import { nativePreferences, resolveBookPreference, createNativePreferences, mountSceneButtonPreference, BOOK_MODES } from './lore-native-preferences.js';
 import { resolveSearchBooks } from './lore-book-sources.js';
 import { scenePreview, mountLazyDetails } from './lore-native-lazy.js';
 import { getArchiveLoreBookRoute } from './utils.js';
@@ -2787,6 +2787,7 @@ function validateSettings(settings) {
   if (settings.moduleSettings.showFloatingClipButton === undefined) {
     settings.moduleSettings.showFloatingClipButton = true;
   }
+  delete settings.moduleSettings.archiveLoreLayout;
   delete settings.moduleSettings.memoryAssistanceMode;
   delete settings.moduleSettings.clipReviewAlwaysAfterMemory;
   settings.moduleSettings.memoryBoundaryMode = normalizeMemoryBoundaryMode(
@@ -8201,7 +8202,7 @@ function populateInlineButtons() {
     promptButtonsContainer.appendChild(button);
   });
   if (globalThis.archiveLoreFork) {
-  if(nativePreferences(settings).layout!=='original' && globalThis.archiveLoreSearch){
+  if(globalThis.archiveLoreSearch){
     collectionStatusPanel=createCollectionStatusPanel({
       search:globalThis.archiveLoreSearch,
       readResult:()=>null,
@@ -8241,8 +8242,7 @@ function populateInlineButtons() {
     'al-search-tools': () => globalThis.archiveLoreSearch.openTools(),
     'al-native-clear': () => {clearScene();return refreshPopupContent();},
   };
-  if(nativePreferences(settings).layout==='original')appendOriginalTools(currentPopupInstance.dlg,actions,currentPopupInstance.content);
-  else organizeMemoryBooks(currentPopupInstance.dlg,actions,currentPopupInstance.content);
+  organizeMemoryBooks(currentPopupInstance.dlg,actions,currentPopupInstance.content);
   }
 
 
@@ -10829,11 +10829,7 @@ async function showArchiveLorePreferences() {
       }
       return getCurrentCanonicalLorebookName();
     },
-    searchSources:search?.additionalBooks?{selected:search.additionalBooks(),baseBooks:sourceBooks}:null,switchLayout:async layout=>{
-    settings.moduleSettings.archiveLoreLayout=layout;
-    saveSettingsDebounced();
-    await reopenHome();
-  },save:async (patch,additional)=>{
+    searchSources:search?.additionalBooks?{selected:search.additionalBooks(),baseBooks:sourceBooks}:null,save:async (patch,additional)=>{
     if(search && search.context().key!==sourceKey)throw new Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
     const before=nativePreferences(settings);
     const routeChanged=patch.archiveLoreBookMode!==before.mode || (patch.archiveLoreBookMode==='fixed' && patch.archiveLoreBook!==before.book);
@@ -10871,77 +10867,13 @@ async function showSettingsPopup() {
 
   const content = DOMPurify.sanitize(settingsTemplate(templateData));
 
-  // Build customButtons array dynamically based on current state
-  const customButtons = [];
-
-  (customButtons.push({
-    text:
-      "🧠 " + translate("Create Memory", "STMemoryBooks_CreateMemoryButton"),
-    result: null,
-    classes: ["menu_button"],
-    action: async () => {
-      // Don't gate on `sceneData` captured when the popup opened:
-      // if the selected range is fully hidden, getSceneData() returns null and
-      // we'd block the click before initiateMemoryCreation() can run /unhide.
-      const markers = getSceneMarkers() || {};
-      if (markers.sceneStart == null || markers.sceneEnd == null) {
-        toastr.error(
-          translate(
-            "No scene selected. Make sure both start and end points are set.",
-            "STMemoryBooks_NoSceneSelectedMakeSure",
-          ),
-          "STMemoryBooks",
-        );
-        return;
-      }
-
-      // Capture the currently selected profile before proceeding
-      let selectedProfileIndex = settings.defaultProfile;
-      if (currentPopupInstance && currentPopupInstance.dlg) {
-        const profileSelect = currentPopupInstance.dlg.querySelector(
-          "#stmb-profile-select",
-        );
-        if (profileSelect) {
-          selectedProfileIndex =
-            parseInt(profileSelect.value) || settings.defaultProfile;
-          console.log(
-            `STMemoryBooks: Using profile index ${selectedProfileIndex} (${settings.profiles[selectedProfileIndex]?.name}) from main popup selection`,
-          );
-        }
-      }
-
-      await initiateMemoryCreation(selectedProfileIndex);
-    },
-  }),
-    customButtons.push({
-      text:
-        "🌈 " +
-        translate(
-          "Consolidate Memories",
-          "STMemoryBooks_ConsolidateArcsButton",
-        ),
-      classes: ["menu_button"],
-      action: async () => {
-        await showSummaryConsolidationPopup({ showGoBack: true });
-      },
-    }),
-    customButtons.push({
-      text: "🗑️ " + translate("Clear Scene", "STMemoryBooks_ClearSceneButton"),
-      result: null,
-      classes: ["menu_button"],
-      action: () => {
-        clearScene();
-        refreshPopupContent();
-      },
-    }));
-
   // Manual lorebook and profile buttons will be populated after popup creation
 
   const popupOptions = {
     wide: true,
     large: true,
     allowVerticalScrolling: true,
-    customButtons: globalThis.archiveLoreFork && nativePreferences(settings).layout!=='original' ? [] : customButtons,
+    customButtons: [],
     cancelButton: translate("Close", "STMemoryBooks_Close"),
     okButton: false,
     onClose: handleSettingsPopupClose,

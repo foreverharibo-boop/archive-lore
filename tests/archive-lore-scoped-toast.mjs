@@ -54,10 +54,10 @@ window.importUnchanged=before===document.body.innerHTML;
 window.toast=module.archiveToast;window.openRaw=module.showArchiveDialog;
 const {nativePreferences,applyNativeTheme}=await import('${prefix}lore-native-preferences.js');
 const initialTheme=new URL(location.href).searchParams.get('theme') || 'default';
-window.testSettings={moduleSettings:{archiveLoreLayout:initialTheme==='original'?'original':'archive',archiveLorePalette:initialTheme==='original'?'default':initialTheme}};
+window.testSettings={moduleSettings:{archiveLorePalette:initialTheme}};
 module.configureArchiveToastTheme(()=>nativePreferences(testSettings));
 window.setTheme=theme=>{
- Object.assign(testSettings.moduleSettings,{archiveLoreLayout:theme==='original'?'original':'archive',archiveLorePalette:theme==='original'?'default':theme});
+ Object.assign(testSettings.moduleSettings,{archiveLorePalette:theme});
  applyNativeTheme(window.range?.dlg || document.createElement('div'),testSettings);
 };
 window.makePopup=(id,foreign=false)=>{
@@ -95,7 +95,7 @@ const extra=process.env.CHROMIUM_ARGS_MODULE?(await import(process.env.CHROMIUM_
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,args:['--no-sandbox',...extra]});
 try {
     for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
-      for(const theme of ['default','rose','lavender','sage','midnight','original']) {
+      for(const theme of ['default','rose','lavender','sage','midnight']) {
         const page=await browser.newPage({viewport});const errors=[];
         page.on('pageerror',e=>errors.push(e.message));
         await page.goto('http://127.0.0.1:'+server.address().port+'/?theme='+theme);
@@ -115,11 +115,7 @@ try {
         const paletteColors={default:['rgb(247, 246, 242)','rgb(48, 46, 50)','rgb(153, 153, 153)'],rose:['rgb(255, 245, 248)','rgb(75, 51, 64)','rgb(227, 193, 206)'],lavender:['rgb(247, 244, 255)','rgb(62, 52, 82)','rgb(214, 202, 237)'],sage:['rgb(244, 249, 240)','rgb(51, 70, 51)','rgb(203, 220, 193)'],midnight:['rgb(32, 38, 56)','rgb(230, 233, 244)','rgb(78, 89, 117)']};
         const checkTheme = async selected => {
             const c=await appearance();
-            if(selected==='original'){
-                assert.equal(c.bg,'rgb(189, 54, 47)');assert.equal(c.fg,'rgb(255, 255, 255)');assert.equal(c.radius,'3px');assert(c.icon.startsWith('url('),'Original error icon');
-            }else{
                 assert.deepEqual([c.bg,c.fg,c.border],paletteColors[selected],selected+' colors');assert.equal(c.radius,'8px');assert.equal(c.icon,'none');
-            }
         };
         await checkTheme(theme);
         const fixedBox = await box();
@@ -187,7 +183,7 @@ try {
         await checkTheme(theme);
         if(theme==='default') {
             const otherStyle=await page.locator('#toast-container .toast').evaluate(el=>getComputedStyle(el).cssText+'|'+getComputedStyle(el).backgroundColor+'|'+getComputedStyle(el).color);
-            for(const selected of ['rose','lavender','sage','midnight','original','default']) {
+            for(const selected of ['rose','lavender','sage','midnight','default']) {
                 await page.evaluate(selected=>setTheme(selected),selected);
                 await checkTheme(selected);await stable('Live theme switches preserve position');
                 assert.equal(await page.locator('#toast-container .toast').evaluate(el=>getComputedStyle(el).cssText+'|'+getComputedStyle(el).backgroundColor+'|'+getComputedStyle(el).color),otherStyle,'Theme selection must not restyle other notifications');

@@ -7,7 +7,7 @@ import {scenePreview} from './lore-native-lazy.js';
 const config=(mode,book='Shared')=>({moduleSettings:{archiveLoreBookMode:mode,archiveLoreBook:book}});
 test('existing installations keep native manual/chat behavior until explicitly changed',()=>{
     assert.equal(resolveBookPreference({moduleSettings:{manualModeEnabled:true}},{}),null);
-    assert.deepEqual(nativePreferences(),{mode:'legacy',book:'',layout:'archive',palette:'default'});
+    assert.deepEqual(nativePreferences(),{mode:'legacy',book:'',palette:'default'});
     assert.equal(nativePreferences({moduleSettings:{archiveLorePalette:'invalid'}}).palette,'default');
 });
 test('fixed world destination survives new chats and character changes without touching metadata',()=>{
@@ -65,4 +65,11 @@ test('actual main template builder returns without tokenizer, preset I/O or side
     const before=globalThis.archiveLoreFork;globalThis.archiveLoreFork=true;
     try{const data=await build();assert.equal(data.sceneData.messageCount,2);assert.equal(data.sceneData.estimatedTokens,'…');assert.equal(data.selectedProfile.effectivePrompt,'');assert.equal(data.currentLorebookName,'World');}
     finally{globalThis.archiveLoreFork=before;}
+});
+
+test('retired layout settings cannot restore the old UI or change storage and palette',()=>{
+ const settings={moduleSettings:{archiveLoreLayout:'original',archiveLoreBookMode:'fixed',archiveLoreBook:'Saved',archiveLorePalette:'rose'}};
+ const before=structuredClone(settings);
+ assert.deepEqual(nativePreferences(settings),{mode:'fixed',book:'Saved',palette:'rose'});
+ assert.deepEqual(settings,before);
 });

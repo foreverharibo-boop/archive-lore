@@ -3,7 +3,7 @@
 const dialogs = [];
 const notices = new Map();
 let region;
-let readTheme = () => ({ layout: 'archive', palette: 'default' });
+let readTheme = () => ({ palette: 'default' });
 
 // The entry point supplies a cheap settings reader. No host imports, DOM access,
 // global style changes, observers or polling are needed during module loading.
@@ -14,9 +14,9 @@ export function configureArchiveToastTheme(reader) {
 
 export function refreshArchiveToastTheme() {
     if (!region) return;
-    const { layout, palette } = readTheme();
-    region.dataset.alToastTheme = layout === 'original' ? 'original' : 'archive';
-    region.dataset.alPalette = layout === 'original' ? 'default' : palette;
+    const { palette } = readTheme();
+    region.dataset.alToastTheme = 'archive';
+    region.dataset.alPalette = palette;
 }
 
 function placeRegion() {

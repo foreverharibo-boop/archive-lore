@@ -29,7 +29,7 @@ const toastr={success:()=>state.events.push('success')};
 window.archiveLoreSearch={books:()=>[window.testBookName || 'Book'],loadBook:async()=>structuredClone(state.disk),saveBook:async(_name,data)=>{if(state.failSave)throw Error('book save failed');state.disk=structuredClone(data);state.events.push('book');},clearPrompts(){},controller:{state:()=>({busy:false}),restore:async()=>{},clearRecall(){},invalidateEmbeddingCounts(){}}};
 const POPUP_TYPE={CONFIRM:1},POPUP_RESULT={AFFIRMATIVE:1};
 class Popup{constructor(node,_type,_value,options){this.dlg=document.createElement('dialog');this.dlg.className='stmb-popup';this.dlg.append(node);for(const [text,value] of [[options.okButton,1],[options.cancelButton,0]]){const b=document.createElement('button');b.textContent=text;b.onclick=()=>{this.dlg.close();this.dlg.remove();this.resolve(value);};this.dlg.append(b);}}show(){document.body.append(this.dlg);this.dlg.showModal();return new Promise(resolve=>this.resolve=resolve);}}
-const markStmbPopup=popup=>applyNativeTheme(popup.dlg,{moduleSettings:{archiveLorePalette:palette,archiveLoreLayout:palette==='original'?'original':'archive'}});
+const markStmbPopup=popup=>applyNativeTheme(popup.dlg,{moduleSettings:{archiveLorePalette:palette}});
 ${handlers}
 window.openReset=()=>{window.operation=recoverArchiveCollectionProgress().catch(error=>window.lastError=error.message);};window.ready=true;
 </script></body></html>`;
@@ -78,7 +78,7 @@ try{
  await page.evaluate(()=>{state.failPending=false;state.disk.entries[5]={uid:5,content:'new after failure'};lastError='';openReset();});await page.evaluate(()=>operation);
  assert.equal(await page.evaluate(()=>state.disk.entries[5].content),'new after failure');assert.equal(await page.evaluate(()=>state.disk.archiveLorePendingCollectionUndo),undefined);
  // Long real-world labels and large lists must stay readable without nested scroll areas.
- for(const width of [320,390,1000])for(const palette of ['default','rose','midnight','original']) {
+ for(const width of [320,390,1000])for(const palette of ['default','rose','midnight']) {
   await page.setViewportSize({width,height:900});
   await page.evaluate(palette=>{
    window.palette=palette;window.testBookName='연예인_신_정실_최종_After_아주긴로어북이름';reset();
@@ -101,5 +101,5 @@ try{
   if(width===390 && palette==='rose')await page.screenshot({path:'/tmp/archive-reset-readable.png'});
   await page.getByRole('button',{name:'취소',exact:true}).click();await page.evaluate(()=>operation);
  }
- assert.deepEqual(errors,[]);console.log('PASS: reset behavior, legacy selection, grouped long lists and single scrolling at 320/390/1000px across three palettes and original Memory Books layout.');
+ assert.deepEqual(errors,[]);console.log('PASS: reset behavior, legacy selection, grouped long lists and single scrolling at 320/390/1000px across three palettes.');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

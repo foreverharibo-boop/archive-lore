@@ -1632,5 +1632,13 @@
     "ArchiveLore_Policy_Empty": "添加对象以一起登记姓名与备注。",
     "ArchiveLore_Policy_Legacy": "没有姓名的旧备注仍按原方式用于问题和对话检索。填写姓名后，会自动关联选中的记忆。",
     "ArchiveLore_Policy_NameRequired": "请输入要关联此备注的姓名或别名。",
-  "ArchiveLore_UnhideRangeManually": "消息 {{start}}–{{end}} 已隐藏。请在聊天中执行 /unhide {{start}}-{{end}} 后重试。"
+  "ArchiveLore_UnhideRangeManually": "消息 {{start}}–{{end}} 已隐藏。请在聊天中执行 /unhide {{start}}-{{end}} 后重试。",
+    "ArchiveLore_Side_Preferences": "偏好与习惯",
+    "ArchiveLore_Side_Commitments": "承诺、计划与未解决事项",
+    "ArchiveLore_Side_Feelings": "情绪与关系变化",
+    "ArchiveLore_Side_DefaultSet": "Archive Lore · 默认侧边记录",
+    "ArchiveLore_Side_LoadFailed": "无法加载侧边提示词。现有数据未被修改。",
+    "ArchiveLore_Side_InvalidFile": "侧边提示词文件格式无效。现有数据未被修改。",
+    "ArchiveLore_Side_TargetConflict": "合并的侧边提示词在此聊天中使用了不同的目标世界书。请先在侧边提示词编辑器中选择保存位置，再运行。",
+    "ArchiveLore_Side_SelectTarget": "选择保存位置（原保存位置不同）"
 }

@@ -1632,5 +1632,13 @@
     "ArchiveLore_Policy_Empty": "Füge eine Person hinzu, um Namen und Notiz gemeinsam zu speichern.",
     "ArchiveLore_Policy_Legacy": "Vorhandene Notizen ohne Namen werden bei Fragen- und Dialogsuche wie bisher berücksichtigt. Mit einem Namen werden sie automatisch mit ausgewählten Erinnerungen verknüpft.",
     "ArchiveLore_Policy_NameRequired": "Gib einen Namen oder Alias für diese Notiz ein.",
-  "ArchiveLore_UnhideRangeManually": "Nachrichten {{start}}–{{end}} sind ausgeblendet. Führe im Chat /unhide {{start}}-{{end}} aus und versuche es erneut."
+  "ArchiveLore_UnhideRangeManually": "Nachrichten {{start}}–{{end}} sind ausgeblendet. Führe im Chat /unhide {{start}}-{{end}} aus und versuche es erneut.",
+    "ArchiveLore_Side_Preferences": "Vorlieben und Gewohnheiten",
+    "ArchiveLore_Side_Commitments": "Versprechen, Pläne und offene Fragen",
+    "ArchiveLore_Side_Feelings": "Gefühle und Beziehungsänderungen",
+    "ArchiveLore_Side_DefaultSet": "Archive Lore · Standard-Nebenaufzeichnungen",
+    "ArchiveLore_Side_LoadFailed": "Nebenprompts konnten nicht geladen werden. Bestehende Daten wurden nicht geändert.",
+    "ArchiveLore_Side_InvalidFile": "Ungültige Nebenprompt-Datei. Bestehende Daten wurden nicht geändert.",
+    "ArchiveLore_Side_TargetConflict": "Zusammengeführte Nebenprompts haben unterschiedliche Lorebook-Ziele für diesen Chat. Wähle vor der Ausführung im Nebenprompt-Editor ein Ziel.",
+    "ArchiveLore_Side_SelectTarget": "Ziel auswählen (bisherige Ziele unterscheiden sich)"
 }

@@ -1,4 +1,5 @@
 import { archiveToast as toastr } from './lore-scoped-toast.js';
+import { sideRecordChatTarget } from './lore-side-presets.js';
 import { sideSearchControl } from './lore-side-search.js';
 import { sideWriteModeControl } from './lore-side-write-mode.js';
 import { getArchiveLoreBookRoute } from './utils.js';
@@ -195,7 +196,7 @@ function getChatSidePromptLorebookOverrides() {
         : {};
 }
 
-function setChatSidePromptLorebookOverride(key, lorebookName) {
+function setChatSidePromptLorebookOverride(key, lorebookName, legacyKeys = []) {
     const normalizedKey = String(key || '').trim();
     if (!normalizedKey) return;
 
@@ -203,6 +204,7 @@ function setChatSidePromptLorebookOverride(key, lorebookName) {
     if (!markers.sidePromptLorebookOverrides || typeof markers.sidePromptLorebookOverrides !== 'object') {
         markers.sidePromptLorebookOverrides = {};
     }
+    for (const legacyKey of legacyKeys) delete markers.sidePromptLorebookOverrides[legacyKey];
 
     const normalizedLorebook = String(lorebookName || '').trim();
     if (normalizedLorebook) {
@@ -245,10 +247,11 @@ function setChatAfterMemorySetMode(mode) {
 }
 
 function getLorebookTargetSelectValue(tpl) {
-    const key = String(tpl?.key || '').trim();
     const chatOverrides = getChatSidePromptLorebookOverrides();
-    const hasChatOverride = key && Object.hasOwn(chatOverrides, key);
-    const chatOverride = hasChatOverride ? String(chatOverrides[key] || '').trim() : '';
+    const target = sideRecordChatTarget(tpl, chatOverrides);
+    if (target.conflict) return '__conflict__';
+    const hasChatOverride = target.hasOverride;
+    const chatOverride = target.name;
     if (hasChatOverride && chatOverride === '__memory__') {
         return '__memory__';
     }
@@ -271,6 +274,7 @@ function buildLorebookTargetBlock({ idPrefix, tpl = null }) {
         ? tr('STMemoryBooks_SidePromptLorebookSameAsMemoryNamed', 'Same as memory lorebook ({{name}})', { name: memoryLorebook })
         : translate('Same as memory lorebook (none selected)', 'STMemoryBooks_SidePromptLorebookSameAsMemoryNone');
     const options = [
+        ...(selectedValue === '__conflict__' ? [`<option value="__conflict__" selected disabled>${escapeHtml(translate('Choose a destination (previous targets differ)', 'ArchiveLore_Side_SelectTarget'))}</option>`] : []),
         `<option value="__memory__" ${selectedValue === '__memory__' ? 'selected' : ''}>${escapeHtml(memoryLabel)}</option>`,
         ...((Array.isArray(world_names) ? world_names : []).map(name =>
             `<option value="${escapeHtml(name)}" ${selectedValue === name ? 'selected' : ''}>${escapeHtml(name)}</option>`
@@ -898,10 +902,10 @@ async function openEditTemplate(parentPopup, key) {
 
                 const targetName = selectedLorebookTarget === '__memory__' ? '' : selectedLorebookTarget;
                 if (targetScope === 'chat') {
-                    setChatSidePromptLorebookOverride(tpl.key, selectedLorebookTarget);
+                    setChatSidePromptLorebookOverride(tpl.key, selectedLorebookTarget, tpl.archiveLoreReplaces);
                 } else {
                     targetLorebookName = targetName;
-                    setChatSidePromptLorebookOverride(tpl.key, '');
+                    setChatSidePromptLorebookOverride(tpl.key, '', tpl.archiveLoreReplaces);
                 }
             }
 

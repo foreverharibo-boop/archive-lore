@@ -1,3 +1,4 @@
+import { isArchiveSideRecordFormat, sideRecordChatTarget } from './lore-side-presets.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { isRetiredMemoryAssistanceTemplate } from './retiredMemoryAssistance.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
@@ -123,10 +124,11 @@ async function resolveMemoryDefaultLorebook(resolveContext = null, source = 'mem
 }
 
 async function resolveSidePromptLorebook(tpl, resolveContext = null) {
-    const key = String(tpl?.key || '').trim();
     const chatOverrides = getSidePromptChatLorebookOverrides();
-    if (key && Object.hasOwn(chatOverrides, key)) {
-        const chatOverride = String(chatOverrides[key] || '').trim();
+    const target = sideRecordChatTarget(tpl, chatOverrides);
+    if (target.conflict) throw new Error(translate('Merged side prompts have different chat lorebook targets. Choose a destination in the side prompt editor before running.', 'ArchiveLore_Side_TargetConflict'));
+    if (target.hasOverride) {
+        const chatOverride = target.name;
         if (chatOverride === '__memory__') {
             return resolveMemoryDefaultLorebook(resolveContext, 'chatOverride');
         }
@@ -634,7 +636,7 @@ async function prepareSidePromptRun({
     const writeMode = sideWriteMode(tpl.settings);
     const finalPrompt = buildPrompt(tpl.prompt, prior, compiledScene, tpl.responseFormat, [], runtimeMacros, writeMode);
     const conn = { ...(defaultOverrides || resolveSidePromptConnection(null)) };
-    conn.archiveLorePlainRecord = tpl.settings?.archiveLorePlainRecord === true && tpl.responseFormat === PLAIN_SIDE_FORMAT;
+    conn.archiveLorePlainRecord = tpl.settings?.archiveLorePlainRecord === true && (tpl.responseFormat === PLAIN_SIDE_FORMAT || isArchiveSideRecordFormat(tpl));
     conn.sideWriteMode = writeMode;
     conn.sidePriorContent = prior;
     if (priorContentOverride === undefined) sidePromptHistory.expectedPriorContent = prior;

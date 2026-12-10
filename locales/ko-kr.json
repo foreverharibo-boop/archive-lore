@@ -1632,5 +1632,13 @@
     "ArchiveLore_Policy_Empty": "대상을 추가해 이름과 메모를 함께 등록하세요.",
     "ArchiveLore_Policy_Legacy": "이름 없는 기존 메모는 질문·대화 검색에서 기존 방식으로 참고합니다. 이름을 입력하면 선택된 기억에 자동 연결됩니다.",
     "ArchiveLore_Policy_NameRequired": "메모를 연결할 이름·별칭을 입력해 줘.",
-  "ArchiveLore_UnhideRangeManually": "{{start}}~{{end}}번 메시지가 숨겨져 있습니다. 채팅에서 /unhide {{start}}-{{end}}를 실행한 뒤 다시 시도해 주세요."
+  "ArchiveLore_UnhideRangeManually": "{{start}}~{{end}}번 메시지가 숨겨져 있습니다. 채팅에서 /unhide {{start}}-{{end}}를 실행한 뒤 다시 시도해 주세요.",
+    "ArchiveLore_Side_Preferences": "취향·습관",
+    "ArchiveLore_Side_Commitments": "약속·계획·미해결 사항",
+    "ArchiveLore_Side_Feelings": "감정·관계 변화",
+    "ArchiveLore_Side_DefaultSet": "아카이브 로어 · 기본 사이드 기록",
+    "ArchiveLore_Side_LoadFailed": "사이드 프롬프트를 불러오지 못했어요. 기존 데이터는 변경하지 않았어요.",
+    "ArchiveLore_Side_InvalidFile": "사이드 프롬프트 파일 형식이 올바르지 않아요. 기존 데이터는 변경하지 않았어요.",
+    "ArchiveLore_Side_TargetConflict": "합쳐진 사이드 프롬프트의 채팅별 저장 로어북이 서로 달라요. 사이드 프롬프트 편집에서 저장 위치를 선택한 뒤 실행해 주세요.",
+    "ArchiveLore_Side_SelectTarget": "저장 위치 선택 (기존 저장 위치가 서로 달라요)"
 }

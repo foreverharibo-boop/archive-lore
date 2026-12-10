@@ -1632,5 +1632,13 @@
     "ArchiveLore_Policy_Empty": "Tambahkan subjek untuk mendaftarkan nama dan catatan bersama.",
     "ArchiveLore_Policy_Legacy": "Catatan lama tanpa nama tetap digunakan seperti sebelumnya dalam pencarian pertanyaan dan dialog. Isi nama untuk menautkannya otomatis ke ingatan terpilih.",
     "ArchiveLore_Policy_NameRequired": "Masukkan nama atau alias untuk menghubungkan catatan ini.",
-  "ArchiveLore_UnhideRangeManually": "Pesan {{start}}–{{end}} disembunyikan. Jalankan /unhide {{start}}-{{end}} di obrolan lalu coba lagi."
+  "ArchiveLore_UnhideRangeManually": "Pesan {{start}}–{{end}} disembunyikan. Jalankan /unhide {{start}}-{{end}} di obrolan lalu coba lagi.",
+    "ArchiveLore_Side_Preferences": "Preferensi dan kebiasaan",
+    "ArchiveLore_Side_Commitments": "Janji, rencana, dan masalah terbuka",
+    "ArchiveLore_Side_Feelings": "Perasaan dan perubahan hubungan",
+    "ArchiveLore_Side_DefaultSet": "Archive Lore · Catatan sampingan bawaan",
+    "ArchiveLore_Side_LoadFailed": "Tidak dapat memuat prompt sampingan. Data yang ada tidak diubah.",
+    "ArchiveLore_Side_InvalidFile": "Berkas prompt sampingan tidak valid. Data yang ada tidak diubah.",
+    "ArchiveLore_Side_TargetConflict": "Prompt sampingan yang digabung memiliki tujuan lorebook berbeda dalam obrolan ini. Pilih tujuan di editor prompt sebelum menjalankannya.",
+    "ArchiveLore_Side_SelectTarget": "Pilih tujuan (tujuan sebelumnya berbeda)"
 }

@@ -1632,5 +1632,13 @@
     "ArchiveLore_Policy_Empty": "Добавьте участника, чтобы сохранить его имена и заметку вместе.",
     "ArchiveLore_Policy_Legacy": "Старые заметки без имени используются по-прежнему при поиске по вопросам и диалогу. Укажите имя для автоматической привязки к выбранным воспоминаниям.",
     "ArchiveLore_Policy_NameRequired": "Введите имя или псевдоним для привязки этой заметки.",
-  "ArchiveLore_UnhideRangeManually": "Сообщения {{start}}–{{end}} скрыты. Выполните /unhide {{start}}-{{end}} в чате и повторите попытку."
+  "ArchiveLore_UnhideRangeManually": "Сообщения {{start}}–{{end}} скрыты. Выполните /unhide {{start}}-{{end}} в чате и повторите попытку.",
+    "ArchiveLore_Side_Preferences": "Предпочтения и привычки",
+    "ArchiveLore_Side_Commitments": "Обещания, планы и нерешённые вопросы",
+    "ArchiveLore_Side_Feelings": "Чувства и изменения отношений",
+    "ArchiveLore_Side_DefaultSet": "Archive Lore · Стандартные дополнительные записи",
+    "ArchiveLore_Side_LoadFailed": "Не удалось загрузить дополнительные промпты. Существующие данные не изменены.",
+    "ArchiveLore_Side_InvalidFile": "Некорректный файл дополнительных промптов. Существующие данные не изменены.",
+    "ArchiveLore_Side_TargetConflict": "У объединённых дополнительных промптов разные целевые лорбуки для этого чата. Перед запуском выберите место сохранения в редакторе промпта.",
+    "ArchiveLore_Side_SelectTarget": "Выбрать место сохранения (прежние места различаются)"
 }

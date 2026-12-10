@@ -1,11 +1,12 @@
 import { isRetiredMemoryAssistanceTemplate, retireMemoryAssistanceTemplates } from './retiredMemoryAssistance.js';
 import { excludedSidePromptKeys } from './lore-side-search.js';
-import { migrateArchiveSideTemplates } from './lore-native-side.js';
-import { englishPrompt, migrateUneditedSideDefaults } from './lore-native-defaults.js';
+import { archiveSideTemplates } from './lore-side-presets.js';
+import { migrateSideDefaults } from './lore-side-default-migration.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { getRequestHeaders } from '../../../../script.js';
+import { sha256 } from '../../../../lib.js';
 import { FILE_NAMES, SCHEMA } from './constants.js';
 import { t as __st_t_tag, translate } from '../../../i18n.js';
 import { applySidePromptMacros, collectTemplateRuntimeMacros, hasTemplateRuntimeMacros } from './sidePromptMacros.js';
@@ -19,6 +20,7 @@ const SIDE_PROMPTS_FILE = FILE_NAMES.SIDE_PROMPTS_FILE;
  * @type {Object|null}
  */
 let cachedDoc = null;
+let loadingDoc = null;
 let searchExclusions = [];
 export const getSideSearchExclusions = () => [...searchExclusions];
 function updateSearchExclusions(doc) {
@@ -147,21 +149,21 @@ function normalizeTemplateTriggers(next) {
  * Validate V2 document structure (triggers-based)
  */
 function validateSidePromptsFileV2(data) {
-    if (!data || typeof data !== 'object') return false;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
     if (typeof data.version !== 'number') return false;
-    if (!data.prompts || typeof data.prompts !== 'object') return false;
+    if (!data.prompts || typeof data.prompts !== 'object' || Array.isArray(data.prompts)) return false;
 
     for (const [key, p] of Object.entries(data.prompts)) {
-        if (!p || typeof p !== 'object') return false;
+        if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
         if (p.key !== key) return false;
         if (typeof p.name !== 'string' || !p.name.trim()) return false;
         if (typeof p.enabled !== 'boolean') return false;
         if (typeof p.prompt !== 'string') return false;
-        if (!p.settings || typeof p.settings !== 'object') return false;
+        if (!p.settings || typeof p.settings !== 'object' || Array.isArray(p.settings)) return false;
         if (p.specialKind != null && typeof p.specialKind !== 'string') return false;
 
         // triggers must exist in v2
-        if (!p.triggers || typeof p.triggers !== 'object') return false;
+        if (!p.triggers || typeof p.triggers !== 'object' || Array.isArray(p.triggers)) return false;
 
         // onInterval validation (optional)
         if (p.triggers.onInterval != null) {
@@ -218,7 +220,13 @@ function validateSidePromptsFileV2(data) {
  */
 function looksLikeV1(data) {
     if (!data || typeof data !== 'object') return false;
-    if (!data.prompts || typeof data.prompts !== 'object') return false;
+    if (!data.prompts || typeof data.prompts !== 'object' || Array.isArray(data.prompts)) return false;
+    // Do not reinterpret a damaged V2 or a mixed document as legacy data.
+    if (!Object.entries(data.prompts).every(([key, p]) => p && typeof p === 'object'
+        && p.key === key && typeof p.name === 'string' && p.name.trim()
+        && typeof p.prompt === 'string' && typeof p.enabled === 'boolean'
+        && p.settings && typeof p.settings === 'object' && !Array.isArray(p.settings)
+        && typeof p.type === 'string' && !('triggers' in p))) return false;
 
     // If any prompt has "type" and no "triggers", treat as V1
     return Object.values(data.prompts).some((p) => p && typeof p === 'object' && 'type' in p && !('triggers' in p));
@@ -230,13 +238,15 @@ function looksLikeV1(data) {
 function migrateV1toV2(v1) {
     const createdAt = nowIso();
     const v2 = {
+        ...v1,
         version: Math.max(2, Number(v1.version || 1) + 1),
         prompts: {},
-        sets: {},
+        sets: v1.sets || {},
     };
 
     for (const [key, p] of Object.entries(v1.prompts || {})) {
         const next = {
+            ...p,
             key,
             name: String(p.name || 'Side Prompt'),
             enabled: !!p.enabled,
@@ -282,140 +292,8 @@ function migrateV1toV2(v1) {
 /**
  * Default built-in templates
  */
-function getBuiltinTemplates(localized = !globalThis.archiveLoreFork) {
-    const promptText = localized ? translate : englishPrompt;
-    const formatText = localized ? translate : text => text;
-    const createdAt = nowIso();
-    const prompts = {};
-    {
-        const key = safeSlug('Plotpoints');
-        prompts[key] = {
-            key,
-            name: translate('Plotpoints', 'STMemoryBooks_Plotpoints'),
-            enabled: false,
-            prompt: promptText("Analyze the accompanying scene for plot threads, story arcs, and other narrative movements. The previous scenes are there to provide context. Generate a story thread report. If a report already exists in context, update it instead of recreating.", 'STMemoryBooks_PlotpointsPrompt'),
-            responseFormat: formatText("=== Plot Points ===\n(as of [point in the story when this analysis was done])\n\n[Overarching Plot Arc]\n(2-3 sentence summary of the superobjective or major plot)\n\n[Thread #1 Title]\n- Summary: (1 sentence)\n- Status: (active / on hold)\n- At Stake: (how resolution will affect the ongoing story)\n- Last Known: (location or time)\n- Key Characters: ...\n\n\n[Thread #2 Title]\n- Summary: (1 sentence)\n- Status: (active / on hold)\n- At Stake: (how resolution will affect the ongoing story)\n- Last Known: (location or time)\n- Key Characters: ...\n\n...\n\n-- Plot Hooks --\n- (new or potential plot hooks)\n\n-- Character Dynamics --\n- current status of {{user}}'s/{{char}}'s relationships with NPCs\n\n===End Plot Points===\n", 'STMemoryBooks_PlotpointsResponseFormat'),
-            settings: {
-                overrideProfileEnabled: false,
-                lorebook: {
-                constVectMode: "blue",
-                position: 2,
-                orderMode: "manual",
-                orderValue: 25,
-                preventRecursion: true,
-                delayUntilRecursion: false,
-                ignoreBudget: false
-                }
-            },
-            triggers: {
-                onAfterMemory: {
-                enabled: true
-                },
-                commands: [
-                "sideprompt"
-                ]
-            },
-            createdAt,
-            updatedAt: createdAt,
-        };
-    };    
-    {
-        const key = safeSlug('Status');
-        prompts[key] = {
-            key,
-            name: translate('Status', 'STMemoryBooks_Status'),
-            enabled: false,
-            prompt: promptText("Analyze all context (previous scenes, memories, lore, history, interactions) to generate a detailed analysis of {{user}} and {{char}} (including abbreviated !lovefactor and !lustfactor commands). Note: If there is a pre-existing !status report, update it, do not regurgitate it.", 'STMemoryBooks_StatusPrompt'),
-            responseFormat: formatText("Follow this general format:\n\n## Witty Headline or Summary\n\n### AFFINITY (0-100, have some relationship with !lovefactor and !lustfactor)\n- Score with evidence\n- Recent changes \n- Supporting quotes\n- Anything else that might be illustrative of the current affinity\n\n### LOVEFACTOR and LUSTFACTOR\n(!lovefactor and !lustfactor reports go here)\n\n### RELATIONSHIP STATUS (negative = enemies, 0 = strangers, 100 = life partners)\n- Trust/boundaries/communication\n- Key events\n- Issues\n- Any other pertinent points\n\n### GOALS\n- Short/long-term objectives\n- Progress/obstacles\n- Growth areas\n- Any other pertinent points\n\n### ANALYSIS\n- Psychology/POV\n- Development/triggers\n- Story suggestions\n- Any other pertinent points\n\n### WRAP-UP\n- OOC Summary (1 paragraph)", 'STMemoryBooks_StatusResponseFormat'),
-            settings: {
-                overrideProfileEnabled: false,
-                lorebook: {
-                constVectMode: "link",
-                position: 3,
-                orderMode: "manual",
-                orderValue: 25,
-                preventRecursion: true,
-                delayUntilRecursion: false,
-                ignoreBudget: false
-                }
-            },
-            triggers: {
-                onAfterMemory: {
-                enabled: true
-                },
-                commands: [
-                "sideprompt"
-                ]
-            },
-            createdAt,
-            updatedAt: createdAt,
-        };
-    };    
-    {
-        const key = safeSlug('Cast');
-        prompts[key] = {
-            key,
-            name: translate('Cast of Characters', 'STMemoryBooks_CastOfCharacters'),
-            enabled: false,
-            prompt: promptText("You are a skilled reporter with a clear eye for judging the importance of NPCs to the plot.\nStep 1: Review the scene and either add or update plot-related NPCs to the NPC WHO'S WHO report. Please note that {{char}} and {{user}} are major characters and do NOT need to be included in this report.\nStep 2: This list should be kept in order of importance to the plot, so it may need to be reordered.\nStep 3: If your response would be more than 2000 tokens long, remove NPCs with the least impact to the plot.", 'STMemoryBooks_CastOfCharactersPrompt'),
-            responseFormat: formatText("===NPC WHO'S WHO===\n(In order of importance to the plot)\n\nPerson 1: 1-2 sentence desription\nPerson 2: 1-2 sentence desription\n===END NPC WHO'S WHO===", 'STMemoryBooks_CastOfCharactersResponseFormat'),
-            settings: {
-                overrideProfileEnabled: false,
-                lorebook: {
-                constVectMode: "blue",
-                position: 3,
-                orderMode: "manual",
-                orderValue: 15,
-                preventRecursion: true,
-                delayUntilRecursion: false,
-                ignoreBudget: false
-                }
-            },
-            triggers: {
-                onAfterMemory: {
-                enabled: true
-                },
-                commands: [
-                "sideprompt"
-                ]
-            },
-            createdAt,
-            updatedAt: createdAt,
-        };
-    };    
-    {
-        const key = safeSlug('Assess');
-        prompts[key] = {
-            key,
-            name: translate('Assess', 'STMemoryBooks_Assess'),
-            enabled: false,
-            prompt: promptText("Assess the interaction between {{char}} and {{user}} to date. List all the information {{char}} has learned about {{user}} through observation, questioning, or drawing conclusions from interaction (similar to a mental \"note to self\"). If there is already a list, update it. Try to keep it token-efficient and compact, focused on the important things.", 'STMemoryBooks_AssessPrompt'),
-            responseFormat: formatText("Use this format:\n=== Things {{char}} has learned about {{user}} ===\n(detailed list, in {{char}}'s POV/tone of voice)\n===", 'STMemoryBooks_AssessResponseFormat'),
-            settings: {
-                overrideProfileEnabled: false,
-                lorebook: {
-                constVectMode: "blue",
-                position: 2,
-                orderMode: "manual",
-                orderValue: 30,
-                preventRecursion: true,
-                delayUntilRecursion: false,
-                ignoreBudget: false
-                }
-            },
-            triggers: {
-                onAfterMemory: {
-                enabled: true
-                },
-                commands: [
-                "sideprompt"
-                ]
-            },
-            createdAt,
-            updatedAt: createdAt,
-        };
-    }
-    return prompts;
+function getBuiltinTemplates() {
+    return archiveSideTemplates(translate, nowIso());
 }
 
 /**
@@ -424,7 +302,7 @@ function getBuiltinTemplates(localized = !globalThis.archiveLoreFork) {
 function createBaseDoc() {
     return {
         version: Math.max(2, SCHEMA.CURRENT_VERSION ?? 2),
-        prompts: getBuiltinTemplates(),
+        prompts: {},
         sets: {},
     };
 }
@@ -456,62 +334,35 @@ async function saveDoc(doc) {
 }
 
 /**
- * Load document from server, creating or migrating it if missing/invalid
+ * Load document; initialize only on 404 and reject invalid files without writing.
  */
 export async function loadSidePrompts() {
     if (cachedDoc) return cachedDoc;
+    if (!loadingDoc) loadingDoc = loadSidePromptsDocument().finally(() => { loadingDoc = null; });
+    return loadingDoc;
+}
 
-    let data = null;
-
-    try {
-        const res = await fetch(`/user/files/${SIDE_PROMPTS_FILE}`, {
-            method: 'GET',
-            credentials: 'include',
-            headers: getRequestHeaders(),
-        });
-
-        if (!res.ok) {
-            // Missing -> create base
-            data = createBaseDoc();
-            await saveDoc(data);
-        } else {
-            const text = await res.text();
-            const parsed = JSON.parse(text);
-
-            // If looks like old V1 -> migrate to V2
-            if (looksLikeV1(parsed)) {
-                console.log(`${MODULE_NAME}: ${translate('Migrating side prompts file from V1(type) to V2(triggers)', 'STMemoryBooks_MigratingSidePrompts')}`);
-                    data = normalizeDoc(migrateV1toV2(parsed));
-                    await saveDoc(data);
-                } else {
-                // Validate as V2; if invalid generate base
-                if (!validateSidePromptsFileV2(parsed)) {
-                    console.warn(`${MODULE_NAME}: ${translate('Invalid side prompts file structure; recreating with built-ins', 'STMemoryBooks_InvalidSidePromptsFile')}`);
-                    data = createBaseDoc();
-                    await saveDoc(data);
-                } else {
-                    const beforeNormalize = JSON.stringify(parsed);
-                    data = normalizeDoc(parsed);
-                    // If version < 2 but passes V2 validation, bump version
-                    if (Number(data.version || 1) < 2) {
-                        data.version = 2;
-                    }
-                    if (JSON.stringify(data) !== beforeNormalize) await saveDoc(data);
-                }
-            }
-        }
-    } catch (e) {
-        console.warn(`${MODULE_NAME}: ${translate('Error loading side prompts; creating base doc', 'STMemoryBooks_ErrorLoadingSidePrompts')}`, e);
+async function loadSidePromptsDocument() {
+    const res = await fetch(`/user/files/${SIDE_PROMPTS_FILE}`, {
+        method: 'GET', credentials: 'include', headers: getRequestHeaders(),
+    });
+    let data, before;
+    if (res.status === 404) {
         data = createBaseDoc();
-        await saveDoc(data);
+    } else {
+        if (!res.ok) throw new Error(translate('Could not load side prompts. Existing data was not changed.', 'ArchiveLore_Side_LoadFailed') + ' (' + res.status + ')');
+        // Parse/validation failures must never fall back to uploading default content.
+        const parsed = JSON.parse(await res.text());
+        before = JSON.stringify(parsed);
+        if (validateSidePromptsFileV2(parsed)) data = parsed;
+        else if (looksLikeV1(parsed)) {
+            data = migrateV1toV2(parsed);
+            if (!validateSidePromptsFileV2(data)) throw new Error(translate('Invalid side prompt file. Existing data was not changed.', 'ArchiveLore_Side_InvalidFile'));
+        } else throw new Error(translate('Invalid side prompt file. Existing data was not changed.', 'ArchiveLore_Side_InvalidFile'));
     }
-
-    if(globalThis.archiveLoreFork){
-        const migrated=migrateUneditedSideDefaults(data,getBuiltinTemplates(true),getBuiltinTemplates(false));
-        if(migrated){await saveDoc(migrated);data=migrated;}
-        const plain=migrateArchiveSideTemplates(data);
-        if(plain){await saveDoc(plain);data=plain;}
-    }
+    data = normalizeDoc(data);
+    data = await migrateSideDefaults(data, { translate, now: nowIso(), hash: sha256 }) || data;
+    if (JSON.stringify(data) !== before) await saveDoc(data);
     cachedDoc = data;
     updateSearchExclusions(data);
     return cachedDoc;
@@ -689,6 +540,9 @@ export async function upsertTemplate(input) {
     const next = isEnabledOnlyUpdate
         ? { ...prev, enabled: input.enabled, updatedAt: ts }
         : {
+            ...prev,
+            ...(prev?.archiveLoreBuiltin ? { archiveLoreBuiltin: prev.archiveLoreBuiltin } : {}),
+            archiveLoreUserOwned: true,
             key,
             name: finalName,
             enabled: typeof input.enabled === 'boolean' ? input.enabled : (prev?.enabled ?? false),
@@ -814,6 +668,7 @@ export async function duplicateTemplate(sourceKey) {
     const ts = nowIso();
     data.prompts[key] = {
         ...src,
+        archiveLoreUserOwned: true,
         key,
         name: base,
         createdAt: ts,
@@ -958,6 +813,7 @@ export async function importFromJSON(jsonString) {
     // Load existing and merge additively
     const existing = await loadSidePrompts();
     const merged = {
+        ...existing,
         version: Math.max(2, Number(existing.version ?? 2), Number(incoming.version ?? 2)),
         prompts: { ...existing.prompts },
         sets: { ...(existing.sets || {}) },
@@ -1007,6 +863,7 @@ export async function importFromJSON(jsonString) {
         const ts = nowIso();
         const next = {
             key: finalKey,
+            archiveLoreUserOwned: true,
             name: String(p.name || 'Side Prompt'),
             enabled: !!p.enabled,
             prompt: String(p.prompt != null

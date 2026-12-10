@@ -653,7 +653,8 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
             updateHighestMemoryProcessed(effectiveMemoryResult);
         }
 
-        if (options.showNotification !== false && settings.moduleSettings?.showNotifications !== false) {
+        // Archive's collection receipt owns the completed-save result.
+        if (!globalThis.archiveLoreFork && options.showNotification !== false && settings.moduleSettings?.showNotifications !== false) {
             toastr.success(
                 i18n('addlore.toast.added', 'Memory "{{entryTitle}}" added to "{{lorebookName}}"', { entryTitle: entryTitle, lorebookName: lorebookValidation.name }),
                 i18n('addlore.toast.title', 'STMemoryBooks')
@@ -686,7 +687,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
     } catch (error) {
         console.error(i18n('addlore.log.addFailed', `${MODULE_NAME}: Failed to add memory to lorebook:`), error);
         
-        if (extension_settings.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
+        if (globalThis.archiveLoreFork || extension_settings.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
             toastr.error(
                 i18n('addlore.toast.addFailed', 'Failed to add memory: {{message}}', { message: error.message }),
                 i18n('addlore.toast.title', 'STMemoryBooks')

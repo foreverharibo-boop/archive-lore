@@ -38,11 +38,12 @@ function adapter(type = 'character') {
     class Popup {
         static util = { isPopupOpen: () => state.popups.some(popup => popup.open) };
         static show = { confirm: async () => 1 };
-        constructor(content, type, value, options) {
+        constructor(content, type, value, options = {}) {
+            this.type = type;
             this.content = content; this.options = options; this.cancelButton = new Element('button');
             this.cancelButton.textContent = options.cancelButton; state.popups.push(this);
         }
-        show() { this.open = true; return new Promise(resolve => this.resolve = resolve); }
+        show() { if (this.type === "confirm") return Promise.resolve(1); this.open = true; return new Promise(resolve => this.resolve = resolve); }
         async close() { if (this.options.onClosing?.() === false) return; this.open = false; this.resolve?.(); }
     }
     const deps = {
@@ -66,12 +67,12 @@ function adapter(type = 'character') {
             await eventSource.emit('settings');
         },
         sha256: value => createHash('sha256').update(value).digest('hex'),
-        Popup, POPUP_TYPE: { TEXT: 1 }, POPUP_RESULT: { AFFIRMATIVE: 1 },
+        Popup, POPUP_TYPE: { TEXT: 1, CONFIRM: "confirm" }, POPUP_RESULT: { AFFIRMATIVE: 1 },
         tr: (_, fallback, params = {}) => fallback.replace(/{{(\w+)}}/g, (_, key) => String(params[key])),
         escapeHtml: value => String(value),
         createPendingProgressController, progressFingerprint, progressSourceMessages,
-        document: { getElementById: () => null, querySelector: () => null, createElement: tag => new Element(tag) },
-        toastr: { info: text => state.toasts.push(text), error: text => state.toasts.push(text) },
+        document: { getElementById: () => null, querySelector: () => null, createTextNode: text => Object.assign(new Element("#text"), { textContent: text }), createElement: tag => new Element(tag) },
+        toastr: { warning: text => state.toasts.push(text), info: text => state.toasts.push(text), error: text => state.toasts.push(text) },
         fetch: async (url, options) => {
             state.requests.push(url);
             return { ok: true, json: async () => url === '/api/settings/get'

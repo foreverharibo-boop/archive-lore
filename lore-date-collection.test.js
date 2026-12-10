@@ -65,11 +65,11 @@ const source=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
 const extract=name=>{const start=source.search(new RegExp(`(?:async )?function ${name}\\(`));return source.slice(start,source.indexOf('\n}\n',start)+2);};
 function nativeHarness() {
  const messages=['Date: 2028-11-12','One','Date: 2028-11-13','Two'].map(msg), markers={},saved=[],sides=[],errors=[];
- const counts={confirm:0,generate:0,write:0};let disk={entries:{}};
+ const counts={confirm:0,generate:0,write:0},notices=[],cleared=[],receipts=[];let disk={entries:{}};
  const settings={moduleSettings:{allowSceneOverlap:true},profiles:[]};
  const task={epoch:0,signal:new AbortController().signal,throwIfStopped(){if(task.stopped)throw Error('aborted');},finish(){}};
  const context={chatId:'chat',characterName:'Char',isGroupChat:false};
- const scope={
+ const scope={lastFailureToast:null,
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
    validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,
    chat:messages,characters:[{}],this_chid:0,chat_metadata:{},structuredClone,
@@ -93,16 +93,16 @@ function nativeHarness() {
    loadWorldInfo:async()=>structuredClone(disk),
    addMemoryToLorebook:async(result,validation,options)=>{assert.equal(options.stageOnly,true);const uid=Object.keys(validation.data.entries).length;validation.data.entries[uid]={uid,...structuredClone(result),...options.entryMetadata};return{success:true,entryId:uid,lorebookName:validation.name,entryTitle:result.extractedTitle};},
    saveSidePromptLorebookChecked:async(_name,data)=>{counts.write++;disk=structuredClone(data);saved.push(...Object.values(data.entries));},
-   recordCollectionResult:(_key,r)=>({...r,id:'receipt'}),runAfterMemory:async(scene)=>sides.push(structuredClone(scene)),runClipReviewAfterMemory:async()=>{},getMemoryWriteResultLorebookNames:()=>['Book'],
+   recordCollectionResult:(_key,r)=>{const receipt={...r,id:'receipt'};receipts.push(receipt);return receipt;},runAfterMemory:async(scene)=>sides.push(structuredClone(scene)),runClipReviewAfterMemory:async()=>{},getMemoryWriteResultLorebookNames:()=>['Book'],
    applySavedMemoryAutoHide:async()=>{for(let i=markers.sceneStart;i<=markers.sceneEnd;i++)messages[i].is_system=true;},
    advanceCollectionCheckpoint:(m,end)=>m.highestMemoryProcessed=end,saveMetadataForCurrentContext(){},refreshMemoryBoundaryUi(){},clearAutoSummaryState(){},maybePromptSelectedAutoConsolidation:async()=>{},
    MEMORY_GENERATION:{MAX_RETRIES:0},isStmbStopError:e=>e.message==='aborted',isRetryableError:()=>false,
    translate:s=>s,__st_t_tag:(strings,...values)=>strings.reduce((s,v,i)=>s+v+(values[i]??''),''),
-   toastr:{info(){},success(){},warning(){},clear(){},error:m=>errors.push(m)},console:{debug(){},log(){},warn(){},error:(...e)=>errors.push(e.map(String).join(' '))},
+   toastr:{info(message){const handle={message};notices.push(handle);return handle;},success(){assert.fail("Collection completion must use its receipt");},warning(){},clear(handle){assert(handle,"Never clear unrelated recovery/errors");cleared.push(handle);},error:m=>errors.push(m)},console:{debug(){},log(){},warn(){},error:(...e)=>errors.push(e.map(String).join(' '))},
  };
  vm.createContext(scope);
  for(const name of ['collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration'])vm.runInContext(extract(name),scope);
- return{scope,messages,saved,sides,markers,task,errors,counts,run:()=>scope.collectArchiveDates({start:0,end:3,ranges:planDateCollection(messages,0,3)})};
+ return{scope,messages,saved,sides,markers,task,errors,counts,notices,cleared,receipts,run:()=>scope.collectArchiveDates({start:0,end:3,ranges:planDateCollection(messages,0,3)})};
 }
 test('native date batch saves each day, retains custom profiles, skips queueing, and sends all source messages to sides once',async()=>{
  const h=nativeHarness();const result=await h.run();
@@ -111,13 +111,14 @@ test('native date batch saves each day, retains custom profiles, skips queueing,
  assert.deepEqual(h.saved.map(m=>m.metadata.sceneRange),['0-1','2-3']);
  assert.deepEqual(h.counts,{confirm:1,generate:1,write:1});
  assert.equal(h.sides.length,1);assert.equal(h.sides[0].messages.length,4);
+ assert(h.receipts[0].complete);assert(h.notices.every(handle=>h.cleared.includes(handle)),"Working notices are dismissed by handle");
  assert.equal(h.markers.highestMemoryProcessed,3);assert.equal(h.scope.archiveDateCollection,null);
 });
 test('native date batch stops before writing a provider response if source changed or user stopped',async()=>{
  for(const stop of [false,true]){
   const h=nativeHarness(),original=h.scope.createMemory;
   h.scope.createMemory=async(...args)=>{const result=await original(...args);if(stop)h.task.stopped=true;else h.messages[0].mes='Edited';return result;};
-  await assert.rejects(h.run());assert.equal(h.saved.length,0);assert.equal(h.sides.length,0);assert.equal(h.scope.archiveDateCollection,null);
+  await assert.rejects(h.run());assert(h.notices.every(handle=>h.cleared.includes(handle)),"Cancellation clears its own progress notice");assert.equal(h.saved.length,0);assert.equal(h.sides.length,0);assert.equal(h.scope.archiveDateCollection,null);
  }
 });
 
@@ -127,6 +128,7 @@ test('provider or storage failure leaves no entries, hides, side work or advance
   if(failure==='provider')h.scope.createMemory=async()=>{throw Error('provider failed');};
   else h.scope.saveSidePromptLorebookChecked=async()=>{throw Error('storage failed');};
   await assert.rejects(h.run(),/취소되었거나 실패/);
+  assert(h.notices.every(handle=>h.cleared.includes(handle)),"Failure clears only its own progress notice");
   assert.equal(h.saved.length,0);assert.equal(h.markers.highestMemoryProcessed,undefined);assert.equal(h.sides.length,0);
   assert(h.messages.every(m=>!m.is_system));assert.equal(h.scope.archiveDateCollection,null);
  }

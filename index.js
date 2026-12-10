@@ -5491,6 +5491,7 @@ async function executeMemoryGeneration(
     );
   generationRetryState.memoryOriginSnapshot = memoryOriginSnapshot;
   let collectionReceipt = null;
+  let workingToast = null;
   currentProfile = profileSettings;
   let compiledScene = null;
   let memoryFetchResult = null;
@@ -5692,7 +5693,7 @@ async function executeMemoryGeneration(
           ? `Creating memory with ${memoryFetchResult.actualCount} context memories...`
           : "Creating memory...";
     }
-    toastr.info(__st_t_tag`${workingToastMessage}`, "STMemoryBooks", {
+    workingToast = toastr.info(__st_t_tag`${workingToastMessage}`, "STMemoryBooks", {
       timeOut: 0,
     });
 
@@ -5715,7 +5716,7 @@ async function executeMemoryGeneration(
 
     if (settings.moduleSettings.showMemoryPreviews) {
       // Clear working toast before showing preview popup
-      toastr.clear();
+      if (workingToast) toastr.clear(workingToast);
 
       const previewResult = await showMemoryPreviewPopup(
         memoryResult,
@@ -5936,13 +5937,14 @@ async function executeMemoryGeneration(
         : "";
 
     // Clear working toast and show success
-    toastr.clear();
+    if (workingToast) toastr.clear(workingToast);
+    if (lastFailureToast) toastr.clear(lastFailureToast);
     lastFailureToast = null;
     lastFailedAIError = null;
     lastFailedAIContext = null;
     const retryMsg =
       retryCount > 0 ? ` (succeeded on attempt ${retryCount + 1})` : "";
-    toastr.success(
+    if (!collectionReceipt) toastr.success(
       __st_t_tag`Memory "${addResult.entryTitle}" created successfully${contextMsg}${retryMsg}!`,
       "STMemoryBooks",
     );
@@ -6073,6 +6075,7 @@ async function executeMemoryGeneration(
     }
     return false;
   } finally {
+    if (workingToast) toastr.clear(workingToast);
     if (ownsTask) {
       stmbTask.finish();
     }
@@ -13359,11 +13362,11 @@ async function applyManualFixedJson(correctedRaw) {
         ? ` (with ${context.memoryFetchResult.actualCount} context ${context.memoryFetchResult.actualCount === 1 ? "memory" : "memories"})`
         : "";
 
-    toastr.clear();
+    if (lastFailureToast) toastr.clear(lastFailureToast);
     lastFailureToast = null;
     lastFailedAIError = null;
     lastFailedAIContext = null;
-    toastr.success(
+    if (!collectionReceipt) toastr.success(
       __st_t_tag`Memory "${addResult.entryTitle}" created successfully${contextMsg}!`,
       "STMemoryBooks",
     );

@@ -2209,7 +2209,7 @@ Open **Settings → General Settings** in the main panel.
 | **Automatically accept detected participants in future** | Global | Stops asking for real-group participant confirmation and accepts STMB's detected participant set for later Memories. |
 | **Show memory previews** | Global | Opens an editable review before saving generated Memories and applicable Side Prompt output. |
 | **Show consolidation previews** | Global | Opens review controls for generated consolidation candidates before they are committed. |
-| **Show notifications** | Global | Enables STMB toast notifications. |
+| **Show notifications** | Global | In Archive Lore, controls all routine progress/info and success toasts through the private notification owner. Warnings, failures and pending-save recovery notices always remain visible. Collection completion dialogs and save previews are separate. |
 | **Show floating Clip button when text is highlighted** | Global | Shows the floating scissors control after selecting chat text. |
 | **Memory boundary indicator** | Global | Shows neither control, the processed-boundary divider, the draggable jump button, or both. |
 | **Allow scene overlap** | Global | Permits a selected scene range to overlap message IDs already represented by an existing Memory. |
@@ -2287,7 +2287,7 @@ Open **Settings → Automatic Memories** in the main panel.
 
 #### Memory reminder notifications
 
-Automatic-memory reminder controls appear only in **Automatic Memories**. Manual-memory reminder controls appear in both **General Settings** and **Automatic Memories**, backed by the same global preferences. Both reminder toggles default to **off** and operate independently of **Show notifications**.
+Automatic-memory reminder controls appear only in **Automatic Memories**. Manual-memory reminder controls appear in both **General Settings** and **Automatic Memories**, backed by the same global preferences. Both reminder toggles default to **off**. In Archive Lore their informational toasts also respect **Show notifications**; standalone Memory Books retains its independent reminder behavior.
 
 - **Turn on reminders for automatic memories** applies while **Auto-create memory summaries** is enabled. Its configurable interval X defaults to **10 messages**. The first reminder is due at **Auto-Summary Interval + Auto-Summary Buffer + X** unprocessed messages, with repeats every X additional messages. For example, interval 50, buffer 2, and X = 10 first reminds at 62 unprocessed messages, then 72, 82, and so on if checked at those counts.
 - **Turn on reminders to make memories manually** applies while auto-create is disabled. Its configurable interval Y defaults to **50 messages**. It first reminds at Y unprocessed messages, then every Y additional messages. Both preferences remain saved when switching auto-create on or off.

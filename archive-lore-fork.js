@@ -1,5 +1,5 @@
 import { archiveToast as toastr } from './lore-scoped-toast.js';
-import { configureArchiveToastTheme } from './lore-scoped-toast.js';
+import { configureArchiveToastTheme, configureArchiveToastNotifications } from './lore-scoped-toast.js';
 // Archive Lore, based on Memory Books by Aiko Hanasaki — AGPL-3.0-only.
 import { getContext, extension_settings } from '../../../extensions.js';
 import { eventSource, event_types, saveSettingsDebounced } from '../../../../script.js';
@@ -20,7 +20,8 @@ import { createInjectionView, mountInjectionMenu } from './lore-injection-view.j
 
 globalThis.archiveLoreFork=true;
 configureArchiveToastTheme(() => nativePreferences(extension_settings.STMemoryBooks));
-await import('./index.build.js?v=profile-editor-actions-20261210');
+configureArchiveToastNotifications(() => extension_settings.STMemoryBooks?.moduleSettings?.showNotifications !== false);
+await import('./index.build.js?v=notification-policy-20261210');
 await globalThis.archiveLoreMemoryBooks.initialize();
 await import('./archive-lore.js');
 const native=globalThis.archiveLoreMemoryBooks;

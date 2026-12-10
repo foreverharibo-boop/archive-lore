@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 import { excludedSidePromptKeys, entrySearchAllowed, normalizeSideSearchExclusions, sideSearchControl } from './lore-side-search.js';
 
 test('only explicit opt-out excludes a stable template key, independently of generation and titles',()=>{
@@ -22,7 +23,7 @@ test('only explicit opt-out excludes a stable template key, independently of gen
 });
 
 test('actual template storage preserves opt-out on save, rename, reload, import and generation-enable changes',async()=>{
-    const built=await build({entryPoints:[new URL('./sidePromptsManager.js',import.meta.url).pathname],bundle:true,write:false,format:'cjs',platform:'node',plugins:[{name:'host-stubs',setup(b){
+    const built=await build({entryPoints:[fileURLToPath(new URL('./sidePromptsManager.js',import.meta.url))],bundle:true,write:false,format:'cjs',platform:'node',plugins:[{name:'host-stubs',setup(b){
         b.onResolve({filter:/^\.\.\//},args=>({path:args.path,namespace:'host'}));
         b.onLoad({filter:/.*/,namespace:'host'},()=>({contents:'export const getRequestHeaders=()=>({}),translate=s=>s,t=(s)=>s[0],substituteParamsExtended=s=>s;'}));
     }}]});

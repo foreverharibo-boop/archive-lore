@@ -56,6 +56,7 @@ const {nativePreferences,applyNativeTheme}=await import('${prefix}lore-native-pr
 const initialTheme=new URL(location.href).searchParams.get('theme') || 'default';
 window.testSettings={moduleSettings:{archiveLorePalette:initialTheme}};
 module.configureArchiveToastTheme(()=>nativePreferences(testSettings));
+module.configureArchiveToastNotifications(()=>testSettings.moduleSettings.showNotifications !== false);
 window.setTheme=theme=>{
  Object.assign(testSettings.moduleSettings,{archiveLorePalette:theme});
  applyNativeTheme(window.range?.dlg || document.createElement('div'),testSettings);
@@ -101,6 +102,26 @@ try {
         await page.goto('http://127.0.0.1:'+server.address().port+'/?theme='+theme);
         await page.waitForFunction(()=>window.ready);
         assert.deepEqual(await page.evaluate(()=>({dom:importUnchanged,observers:ownObservers(),api:assertHost()})),{dom:true,observers:0,api:true},'Import must not change DOM, host API or create observers');
+        // Preference changes take effect without reopening the view or reloading.
+        await page.evaluate(async()=>{
+            testSettings.moduleSettings.showNotifications=false;
+            window.suppressedHidden=0;
+            const progress=toast.info('Working','',{onHidden:()=>suppressedHidden++});
+            const success=toast.success('Saved');
+            progress.stop(true,true);success.find('a').on('click',()=>{});
+            window.recovery=toast.warning('Pending save: click to review','',{onclick:()=>window.reviewed=true});
+            toast.error('Provider failed');
+            toast.clear(progress);toast.clear(success);
+            await Promise.resolve();
+        });
+        assert.equal(await page.locator('.al-toast-info,.al-toast-success').count(),0);
+        assert.equal(await page.locator('.al-toast-warning,.al-toast-error').count(),2,'Suppressed progress cleanup must not dismiss errors or recovery');
+        assert.equal(await page.evaluate(()=>suppressedHidden),1);
+        await page.locator('.al-toast-warning .al-toast-body').click();
+        assert.equal(await page.evaluate(()=>reviewed),true);
+        await page.evaluate(()=>{testSettings.moduleSettings.showNotifications=true;toast.info('Working');toast.success('Saved');});
+        assert.equal(await page.locator('.al-toast').count(),4);
+        await page.evaluate(()=>toast.clear());
         await page.evaluate(()=>{window.before=toast.error('<img src=x onerror=alert(1)>','Settings error',{timeOut:0});});
         assert.equal(await page.locator('.al-toast img').count(),0,'Server/model text is literal');
         assert.equal(await page.evaluate(()=>hostContainer.outerHTML===hostSnapshot && hostContainer.parentElement===document.body),true,'Archive notifications leave the shared container alone');
@@ -157,7 +178,7 @@ try {
         await page.evaluate(async()=>{range.onClosing=()=>false;await range.complete(1);toast.error('저장하지 못했습니다. 연결 설정을 확인해 주세요.','Archive Lore');});
         assert.equal(await page.locator('#range > .al-toast-region').count(),1);assert(await hit());
         await stable('Closing/reopening nested dialogs must not move the notification');
-        await page.screenshot({path:`/tmp/archive-scoped-toast-${theme}-${viewport.width}.png`});
+        if(process.env.TOAST_SCREENSHOT_DIR)await page.screenshot({path:`${process.env.TOAST_SCREENSHOT_DIR}/archive-scoped-toast-${theme}-${viewport.width}.png`});
         await page.evaluate(()=>{range.onClosing=null;});
         // Actual AI-response link binding and reminder jQuery API remain supported.
         await page.evaluate(()=>{

@@ -449,7 +449,7 @@ export function handleMessageDeletion(deletion, settings) {
         saveMetadataForCurrentContext();
         updateAffectedButtonStates(oldStart, oldEnd, newStart, newEnd);
 
-        if (settings?.moduleSettings?.showNotifications) {
+        if (globalThis.archiveLoreFork || settings?.moduleSettings?.showNotifications) {
             const cleared = (oldStart != null && newStart == null) || (oldEnd != null && newEnd == null);
             toastr.warning(
                 cleared

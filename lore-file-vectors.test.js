@@ -104,7 +104,7 @@ test('native uploads and plugin jobs share one store, including existing server-
 test('server file migration is restartable and rejects files outside the authenticated root',async t=>{
     const f=fixture(t),legacyRoot=path.join(f.root,'archive-lore-server');fs.mkdirSync(legacyRoot);
     const k=await key();await privateStore(legacyRoot,'vectors').put(k,[1,2]);
-    const other=fixture(t);fs.rmSync(f.files,{recursive:true});fs.symlinkSync(other.files,f.files,'dir');
+    const other=fixture(t);fs.rmSync(f.files,{recursive:true});fs.symlinkSync(other.files,f.files,process.platform==='win32'?'junction':'dir');
     assert.throws(()=>sharedEmbeddings(f.root,legacyRoot),/외부/);
     fs.unlinkSync(f.files);fs.mkdirSync(f.files);const plugin=sharedEmbeddings(f.root,legacyRoot);
     assert.deepEqual(await plugin.get(k),[1,2]);

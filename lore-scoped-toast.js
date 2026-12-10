@@ -4,6 +4,11 @@ const dialogs = [];
 const notices = new Map();
 let region;
 let readTheme = () => ({ palette: 'default' });
+let readNotifications = () => true;
+
+export function configureArchiveToastNotifications(reader) {
+    readNotifications = reader;
+}
 
 // The entry point supplies a cheap settings reader. No host imports, DOM access,
 // global style changes, observers or polling are needed during module loading.
@@ -62,6 +67,15 @@ export function showArchiveDialog(dialog) {
 
 function notify(level, message, title, override = {}) {
     if (!globalThis.archiveLoreFork) return globalThis.toastr[level](message, title, override);
+    // Routine progress/success messages share one live preference. Warnings and
+    // errors always remain visible; previews and collection receipts are dialogs.
+    if ((level === 'info' || level === 'success') && readNotifications() === false) {
+        // A truthy, empty handle keeps .find/.stop/clear(handle) harmless. Returning
+        // undefined would turn a later clear(handle) into "clear every notice".
+        const handle = globalThis.jQuery();
+        queueMicrotask(() => override.onHidden?.());
+        return handle;
+    }
     title = '아카이브 로어';
     const defaults = globalThis.toastr?.options || {};
     // Read display preferences only. Host lifecycle callbacks may manipulate the

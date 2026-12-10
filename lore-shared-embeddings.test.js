@@ -117,6 +117,6 @@ test('interrupted disk migration resumes, preserves originals/destination, and r
 });
 test('migration rejects directories that escape the authenticated user root',t=>{
     const f=fixture(t),other=fixture(t),legacy=path.join(f.root,'archive-lore-server');fs.mkdirSync(legacy);
-    fs.symlinkSync(other.root,path.join(f.root,EMBEDDING_FOLDER),'dir');
+    fs.symlinkSync(other.root,path.join(f.root,EMBEDDING_FOLDER),process.platform==='win32'?'junction':'dir');
     assert.throws(()=>sharedEmbeddings(f.root,legacy),/외부/);
 });

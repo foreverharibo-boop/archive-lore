@@ -75,6 +75,7 @@ export function isSummaryEntry(entry) {
 
 export function getEntrySummaryTier(entry) {
   if (!entry || typeof entry !== "object") return 0;
+  if (entry.stmbCompression === true) return null;
   if (entry.stmbSummary === true) {
     const tier = normalizeTier(entry.stmbSummaryTier);
     return tier > 0 ? tier : 1;
@@ -87,6 +88,7 @@ export function getEntrySummaryTier(entry) {
 
 export function isEligibleSummarySourceEntry(entry, sourceTier) {
   if (!entry || typeof entry !== "object") return false;
+  if (entry.stmbCompression === true) return false;
   if (entry.stmemorybooks !== true) return false;
   if (entry.disable) return false;
   return getEntrySummaryTier(entry) === normalizeTier(sourceTier);

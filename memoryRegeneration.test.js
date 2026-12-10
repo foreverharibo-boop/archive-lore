@@ -646,3 +646,22 @@ test('source-chat validation requires the current lorebook and honors stored cha
         false,
     );
 });
+
+test('tierless compression can be regenerated from mixed sources without a sequence or tier',()=>{
+    const entries={
+        1:{uid:1,comment:'Plain lore',content:'source'},
+        2:{uid:2,stmemorybooks:true,stmbSummary:true,stmbSummaryTier:5,content:'old summary'},
+        3:{uid:3,stmemorybooks:true,stmbCompression:true,comment:'New Year',stmbSourceEntryUids:['1','2']},
+    };
+    const book={entries};
+    for(const indexes of [null,buildRegenerationIndexes(book)]) {
+        const result=getRegenerationEligibility(entries[3],book,indexes);
+        assert.equal(result.eligible,true);assert.equal(result.manualCompression,true);
+        assert.equal(Object.hasOwn(result,'tier'),false);assert.equal(Object.hasOwn(result,'sequenceNumber'),false);
+        assert.deepEqual(findActiveParentConsolidations(entries[1],book,indexes),[entries[3]]);
+    }
+    const options=buildConsolidationRegenerationOptions(2,undefined,true);
+    assert.equal(options.manualCompression,true);assert.equal(Object.hasOwn(options,'targetTier'),false);
+    entries[4]={uid:4,stmemorybooks:true,stmbCompression:true,stmbSourceEntryUids:['3']};
+    assert.equal(getRegenerationEligibility(entries[3],book).reason,'active-parent');
+});

@@ -84,12 +84,13 @@ export async function resumeConsolidationCheckpoint(checkpoint) {
 export async function commitSummaryEntriesRecoverable(options, onCheckpoint = null) {
     const { lorebookName, lorebookData, summaryCandidates = [], onCheckpoint: optionCheckpoint,
         chatRef, consolidationRunId = makeId(), ...commitOptions } = options;
-    if (commitOptions.targetTier === undefined) commitOptions.targetTier = 1;
+    if (commitOptions.manualCompression) delete commitOptions.targetTier;
+    else if (commitOptions.targetTier === undefined) commitOptions.targetTier = 1;
     const results = [];
     for (const candidate of summaryCandidates) {
         const prepared = prepareSummaryCandidateTitle(
-            await prepareSummaryCandidateKeywords(candidate, commitOptions.targetTier),
-            lorebookData, commitOptions.targetTier,
+            await prepareSummaryCandidateKeywords(candidate, commitOptions.targetTier, commitOptions.manualCompression),
+            lorebookData, commitOptions.targetTier, commitOptions.manualCompression,
         );
         const checkpoint = {
             id: makeId(), runId: consolidationRunId, lorebookName, candidate: prepared,
@@ -126,9 +127,11 @@ export async function dismissConsolidationCheckpoint(id) {
     return true;
 }
 
-export async function markConsolidationPostEffectsDone(lorebookName, targetTier, chatKey = null) {
+export async function markConsolidationPostEffectsDone(lorebookName, targetTier, chatKey = null, manualCompression = false) {
     const pending = records().filter(item => item.status === 'completed' && !item.postEffectsDone
-        && item.lorebookName === lorebookName && Number(item.options.targetTier) === Number(targetTier)
+        && item.lorebookName === lorebookName
+        && (manualCompression ? item.options.manualCompression === true
+            : !item.options.manualCompression && Number(item.options.targetTier) === Number(targetTier))
         && (!chatKey || item.chatKey === chatKey));
     if (!pending.length) return;
     for (const item of pending) item.postEffectsDone = true;

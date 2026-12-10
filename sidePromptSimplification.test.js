@@ -58,11 +58,11 @@ test('powered-off prompt cannot run through the button runner',async()=>{
 test('creation order survives toggles/renames/reloads, and powered-off set items are skipped before macro validation',async()=>{
  const bundled=await build({entryPoints:[fileURLToPath(new URL('./sidePromptsManager.js',import.meta.url))],bundle:true,write:false,format:'cjs',platform:'node',plugins:[{name:'host',setup(b){
   b.onResolve({filter:/^\.\.\//},a=>({path:a.path,namespace:'host'}));
-  b.onLoad({filter:/.*/,namespace:'host'},()=>({contents:'export const getRequestHeaders=()=>({}),translate=s=>s,t=s=>s[0],substituteParamsExtended=s=>s;'}));
+  b.onLoad({filter:/.*/,namespace:'host'},()=>({contents:'export const getRequestHeaders=()=>({}),translate=s=>s,t=s=>s[0],substituteParamsExtended=s=>s,sha256=()=>"unused-for-fresh-install";'}));
  }}]});
  let saved=null;
  const scope={module:{exports:{}},exports:{},console,structuredClone,btoa,unescape,encodeURIComponent,
-  fetch:async(_url,options)=>options.method==='GET'?{ok:!!saved,text:async()=>saved}:{ok:true,...(saved=Buffer.from(JSON.parse(options.body).data,'base64').toString('utf8'),{})}};
+  fetch:async(_url,options)=>options.method==='GET'?{ok:!!saved,status:saved?200:404,text:async()=>saved}:{ok:true,...(saved=Buffer.from(JSON.parse(options.body).data,'base64').toString('utf8'),{})}};
  vm.runInNewContext(bundled.outputFiles[0].text,scope);const m=scope.module.exports;
  const first=await m.upsertTemplate({name:'First',enabled:true,prompt:'First',settings:{},triggers:{commands:[]}});
  const second=await m.upsertTemplate({name:'Second',enabled:true,prompt:'Second',settings:{},triggers:{commands:[]}});

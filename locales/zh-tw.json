@@ -1632,5 +1632,13 @@
     "ArchiveLore_Policy_Empty": "新增對象以一起登記姓名與備註。",
     "ArchiveLore_Policy_Legacy": "沒有姓名的舊備註仍按原方式用於問題和對話檢索。填寫姓名後，會自動關聯選中的記憶。",
     "ArchiveLore_Policy_NameRequired": "請輸入要關聯此備註的姓名或別名。",
-  "ArchiveLore_UnhideRangeManually": "訊息 {{start}}–{{end}} 已隱藏。請在聊天中執行 /unhide {{start}}-{{end}} 後重試。"
+  "ArchiveLore_UnhideRangeManually": "訊息 {{start}}–{{end}} 已隱藏。請在聊天中執行 /unhide {{start}}-{{end}} 後重試。",
+    "ArchiveLore_Side_Preferences": "偏好與習慣",
+    "ArchiveLore_Side_Commitments": "承諾、計畫與未解決事項",
+    "ArchiveLore_Side_Feelings": "情緒與關係變化",
+    "ArchiveLore_Side_DefaultSet": "Archive Lore · 預設側邊紀錄",
+    "ArchiveLore_Side_LoadFailed": "無法載入側邊提示詞。現有資料未被修改。",
+    "ArchiveLore_Side_InvalidFile": "側邊提示詞檔案格式無效。現有資料未被修改。",
+    "ArchiveLore_Side_TargetConflict": "合併的側邊提示詞在此聊天中使用不同的目標世界書。請先在側邊提示詞編輯器中選擇儲存位置，再執行。",
+    "ArchiveLore_Side_SelectTarget": "選擇儲存位置（原儲存位置不同）"
 }

@@ -1629,5 +1629,13 @@
     "ArchiveLore_Policy_Empty": "Adicione uma pessoa para registrar seus nomes e sua nota juntos.",
     "ArchiveLore_Policy_Legacy": "Notas antigas sem nome mantêm o funcionamento anterior nas buscas por perguntas e diálogo. Adicione um nome para vinculá-las automaticamente às memórias selecionadas.",
     "ArchiveLore_Policy_NameRequired": "Digite um nome ou apelido para vincular esta nota.",
-  "ArchiveLore_UnhideRangeManually": "As mensagens {{start}}–{{end}} estão ocultas. Execute /unhide {{start}}-{{end}} na conversa e tente novamente."
+  "ArchiveLore_UnhideRangeManually": "As mensagens {{start}}–{{end}} estão ocultas. Execute /unhide {{start}}-{{end}} na conversa e tente novamente.",
+    "ArchiveLore_Side_Preferences": "Preferências e hábitos",
+    "ArchiveLore_Side_Commitments": "Promessas, planos e questões pendentes",
+    "ArchiveLore_Side_Feelings": "Sentimentos e mudanças nos relacionamentos",
+    "ArchiveLore_Side_DefaultSet": "Archive Lore · Registros secundários padrão",
+    "ArchiveLore_Side_LoadFailed": "Não foi possível carregar os prompts secundários. Os dados existentes não foram alterados.",
+    "ArchiveLore_Side_InvalidFile": "Arquivo de prompts secundários inválido. Os dados existentes não foram alterados.",
+    "ArchiveLore_Side_TargetConflict": "Os prompts secundários combinados têm lorebooks de destino diferentes neste chat. Escolha um destino no editor antes de executá-los.",
+    "ArchiveLore_Side_SelectTarget": "Escolher destino (destinos anteriores diferentes)"
 }

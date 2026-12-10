@@ -1632,5 +1632,13 @@
     "ArchiveLore_Policy_Empty": "対象を追加して名前とメモを登録してください。",
     "ArchiveLore_Policy_Legacy": "名前のない既存メモは質問・会話検索で従来どおり参照します。名前を入力すると、選択した記憶に自動で関連付けます。",
     "ArchiveLore_Policy_NameRequired": "メモに関連付ける名前・別名を入力してください。",
-  "ArchiveLore_UnhideRangeManually": "メッセージ{{start}}〜{{end}}は非表示です。チャットで /unhide {{start}}-{{end}} を実行してから再試行してください。"
+  "ArchiveLore_UnhideRangeManually": "メッセージ{{start}}〜{{end}}は非表示です。チャットで /unhide {{start}}-{{end}} を実行してから再試行してください。",
+    "ArchiveLore_Side_Preferences": "好み・習慣",
+    "ArchiveLore_Side_Commitments": "約束・計画・未解決事項",
+    "ArchiveLore_Side_Feelings": "感情・関係の変化",
+    "ArchiveLore_Side_DefaultSet": "Archive Lore · 標準サイド記録",
+    "ArchiveLore_Side_LoadFailed": "サイドプロンプトを読み込めませんでした。既存のデータは変更していません。",
+    "ArchiveLore_Side_InvalidFile": "サイドプロンプトファイルの形式が不正です。既存のデータは変更していません。",
+    "ArchiveLore_Side_TargetConflict": "統合されたサイドプロンプトで、このチャットの保存先ロアブックが異なります。実行前にサイドプロンプト編集で保存先を選択してください。",
+    "ArchiveLore_Side_SelectTarget": "保存先を選択（以前の保存先が異なります）"
 }

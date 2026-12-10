@@ -1632,5 +1632,13 @@
     "ArchiveLore_Policy_Empty": "Tambah subjek untuk mendaftarkan nama dan nota bersama.",
     "ArchiveLore_Policy_Legacy": "Nota lama tanpa nama kekal digunakan seperti dahulu dalam carian soalan dan dialog. Masukkan nama untuk memautkannya secara automatik kepada ingatan terpilih.",
     "ArchiveLore_Policy_NameRequired": "Masukkan nama atau alias untuk memautkan nota ini.",
-  "ArchiveLore_UnhideRangeManually": "Mesej {{start}}–{{end}} disembunyikan. Jalankan /unhide {{start}}-{{end}} dalam sembang kemudian cuba lagi."
+  "ArchiveLore_UnhideRangeManually": "Mesej {{start}}–{{end}} disembunyikan. Jalankan /unhide {{start}}-{{end}} dalam sembang kemudian cuba lagi.",
+    "ArchiveLore_Side_Preferences": "Pilihan dan tabiat",
+    "ArchiveLore_Side_Commitments": "Janji, rancangan dan isu belum selesai",
+    "ArchiveLore_Side_Feelings": "Perasaan dan perubahan hubungan",
+    "ArchiveLore_Side_DefaultSet": "Archive Lore · Catatan sampingan lalai",
+    "ArchiveLore_Side_LoadFailed": "Prompt sampingan tidak dapat dimuatkan. Data sedia ada tidak diubah.",
+    "ArchiveLore_Side_InvalidFile": "Fail prompt sampingan tidak sah. Data sedia ada tidak diubah.",
+    "ArchiveLore_Side_TargetConflict": "Prompt sampingan yang digabungkan mempunyai destinasi lorebook berbeza dalam sembang ini. Pilih destinasi dalam penyunting sebelum menjalankannya.",
+    "ArchiveLore_Side_SelectTarget": "Pilih destinasi (destinasi terdahulu berbeza)"
 }

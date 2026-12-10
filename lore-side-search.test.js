@@ -25,13 +25,13 @@ test('only explicit opt-out excludes a stable template key, independently of gen
 test('actual template storage preserves opt-out on save, rename, reload, import and generation-enable changes',async()=>{
     const built=await build({entryPoints:[fileURLToPath(new URL('./sidePromptsManager.js',import.meta.url))],bundle:true,write:false,format:'cjs',platform:'node',plugins:[{name:'host-stubs',setup(b){
         b.onResolve({filter:/^\.\.\//},args=>({path:args.path,namespace:'host'}));
-        b.onLoad({filter:/.*/,namespace:'host'},()=>({contents:'export const getRequestHeaders=()=>({}),translate=s=>s,t=(s)=>s[0],substituteParamsExtended=s=>s;'}));
+        b.onLoad({filter:/.*/,namespace:'host'},()=>({contents:'export const getRequestHeaders=()=>({}),translate=s=>s,t=(s)=>s[0],substituteParamsExtended=s=>s,sha256=()=>"unused-for-fresh-install";'}));
     }}]});
     let saved=null,fail=false,clears=0;
     const sandbox={module:{exports:{}},exports:{},console:{log(){},warn(){}},structuredClone,btoa,unescape,encodeURIComponent,
         archiveLoreFork:true,archiveLoreSearch:{clearPrompts(){clears++;},controller:{clearRecall(){}}},
         fetch:async(url,options)=>{
-            if(options.method==='GET')return {ok:!!saved,text:async()=>saved};
+            if(options.method==='GET')return {ok:!!saved,status:saved?200:404,text:async()=>saved};
             if(fail)return {ok:false,status:500,statusText:'failure'};
             saved=Buffer.from(JSON.parse(options.body).data,'base64').toString('utf8');return {ok:true};
         }};

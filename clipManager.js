@@ -1182,6 +1182,7 @@ function resolveCompactionProfileConnection(profileIndex = getCompactionProfileI
             api,
             model: modelInfo.model || '',
             temperature: modelInfo.temperature ?? 0.3,
+            archiveLoreConnectionProfileId: profile?.archiveLoreConnectionProfileId || '',
             reverseProxy: !!profile?.connection?.reverseProxy,
             useChatCompletionService: !!profile?.useChatCompletionService && api !== 'full-manual',
             chatCompletionPreset:
@@ -1195,6 +1196,7 @@ function resolveCompactionProfileConnection(profileIndex = getCompactionProfileI
     return {
         ...conn,
         temperature: conn.temperature ?? 0.3,
+        archiveLoreConnectionProfileId: profile?.archiveLoreConnectionProfileId || '',
         useChatCompletionService: !!profile.useChatCompletionService && conn.api !== 'full-manual',
         chatCompletionPreset:
             !!profile.useChatCompletionService && conn.api !== 'full-manual'
@@ -1259,7 +1261,7 @@ async function requestCompaction(entry, entryKind, template = getCompactionPromp
         extra.max_tokens = oai_settings.openai_max_tokens;
     }
 
-    const { text } = await requestCompletion({
+    const { text, full } = await requestCompletion({
         api: connection.api,
         model: connection.model || '',
         temperature: connection.temperature ?? 0.3,
@@ -1267,6 +1269,7 @@ async function requestCompaction(entry, entryKind, template = getCompactionPromp
         endpoint: connection.endpoint,
         apiKey: connection.apiKey,
         connectionProfileId: connection.connectionProfileId,
+        archiveLoreConnectionProfileId: connection.archiveLoreConnectionProfileId,
         reverseProxy: !!connection.reverseProxy,
         extra,
         useChatCompletionService: !!connection.useChatCompletionService,
@@ -1274,7 +1277,12 @@ async function requestCompaction(entry, entryKind, template = getCompactionPromp
     });
     const compacted = String(text || '').trim();
     if (!compacted) {
-        throw new Error(tr('STMemoryBooks_Compaction_Empty', 'Compaction returned empty content.'));
+        const message = tr('STMemoryBooks_Compaction_Empty', 'Compaction returned empty content.');
+        // Some ST backends return an error envelope with HTTP 200. Keep its
+        // explanation instead of reducing every provider failure to empty text.
+        const providerMessage = typeof full?.error === 'string' ? full.error : full?.error?.message;
+        throw new Error(typeof providerMessage === 'string' && providerMessage.trim()
+            ? `${message} ${providerMessage.trim()}` : message);
     }
     return compacted;
 }
@@ -1289,7 +1297,7 @@ async function showCompactionPromptEditorPopup() {
         <div class="world_entry_form_control">
             <textarea id="stmb-compaction-prompt-template" class="text_pole textarea_compact" rows="18">${escapeHtml(getCompactionPromptTemplate())}</textarea>
         </div>
-        <div class="buttons_block gap10px">
+        <div id="stmb-compaction-editor-actions" class="buttons_block gap10px">
             <button id="stmb-compaction-save-prompt" type="button" class="menu_button">${escapeHtml(tr('STMemoryBooks_Compaction_SavePrompt', 'Save Prompt'))}</button>
             <button id="stmb-compaction-reset-prompt" type="button" class="menu_button">${escapeHtml(tr('STMemoryBooks_Compaction_ResetPrompt', 'Reset to Default'))}</button>
             <button id="stmb-compaction-cancel-prompt" type="button" class="menu_button">${escapeHtml(tr('STMemoryBooks_Cancel', 'Cancel'))}</button>

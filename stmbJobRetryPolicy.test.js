@@ -34,7 +34,7 @@ test('collects only canceled after-memory children from the retried memory', () 
 
     assert.deepEqual(
         collectCanceledAfterMemoryJobs(memory, history).map(job => job.id),
-        ['first', 'second', 'assistance'],
+        ['first', 'second'],
     );
 });
 

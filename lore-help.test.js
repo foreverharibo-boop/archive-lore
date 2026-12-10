@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import {HELP,helpFor} from './lore-help-catalog.js';
 const control=(id='',name='',dataset={},classes=[])=>({id,name,dataset,classList:{contains:k=>classes.includes(k)}});
 test('every static native setting control has guidance, including reminder data keys',()=>{
- const files=['templates.js','profileManager.js','sidePromptsPopup.js','contextSettingsPopup.js','clipManager.js','index.js','autosummary.js','utils.js','stmbJobs.js','confirmationPopup.js','clipReview.js'];
+ const files=['templates.js','profileManager.js','sidePromptsPopup.js','contextSettingsPopup.js','clipManager.js','index.js','autosummary.js','utils.js','stmbJobs.js','confirmationPopup.js'];
  const missing=[];let count=0;
  for(const file of files){for(const [tag]of fs.readFileSync(new URL(file,import.meta.url),'utf8').matchAll(/<(?:input|select|textarea)\b[^>]*>/g)){
   if(/\stype="(?:file|hidden)"/.test(tag))continue;
@@ -17,7 +17,7 @@ test('every static native setting control has guidance, including reminder data 
 });
 test('dynamic side editors and library operation settings resolve to the correct guidance',()=>{
  for(const id of ['stmb-sp-edit-prompt','stmb-sp-new-response-format','stmb-pm-edit-prompt','stmb-apm-new-prompt','stmb-compaction-request-profile-select','stmb-clip-entry-position','stmb-clip-entry-order-mode','stmb-consolidation-preview-content-5'])assert(helpFor(control(id)),id);
- for(const key of ['stmb-sp-set-item-prompt','stmb-sp-set-item-label','stmb-sp-set-item-macro','stmb-sp-special-mode'])assert(helpFor(control('','',{},[key])),key);
+ for(const key of ['stmb-sp-set-item-prompt','stmb-sp-set-item-label','stmb-sp-set-item-macro'])assert(helpFor(control('','',{},[key])),key);
  assert.match(helpFor(control('','',{alHelpKey:'range-end'})),/끝 번호도 포함/);
  assert.match(helpFor(control('','',{memoryReminder:'automaticMemoryReminderInterval'})),/메시지 개수/);
  assert.equal(helpFor(control('unknown-host-setting')),'');

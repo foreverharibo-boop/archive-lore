@@ -148,21 +148,11 @@ try{
     const sideStart=sideSource.indexOf(sideMarker)+sideMarker.length;
     const sideTemplate=Handlebars.compile(sideSource.slice(sideStart,sideSource.indexOf('`);',sideStart)));
     await page.setViewportSize({width:320,height:900});
-    await page.locator('#content').evaluate((el,html)=>{el.innerHTML='<div id="stmb-sp-list">'+html+'</div>';},sideTemplate({items:[{key:'relationship',name:'Relationship Turning Points',enabled:true,badges:['메모리 후','수동']},{key:'memory-assistance',name:'Memory Assistance',special:true,modeOff:true,badges:['Memory Assistance: 사용 안 함']}]}));
+    await page.locator('#content').evaluate((el,html)=>{el.innerHTML='<div id="stmb-sp-list">'+html+'</div>';},sideTemplate({items:[{key:'relationship',name:'Relationship Turning Points',enabled:true,badges:['메모리 후','수동']}]}));
     assert(await page.locator('.stmb-sp-action-edit').first().isVisible());
     assert(await page.locator('.stmb-sp-action-delete').isVisible());
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert(await page.locator('.stmb-sp-action-delete').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
-    await page.locator('.stmb-sp-special-mode + .al-setting-help').waitFor();
-    for(const width of [320,390,768])for(const font of [16,22]){
-        await page.setViewportSize({width,height:900});await page.locator('#content').evaluate((el,font)=>el.style.fontSize=font+'px',font);
-        const select=await page.locator('.stmb-sp-special-mode').boundingBox(),note=await page.locator('.stmb-sp-special-mode + .al-setting-help').boundingBox();
-        assert(note.y>=select.y+select.height,'assistance explanation must be below controls');
-        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    }
-    await page.setViewportSize({width:390,height:900});
-    await page.evaluate(()=>document.fonts.ready);
-    await page.screenshot({path:'/tmp/archive-lore-assistance.png',fullPage:true});
     // Render the real native profile template, not a replacement UI.
     Handlebars.registerHelper('eq',(a,b)=>a===b);
     const source=await fs.readFile(root+'profileManager.js','utf8');

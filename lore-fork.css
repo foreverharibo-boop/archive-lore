@@ -136,11 +136,6 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 .al-fork-surface #stmb-sp-list {max-height:none!important;overflow:visible!important;padding:0!important;}
 .al-fork-surface #stmb-sp-set-controls table {table-layout:fixed;}
 .al-fork-surface #stmb-sp-set-controls td {overflow-wrap:anywhere;text-align:left;}
-.al-fork-surface #stmb-sp-list tr:has(.stmb-sp-special-mode) .stmb-sp-inline-actions {display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;width:100%;align-items:center;}
-.al-fork-surface #stmb-sp-list .stmb-sp-special-mode {grid-column:1;grid-row:1;width:100%!important;min-width:0!important;max-width:100%;}
-.al-fork-surface #stmb-sp-list tr:has(.stmb-sp-special-mode) .stmb-sp-action-edit {grid-column:2;grid-row:1;}
-.al-fork-surface #stmb-sp-list tr:has(.stmb-sp-special-mode) .stmb-sp-action-reset {grid-column:3;grid-row:1;}
-.al-fork-surface #stmb-sp-list tr:has(.stmb-sp-special-mode) .al-setting-help {grid-row:2;margin-bottom:0;}
 .al-side-auto-toggle {margin:12px 0;text-align:left;}
 .al-side-auto-toggle label {display:flex;align-items:center;gap:8px;}
 .al-side-auto-toggle input[type=checkbox] {box-sizing:border-box;flex:0 0 18px!important;width:18px!important;min-width:18px!important;max-width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important;margin:0!important;padding:0!important;accent-color:var(--al-fg,var(--SmartThemeBodyColor));}
@@ -157,8 +152,6 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
     .al-fork-surface #stmb-sp-list td:first-child {grid-column:1/-1;font-weight:550;}
     .al-fork-surface #stmb-sp-list td:nth-child(2) {font-size:.88em;opacity:.7;}
     .al-fork-surface #stmb-sp-list .stmb-sp-inline-actions {gap:8px!important;flex-wrap:wrap;justify-content:flex-end;}
-    .al-fork-surface #stmb-sp-list tr:has(.stmb-sp-special-mode) td {grid-column:1/-1;}
-    .al-fork-surface #stmb-sp-list tr:has(.stmb-sp-special-mode) .badge {display:inline;white-space:normal;overflow-wrap:break-word;}
     .al-fork-surface #stmb-sp-set-controls :is(table,tbody) {display:block;width:100%;}
     .al-fork-surface #stmb-sp-set-controls thead {display:none;}
     .al-fork-surface #stmb-sp-set-controls tr {display:grid;grid-template-columns:1fr auto;align-items:center;}

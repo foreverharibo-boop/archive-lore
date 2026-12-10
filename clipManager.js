@@ -22,7 +22,7 @@ import { getPopupSort, mountTableSort } from './viewSort.js';
 import { getEntryByTitle, isMemoryEntry } from './addlore.js';
 import { validateLorebookRequirement } from './lorebookValidation.js';
 import { isSidePromptEntryTitle } from './sidePrompts.js';
-import { applySelectedRegex, requestCompletion } from './stmemory.js';
+import { requestCompletion } from './stmemory.js';
 import {
     getCurrentApiInfo,
     getCurrentManualLorebookResolution,
@@ -33,17 +33,14 @@ import {
     resolveEffectiveConnectionFromProfile,
     withGoBackButton,
 } from './utils.js';
-import { withStmbWriteLane } from './stmbJobs.js';
 import {
     DEFAULT_COMPACTION_PROMPT_TEMPLATE,
 } from './clipPromptDefaults.js';
-import { stableHashString } from './clipReviewPolicy.js';
 import { readFormattedClip, renderClipFormat, setClipFormat } from './clipFormatPolicy.js';
 
 export {
     DEFAULT_COMPACTION_PROMPT_TEMPLATE,
 } from './clipPromptDefaults.js';
-export { stableHashString } from './clipReviewPolicy.js';
 
 const MODULE_NAME = 'STMemoryBooks-ClipManager';
 const CREATE_NEW_VALUE = '__stmb_create_new_clip_entry__';
@@ -1397,52 +1394,8 @@ function notifyCompactionRequestSettled(options) {
     }
 }
 
-function getEntryStableId(entry) {
-    const id = entry?.uid ?? entry?.id ?? null;
-    return id === undefined || id === null ? null : String(id);
-}
 
-function findEntryByStableId(lorebookData, id) {
-    const wanted = id === undefined || id === null ? null : String(id);
-    if (!wanted) return null;
-    return Object.values(lorebookData?.entries || {})
-        .find(entry => getEntryStableId(entry) === wanted) || null;
-}
 
-export async function applyClipReviewSuggestion(lorebookName, candidate, options = {}) {
-    let applied = false;
-    await withStmbWriteLane({ type: 'lorebook', name: lorebookName }, async () => {
-        const lorebookData = await loadWorldInfo(lorebookName);
-        const entry = findEntryByStableId(lorebookData, candidate?.uid);
-        if (!entry) throw new Error(tr('STMemoryBooks_ClipReview_TargetMissing', 'The suggested Clip no longer exists.'));
-        if (entry.disable) throw new Error(tr('STMemoryBooks_ClipReview_TargetDisabled', 'This Clip is disabled. Run Memory Assistance again after enabling it.'));
-        if (!isClipEntryTitle(entry.comment || '')) {
-            throw new Error(tr('STMemoryBooks_ClipReview_TargetNotClip', 'The suggestion target is no longer an STMB Clip.'));
-        }
-        // Retired topical entries and old pending replacements remain untouched.
-        if (candidate?.type !== 'ordinary' || entry?.data?.extensions?.aikobots?.topical_clip) {
-            throw new Error(tr('STMemoryBooks_ClipReview_TargetTypeChanged', 'The Clip type changed after this review. Run Memory Assistance again.'));
-        }
-        if (candidate?.contentHash && stableHashString(entry.content || '') !== candidate.contentHash) {
-            const error = new Error(tr('STMemoryBooks_ClipReview_TargetChanged', 'The Clip changed after this review. Run Memory Assistance again before applying the suggestion.'));
-            error.code = 'CLIP_REVIEW_TARGET_CHANGED';
-            throw error;
-        }
-
-        let content = String(entry.content || '');
-        const headline = getClipHeadlineFromTitle(entry.comment || '');
-        for (const addition of candidate.additions || []) {
-            if (hasDuplicateBullet(content, addition.text)) continue;
-            content = buildUpdatedExistingContent({ ...entry, content }, addition.text, headline);
-        }
-        if (content === entry.content) return;
-        if (!options.skipLongEntryWarning && !await showLongEntryWarning(lorebookName, lorebookData, entry, content)) return;
-        entry.content = content;
-        await saveLorebook(lorebookName, lorebookData);
-        applied = true;
-    });
-    return applied;
-}
 
 export async function showStmbEntryReviewPopup(options = {}) {
     if (!Array.isArray(world_names) || world_names.length === 0) {

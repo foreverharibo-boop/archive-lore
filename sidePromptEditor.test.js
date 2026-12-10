@@ -55,12 +55,12 @@ test('new editor works without removed controls and leaves activation to the out
  assert.equal(h.saved[0].settings.lorebook.entryTitleOverride,undefined);
  assert.equal(h.saved[0].settings.sideWriteMode,'refresh');
 });
-test('Run now is accessible, disabled with power off, and absent for the separate memory assistant',()=>{
+test('Run now is accessible and disabled with power off',()=>{
  const templateSource=fs.readFileSync(new URL('./templatesSidePrompts.js',import.meta.url),'utf8');
  const scope={Handlebars};vm.createContext(scope);
  vm.runInContext(templateSource.replace(/import .*?;\n/,'').replace('export const sidePromptsTableTemplate =','globalThis.render ='),scope);
- const render=(enabled,special=false)=>scope.render({items:[{key:'a',name:'A',enabled,special}]});
+ const render=enabled=>scope.render({items:[{key:'a',name:'A',enabled}]});
  assert.match(render(true),/stmb-sp-action-run[^>]*aria-label="지금 실행"\s*>/);
  assert.match(render(false),/stmb-sp-action-run[^>]*disabled/);
- assert(!render(true,true).includes('stmb-sp-action-run'));
+ assert(!render(true).includes('stmb-sp-special-mode'));
 });

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -53,7 +54,7 @@ test('powered-off prompt cannot run through the button runner',async()=>{
 });
 
 test('creation order survives toggles/renames/reloads, and powered-off set items are skipped before macro validation',async()=>{
- const bundled=await build({entryPoints:[new URL('./sidePromptsManager.js',import.meta.url).pathname],bundle:true,write:false,format:'cjs',platform:'node',plugins:[{name:'host',setup(b){
+ const bundled=await build({entryPoints:[fileURLToPath(new URL('./sidePromptsManager.js',import.meta.url))],bundle:true,write:false,format:'cjs',platform:'node',plugins:[{name:'host',setup(b){
   b.onResolve({filter:/^\.\.\//},a=>({path:a.path,namespace:'host'}));
   b.onLoad({filter:/.*/,namespace:'host'},()=>({contents:'export const getRequestHeaders=()=>({}),translate=s=>s,t=s=>s[0],substituteParamsExtended=s=>s;'}));
  }}]});

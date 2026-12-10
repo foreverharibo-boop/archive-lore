@@ -283,7 +283,6 @@ export const localeData_en = {
     'STMemoryBooks_Clip_SaveTemplate': 'Save',
     'STMemoryBooks_Clip_ShowDisabled': 'Show disabled clips',
     'STMemoryBooks_Clip_OutletNameRequired': 'Enter an Outlet Name.',
-    'STMemoryBooks_ClipReview_TargetDisabled': 'This Clip is disabled. Run Memory Assistance again after enabling it.',
     'STMemoryBooks_TopicalClip_Button': 'Create Topical Clip',
     'STMemoryBooks_TopicalClip_Description': 'Create or update a focused Clip-style memory entry about one topic.',
     'STMemoryBooks_TopicalClip_OpenFailed': 'Failed to open Topical Clip',

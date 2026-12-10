@@ -40,7 +40,6 @@ export function mountCollectionPreferences(root, { settings, save, translate = t
     if (!anchor || root.querySelector('#al-collection-options')) return;
     const doc = root.ownerDocument, box = doc.createElement('div');
     box.id = 'al-collection-options';
-    box.className = 'world_entry_form_control marginTop10';
     const fields = [
         ['archiveLoreCollectionNoKeywords', 'al-collection-no-keywords', 'ArchiveLore_CollectionNoKeywords', '수집 시 키워드 생성 안 함',
             'ArchiveLore_CollectionNoKeywordsHelp', '새 수집의 키워드 생성을 요청하지 않고 빈 키워드로 저장합니다. 기존 항목의 키워드는 바꾸지 않습니다.'],

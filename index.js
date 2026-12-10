@@ -6,7 +6,6 @@ import { mountCollectionPreferences } from './lore-collection-options.js';
 import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
 import { mountInjectionPreference } from './lore-injection-view.js';
 import { applyAutoHideRanges } from './lore-auto-hide.js';
-import { captureIntervalScene } from './lore-side-after-memory.js';
 import { nativePreferences, applyNativeTheme, resolveBookPreference, createNativePreferences, BOOK_MODES } from './lore-native-preferences.js';
 import { resolveSearchBooks } from './lore-book-sources.js';
 import { scenePreview, mountLazyDetails } from './lore-native-lazy.js';
@@ -93,12 +92,10 @@ import { CONSOLIDATION_REGENERATION_PRESET_KEY, MEMORY_TIER_CACHE_REFRESH_EVENT,
 import { buildConsolidationWorkItemOptions } from "./consolidationWorkItemPolicy.js";
 
 import {
-  evaluateTrackers,
   generateSidePromptFromSnapshot,
   isSidePromptEntryTitle,
   prepareSidePromptRegenerationRun,
   runAfterMemory,
-  beginSidePromptCollection,
   runSidePrompt,
   runSidePromptSet,
 } from "./sidePrompts.js";
@@ -357,7 +354,6 @@ let hasBeenInitialized = false;
 let branchLorebookController = null;
 const deferredQueuedAutoHideRanges = new Map();
 
-let archiveSideIntervalRetry = null;
 
 // Supported Chat Completion sources
 const SUPPORTED_COMPLETION_SOURCES = [
@@ -594,39 +590,12 @@ async function handleChatChanged(chatId) {
 
 async function handleMessageReceived() {
   if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
-  const reminderChatKey = getStmbChatKey();
-  const intervalEpoch = getStmbStopEpoch();
-  try {
-    setTimeout(validateSceneMarkers, SCENE_MANAGEMENT.VALIDATION_DELAY_MS);
-
-    if (getStmbChatKey() === reminderChatKey && getStmbStopEpoch() === intervalEpoch) {
-      if (globalThis.archiveLoreFork && isMemoryProcessing()) {
-        archiveSideIntervalRetry = { chatKey: reminderChatKey, epoch: intervalEpoch };
-      } else {
-        archiveSideIntervalRetry = null;
-        await evaluateTrackers();
-      }
-    }
-  } catch (error) {
-    console.error(
-      translate(
-        "STMemoryBooks: Error in handleMessageReceived:",
-        "index.error.handleMessageReceived",
-      ),
-      error,
-    );
-  }
+  setTimeout(validateSceneMarkers, SCENE_MANAGEMENT.VALIDATION_DELAY_MS);
 }
 
 async function handleStmbJobStateChanged() {
   if (isGroupChatContext(getContext())) return;
   notifyCollectionCompletion();
-  if (hasPendingProgress() || hasActiveStmbJobs(getStmbChatKey())) return;
-  const pending=archiveSideIntervalRetry;
-  if (pending?.chatKey!==getStmbChatKey() || isMemoryProcessing()) return;
-  archiveSideIntervalRetry=null;
-  try { if(pending.epoch===getStmbStopEpoch())await evaluateTrackers(); }
-  catch(error){console.warn('Archive Lore: side interval retry failed',error);}
 }
 
 /**
@@ -931,7 +900,6 @@ async function handleSceneMemoryCommand(namedArgs, unnamedArgs) {
 async function handleStmbCatchupCommand(namedArgs) {
   if (globalThis.archiveLoreFork) assertSoloChat(getContext());
   if (guardPendingProgress()) return "";
-  let finishSideCollection = null;
   try {
     if (isMemoryProcessing()) {
       toastr.info(
@@ -1067,7 +1035,6 @@ async function handleStmbCatchupCommand(namedArgs) {
       translate("STMemoryBooks", "index.toast.title"),
     );
 
-    finishSideCollection = beginSidePromptCollection(sourceKey);
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
       toastr.info(
@@ -1100,8 +1067,6 @@ async function handleStmbCatchupCommand(namedArgs) {
       __st_t_tag`Failed to run /stmb-catchup: ${error.message}`,
       translate("STMemoryBooks", "index.toast.title"),
     );
-  } finally {
-    finishSideCollection?.();
   }
 
   return "";
@@ -1540,9 +1505,6 @@ const sidePromptSetEnumProvider = (executor, options = {}) => {
 function getSPTriggersSummary(tpl) {
   const badges = [];
   const trig = tpl?.triggers || {};
-  if (trig.onInterval && Number(trig.onInterval.visibleMessages) >= 1) {
-    badges.push(`Interval:${Number(trig.onInterval.visibleMessages)}`);
-  }
   if (trig.onAfterMemory && !!trig.onAfterMemory.enabled) {
     badges.push("AfterMemory");
   }
@@ -3486,7 +3448,6 @@ async function executeMemoryGeneration(
         throw Error(`날짜별 구간 #${range.start}–#${range.end}에 포함할 본문이 없습니다. 숨긴 메시지 포함 설정이나 수집 범위를 확인해 주세요.`);
       compiledScene.metadata.archiveLoreDateRanges = ranges;
     }
-    if (globalThis.archiveLoreFork) captureIntervalScene(compiledScene, { chat, compileScene, createSceneRequest });
     const promptContext = memoryOriginSnapshot.sceneContext;
     compiledScene.metadata = {
       ...(compiledScene.metadata || {}),
@@ -3922,7 +3883,6 @@ async function buildQueuedMemoryJob(
     );
   const sceneRequest = createSceneRequest(sceneData.sceneStart, sceneData.sceneEnd);
   const compiledScene = compileScene(sceneRequest);
-  if (globalThis.archiveLoreFork) captureIntervalScene(compiledScene, { chat, compileScene, createSceneRequest });
   const promptContext = originSnapshot.sceneContext;
   compiledScene.metadata = {
     ...(compiledScene.metadata || {}),

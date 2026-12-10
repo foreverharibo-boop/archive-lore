@@ -1,4 +1,5 @@
 import { isRetiredMemoryAssistanceJob } from './retiredMemoryAssistance.js';
+import { isRetiredSideIntervalJob } from './lore-retired-side-interval.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
@@ -26,7 +27,7 @@ export function buildRetryJobInput(job = {}) {
     retryInput.state = 'queued';
     retryInput.cancelled = false;
     if (Array.isArray(retryInput.payload?.retryAfterMemoryJobs)) {
-        retryInput.payload.retryAfterMemoryJobs = retryInput.payload.retryAfterMemoryJobs.filter(child => !isRetiredMemoryAssistanceJob(child));
+        retryInput.payload.retryAfterMemoryJobs = retryInput.payload.retryAfterMemoryJobs.filter(child => !isRetiredMemoryAssistanceJob(child) && !isRetiredSideIntervalJob(child));
     }
     return retryInput;
 }
@@ -43,6 +44,7 @@ export function collectCanceledAfterMemoryJobs(memoryJob, recentHistory = []) {
             && String(job?.state || '') === 'canceled'
             && AFTER_MEMORY_JOB_TYPES.has(String(job?.type || ''))
             && !isRetiredMemoryAssistanceJob(job)
+            && !isRetiredSideIntervalJob(job)
             && String(job?.payload?.trigger || '') === 'onAfterMemory'
         ))
         .sort((left, right) => {

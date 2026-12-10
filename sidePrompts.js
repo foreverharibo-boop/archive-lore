@@ -1,10 +1,10 @@
+import { isRetiredSideIntervalRun } from './lore-retired-side-interval.js';
 import { isArchiveSideRecordFormat, sideRecordChatTarget } from './lore-side-presets.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { isRetiredMemoryAssistanceTemplate } from './retiredMemoryAssistance.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { compileSideRefresh, SIDE_UPDATE_RULES } from './lore-side-story.js';
 import { sideWriteMode, SIDE_CURRENT_RULES, NO_SIDE_CHANGES, appendSideRecord, SIDE_PROMPT_CONCURRENCY, filterSidePromptsForCollection } from './lore-side-write-mode.js';
-import { intervalSceneAfterMemory, mergeAfterMemoryItems } from './lore-side-after-memory.js';
 import { PLAIN_SIDE_FORMAT, validatePlainSideRecord } from './lore-native-side.js';
 import { sideAutoEnabled } from './lore-native-side-toggle.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
@@ -28,7 +28,6 @@ import { validateLorebookRequirement } from './lorebookValidation.js';
 import { getSceneMarkers } from './sceneManager.js';
 import {
     areStmbJobsEnabled,
-    hasActiveStmbJobs,
     awaitStmbJobApproval,
     enqueueStmbJob,
     getCurrentStmbChatRef,
@@ -46,7 +45,6 @@ import { buildSidePromptHistoryRequest, resolveSidePromptHistory } from './sideP
 
 const MODULE_NAME = 'STMemoryBooks-SidePrompts';
 let hasShownSidePromptRangeTip = false;
-let intervalEvaluationInFlight = false;
 export const STMB_SIDE_PROMPT_TITLE_SUFFIX = ' (STMB SidePrompt)';
 
 function reportSidePromptHistoryConflict(err, name) {
@@ -146,20 +144,6 @@ async function resolveSidePromptLorebook(tpl, resolveContext = null) {
     }
 
     return resolveMemoryDefaultLorebook(resolveContext, 'memoryDefault');
-}
-
-/**
- * Count non-system (visible) messages between exclusiveStart and inclusiveEnd indices
- */
-function countVisibleMessagesSince(exclusiveStart, inclusiveEnd) {
-    let count = 0;
-    const start = Math.max(-1, Number.isFinite(exclusiveStart) ? exclusiveStart : -1);
-    const end = Math.max(-1, inclusiveEnd);
-    for (let i = start + 1; i <= end && i < chat.length; i++) {
-        const m = chat[i];
-        if (m && !m.is_system) count++;
-    }
-    return count;
 }
 
 /**
@@ -909,7 +893,7 @@ function buildSidePromptBatchJob({ items, compiledScene, trigger = 'onAfterMemor
 async function executeQueuedSidePromptJob(job, context) {
     const payload = job?.payload || {};
     const tpl = payload.tpl;
-    if (isRetiredMemoryAssistanceTemplate(tpl)) return;
+    if (isRetiredMemoryAssistanceTemplate(tpl) || isRetiredSideIntervalRun(payload.trigger, tpl)) return;
     const lorebookName = String(payload.lorebookName || job.lorebookName || '').trim();
     if (!tpl || !payload.finalPrompt || !payload.conn || !payload.unifiedTitle || !lorebookName) {
         throw new Error('Side prompt job snapshot is incomplete.');
@@ -997,8 +981,9 @@ async function executeQueuedSidePromptJob(job, context) {
 
 async function executeQueuedSidePromptBatchJob(job, context) {
     const payload = job?.payload || {};
+    if (isRetiredSideIntervalRun(payload.trigger)) return;
     const items = Array.isArray(payload.items)
-        ? payload.items.filter(item => !isRetiredMemoryAssistanceTemplate(item?.tpl)) : [];
+        ? payload.items.filter(item => !isRetiredMemoryAssistanceTemplate(item?.tpl) && !isRetiredSideIntervalRun(payload.trigger, item?.tpl)) : [];
     if (Array.isArray(payload.items) && payload.items.length > 0 && items.length === 0) return;
     const compiledScene = payload.compiledScene;
     if (!compiledScene || items.length === 0) {
@@ -1192,254 +1177,13 @@ function parseManualRange(range) {
 }
 
 /**
- * Evaluate tracker prompts and fire if thresholds are met
- */
-const sidePromptCollections = new Set();
-
-/** Prevent independent interval callbacks from racing a split collection. */
-export function beginSidePromptCollection(chatKey) {
-    sidePromptCollections.add(chatKey);
-    return () => sidePromptCollections.delete(chatKey);
-}
-
-export async function evaluateTrackers() {
-    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return 0;
-    // Message intervals remain independent. The caller checks memory creation
-    // first; queued work is also guarded here until its saved checkpoint exists.
-    if (globalThis.archiveLoreFork && (sidePromptCollections.has(getStmbChatKey()) || intervalEvaluationInFlight || hasActiveStmbJobs(getStmbChatKey()))) return 0;
-    if (globalThis.archiveLoreFork) intervalEvaluationInFlight = true;
-    const parentTask = createStmbInFlightTask('SidePrompts:onInterval');
-    const evalEpoch = parentTask.epoch;
-    try {
-        throwIfStmbStopped(evalEpoch);
-        const sceneContext = getCurrentMemoryBooksContext();
-        const sceneMarkers = getSceneMarkers() || {};
-        const moduleSettings = extension_settings?.STMemoryBooks?.moduleSettings || {};
-        const { setKey: selectedSetKey } = resolveAutomaticSidePromptSet(
-            sceneMarkers,
-            moduleSettings,
-            sceneContext,
-        );
-        let intervalRunItems;
-        if (selectedSetKey) {
-            const resolvedSet = await resolveSetItemsForRun(selectedSetKey, {}, { allowUnresolved: false });
-            const skipped = getAutomaticSetSkippedItems(resolvedSet.skipped, 'onInterval');
-            logSkippedSetItems(skipped, 'onInterval');
-            if (!resolvedSet.set) return;
-            intervalRunItems = filterAutomaticSidePromptSetItems(resolvedSet.runnable, 'onInterval');
-        } else {
-            const enabledInterval = await listByTrigger('onInterval');
-            intervalRunItems = (enabledInterval || []).map(tpl => ({
-                tpl,
-                baseTpl: tpl,
-                runtimeMacros: {},
-                name: tpl.name,
-                set: null,
-                item: null,
-            }));
-        }
-        if (intervalRunItems.length === 0) return;
-
-        const defaultOverrides = resolveSidePromptConnection(null);
-
-        const currentLast = chat.length - 1;
-        if (currentLast < 0) return;
-
-        for (const runItem of intervalRunItems) {
-            const tpl = runItem.tpl;
-            const runtimeMacros = runItem.runtimeMacros || {};
-            const displayName = runItem.name || tpl.name;
-            let lore;
-            try {
-                lore = await resolveSidePromptLorebook(tpl);
-            } catch (err) {
-                console.warn(`${MODULE_NAME}: Unable to resolve lorebook for interval sideprompt "${displayName || 'unknown'}":`, err);
-                continue;
-            }
-
-            let existing;
-            try {
-                existing = resolveSidePromptHistory(lore.data, getSidePromptHistory(tpl, runtimeMacros, ['tracker'])).latest;
-            } catch (err) {
-                if (!reportSidePromptHistoryConflict(err, displayName)) throw err;
-                continue;
-            }
-            const lastMsgId = getSidePromptLastMessageId(tpl, existing);
-            const lastRunAt = existing?.[`STMB_sp_${tpl.key}_lastRunAt`]
-                ? Date.parse(existing[`STMB_sp_${tpl.key}_lastRunAt`])
-                : (existing?.STMB_tracker_lastRunAt ? Date.parse(existing.STMB_tracker_lastRunAt) : null);
-            const now = Date.now();
-
-            // Internal debounce to prevent disk thrash (not user-configurable)
-            const debounceMs = 10_000; // 10 seconds
-            if (lastRunAt && now - lastRunAt < debounceMs) {
-                continue;
-            }
-
-            // Count visible messages since last checkpoint
-            const visibleSince = countVisibleMessagesSince(lastMsgId, currentLast);
-            const threshold = Math.max(1, Number(tpl?.triggers?.onInterval?.visibleMessages ?? 50));
-            if (visibleSince < threshold) {
-                continue;
-            }
-
-            // Build compiled scene for (lastMsgId+1 .. currentLast) with cap
-            const start = Math.max(0, lastMsgId + 1);
-            const cap = 200;
-            const boundedStart = Math.max(start, currentLast - cap + 1);
-
-            let compiled = null;
-            try {
-                compiled = await compileRange(boundedStart, currentLast);
-            } catch (err) {
-                console.warn(`${MODULE_NAME}: Interval compile failed:`, err);
-                continue;
-            }
-
-            let prepared;
-            try {
-                prepared = await prepareSidePromptRun({
-                    tpl,
-                    loreData: lore.data,
-                    compiledScene: compiled,
-                    defaultOverrides,
-                    fallbackKinds: ['tracker'],
-                    runtimeMacros,
-                });
-            } catch (err) {
-                if (!reportSidePromptHistoryConflict(err, displayName)) throw err;
-                continue;
-            }
-
-            if (areStmbJobsEnabled()) {
-                ensureSidePromptJobExecutorRegistered();
-                enqueueStmbJob(buildSidePromptJob({
-                    tpl,
-                    lore,
-                    compiledScene: compiled,
-                    prepared,
-                    runtimeMacros,
-                    trigger: 'onInterval',
-                    setMeta: runItem.set ? { setKey: runItem.set.key, setName: runItem.set.name, itemId: runItem.item?.id || '' } : null,
-                }));
-                console.log(`${MODULE_NAME}: Interval sideprompt queued`, {
-                    name: displayName,
-                    key: tpl.key,
-                    range: `${boundedStart}-${currentLast}`,
-                });
-                continue;
-            }
-
-            // Call LLM
-            let resultText = '';
-            const runEpoch = getStmbStopEpoch();
-            try {
-                console.log(`${MODULE_NAME}: SidePrompt attempt`, {
-                    trigger: 'onInterval',
-                    name: displayName,
-                    key: tpl.key,
-                    range: `${boundedStart}-${currentLast}`,
-                    visibleSince,
-                    threshold,
-                    api: prepared.conn.api,
-                    model: prepared.conn.model,
-                });
-                resultText = await runSidePromptAttempt({
-                    taskLabel: `SidePrompt:onInterval:${tpl?.key || tpl?.name || 'unknown'}`,
-                    finalPrompt: prepared.finalPrompt,
-                    conn: prepared.conn,
-                    runEpoch,
-                });
-            } catch (err) {
-                if (isStmbStopError(err)) return;
-                console.error(`${MODULE_NAME}: Interval sideprompt LLM failed:`, err);
-                toastr.error(__st_t_tag`SidePrompt "${displayName}" failed: ${err.message}`, 'STMemoryBooks');
-                continue;
-            }
-
-            throwIfStmbStopped(runEpoch);
-            if (!ensureSidePromptTextNotBlank(resultText, tpl, 'onInterval')) continue;
-
-            // Preview gating if enabled
-            try {
-                throwIfStmbStopped(runEpoch);
-                const previewResult = await resolveSidePromptPreview({
-                    tpl,
-                    initialText: resultText,
-                    finalPrompt: prepared.finalPrompt,
-                    conn: prepared.conn,
-                    compiledScene: compiled,
-                    runEpoch,
-                    queuePreview: true,
-                    unifiedTitle: prepared.unifiedTitle,
-                    retryTaskLabel: `SidePrompt:onInterval:retry:${tpl?.key || tpl?.name || 'unknown'}`,
-                });
-                if (!previewResult.approved) {
-                    console.log(`${MODULE_NAME}: SidePrompt "${tpl.name}" canceled in preview; skipping save`);
-                    continue;
-                }
-                resultText = previewResult.text;
-            } catch (previewErr) {
-                if (isStmbStopError(previewErr)) return;
-                console.warn(`${MODULE_NAME}: Preview step failed; proceeding without preview`, previewErr);
-            }
-
-            if (!ensureSidePromptTextNotBlank(resultText, tpl, 'onInterval')) continue;
-
-            // Upsert entry and update metadata checkpoint (generic + legacy for one-way compat)
-            try {
-                throwIfStmbStopped(runEpoch);
-                const lbs = getEffectiveLorebookSettingsForTemplate(tpl);
-                const { defaults, entryOverrides } = makeUpsertParamsFromLorebook(lbs, runtimeMacros);
-                const endId = compiled?.metadata?.sceneEnd ?? currentLast;
-                await withFreshSidePromptLorebook(lore.name, fresh => upsertLorebookEntryByTitle(lore.name, fresh, prepared.unifiedTitle, resultText, {
-                    defaults,
-                    entryOverrides,
-                    sidePromptHistory: prepared.sidePromptHistory,
-                    metadataUpdates: {
-                        [`STMB_sp_${tpl.key}_lastMsgId`]: endId,
-                        [`STMB_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
-                        STMB_tracker_lastMsgId: endId,
-                        STMB_tracker_lastRunAt: new Date().toISOString(),
-                    },
-                    metadataFactory: createSidePromptRegenerationMetadataFactory(
-                        tpl,
-                        prepared.prior,
-                        compiled,
-                        runtimeMacros,
-                    ),
-                    refreshEditor: true,
-                }));
-                console.log(`${MODULE_NAME}: SidePrompt success`, {
-                    trigger: 'onInterval',
-                    name: displayName,
-                    key: tpl.key,
-                    saved: true,
-                    contentChars: resultText.length,
-                });
-            } catch (err) {
-                console.error(`${MODULE_NAME}: Interval sideprompt upsert failed:`, err);
-                toastr.error(__st_t_tag`Failed to update sideprompt entry "${tpl.name}"`, 'STMemoryBooks');
-                continue;
-            }
-        }
-    } catch (outer) {
-        if (isStmbStopError(outer)) return;
-        // No lorebook or other fatal issues
-    } finally {
-        intervalEvaluationInFlight = false;
-        parentTask.finish();
-    }
-}
-
-/**
  * Run plotpoints and auto scoreboards after a memory run using the same compiled scene
  * @param {Object} compiledScene
  */
 export async function runAfterMemory(compiledScene, profile = null, options = {}) {
     if (globalThis.archiveLoreFork && isGroupChatContext(options.sceneContext || compiledScene?.metadata || getContext())) return;
     const afterEnabled = sideAutoEnabled(options.sceneMarkers || getSceneMarkers());
-    if (!afterEnabled && !globalThis.archiveLoreFork) return 0;
+    if (!afterEnabled) return 0;
     const parentTask = createStmbInFlightTask('SidePrompts:onAfterMemory');
     const runEpoch = parentTask.epoch;
     const results = [];
@@ -1510,8 +1254,6 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 );
             }
             runItems = afterEnabled ? filterAutomaticSidePromptSetItems(resolvedSet.runnable, 'onAfterMemory') : [];
-            if (globalThis.archiveLoreFork) runItems = mergeAfterMemoryItems(runItems,
-                filterAutomaticSidePromptSetItems(resolvedSet.runnable, 'onInterval'));
         } else {
             const enabledAfter = afterEnabled ? await listByTrigger('onAfterMemory') : [];
             runItems = (enabledAfter || []).map(tpl => ({
@@ -1522,12 +1264,6 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 set: null,
                 item: null,
             }));
-            if (globalThis.archiveLoreFork) {
-                const intervals = await listByTrigger('onInterval');
-                runItems = mergeAfterMemoryItems(runItems, (intervals || []).map(tpl => ({
-                    tpl, baseTpl: tpl, runtimeMacros: {}, name: tpl.name, set: null, item: null,
-                })));
-            }
         }
 
         runItems = filterSidePromptsForCollection(runItems || [], options.collectionChunk);
@@ -1545,30 +1281,6 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
 
         const maxConcurrent = SIDE_PROMPT_CONCURRENCY;
         const lorebookResolveContext = {};
-
-        if (globalThis.archiveLoreFork) {
-            const ready = [];
-            for (const item of runItems) {
-                throwIfStmbStopped(runEpoch);
-                if (!item.archiveInterval) { ready.push(item); continue; }
-                try {
-                    const lore = await resolveSidePromptLorebook(item.tpl, lorebookResolveContext);
-                    const existing = resolveSidePromptHistory(lore.data,
-                        getSidePromptHistory(item.tpl, item.runtimeMacros || {}, ['tracker'], options.chatRef || getCurrentStmbChatRef())).latest;
-                    const intervalScene = intervalSceneAfterMemory(compiledScene, item.tpl, existing);
-                    if (intervalScene) ready.push({ ...item, compiledScene: options.collectionChunk && sideWriteMode(item.tpl.settings) === 'refresh' ? compiledScene : intervalScene });
-                } catch (error) {
-                    if (isStmbStopError(error)) throw error;
-                    if (!reportSidePromptHistoryConflict(error, item.name || item.tpl.name)) {
-                        console.warn(`${MODULE_NAME}: Deferred interval preparation failed`, error);
-                    }
-                    summaryFailed++;
-                    summaryFailures.push({name: item.name || item.tpl.name, message: String(error?.message || error)});
-                }
-            }
-            runItems = ready;
-            if (!runItems.length) return 0;
-        }
 
         if (areStmbJobsEnabled()) {
             ensureSidePromptJobExecutorRegistered();
@@ -1588,7 +1300,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                         compiledScene: itemScene,
                         chatRef: options.chatRef || null,
                         defaultOverrides,
-                        fallbackKinds: runItem.archiveInterval ? ['tracker'] : ['plotpoints', 'scoreboard'],
+                        fallbackKinds: ['plotpoints', 'scoreboard'],
                         runtimeMacros: runItem.runtimeMacros,
                     });
                 } catch (err) {
@@ -1657,7 +1369,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                         compiledScene: itemScene,
                         chatRef: options.chatRef || null,
                         defaultOverrides,
-                        fallbackKinds: runItem.archiveInterval ? ['tracker'] : ['plotpoints', 'scoreboard'],
+                        fallbackKinds: ['plotpoints', 'scoreboard'],
                         runtimeMacros: runItem.runtimeMacros,
                     });
                     console.log(`${MODULE_NAME}: SidePrompt attempt`, {

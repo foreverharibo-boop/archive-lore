@@ -16,7 +16,7 @@ test('solo and narrator remain supported; host and persisted group contexts are 
  assert.equal(isGroupChatJob({chatRef:{type:'solo'}}),false);
 });
 test('new and persisted group jobs never reach an executor',()=>{
- const scope={...groupScope(),isRetiredMemoryAssistanceJob:()=>false,areStmbJobsEnabled:()=>true,normalizeJobInput:x=>x};
+ const scope={...groupScope(),isRetiredMemoryAssistanceJob:()=>false,isRetiredSideIntervalJob:()=>false,areStmbJobsEnabled:()=>true,normalizeJobInput:x=>x};
  const enqueue=load('./stmbJobs.js','enqueueStmbJob',scope);
  assert.equal(enqueue({chatRef:{type:'group'},payload:{}}),null);
  const finished=[];Object.assign(scope,{getRunningJobs:s=>s.running,touchStore(){},finishJob:(_s,j,status)=>finished.push(status)});

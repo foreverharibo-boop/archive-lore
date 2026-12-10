@@ -39,7 +39,7 @@ export function resolveAutomaticSidePromptSet(markers, moduleSettings, sceneCont
     };
 }
 
-// Backward-compatible name retained for callers that predate interval set scoping.
+// Backward-compatible alias for after-memory set selection.
 export function resolveAfterMemorySidePromptSet(markers, moduleSettings, sceneContext) {
     return resolveAutomaticSidePromptSet(markers, moduleSettings, sceneContext);
 }
@@ -55,10 +55,6 @@ export function filterAutomaticSidePromptSetItems(items, trigger) {
 
         if (trigger === 'onAfterMemory') {
             return !!template.triggers?.onAfterMemory?.enabled;
-        }
-        if (trigger === 'onInterval') {
-            const visibleMessages = Number(template.triggers?.onInterval?.visibleMessages);
-            return Number.isFinite(visibleMessages) && visibleMessages >= 1;
         }
         return false;
     });

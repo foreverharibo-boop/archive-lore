@@ -11,7 +11,7 @@ function extract(name,async=false) {
 }
 function harness(enabled) {
  const tpl={key:'first',name:'Relationship',enabled,prompt:'Keep relationships',responseFormat:'Text',
-  triggers:{onAfterMemory:{enabled:true}},settings:{saveAllVersions:true,previousMemoriesCount:7,additionalContext:{enabled:true},overrideProfileEnabled:true,overrideProfileIndex:1,
+  triggers:{onAfterMemory:{enabled:true},onInterval:{visibleMessages:5}},settings:{saveAllVersions:true,previousMemoriesCount:7,additionalContext:{enabled:true},overrideProfileEnabled:true,overrideProfileIndex:1,
    lorebook:{entryTitleOverride:'Legacy title',targetLorebookName:'Book'}}};
  const saved=[],errors=[],html=[];
  const scope={
@@ -45,6 +45,8 @@ for(const enabled of [true,false])test(`saving simplified editor preserves outsi
  assert.equal(result.settings.lorebook.targetLorebookName,'Book');assert.equal(result.settings.sideWriteMode,'refresh');
  for(const key of ['saveAllVersions','previousMemoriesCount','additionalContext','overrideProfileEnabled','overrideProfileIndex'])assert.equal(result.settings[key],undefined,key);
  assert.equal(result.triggers.onAfterMemory.enabled,true);
+ assert.equal(result.triggers.onInterval,undefined);
+ assert(!h.html[0].includes('trg-interval'));assert(!h.html[0].includes('interval-container'));
  assert(!/id="stmb-sp-edit-(enabled|save-all-versions|trg-manual|prev-mem-count|ac-enabled|override-enabled|lb-entry-title-override)"/.test(h.html[0]));
  assert.equal((h.html[0].match(/class="al-side-heading"/g)||[]).length,2);
  assert(h.html[0].includes('id="stmb-sp-edit-lb-target-select"'));
@@ -54,6 +56,7 @@ test('new editor works without removed controls and leaves activation to the out
  assert.deepEqual(h.errors,[]);assert.equal(h.saved.length,1);assert.equal(h.saved[0].enabled,false);
  assert.equal(h.saved[0].settings.lorebook.entryTitleOverride,undefined);
  assert.equal(h.saved[0].settings.sideWriteMode,'refresh');
+ assert(!h.html[0].includes('trg-interval'));assert(!h.html[0].includes('interval-container'));
 });
 test('Run now is accessible and disabled with power off',()=>{
  const templateSource=fs.readFileSync(new URL('./templatesSidePrompts.js',import.meta.url),'utf8');

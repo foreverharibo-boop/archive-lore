@@ -1,3 +1,4 @@
+import { isRetiredSideIntervalJob } from './lore-retired-side-interval.js';
 import { SIDE_PROMPT_CONCURRENCY } from './lore-side-write-mode.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import { assertSoloChat, isGroupChatJob } from './lore-solo-chat.js';
@@ -26,7 +27,7 @@ function harness({ queued = true, sides = 0 } = {}) {
     const sceneContext = { isGroupChat: false };
     const tag = (parts, ...values) => parts.reduce((out, part, i) => out + part + (values[i] ?? ''), '');
     const deps = {
-        assertSoloChat, isGroupChatJob, isRetiredMemoryAssistanceJob,
+        assertSoloChat, isGroupChatJob, isRetiredMemoryAssistanceJob, isRetiredSideIntervalJob,
         SIDE_PROMPT_CONCURRENCY, findOverlappingMemoryInLorebook:()=>null,
         beginSidePromptCollection:()=>()=>{},
         state, settings, chat, console, structuredClone, setTimeout, clearTimeout, AbortController,

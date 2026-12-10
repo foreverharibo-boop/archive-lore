@@ -154,7 +154,7 @@ test('filters automatic set rows by enabled trigger while preserving row order',
     );
     assert.deepEqual(
         filterAutomaticSidePromptSetItems(rows, 'onInterval').map(item => item.id),
-        ['interval', 'both', 'effective-template-only'],
+        [],
     );
     assert.deepEqual(filterAutomaticSidePromptSetItems(rows, 'manual'), []);
 });

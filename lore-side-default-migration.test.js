@@ -152,3 +152,27 @@ test('customization, duplicate and import keep ownership/version markers through
  m.clearCache();const loaded=await m.loadSidePrompts();assert.equal(loaded.prompts[key].prompt,'My custom prompt');assert(loaded.prompts[fixtures[0].key]);
  await assert.rejects(m.recreateBuiltInSidePrompt('plotpoints'));
 });
+
+test('loading, toggling, editing and importing remove interval configuration without changing authored content or after-memory selection',async()=>{
+ const old={...archiveSideTemplates()['archive-lore-preferences'],key:'custom',name:'Custom',prompt:'My custom rules',responseFormat:'My format',
+  settings:{target:'keep',intervalVisibleMessages:7},triggers:{commands:['sideprompt'],onInterval:{visibleMessages:7},onAfterMemory:{enabled:true}}};
+ const expected={...old,settings:{target:'keep'},triggers:{commands:['sideprompt'],onAfterMemory:{enabled:true}}};
+ const input=document([old]);input.sets.mine=makeSet('mine',[old]);
+ const {m,state}=harness(input);const loaded=await m.loadSidePrompts();
+ assert.deepEqual(JSON.parse(JSON.stringify(loaded.prompts.custom)),expected);assert.equal(loaded.sets.mine.items[0].promptKey,'custom');
+ assert.equal((await m.listByTrigger('onInterval')).length,0);assert.equal((await m.listEnabledByType('tracker')).length,0);
+ assert.equal((await m.listByTrigger('onAfterMemory')).length,1);
+ await m.upsertTemplate({key:'custom',enabled:false});await m.upsertTemplate({key:'custom',enabled:true,triggers:old.triggers});
+ await m.importFromJSON(JSON.stringify(document([old])));m.clearCache();await m.loadSidePrompts();
+ for(const t of Object.values(JSON.parse(state.disk).prompts).filter(t=>t.name==='Custom')){
+  assert.equal(t.prompt,old.prompt);assert.equal(t.responseFormat,old.responseFormat);assert.equal(t.triggers.onInterval,undefined);
+  assert.equal(t.settings.intervalVisibleMessages,undefined);assert.equal(t.triggers.onAfterMemory.enabled,true);
+ }
+});
+
+test('a legacy default customized with an interval is preserved before that setting is removed',async()=>{
+ const old=structuredClone(fixtures[0]);old.triggers.onInterval={visibleMessages:5};
+ const {m}=harness(document([old]));const loaded=await m.loadSidePrompts();
+ assert.equal(loaded.prompts[old.key].prompt,old.prompt);assert.equal(loaded.prompts[old.key].triggers.onInterval,undefined);
+ m.clearCache();assert.equal((await m.loadSidePrompts()).prompts[old.key].prompt,old.prompt);
+});

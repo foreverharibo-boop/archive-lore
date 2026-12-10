@@ -1,3 +1,4 @@
+import { isRetiredSideIntervalJob } from './lore-retired-side-interval.js';
 import { isGroupChatJob } from './lore-solo-chat.js';
 import { isRetiredMemoryAssistanceJob } from './retiredMemoryAssistance.js';
 import { SIDE_PROMPT_CONCURRENCY } from './lore-side-write-mode.js';
@@ -456,7 +457,7 @@ function startQueuedJob(chatKey, store) {
     job.updatedAt = job.startedAt;
     touchStore(store);
 
-    if (isRetiredMemoryAssistanceJob(job) || (globalThis.archiveLoreFork && isGroupChatJob(job))) {
+    if (isRetiredMemoryAssistanceJob(job) || isRetiredSideIntervalJob(job) || (globalThis.archiveLoreFork && isGroupChatJob(job))) {
         finishJob(store, job, 'skipped');
         return;
     }
@@ -516,7 +517,7 @@ function normalizeJobInput(input = {}) {
 }
 
 export function enqueueStmbJob(input = {}) {
-    if (isRetiredMemoryAssistanceJob(input)) return null;
+    if (isRetiredMemoryAssistanceJob(input) || isRetiredSideIntervalJob(input)) return null;
     if (!areStmbJobsEnabled()) {
         return null;
     }

@@ -94,7 +94,7 @@ test('rejected memory write does not advance progress or mutate caller/cache; ac
     const {state,scope}=harness(),data={entries:{0:{uid:0,content:'previous side'}}};state.fail=true;
     const call=()=>scope.addMemoryToLorebook({content:'Story',metadata:{}},{valid:true,name:'book',data},{refreshEditor:false});
     assert.equal((await call()).success,false);assert.equal(Object.keys(data.entries).length,1);assert.equal(state.cache.size,0);assert.equal(state.progress,0);assert.equal(state.notifications,0);
-    state.fail=false;assert.equal((await call()).success,true);assert.equal(data.entries[1].content,'Story');assert.equal(state.progress,1);assert.equal(state.notifications,1);assert(state.disk.entries[1].STMB_collectedAt);
+    state.fail=false;assert.equal((await call()).success,true);assert.equal(data.entries[1].content,'Story');assert.equal(state.progress,1);assert.equal(state.notifications,0, "Archive collection receipt replaces the duplicate save toast");assert(state.disk.entries[1].STMB_collectedAt);
 });
 test('explicit version history still appends and disables the older version',async()=>{
     const {state,scope}=harness();const h={...history(),append:true};

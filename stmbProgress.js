@@ -120,7 +120,7 @@ export function hasPendingProgress(chatKey = hooks?.getChatKey()) {
 
 export function guardPendingProgress(chatKey = hooks?.getChatKey()) {
     if (!hasPendingProgress(chatKey)) return false;
-    toastr.info(text('Blocked', 'Resolve or discard the pending progress update for this chat before creating another memory.'), 'STMemoryBooks');
+    toastr.warning(text('Blocked', 'Resolve or discard the pending progress update for this chat before creating another memory.'), 'STMemoryBooks');
     return true;
 }
 
@@ -163,7 +163,7 @@ export async function updateProgress(chatRef, end, options = {}) {
             toastr.error(text('PersistenceError', 'Memory saved, but its pending progress update could not be saved to settings. Retry before refreshing or the update may be lost.'), 'STMemoryBooks');
         } else if (!notified.has(chatKey)) {
             notified.add(chatKey);
-            toastr.info(text('Deferred', 'Memory saved. Progress for “{{chat}}” is pending. Safe updates apply when the chat is open and idle. Click to review.', { chat: chatRef.fileName || chatRef.chatId }), 'STMemoryBooks', {
+            toastr.warning(text('Deferred', 'Memory saved. Progress for “{{chat}}” is pending. Safe updates apply when the chat is open and idle. Click to review.', { chat: chatRef.fileName || chatRef.chatId }), 'STMemoryBooks', {
                 onclick: () => { void showPendingProgress(); },
             });
         }

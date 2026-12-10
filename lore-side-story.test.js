@@ -1,3 +1,4 @@
+import { isRetiredMemoryAssistanceTemplate } from './retiredMemoryAssistance.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,7 +16,7 @@ test('manual refresh with no new dialogue keeps an empty scene without widening 
 });
 function preparationHarness(fork=true) {
  const calls=[];const memories=Array.from({length:12},(_,i)=>({title:`memory ${i}`,content:`established fact ${i}`,entry:{STMB_end:i,STMB_chatId:'origin'}}));
- const scope={archiveLoreFork:fork, SIDE_UPDATE_RULES, sideWriteMode, SIDE_CURRENT_RULES,
+ const scope={isRetiredMemoryAssistanceTemplate,archiveLoreFork:fork, SIDE_UPDATE_RULES, sideWriteMode, SIDE_CURRENT_RULES,
   getUnifiedSidePromptTitle:()=> 'Side',getCurrentStmbChatRef:()=>({chatId:'wrong-open-chat'}),
   getSidePromptHistory:(_tpl,_macros,_kinds,ref)=>({chatId:ref.chatId}),
   resolveSidePromptHistory:(_data,h)=>(calls.push(['history',h.chatId]),{latest:{content:'prior side facts'}}),

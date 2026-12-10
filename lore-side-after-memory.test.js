@@ -36,7 +36,7 @@ test('empty visible history fallback is serializable and interval snapshot input
  assert.doesNotThrow(()=>JSON.stringify(hidden));
 });
 function harness({queued=true, fork=true, after=[], intervals=[], set=false, enabled=true,existing={}}={}) {
- const jobs=[],requests=[],saves=[],errors=[],historyRefs=[],preparations=[];let tasks=0;
+ const jobs=[],requests=[],saves=[],errors=[],warnings=[],historyRefs=[],preparations=[];let tasks=0;
  const scope={
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:fork,intervalEvaluationInFlight:false,
   hasActiveStmbJobs:()=>jobs.length>0,getStmbChatKey:()=> 'origin',
@@ -68,9 +68,9 @@ function harness({queued=true, fork=true, after=[], intervals=[], set=false, ena
   resolveSidePromptPreview:async()=>({approved:true,text:'updated'}),createSidePromptRegenerationMetadataFactory:()=>()=>({}),
   withFreshSidePromptLorebook:async(_name,fn)=>fn({entries:{}}),upsertLorebookEntriesBatch:async(_name,_data,items)=>saves.push(...items),
   console:{debug(){},log(){},warn(...args){errors.push(args)},error(...args){errors.push(args)}},MODULE_NAME:'test',performance,Date,
-  toastr:{info(){},success(){},error(...args){errors.push(args)}}};
+  toastr:{warning(...args){warnings.push(args)},info(){},success(){},error(...args){errors.push(args)}}};
  vm.createContext(scope);vm.runInContext(extract('evaluateTrackers')+'\n'+extract('runAfterMemory'),scope);
- return {scope,jobs,requests,saves,errors,historyRefs,preparations,get tasks(){return tasks}};
+ return {scope,jobs,requests,saves,errors,warnings,historyRefs,preparations,get tasks(){return tasks}};
 }
 for(const queued of [true,false])test(`interval 20 runs independently before memory 50 (${queued})`,async()=>{
  const row=template('a',20);const h=harness({queued,intervals:[row]});
@@ -112,6 +112,7 @@ for(const queued of [true,false])test(`after-memory reports failed name/reason (
  if(queued)h.scope.prepareSidePromptRun=fail;else h.scope.runSidePromptAttempt=fail;
  await h.scope.runAfterMemory(sceneFixture().scene,null,{onSummary:value=>receipt=value});
  assert.equal(receipt.failed,1);assert.equal(receipt.updated,0);
+ if(!queued)assert.equal(h.warnings.length,1,"Failure remains visible with routine notifications disabled");
  assert.equal(receipt.failures[0].name,'약속');assert.equal(receipt.failures[0].message,'응답 시간 초과');
  assert.equal(h.saves.length,0);
 });

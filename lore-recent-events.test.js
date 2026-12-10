@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { assertSoloChat } from './lore-solo-chat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EVENT_FIELD,captureEventSources,bookmarkEvents,recentEventCandidates,withEventSchema,attachEventBookmarks} from './lore-recent-events.js';
@@ -141,7 +142,7 @@ test('actual native compiler captures original fingerprints and entry save retai
         return src.slice(a,src.indexOf('\n}',a)+2);
     };
     const chat=[{name:'User',mes:' first ',is_user:true},{name:'Bot',mes:'hidden',is_system:true},{name:'Bot',mes:'third'}];
-    const deps={chat,globalThis:{archiveLoreFork:true},extension_settings:{archiveLore:{recentEventsEnabled:true}},
+    const deps={assertSoloChat,chat,globalThis:{archiveLoreFork:true},extension_settings:{archiveLore:{recentEventsEnabled:true}},
         cleanSpeakerName:n=>n,cleanMessageContent:t=>t.trim(),createGroupParticipantResolver:()=>null,
         translate:t=>t,MODULE_NAME:'test',name1:'User',name2:'Bot',getCurrentMemoryBooksContext:()=>({}),
         getContext:()=>({chatId:'chat',characterId:0,characters:[{avatar:'bot.png'}]}),

@@ -1816,7 +1816,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
             }
         }
         // Aggregated notifications for AfterMemory side prompts
-        if (showNotifications && results.length > 0) {
+        if (results.length > 0 && (showNotifications || (globalThis.archiveLoreFork && results.some(result => !result.ok)))) {
             const succeeded = results.filter(r => r.ok).map(r => r.name);
             const failed = results.filter(r => !r.ok).map(r => r.name);
             const okCount = succeeded.length;
@@ -2307,7 +2307,7 @@ export async function runSidePromptSet(args, options = {}) {
             }
         }
 
-        if (showNotifications) {
+        if (showNotifications || (globalThis.archiveLoreFork && failCount > 0)) {
             if (failCount === 0) {
                 toastr.info(__st_t_tag`Side prompt set "${set.name}" complete: ${okCount} succeeded.`, 'STMemoryBooks');
             } else {

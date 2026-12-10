@@ -314,7 +314,7 @@
   "STMemoryBooks_AlwaysUseDefault": "항상 기본 프로필 사용 (확인 프롬프트 없음)",
   "STMemoryBooks_ShowMemoryPreviews": "메모리 미리보기 표시",
   "STMemoryBooks_ShowMemoryPreviewsTooltip": "AI가 반환한 메모리와 사이드 프롬프트의 미리보기를 표시합니다.",
-  "STMemoryBooks_ShowNotifications": "알림 표시",
+  "STMemoryBooks_ShowNotifications": "진행·성공 알림 표시",
   "STMemoryBooks_ShowFloatingClipButton": "텍스트를 강조 표시할 때 플로팅 클립 버튼 표시",
   "STMemoryBooks_MemoryBoundaryMode": "메모리 북 경계 표시",
   "STMemoryBooks_MemoryBoundaryModeDesc": "메모리 북 처리 경계에 채팅 구분선, 이동 버튼 또는 둘 다를 표시합니다.",

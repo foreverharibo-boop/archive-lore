@@ -1348,7 +1348,7 @@ export async function upsertLorebookEntriesBatch(lorebookName, lorebookData, ite
         const sidePromptHistory = it.sidePromptHistory || null;
         if (sidePromptHistory && !content.trim()) throw new Error('Side-prompt history cannot save blank content.');
 
-        let entry = sidePromptHistory ? null : getEntryByTitle(lorebookData, title);
+        let entry = sidePromptHistory || it.createNew === true ? null : getEntryByTitle(lorebookData, title);
         let historyCreated = false;
         let historyPriorEntry = undefined;
         if (sidePromptHistory) {

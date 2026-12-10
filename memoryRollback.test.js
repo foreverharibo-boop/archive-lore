@@ -402,3 +402,14 @@ test('rollback reconciliation enables the newest version and groups renamed name
     assert.equal(older.disable, false);
     assert.equal(newest.disable, true);
 });
+
+test('rollback follows tierless compression ancestry without inventing tiers',()=>{
+    const book={entries:{
+        1:{uid:1,stmemorybooks:true,comment:'Source',content:'source'},
+        2:{uid:2,stmemorybooks:true,stmbCompression:true,comment:'Combined',stmbSourceEntryUids:['1']},
+        3:{uid:3,stmemorybooks:true,stmbCompression:true,comment:'Combined again',stmbSourceEntryUids:['2']},
+    }};
+    const plan=collectConsolidationRollbackPlan(book,['1']);
+    assert.deepEqual([...plan.parentUids],['2','3']);assert.deepEqual(plan.issues,[]);
+    for(const parent of plan.parents){assert.equal(parent.manualCompression,true);assert.equal(Object.hasOwn(parent,'tier'),false)}
+});

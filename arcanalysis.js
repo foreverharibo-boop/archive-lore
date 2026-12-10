@@ -37,6 +37,7 @@ import {
 import { tr } from "./i18nHelpers.js";
 import { DEFAULT_CONSOLIDATION_KEYWORD_PROMPT } from "./consolidationPromptDefaults.js";
 import { collectNarratorSourceMetadata } from "./narratorMode.js";
+import { getCompressionTitle } from "./manualCompressionPolicy.js";
 
 /**
  * Arc Analysis pipeline (stateless wrt model; stateful in controller).
@@ -221,6 +222,11 @@ export function resolveSummaryPromptPlaceholders(
   promptText,
   { targetTier = 1, childTier = null, parentTier = null, manualCompression = false } = {},
 ) {
+  if (manualCompression) {
+    return String(promptText || '')
+      .replace(/\{\{\s*stmbchildtier\s*\}\}/gi, 'Source Entry')
+      .replace(/\{\{\s*(?:stmbtier|stmbparenttier)\s*\}\}/gi, 'Summary');
+  }
   const resolvedChildTier =
     childTier === null || childTier === undefined
       ? getSourceTierForTarget(targetTier)
@@ -228,14 +234,14 @@ export function resolveSummaryPromptPlaceholders(
   const resolvedParentTier =
     parentTier === null || parentTier === undefined ? targetTier + 1 : parentTier;
   return String(promptText || "")
-    .replace(/\{\{\s*stmbtier\s*\}\}/gi, manualCompression ? 'Summary' : getSummaryTierLabel(targetTier))
+    .replace(/\{\{\s*stmbtier\s*\}\}/gi, getSummaryTierLabel(targetTier))
     .replace(
       /\{\{\s*stmbchildtier\s*\}\}/gi,
-      manualCompression ? 'Source Entry' : getSummaryTierLabel(resolvedChildTier),
+      getSummaryTierLabel(resolvedChildTier),
     )
     .replace(
       /\{\{\s*stmbparenttier\s*\}\}/gi,
-      manualCompression ? 'Summary' : getSummaryTierLabel(resolvedParentTier),
+      getSummaryTierLabel(resolvedParentTier),
     );
 }
 
@@ -315,9 +321,9 @@ export async function generateKeywordsForSummary(summary, conn, options = {}) {
       DEFAULT_CONSOLIDATION_KEYWORD_PROMPT,
       "STMemoryBooks_Consolidation_KeywordPrompt",
     ),
-    { targetTier },
+    { targetTier, manualCompression: options.manualCompression === true },
   );
-  const tier = getSummaryTierLabel(targetTier).toUpperCase();
+  const tier = options.manualCompression ? "SUMMARY" : getSummaryTierLabel(targetTier).toUpperCase();
   const prompt = [
     keywordPrompt,
     "",
@@ -389,11 +395,11 @@ export async function generateKeywordsForSummary(summary, conn, options = {}) {
 }
 
 /** Resolves optional summary keywords before a durable consolidation intent is recorded. */
-export async function prepareSummaryCandidateKeywords(candidate, targetTier) {
+export async function prepareSummaryCandidateKeywords(candidate, targetTier, manualCompression = false) {
   const prepared = structuredClone(candidate);
   if (!Array.isArray(prepared.keywords) || prepared.keywords.length === 0) {
     try {
-      prepared.keywords = await generateKeywordsForSummary(prepared.summary, resolveConnection(null), { targetTier });
+      prepared.keywords = await generateKeywordsForSummary(prepared.summary, resolveConnection(null), { targetTier, manualCompression });
     } catch (error) {
       if (isStmbStopError(error)) throw error;
       console.warn('STMB ArcAnalysis: keyword generation failed:', error);
@@ -494,7 +500,7 @@ export function buildSummaryAnalysisPrompt({
       ),
     );
     locked.forEach((item, idx) => {
-      const title = String(item?.title || `${getSummaryTierLabel(targetTier)} ${idx + 1}`).trim();
+      const title = String(item?.title || `${manualCompression ? 'Summary' : getSummaryTierLabel(targetTier)} ${idx + 1}`).trim();
       const summary = String(item?.summary || item?.content || "").trim();
       if (!summary) return;
       lines.push(`--- ${title} ---`);
@@ -519,7 +525,7 @@ export function buildSummaryAnalysisPrompt({
       ),
     );
     if (typeof previousOrder !== "undefined" && previousOrder !== null) {
-      lines.push(`${getSummaryTierLabel(targetTier)} ${previousOrder}`);
+      lines.push(`${manualCompression ? 'Summary' : getSummaryTierLabel(targetTier)} ${previousOrder}`);
     }
     lines.push(previousSummary.trim());
     lines.push(
@@ -1294,7 +1300,14 @@ export function getNextSummaryNumber(lorebookData, targetTier = 1) {
   return maxNum + 1;
 }
 
-export function prepareSummaryCandidateTitle(candidate, lorebookData, targetTier) {
+export function prepareSummaryCandidateTitle(candidate, lorebookData, targetTier, manualCompression = false) {
+  if (manualCompression) {
+    return {
+      ...candidate,
+      STMB_commitNumber: Object.values(lorebookData?.entries || {}).filter(entry => entry.stmbCompression === true).length + 1,
+      STMB_commitTitle: getCompressionTitle(candidate.title),
+    };
+  }
   const number = getNextSummaryNumber(lorebookData, targetTier);
   const titleFormat = Number(targetTier) === 1
     ? extension_settings?.STMemoryBooks?.arcTitleFormat || getDefaultSummaryTitleFormat(targetTier)
@@ -1338,6 +1351,7 @@ export async function commitSummaryEntries({
   lorebookData,
   summaryCandidates,
   targetTier = 1,
+  manualCompression = false,
   disableOriginals = false,
   entryMetadata = null,
   applyCharacterFilters = true,
@@ -1355,7 +1369,7 @@ export async function commitSummaryEntries({
     }
     const results = [];
 
-    const titleFormat =
+    const titleFormat = manualCompression ? null :
       Number(targetTier) === 1
         ? extension_settings?.STMemoryBooks?.arcTitleFormat ||
           getDefaultSummaryTitleFormat(targetTier)
@@ -1374,8 +1388,10 @@ export async function commitSummaryEntries({
         reverseStart,
       },
     );
-    let nextSummaryNumber = getNextSummaryNumber(lorebookData, targetTier);
-    const tierLabel = getSummaryTierLabel(targetTier).toLowerCase();
+    let nextSummaryNumber = manualCompression
+      ? Object.values(lorebookData.entries || {}).filter(entry => entry.stmbCompression === true).length + 1
+      : getNextSummaryNumber(lorebookData, targetTier);
+    const tierLabel = manualCompression ? 'compression' : getSummaryTierLabel(targetTier).toLowerCase();
 
     try {
       console.info(
@@ -1389,7 +1405,7 @@ export async function commitSummaryEntries({
       throwIfStmbStopped(runEpoch);
       const summaryNumber = entryMetadata?.STMB_consolidationCommitId && Number.isInteger(summary.STMB_commitNumber)
         ? summary.STMB_commitNumber : nextSummaryNumber++;
-      const title = (entryMetadata?.STMB_consolidationCommitId && summary.STMB_commitTitle) || formatSummaryTitle(
+      const title = manualCompression ? getCompressionTitle(summary.title) : (entryMetadata?.STMB_consolidationCommitId && summary.STMB_commitTitle) || formatSummaryTitle(
         targetTier,
         titleFormat,
         summary.title,
@@ -1407,6 +1423,7 @@ export async function commitSummaryEntries({
               runEpoch,
               signal: task.signal,
               targetTier,
+              manualCompression,
             });
             task.throwIfStopped();
           } finally {
@@ -1427,15 +1444,17 @@ export async function commitSummaryEntries({
       const summaryEntry = {};
       applyLorebookEntrySettings(summaryEntry, resolvedSummaryEntrySettings, {
         orderNumber: summaryNumber,
-        orderNumberLabel: getSummaryTierLabel(targetTier).toLowerCase(),
+        orderNumberLabel: tierLabel,
       });
       const defaults = {};
       const entryOverrides = {
         ...summaryEntry,
         stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: Number(targetTier),
-        type: getSummaryTypeKey(targetTier),
+        ...(manualCompression ? { stmbCompression: true } : {
+          stmbSummary: true,
+          stmbSummaryTier: Number(targetTier),
+          type: getSummaryTypeKey(targetTier),
+        }),
         stmbSourceEntryUids: Array.from(
           new Set((summary.memberIds || []).map(String).filter(Boolean)),
         ),
@@ -1449,6 +1468,10 @@ export async function commitSummaryEntries({
           ? entryMetadata
           : {}),
       };
+      if (manualCompression) {
+        for (const key of ['stmbSummary', 'stmbSummaryTier', 'stmbArc', 'type']) delete entryOverrides[key];
+        entryOverrides.stmbCompression = true;
+      }
       const characterFilter = !applyCharacterFilters ? null : summary.characterFilterNames
         ? makeCharacterFilter(false, summary.characterFilterNames)
         : collectSummarySourceCharacterFilter(summary, lorebookData);
@@ -1463,7 +1486,7 @@ export async function commitSummaryEntries({
       throwIfStmbStopped(runEpoch);
       const existingTitle = Object.values(lorebookData.entries || {})
         .find(entry => String(entry?.comment || '') === title);
-      if (entryMetadata?.STMB_consolidationCommitId && existingTitle
+      if (!manualCompression && entryMetadata?.STMB_consolidationCommitId && existingTitle
           && existingTitle.STMB_consolidationCommitId !== entryMetadata.STMB_consolidationCommitId) {
         throw new Error(translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'STMemoryBooks_Consolidation_ReviewRequired'));
       }
@@ -1474,6 +1497,7 @@ export async function commitSummaryEntries({
           {
             title,
             content,
+            createNew: manualCompression,
             defaults,
             entryOverrides,
             metadataFactory: disableOriginals && summary.memberIds?.length
@@ -1498,7 +1522,7 @@ export async function commitSummaryEntries({
         throw new Error(translate("Arc upsert returned no entry (commitArcs failed)", "STMemoryBooks_ArcAnalysis_UpsertFailed"));
       }
 
-      results.push({ summaryEntryId, title, targetTier: Number(targetTier) });
+      results.push({ summaryEntryId, title, ...(manualCompression ? { manualCompression: true } : { targetTier: Number(targetTier) }) });
     }
 
     throwIfStmbStopped(runEpoch);

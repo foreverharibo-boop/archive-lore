@@ -26,7 +26,10 @@ export function inspectConsolidationReceipt(lorebook, checkpoint) {
     if (matches.length > 1) return { kind: 'conflict', reason: 'Duplicate consolidation receipts were found. Review the Memory Book.' };
     const entry = matches[0];
     if (!entry) return { kind: 'missing' };
-    if (Number(entry.stmbSummaryTier) !== Number(checkpoint.options.targetTier)
+    const wrongKind = checkpoint.options.manualCompression
+        ? entry.stmbCompression !== true || entry.stmbSummaryTier !== undefined || entry.stmbSummary === true
+        : Number(entry.stmbSummaryTier) !== Number(checkpoint.options.targetTier);
+    if (wrongKind
         || String(entry.content || '') !== String(checkpoint.candidate.summary || '')
         || JSON.stringify((entry.stmbSourceEntryUids || []).map(String).sort())
             !== JSON.stringify(Array.from(new Set((checkpoint.candidate.memberIds || []).map(String).filter(Boolean))).sort())) {
@@ -74,5 +77,6 @@ export async function reconcileConsolidationCheckpoint(checkpoint, { load, persi
     checkpoint.error = null;
     await persist();
     return { summaryEntryId: inspection.entry.uid, title: inspection.entry.comment,
-        targetTier: Number(checkpoint.options.targetTier) };
+        ...(checkpoint.options.manualCompression ? { manualCompression: true }
+            : { targetTier: Number(checkpoint.options.targetTier) }) };
 }

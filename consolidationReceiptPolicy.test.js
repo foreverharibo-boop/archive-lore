@@ -82,3 +82,24 @@ test('an unconfirmed readback stops replay after one write', async () => {
     }), /review/i);
     assert.equal(writes, 1);
 });
+
+
+test('tierless compression receipts recover exactly once, even when another entry has the same title', async () => {
+    const { source, checkpoint } = fixture();
+    checkpoint.options={manualCompression:true,disableOriginals:true};
+    const book={entries:{1:source,9:{uid:9,comment:'Summary',content:'unrelated'}}};
+    let writes=0;
+    const adapters={load:async()=>book,persist:async()=>{},commit:async()=>{
+        writes++;
+        source.disable=true;source.disabledBySummaryId=2;
+        book.entries[2]={uid:2,comment:'Summary',content:'summary',stmbCompression:true,
+            stmbSourceEntryUids:['1'],STMB_consolidationCommitId:checkpoint.id};
+        throw new Error('response lost');
+    }};
+    await assert.rejects(reconcileConsolidationCheckpoint(checkpoint,adapters),/response lost/);
+    const result=await reconcileConsolidationCheckpoint(checkpoint,adapters);
+    assert.equal(result.manualCompression,true);assert.equal(Object.hasOwn(result,'targetTier'),false);
+    assert.equal(writes,1);assert.equal(book.entries[9].content,'unrelated');
+    book.entries[2].stmbSummaryTier=1;
+    assert.equal(inspectConsolidationReceipt(book,checkpoint).kind,'conflict');
+});

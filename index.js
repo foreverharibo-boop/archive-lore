@@ -239,7 +239,7 @@ import {
   migrateLorebookSummarySchema,
   normalizeSummaryMinChildren,
 } from "./summaryTiers.js";
-import { isEligibleManualCompressionEntry, getManualCompressionTargetTier, selectNonOverlappingCompressionEntries } from "./manualCompressionPolicy.js";
+import { isEligibleManualCompressionEntry, getCompressionTitle, selectNonOverlappingCompressionEntries } from "./manualCompressionPolicy.js";
 import {
   applyRegenerationReplacement,
   buildRegenerationIndexes,
@@ -4915,7 +4915,7 @@ async function prepareConsolidationRegenerationDraft(lorebookData, eligibility, 
   const sourceFingerprints = Object.fromEntries(
     sources.map(source => [String(source.uid), fingerprintRegenerationEntry(source)]),
   );
-  const analysisOptions = buildConsolidationRegenerationOptions(sources.length, eligibility.tier);
+  const analysisOptions = buildConsolidationRegenerationOptions(sources.length, eligibility.tier, eligibility.manualCompression);
   let profileSettings = null;
   if (options.snapshotProfile) {
     const settings = initializeSettings();
@@ -4930,9 +4930,9 @@ async function prepareConsolidationRegenerationDraft(lorebookData, eligibility, 
   return {
     kind: "consolidation",
     sources,
-    tier: eligibility.tier,
+    ...(eligibility.manualCompression ? { manualCompression: true } : { tier: eligibility.tier }),
     sequenceNumber: eligibility.sequenceNumber,
-    titleFormat: getCurrentSummaryTitleFormat(eligibility.tier),
+    titleFormat: eligibility.manualCompression ? null : getCurrentSummaryTitleFormat(eligibility.tier),
     analysisOptions,
     profileSettings,
     sourceUids: [...eligibility.sourceUids],
@@ -4972,7 +4972,7 @@ async function generateConsolidationRegenerationDraft(prepared, task) {
     generatedTitle: String(candidate.title || "").trim(),
     generatedContent: String(candidate.summary || "").trim(),
     generatedKeywords: Array.isArray(candidate.keywords) ? candidate.keywords : [],
-    formatTitle: semanticTitle => formatSummaryTitle(
+    formatTitle: semanticTitle => prepared.manualCompression ? getCompressionTitle(semanticTitle) : formatSummaryTitle(
       prepared.tier,
       titleFormat,
       semanticTitle,
@@ -6956,6 +6956,9 @@ async function runConsolidationPreviewWorkflow({
 
 async function executeQueuedConsolidationJob(job, jobContext) {
   const payload = job?.payload || {};
+  const compressionOptions = payload.manualCompression
+    ? { manualCompression: true }
+    : { targetTier: clampInt(Number(payload.targetTier), 1, 6) };
   const lorebookName = String(payload.lorebookName || job.lorebookName || "").trim();
   const checkpointIds = Array.isArray(payload.consolidationCheckpointIds) ? payload.consolidationCheckpointIds : [];
   if (checkpointIds.length > 0) {
@@ -6963,12 +6966,12 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     for (const id of checkpointIds) results.push(await resumeConsolidationCheckpointById(id));
     const consumed = new Set(checkpointIds.flatMap(id => getConsolidationCheckpoint(id)?.candidate?.memberIds || []).map(String));
     const leftovers = (payload.selectedEntries || []).map(getEntryUid).filter(id => id !== null && !consumed.has(String(id)));
-    jobContext.setResult({ lorebookName, targetTier: Number(payload.targetTier), created: results.length,
+    jobContext.setResult({ lorebookName, ...compressionOptions, created: results.length,
       recovered: true, leftovers: leftovers.length });
     if (leftovers.length) jobContext.setDetail(translate(
       'Saved summaries recovered. Start a new consolidation for the remaining sources.',
       'STMemoryBooks_Consolidation_RecoveryPartial'));
-    await runPostConsolidationCommitFlow({ created: results.length, targetTier: Number(payload.targetTier),
+    await runPostConsolidationCommitFlow({ created: results.length, ...compressionOptions,
       lorebookName, lorebookData: await loadWorldInfo(lorebookName), chatRef: job.chatRef });
     return;
   }
@@ -6978,13 +6981,12 @@ async function executeQueuedConsolidationJob(job, jobContext) {
       "STMemoryBooks_Consolidation_RetryNeedsReview",
     ));
   }
-  const targetTier = clampInt(Number(payload.targetTier), 1, 6);
   const sourceLabel = payload.manualCompression
     ? translate("Entries", "STMemoryBooks_ContextSettings_Entries")
-    : getSummaryTierLabel(getSourceTierForTarget(targetTier));
+    : getSummaryTierLabel(getSourceTierForTarget(compressionOptions.targetTier));
   const targetLabel = payload.manualCompression
     ? translate("Compress Memories", "STMemoryBooks_ConsolidateArcs_Title")
-    : getSummaryTierLabel(targetTier);
+    : getSummaryTierLabel(compressionOptions.targetTier);
   const selectedEntries = Array.isArray(payload.selectedEntries) ? payload.selectedEntries : [];
   if (!lorebookName || selectedEntries.length === 0) {
     throw new Error("Consolidation job snapshot is incomplete.");
@@ -6997,8 +6999,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     selectedEntries,
     {
       presetKey: payload.presetKey,
-      targetTier,
-      manualCompression: payload.manualCompression === true,
+      ...compressionOptions,
       maxItemsPerPass: payload.maxItemsPerPass,
       maxPasses: payload.maxPasses,
       minAssigned: payload.minAssigned,
@@ -7028,7 +7029,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
           const previewResult = await runConsolidationPreviewWorkflow({
             initialAnalysis: analysis,
             selectedEntries,
-            targetTier,
+            ...compressionOptions,
             sourceLabel,
             targetLabel,
             throwIfCancelled: () => jobContext.throwIfCancelled(),
@@ -7040,8 +7041,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
                 entries,
                 {
                   presetKey: payload.presetKey,
-                  targetTier,
-                  manualCompression: payload.manualCompression === true,
+                  ...compressionOptions,
                   maxItemsPerPass: payload.maxItemsPerPass,
                   maxPasses: payload.maxPasses,
                   minAssigned: payload.minAssigned,
@@ -7075,7 +7075,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
                   lorebookName,
                   lorebookData: freshLorebook,
                   summaryCandidates: candidates,
-                  targetTier,
+                  ...compressionOptions,
                   disableOriginals: !!payload.disableOriginals,
                   summaryEntrySettings: payload.summaryEntrySettings,
                   orderMode: payload.summaryOrderMode,
@@ -7109,7 +7109,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     }
     jobContext.setResult({
       lorebookName,
-      targetTier,
+      ...compressionOptions,
       created,
       leftovers: Array.isArray(previewResult?.leftovers)
         ? previewResult.leftovers.length
@@ -7117,7 +7117,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     });
     await runPostConsolidationCommitFlow({
       created,
-      targetTier,
+      ...compressionOptions,
       lorebookName,
       lorebookData: latestCommittedLorebookData,
       chatRef: job.chatRef,
@@ -7144,7 +7144,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
       lorebookName,
       lorebookData: freshLorebook,
       summaryCandidates,
-      targetTier,
+      ...compressionOptions,
       disableOriginals: !!payload.disableOriginals,
       summaryEntrySettings: payload.summaryEntrySettings,
       orderMode: payload.summaryOrderMode,
@@ -7157,13 +7157,13 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     latestCommittedLorebookData = freshLorebook;
     jobContext.setResult({
       lorebookName,
-      targetTier,
+      ...compressionOptions,
       created,
     });
   });
   await runPostConsolidationCommitFlow({
     created,
-    targetTier,
+    ...compressionOptions,
     lorebookName,
     lorebookData: latestCommittedLorebookData,
     chatRef: job.chatRef,
@@ -7222,10 +7222,10 @@ async function showConsolidationRecoveryPopup() {
       await resumeConsolidationCheckpointById(row.dataset.checkpointId);
       if (checkpoint && !checkpoint.postEffectsDone) {
         if (checkpoint.chatKey === getStmbChatKey()) {
-          await runPostConsolidationCommitFlow({ created: 1, targetTier: checkpoint.options.targetTier,
+          await runPostConsolidationCommitFlow({ created: 1, targetTier: checkpoint.options.targetTier, manualCompression: checkpoint.options.manualCompression,
             lorebookName: checkpoint.lorebookName, lorebookData: await loadWorldInfo(checkpoint.lorebookName) });
         } else {
-          await markConsolidationPostEffectsDone(checkpoint.lorebookName, checkpoint.options.targetTier, checkpoint.chatKey);
+          await markConsolidationPostEffectsDone(checkpoint.lorebookName, checkpoint.options.targetTier, checkpoint.chatKey, checkpoint.options.manualCompression);
         }
       }
       row.remove();
@@ -9806,11 +9806,16 @@ function clearAutoConsolidationPromptState(targetTier) {
 async function runPostConsolidationCommitFlow({
   created,
   targetTier,
+  manualCompression = false,
   lorebookName,
   lorebookData,
   chatRef = null,
 } = {}) {
   if (Number(created || 0) <= 0) return;
+  if (manualCompression) {
+    await markConsolidationPostEffectsDone(lorebookName, undefined, getStmbChatKey(chatRef), true);
+    return;
+  }
   if (chatRef && !isStmbJobChatCurrent(chatRef)) {
     await markConsolidationPostEffectsDone(lorebookName, targetTier, getStmbChatKey(chatRef));
     return;
@@ -10318,14 +10323,12 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     const entryMap = new Map(candidates.map(entry => [String(entry.uid), entry]));
     const selectedEntries = selected.map(id => entryMap.get(String(id))).filter(Boolean);
     if (selectedEntries.length === 0) return;
-    const targetTier = getManualCompressionTargetTier(selectedEntries);
     const targetLabel = translate("Compress Memories", "STMemoryBooks_ConsolidateArcs_Title");
     const presetKey = String(
       dlg.querySelector("#stmb-arc-preset")?.value || defaultPresetKey,
     );
     const options = {
       presetKey,
-      targetTier,
       manualCompression: true,
       maxItemsPerPass: clampInt(readIntInput(dlg.querySelector("#stmb-arc-maxpass"), 15), 1, 100),
       maxPasses: clampInt(readIntInput(dlg.querySelector("#stmb-arc-maxpasses"), 10), 1, 50),
@@ -10493,7 +10496,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           lorebookName: workItem.lorebookName,
           payload: {
             lorebookName: workItem.lorebookName,
-            targetTier,
+            manualCompression: true,
             selectedEntries: deepClone(workItem.selectedEntries),
             sourceFingerprints: workItem.sourceFingerprints,
             presetKey: analysisOptions.presetKey,
@@ -10502,7 +10505,6 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             maxItemsPerPass: analysisOptions.maxItemsPerPass,
             maxPasses: analysisOptions.maxPasses,
             minAssigned: analysisOptions.minAssigned,
-            manualCompression: analysisOptions.manualCompression,
             tokenTarget: analysisOptions.tokenTarget,
             disableOriginals,
             summaryEntrySettings: chosenSummaryEntrySettings,
@@ -10565,7 +10567,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
               lorebookName: workItem.lorebookName,
               lorebookData: freshLorebook,
               summaryCandidates: itemCandidates,
-              targetTier,
+              manualCompression: true,
               disableOriginals,
               summaryEntrySettings: chosenSummaryEntrySettings,
               orderMode: normalizedArcOrderMode,
@@ -10576,7 +10578,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             });
             await runPostConsolidationCommitFlow({
               created: Array.isArray(result?.results) ? result.results.length : itemCandidates.length,
-              targetTier,
+              manualCompression: true,
               lorebookName: workItem.lorebookName,
               lorebookData: freshLorebook,
             });
@@ -10623,7 +10625,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           const previewResult = await runConsolidationPreviewWorkflow({
             initialAnalysis: itemAnalysis,
             selectedEntries: workItem.selectedEntries,
-            targetTier,
+            manualCompression: true,
             sourceLabel,
             targetLabel,
             throwIfCancelled: null,
@@ -10654,7 +10656,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
                   lorebookName: workItem.lorebookName,
                   lorebookData: freshLorebook,
                   summaryCandidates: candidates,
-                  targetTier,
+                  manualCompression: true,
                   disableOriginals,
                   summaryEntrySettings: chosenSummaryEntrySettings,
                   orderMode: normalizedArcOrderMode,
@@ -10673,7 +10675,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           if (created > 0) {
             await runPostConsolidationCommitFlow({
               created,
-              targetTier,
+              manualCompression: true,
               lorebookName: workItem.lorebookName,
               lorebookData: latestCommittedLorebookData,
             });
@@ -10716,7 +10718,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         selectedEntries: primarySelectedEntries,
         options: primaryAnalysisOptions,
         disableOriginals,
-        targetTier,
+        manualCompression: true,
         summaryEntrySettings: chosenSummaryEntrySettings,
         summaryOrderMode: normalizedArcOrderMode,
         summaryOrderValue: chosenArcOrderValue,
@@ -10774,7 +10776,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         selectedEntries: primarySelectedEntries,
         options: primaryAnalysisOptions,
         disableOriginals,
-        targetTier,
+        manualCompression: true,
         summaryEntrySettings: chosenSummaryEntrySettings,
         summaryOrderMode: normalizedArcOrderMode,
         summaryOrderValue: chosenArcOrderValue,
@@ -10816,7 +10818,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         const previewResult = await runConsolidationPreviewWorkflow({
           initialAnalysis: analysis,
           selectedEntries: primarySelectedEntries,
-          targetTier,
+          manualCompression: true,
           sourceLabel,
           targetLabel,
           throwIfCancelled: null,
@@ -10847,7 +10849,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
                 lorebookName,
                 lorebookData: freshLorebook,
                 summaryCandidates: candidates,
-                targetTier,
+                manualCompression: true,
                 disableOriginals,
                 summaryEntrySettings: chosenSummaryEntrySettings,
                 orderMode: normalizedArcOrderMode,
@@ -10877,7 +10879,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           toastr.success(__st_t_tag`${msg}`, "STMemoryBooks");
           await runPostConsolidationCommitFlow({
             created,
-            targetTier,
+            manualCompression: true,
             lorebookName,
             lorebookData: latestCommittedLorebookData || lorebookData,
           });
@@ -10905,7 +10907,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         lorebookName,
         lorebookData,
         summaryCandidates,
-        targetTier,
+        manualCompression: true,
         disableOriginals,
         summaryEntrySettings: chosenSummaryEntrySettings,
         orderMode: normalizedArcOrderMode,
@@ -10934,7 +10936,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       lastArcFailureToast = null;
       await runPostConsolidationCommitFlow({
         created,
-        targetTier,
+        manualCompression: true,
         lorebookName,
         lorebookData,
       });
@@ -13279,11 +13281,12 @@ async function confirmConsolidationRollback(parentItems) {
     const sourceLine = sourceTitles.length > 0
       ? `<br><small>↳ ${sourceTitles.map(escapeHtml).join(", ")}</small>`
       : "";
-    return `<li>${escapeHtml(title)} — ${escapeHtml(state.name)} (${escapeHtml(tr(
+    const tierSuffix = parent.manualCompression ? '' : ` (${escapeHtml(tr(
       "STMemoryBooks_AutoRollback_Tier",
       "tier {{tier}}",
       { tier: parent.tier },
-    ))})${sourceLine}</li>`;
+    ))})`;
+    return `<li>${escapeHtml(title)} — ${escapeHtml(state.name)}${tierSuffix}${sourceLine}</li>`;
   }).join("");
   const content = DOMPurify.sanitize(`
     <h3>${escapeHtml(translate("Delete dependent consolidations?", "STMemoryBooks_AutoRollback_ConsolidationTitle"))}</h3>
@@ -14492,13 +14495,15 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       },
     );
 
-    const targetTier = clampInt(Number(context?.targetTier ?? 1), 1, 6);
-    const targetLabel = getSummaryTierLabel(targetTier);
+    const compressionOptions = context.manualCompression || context.options?.manualCompression
+      ? { manualCompression: true }
+      : { targetTier: clampInt(Number(context?.targetTier ?? 1), 1, 6) };
+    const targetLabel = compressionOptions.manualCompression ? 'Summary' : getSummaryTierLabel(compressionOptions.targetTier);
     const res = await withStmbWriteLane({ type: "lorebook", name: context.lorebookName }, () => commitSummaryEntries({
       lorebookName: context.lorebookName,
       lorebookData: context.lorebookData,
       summaryCandidates,
-      targetTier,
+      ...compressionOptions,
       disableOriginals: !!context.disableOriginals,
       summaryEntrySettings: fallbackSummaryEntrySettings,
       orderMode: context.summaryOrderMode || fallbackOrderMode,
@@ -14534,7 +14539,7 @@ async function applyManualFixedSummaryJson(correctedRaw) {
     lastArcFailureToast = null;
     await runPostConsolidationCommitFlow({
       created,
-      targetTier,
+      ...compressionOptions,
       lorebookName: context.lorebookName,
       lorebookData: context.lorebookData,
     });

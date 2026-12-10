@@ -228,3 +228,16 @@ for (const batch of [false, true]) test(`append refuses a stale prior record bef
     assert.equal(state.disk.entries[0].content,'Newer edit');
     assert.equal(data.entries[0].content,'Newer edit');
 });
+
+
+test('tierless compression creates independent entries with identical titles without replacing sources',async()=>{
+    const {state,scope}=harness();
+    state.disk.entries[1]={uid:1,comment:'New Year',content:'original'};
+    const data=structuredClone(state.disk);
+    const items=['compressed once','compressed again'].map(content=>({title:'New Year',content,createNew:true,
+        entryOverrides:{stmemorybooks:true,stmbCompression:true,stmbSourceEntryUids:['1']}}));
+    const saved=await scope.upsertLorebookEntriesBatch('book',data,items,{refreshEditor:false});
+    assert.equal(saved.length,2);assert.notEqual(saved[0].uid,saved[1].uid);
+    assert.equal(data.entries[1].content,'original');
+    assert.equal(Object.values(data.entries).filter(e=>e.comment==='New Year').length,3);
+});

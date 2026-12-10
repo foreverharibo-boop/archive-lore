@@ -16,6 +16,7 @@ function getEntryUid(entry, entryKey = '') {
 
 function getEntryTier(entry) {
     if (!entry || typeof entry !== 'object') return 0;
+    if (entry.stmbCompression === true) return null;
     if (entry.stmbSummary === true) {
         const value = Number(entry.stmbSummaryTier);
         return Number.isFinite(value) && value > 0 ? Math.trunc(value) : 1;
@@ -361,7 +362,7 @@ export function collectConsolidationRollbackPlan(lorebookData, selectedMemoryUid
             backlinks.get(parentUid).add(uid);
             addParent(uid, parentUid);
         }
-        if (getEntryTier(entry) <= 0) continue;
+        if (entry?.stmbCompression !== true && getEntryTier(entry) <= 0) continue;
         for (const sourceUid of Array.isArray(entry.stmbSourceEntryUids) ? entry.stmbSourceEntryUids : []) {
             addParent(String(sourceUid), uid);
         }
@@ -382,7 +383,7 @@ export function collectConsolidationRollbackPlan(lorebookData, selectedMemoryUid
     const parents = [];
     for (const parentUid of parentUids) {
         const record = byUid.get(parentUid);
-        if (!record || getEntryTier(record.entry) <= 0) {
+        if (!record || (record.entry.stmbCompression !== true && getEntryTier(record.entry) <= 0)) {
             issues.push({ reason: 'missing-parent', uid: parentUid });
             continue;
         }
@@ -405,11 +406,11 @@ export function collectConsolidationRollbackPlan(lorebookData, selectedMemoryUid
             uid: parentUid,
             key: record.key,
             entry: record.entry,
-            tier: getEntryTier(record.entry),
+            ...(record.entry.stmbCompression ? { manualCompression: true } : { tier: getEntryTier(record.entry) }),
             sourceUids,
         });
     }
-    parents.sort((left, right) => right.tier - left.tier || left.uid.localeCompare(right.uid));
+    parents.sort((left, right) => (right.tier ?? 0) - (left.tier ?? 0) || left.uid.localeCompare(right.uid));
     return { parents, parentUids, issues, byUid };
 }
 

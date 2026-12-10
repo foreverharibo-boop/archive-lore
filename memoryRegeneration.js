@@ -109,7 +109,7 @@ export function buildRegenerationIndexes(lorebookData) {
     };
 
     for (const candidate of entries) {
-        if (getEntryTier(candidate) <= 0) continue;
+        if (candidate?.stmbCompression !== true && getEntryTier(candidate) <= 0) continue;
         const candidateUid = getEntryUid(candidate);
         if (candidateUid === null) continue;
 
@@ -146,6 +146,7 @@ export function getEntryByUid(lorebookData, uid, indexes = null) {
 
 export function getEntryTier(entry) {
     if (!entry || typeof entry !== 'object') return 0;
+    if (entry.stmbCompression === true) return null;
     if (entry.stmbSummary === true) {
         const tier = Number(entry.stmbSummaryTier);
         return Number.isFinite(tier) && tier > 0 ? Math.trunc(tier) : 1;
@@ -277,7 +278,7 @@ export function findActiveParentConsolidations(entry, lorebookData, indexes = nu
     }
     const parents = [];
     for (const candidate of Object.values(lorebookData?.entries || {})) {
-        if (getEntryTier(candidate) <= 0) continue;
+        if (candidate?.stmbCompression !== true && getEntryTier(candidate) <= 0) continue;
         const candidateUid = getEntryUid(candidate);
         if (candidateUid === null) continue;
         const linked = Array.isArray(candidate.stmbSourceEntryUids)
@@ -305,6 +306,16 @@ export function getRegenerationEligibility(entry, lorebookData, indexes = null) 
     }
     if (!entry || entry.stmemorybooks !== true) {
         return { eligible: false, reason: 'not-memory' };
+    }
+    if (entry.stmbCompression === true) {
+        const activeParents = findActiveParentConsolidations(entry, lorebookData, indexes);
+        if (activeParents.length > 0) return { eligible: false, reason: 'active-parent', activeParents };
+        const sourceResult = getConsolidationSourceUids(entry, lorebookData, indexes);
+        if (!sourceResult.uids.length || sourceResult.uids.some(uid => !getEntryByUid(lorebookData, uid, indexes))) {
+            return { eligible: false, reason: 'missing-sources' };
+        }
+        return { eligible: true, kind: 'consolidation', manualCompression: true,
+            sourceUids: sourceResult.uids, sourceResolution: sourceResult.source };
     }
     const sequenceNumber = extractEntrySequenceNumber(entry);
     if (!Number.isFinite(sequenceNumber) || sequenceNumber < 0) {
@@ -450,10 +461,10 @@ export function focusRegenerationSetting(root, controlId, options = {}) {
     return true;
 }
 
-export function buildConsolidationRegenerationOptions(sourceCount, tier) {
+export function buildConsolidationRegenerationOptions(sourceCount, tier, manualCompression = false) {
     return {
         presetKey: CONSOLIDATION_REGENERATION_PRESET_KEY,
-        targetTier: Math.max(1, Math.trunc(Number(tier) || 1)),
+        ...(manualCompression ? { manualCompression: true } : { targetTier: Math.max(1, Math.trunc(Number(tier) || 1)) }),
         maxItemsPerPass: Math.max(1, Math.trunc(Number(sourceCount) || 0)),
         maxPasses: 1,
         minAssigned: 1,

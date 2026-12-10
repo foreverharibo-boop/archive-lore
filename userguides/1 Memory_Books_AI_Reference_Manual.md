@@ -2,6 +2,20 @@
 
 The active browser entry is `archive-lore-fork.js`. It loads the original Memory Books bundle (`index.build.js`) for collection, clips, side prompts, consolidation, compaction, regeneration, profiles, automatic collection, hiding and recovery. The Korean home has three tabs: 기억 수집, 저장된 기억, 설정. Only the active tab is shown. Archive Lore is the only main screen. The original-layout selector and 원본 메모리북 drawer have been removed. Storage/narrator controls appear under 설정 → 로어북 생성·인물 설정; profile import/export/delete and pending-save review remain accessible from the Archive tabs. The original duplicate footer actions are omitted in the fork home; scene clearing is available within the selected-range details. `archive-lore.js` runs as a search/embedding companion, with its former collection scheduler and dashboard disabled. Rebuild native changes with `npm install --ignore-scripts` and `npm run build:fork`.
 
+
+## Simplified profile editor and solo-chat scope
+
+The profile editor uses a saved SillyTavern AI connection selector with the same width as the profile name field. Legacy manual API/model/credential controls, the nested Summary Prompt Manager launcher, and Refresh Presets are removed. Existing connection credentials and request options survive a profile rename or other edit; new profiles use the current SillyTavern connection unless a saved connection is selected. The main prompt manager remains available.
+
+Collection profile creation, edits, deletion, and import await the main view refresh. Summary prompt saves publish `stmb-presets-updated` after updating the cache, including imports and programmatic changes. Open profile editors update their lists while retaining the selected prompt. Neither operation requires a page reload. Reload once after installing this code update.
+
+Group-specific settings, participant selection settings, character-book binding UI, separate group prompt selectors/defaults, and group prompt catalog entries are removed. Archive Lore does not start group collection or side prompts; automatic triggers and restored/queued group jobs are skipped, and the group-speaker lorebook injection hook is removed. Existing lorebook records and compatibility metadata remain readable; this is not a data deletion or migration. Solo narrator mode remains available.
+
+The Lorebook connection/theme dialog has no screen-layout selector, and the settings footer has no original Memory Books advanced drawer. The saved storage route is labelled “저장된 로어북 연결 사용”.
+
+Validation: real Chromium at 320/390/1000 px checks editor geometry, live prompt creation, immediate profile list updates, and preservation of existing connection credentials using mocked host services. Unit tests cover group entry points, queued group jobs and unchanged solo/narrator eligibility. No paid provider call is needed for these UI changes.
+
+
 ## Manual memory compression
 
 The home actions are **여러 기억 압축** (combine selected entries) and **개별 기억 압축** (rewrite individual memories). The multi-entry popup is titled **여러 기억 압축하기** and selects the **압축할 로어북**. It offers the prompt (프롬프트), maximum entries per request, token budget per request, and maximum processing passes. It no longer offers a target-tier selector, built-in preset rebuild, or a minimum-source-count setting.

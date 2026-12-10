@@ -203,6 +203,8 @@ async function saveOverrides(doc) {
         }
         
         cachedOverrides = doc;
+        // Publish after the cache is committed, including imports and programmatic saves.
+        globalThis.window?.dispatchEvent(new CustomEvent('stmb-presets-updated'));
         console.log(`${MODULE_NAME}: Prompts saved successfully`);
     } catch (error) {
         console.error(`${MODULE_NAME}: Error saving overrides:`, error);
@@ -306,7 +308,7 @@ export async function listPresets(settings = null) {
         return new Date(b.createdAt) - new Date(a.createdAt);
     });
     
-    return presets;
+    return presets.filter(preset => preset.key !== 'group');
 }
 
 /**

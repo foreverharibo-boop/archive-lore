@@ -293,7 +293,7 @@ export async function listPresets(settings = null) {
     return new Date(b.createdAt) - new Date(a.createdAt);
   });
 
-  return presets;
+  return presets.filter(preset => !preset.groupChatOnly);
 }
 
 /**

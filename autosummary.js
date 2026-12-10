@@ -1,7 +1,8 @@
+import { isGroupChatContext } from './lore-solo-chat.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { extension_settings } from '../../../extensions.js';
+import { extension_settings, getContext } from '../../../extensions.js';
 import { chat, chat_metadata } from '../../../../script.js';
 import { METADATA_KEY } from '../../../world-info.js';
 import { getSceneMarkers, saveMetadataForCurrentContext, clearScene } from './sceneManager.js';
@@ -235,6 +236,7 @@ async function checkAutoSummaryTrigger() {
  * @returns {Promise<void>}
  */
 export async function handleAutoSummaryMessageReceived() {
+    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) { clearAutoSummaryState(); return; }
     try {
         if (extension_settings.STMemoryBooks?.moduleSettings?.autoSummaryEnabled) {
             const currentMessageCount = chat.length;
@@ -252,6 +254,7 @@ export async function handleAutoSummaryMessageReceived() {
  * @returns {Promise<void>}
  */
 export async function retryAutoSummaryAfterJobIdle() {
+    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) { clearAutoSummaryState(); return; }
     if (!autoSummarySkippedForProcessing) {
         return;
     }

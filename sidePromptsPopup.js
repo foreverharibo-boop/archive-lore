@@ -9,7 +9,6 @@ import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import { DOMPurify } from '../../../../lib.js';
 import { escapeHtml } from '../../../utils.js';
 import { extension_settings } from '../../../extensions.js';
-import { usesGroupSidePromptDefault } from './groupChatPolicy.js';
 import { chat_metadata, saveSettingsDebounced } from '../../../../script.js';
 import { METADATA_KEY, world_names } from '../../../world-info.js';
 import {
@@ -378,9 +377,7 @@ function renderAfterMemorySetMode(sets) {
         sceneContext,
     );
     const defaultSet = (sets || []).find(set => set.key === defaultSetKey);
-    const inheritLabel = usesGroupSidePromptDefault(extension_settings?.STMemoryBooks?.moduleSettings, sceneContext)
-        ? translate('Inherit group chat default', 'STMemoryBooks_InheritGroupSidePromptDefault')
-        : translate('Inherit solo chat default', 'STMemoryBooks_InheritSoloSidePromptDefault');
+    const inheritLabel = translate('Inherit solo chat default', 'STMemoryBooks_InheritSoloSidePromptDefault');
     const inheritedMissingLabel = !defaultSet && defaultSetKey
         ? ` — ${tr('STMemoryBooks_MissingSidePromptSetOption', 'Missing set: {{key}}', { key: defaultSetKey })}`
         : '';
@@ -400,7 +397,7 @@ function renderAfterMemorySetMode(sets) {
                     ${options}
                 </select>
             </label>
-            <small class="opacity70p al-optional-help">${escapeHtml(translate('Inherit uses the matching solo or group default. You can explicitly use individually-enabled side prompts or select a specific set for this chat.', 'STMemoryBooks_SidePromptSetModeHelp'))}</small>
+            <small class="opacity70p al-optional-help">기본 설정을 따르거나, 이 채팅에서 사용할 사이드 항목·세트를 직접 선택할 수 있습니다.</small>
         </div>
     `;
 }

@@ -1,3 +1,4 @@
+import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { isRetiredMemoryAssistanceTemplate } from './retiredMemoryAssistance.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { compileSideRefresh, SIDE_UPDATE_RULES } from './lore-side-story.js';
@@ -9,7 +10,7 @@ import { sideAutoEnabled } from './lore-native-side-toggle.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { chat } from '../../../../script.js';
-import { extension_settings } from '../../../extensions.js';
+import { extension_settings, getContext } from '../../../extensions.js';
 import { loadWorldInfo, world_names } from '../../../world-info.js';
 import { toReadableText } from './chatcompile.js';
 import { compileMessageRange } from './messageRange.js';
@@ -1209,6 +1210,7 @@ export function beginSidePromptCollection(chatKey) {
 }
 
 export async function evaluateTrackers() {
+    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return 0;
     // Message intervals remain independent. The caller checks memory creation
     // first; queued work is also guarded here until its saved checkpoint exists.
     if (globalThis.archiveLoreFork && (sidePromptCollections.has(getStmbChatKey()) || intervalEvaluationInFlight || hasActiveStmbJobs(getStmbChatKey()))) return 0;
@@ -1442,6 +1444,7 @@ export async function evaluateTrackers() {
  * @param {Object} compiledScene
  */
 export async function runAfterMemory(compiledScene, profile = null, options = {}) {
+    if (globalThis.archiveLoreFork && isGroupChatContext(options.sceneContext || compiledScene?.metadata || getContext())) return;
     const afterEnabled = sideAutoEnabled(options.sceneMarkers || getSceneMarkers());
     if (!afterEnabled && !globalThis.archiveLoreFork) return 0;
     const parentTask = createStmbInFlightTask('SidePrompts:onAfterMemory');
@@ -1853,6 +1856,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
  * Usage: /sideprompt "Name" {{macro}}="value" [X-Y]
  */
 export async function runSidePrompt(args, options = {}) {
+    if (globalThis.archiveLoreFork) assertSoloChat(getContext());
     const parentTask = createStmbInFlightTask('SidePrompts:manual');
     const runEpoch = parentTask.epoch;
     try {
@@ -2057,6 +2061,7 @@ export async function runSidePrompt(args, options = {}) {
  * - /sideprompt-macroset "Set Name" {{macro}}="value" [X-Y]
  */
 export async function runSidePromptSet(args, options = {}) {
+    if (globalThis.archiveLoreFork) assertSoloChat(getContext());
     const parentTask = createStmbInFlightTask(options?.macroMode ? 'SidePrompts:macroset' : 'SidePrompts:set');
     const runEpoch = parentTask.epoch;
     try {

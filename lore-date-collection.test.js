@@ -1,3 +1,4 @@
+import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,7 +69,8 @@ function nativeHarness() {
  const settings={moduleSettings:{allowSceneOverlap:true},profiles:[]};
  const task={epoch:0,signal:new AbortController().signal,throwIfStopped(){if(task.stopped)throw Error('aborted');},finish(){}};
  const context={chatId:'chat',characterName:'Char',isGroupChat:false};
- const scope={archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
+ const scope={
+  assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
    validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,
    chat:messages,characters:[{}],this_chid:0,chat_metadata:{},structuredClone,
    getCurrentCanonicalLorebookName:()=> 'Book',getStmbChatKey:()=> 'chat',getStmbChatKeySafe:()=> 'chat',guardPendingProgress:()=>false,validateSceneMemoryRange:()=>true,

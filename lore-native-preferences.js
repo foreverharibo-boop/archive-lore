@@ -2,7 +2,7 @@ import { refreshArchiveToastTheme } from './lore-scoped-toast.js';
 // Archive Lore — AGPL-3.0-only. Legacy binding changes use the native lorebook picker.
 import { createBookSourcePicker } from './lore-book-sources.js';
 export const BOOK_MODES = [
-    ['legacy','기존 메모리북 연결 방식'], ['chat','채팅 로어북 따라가기'],
+    ['legacy','저장된 로어북 연결 사용'], ['chat','채팅 로어북 따라가기'],
     ['character','캐릭터의 월드 로어북 따라가기'], ['fixed','지정한 월드 로어북 계속 사용'],
 ];
 export const PALETTES = [['default','실리태번 기본'],['rose','로즈'],['lavender','라벤더'],['sage','세이지'],['midnight','미드나잇']];

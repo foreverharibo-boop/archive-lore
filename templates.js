@@ -85,9 +85,6 @@ export const settingsTemplate = Handlebars.compile(`
                 <div class="buttons_block marginTop5 justifyCenter gap10px whitespacenowrap" id="stmb-manual-lorebook-buttons">
                     <!-- Manual lorebook buttons will be dynamically inserted here -->
                 </div>
-                <div id="stmb-manual-group-lorebook-bindings" class="marginTop10">
-                    <!-- Group character lorebook bindings will be dynamically inserted here -->
-                </div>
             </div>
 
             <div id="stmb-automatic-info" class="marginTop5" style="display: {{#if manualModeEnabled}}none{{else}}block{{/if}};">
@@ -161,7 +158,7 @@ export const settingsTemplate = Handlebars.compile(`
             </select>
             <input type="text" id="stmb-custom-title-format" class="text_pole marginTop5 {{#unless showCustomInput}}displayNone{{/unless}}"
                 data-i18n="[placeholder]STMemoryBooks_EnterCustomFormat" placeholder="Enter custom format" value="{{titleFormat}}">
-            <small class="opacity50p" data-i18n="STMemoryBooks_TitleFormatDesc">Use [0], [00], [000] for auto-numbering. Available: \{{title}}, \{{scene}}, &#123;&#123;char}}, &#123;&#123;groupname}}, \{{present}}, &#123;&#123;user}}, \{{messages}}, \{{profile}}, &#123;&#123;date}}, &#123;&#123;time}}</small>
+            <small class="opacity50p">[0], [00], [000]은 자동 번호입니다. 제목·장면·인물·사용자·메시지·프로필·날짜·시간 태그를 사용할 수 있습니다.</small>
         </div>
 
         <div class="world_entry_form_control">
@@ -315,21 +312,6 @@ export const generalSettingsTemplate = Handlebars.compile(`
         </div>
     </div>
 
-    <div class="world_entry_form_control">
-        <h4 class="stmb-section-title" data-i18n="STMemoryBooks_GroupChatSettings">Group Chat</h4>
-        <label class="checkbox_label" title="Filter group-chat memories to participating characters. When unchecked, use ordinary single-book processing without character filters, participant selection, character copies, or separate group/character prompts. Existing entries keep their filters until rewritten." data-i18n="[title]STMemoryBooks_CharacterAwareMemoriesTooltip">
-            <input type="checkbox" id="stmb-character-aware-memories" {{#if characterAwareMemories}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_CharacterAwareMemories">character-aware memories</span>
-        </label>
-        <label class="checkbox_label" title="Use the group side-prompt default for automatic runs. When unchecked, inherit the solo default. Explicit per-chat selections still apply. Independent of character-aware memories." data-i18n="[title]STMemoryBooks_SeparateGroupSidePromptsTooltip">
-            <input type="checkbox" id="stmb-use-separate-group-side-prompts" {{#if useSeparateGroupSidePrompts}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_SeparateGroupSidePrompts">Use separate group side prompts</span>
-        </label>
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-auto-accept-group-participants" {{#if autoAcceptGroupParticipants}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_GroupParticipants_AutoAccept">Automatically accept detected participants in future</span>
-        </label>
-    </div>
 
     <div class="world_entry_form_control">
         <h4 data-i18n="STMemoryBooks_DefaultAfterMemorySidePromptSets">Default After-Memory Side Prompt Sets</h4>
@@ -338,14 +320,6 @@ export const generalSettingsTemplate = Handlebars.compile(`
             <span data-i18n="STMemoryBooks_DefaultSoloSidePromptSet">Default for solo chats</span>
             <select id="stmb-default-solo-side-prompt-set" class="text_pole">
                 {{#each defaultSoloSidePromptSetOptions}}
-                    <option value="{{key}}" {{#if isSelected}}selected{{/if}}>{{name}}</option>
-                {{/each}}
-            </select>
-        </label>
-        <label for="stmb-default-group-side-prompt-set">
-            <span data-i18n="STMemoryBooks_DefaultGroupSidePromptSet">Default for group chats</span>
-            <select id="stmb-default-group-side-prompt-set" class="text_pole">
-                {{#each defaultGroupSidePromptSetOptions}}
                     <option value="{{key}}" {{#if isSelected}}selected{{/if}}>{{name}}</option>
                 {{/each}}
             </select>

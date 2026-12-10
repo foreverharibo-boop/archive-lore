@@ -1,3 +1,4 @@
+import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { SIDE_PROMPT_CONCURRENCY, filterSidePromptsForCollection, sideWriteMode } from './lore-side-write-mode.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,7 +37,8 @@ test('empty visible history fallback is serializable and interval snapshot input
 });
 function harness({queued=true, fork=true, after=[], intervals=[], set=false, enabled=true,existing={}}={}) {
  const jobs=[],requests=[],saves=[],errors=[],historyRefs=[],preparations=[];let tasks=0;
- const scope={archiveLoreFork:fork,intervalEvaluationInFlight:false,
+ const scope={
+  assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:fork,intervalEvaluationInFlight:false,
   hasActiveStmbJobs:()=>jobs.length>0,getStmbChatKey:()=> 'origin',
   getCurrentStmbChatRef:()=>({fileName:'currently-open-chat'}),
   chat:Array.from({length:20},(_,id)=>({mes:`text ${id}`})),

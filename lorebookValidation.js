@@ -1,8 +1,9 @@
+import { isGroupChatContext } from './lore-solo-chat.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { chat_metadata } from "../../../../script.js";
-import { extension_settings } from "../../../extensions.js";
+import { extension_settings, getContext } from "../../../extensions.js";
 import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import {
   METADATA_KEY,
@@ -207,6 +208,9 @@ async function showLorebookRecoveryPopup({
 }
 
 export async function validateLorebookRequirement(options = {}) {
+  if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) {
+    return { valid: false, error: '아카이브 로어는 개인 채팅에서 사용해 주세요.' };
+  }
   const {
     skipAutoCreate = false,
     createContext = "chat",

@@ -1,3 +1,4 @@
+import { assertSoloChat } from './lore-solo-chat.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
@@ -26,6 +27,7 @@ const MODULE_NAME = 'STMemoryBooks-ChatCompile';
  * @returns {Object} Compiled scene data
  */
 export function compileScene(sceneRequest, { includeHiddenMessages = false, messageIndices = null } = {}) {
+    if (globalThis.archiveLoreFork) { assertSoloChat(sceneRequest); assertSoloChat(getContext()); }
     const { sceneStart, sceneEnd, chatId, characterName } = sceneRequest;
     
     // Validate input parameters

@@ -2,6 +2,14 @@
 
 The active browser entry is `archive-lore-fork.js`. It loads the original Memory Books bundle (`index.build.js`) for collection, clips, side prompts, consolidation, compaction, regeneration, profiles, automatic collection, hiding and recovery. The Korean home has three tabs: 기억 수집, 저장된 기억, 설정. Only the active tab is shown. Existing actions retain short explanations, and original profile/detail controls are collapsed under 설정 → 고급 설정 · 원본 메모리북. The original duplicate footer actions are omitted in the fork home; scene clearing is available within the selected-range details. `archive-lore.js` runs as a search/embedding companion, with its former collection scheduler and dashboard disabled. Rebuild native changes with `npm install --ignore-scripts` and `npm run build:fork`.
 
+## Manual memory compression
+
+The home actions are **여러 기억 압축** (combine selected entries) and **개별 기억 압축** (rewrite individual memories). The multi-entry popup is titled **기억 압축하기** and selects the **압축할 로어북**. It offers the preset, maximum entries per request, token budget per request, and maximum processing passes. It no longer offers a target-tier selector, built-in preset rebuild, or a minimum-source-count setting.
+
+Manual compression accepts active, nonempty lorebook entries, including ordinary entries without Memory Books metadata and existing summaries of any tier. Selecting an entry deselects other selected entries whose recorded source ancestry overlaps; Select All prefers higher summaries over their sources. Source links are retained. The stored output tier is derived from the highest selected source tier, capped at the existing maximum, for compatibility with recovery and automatic workflows; it is not a manual selection restriction. Manual prompt placeholders describe Source Entry / Summary rather than claiming mixed input belongs to a single tier.
+
+Manual processing ignores the automatic minimum threshold, including its low-count early-stop check. The configured pass limit, cancellation, and no-progress stop remain. Automatic eligibility and saved per-tier minimums remain unchanged. Queued jobs and preview retries retain the manual policy. Character-book copies without a matching canonical source are skipped rather than compressing unrelated entries.
+
 ## Recall selection compatibility
 
 Vertex AI (`vertexai`) skips the API selection schema from the first request in both browser and server/Relay execution. Inherited `json_schema`, `responseSchema` and `responseMimeType` constraints are cleared without modifying saved profiles. Diagnostics report `disabled-vertex`; there is no schema comparison retry on this route. Prompt instructions, source-ID/reference validation, the existing single correction for an invalid selection reply and the final injection token budget remain active. Google AI Studio (`makersuite`), DeepSeek and other sources retain their previous schema behavior.
@@ -25,7 +33,7 @@ Open **magic wand → Archive Lore** or `/al`:
 | Group | Features |
 | --- | --- |
 | 수집·자동화 | Collect selected scenes, explicit message ranges, catch-up, automatic message/token triggers, pending work |
-| 기억 관리 | Consolidation/arcs and higher tiers, individual compaction, saved records, native regeneration, recovery |
+| 기억 관리 | 여러 기억 압축 (selected entries), 개별 기억 압축 (individual compaction), saved records, native regeneration, recovery |
 | 클립·사이드 기록 | Topical clips, editable side prompts and sets, suggestions; plain clips retain the original text-selection controls |
 | 검색·주입 | Independent embedding credentials, dialogue/question/vector retrieval, diagnostics and preview |
 | 프롬프트·고급 설정 | Original memory/consolidation prompts, additional context, general settings and profiles |

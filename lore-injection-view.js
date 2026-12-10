@@ -116,12 +116,12 @@ export function createInjectionView(snapshot,doc=globalThis.document) {
 }
 
 export function mountInjectionPreference(root,{settings,save,changed}) {
-    const anchor=root?.querySelector('#al-show-scene-buttons')?.closest('label');
+    const anchor=root?.querySelector('#al-general-display-options');
     if(!anchor || root.querySelector('#al-show-injection'))return;
     const doc=root.ownerDocument || root,row=doc.createElement('label'),input=doc.createElement('input'),text=doc.createElement('span');
     row.className='checkbox_label';input.type='checkbox';input.id='al-show-injection';
     input.checked=settings.moduleSettings?.archiveLoreShowInjection===true;text.textContent='주입 내용 보기';
-    row.append(input,text);anchor.after(row);
+    row.append(input,text);anchor.append(row);
     input.onchange=()=>{settings.moduleSettings ||= {};settings.moduleSettings.archiveLoreShowInjection=input.checked;save();changed?.();};
 }
 

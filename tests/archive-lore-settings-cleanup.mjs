@@ -9,7 +9,8 @@ const fn=name=>{const match=source.match(new RegExp(`((?:async )?function ${name
 const recovery=source.slice(source.indexOf('function refreshRecoveryActions()'),source.indexOf('function refreshCollectionStatus()'));
 const harness=`
 import {generalSettingsTemplate} from '/templates.js';
-import {createNativePreferences,applyNativeTheme,mountSceneButtonPreference} from '/lore-native-preferences.js';
+import {createNativePreferences,applyNativeTheme} from '/lore-native-preferences.js';
+import {mountInjectionPreference} from '/lore-injection-view.js';
 import {mountCollectionPreferences} from '/lore-collection-options.js';
 import {installSettingsHelp} from '/lore-help.js';
 import {createHomeContext} from '/lore-native-home.js';
@@ -24,7 +25,6 @@ const initializeSettings=()=>settings,getSceneMarkers=()=>markers,getCurrentNarr
 const getCurrentMemoryBooksContext=()=>({}),getCurrentCanonicalLorebookName=()=>markers.manualLorebook,getArchiveLoreBookRoute=()=>null;
 const getCharacterMemoryBookLock=()=>null,characters=[],this_chid=0,chat_metadata={},METADATA_KEY='world_info';
 const captureSettingsForm=()=>{},acknowledgeSettingsControl=()=>{},persistMainPopupSettings=()=>{},handleSettingsFormPopupClose=()=>{},refreshPopupContent=async()=>{};
-const mountInjectionPreference=()=>{};
 const translate=x=>x,DOMPurify={sanitize:x=>x},__st_t_tag=(parts,...values)=>parts.reduce((s,p,i)=>s+p+(values[i]??''),'');
 const toastr={error:x=>errors.push(x),warning:x=>errors.push(x),success(){}};
 const saveSettingsDebounced=()=>saves++,saveMetadataForCurrentContext=()=>saves++,refreshMemoryTierMacroCache=async()=>{},refreshNarratorCastDrawer=()=>{};
@@ -72,8 +72,8 @@ try{for(const width of [320,390,1000]){
  await page.locator('#stmb-show-memory-previews').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showMemoryPreviews),false);
  await page.locator('#stmb-show-consolidation-previews').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showConsolidationPreviews),false);
  assert.equal(await page.locator('#stmb-manual-mode-enabled,#stmb-narrator-mode-enabled,#stmb-show-notifications,#stmb-refresh-editor,#stmb-allow-scene-overlap,#stmb-unhide-before-memory,#stmb-auto-rollback-enabled,#stmb-show-floating-clip-button,#stmb-memory-boundary-mode').count(),0);
- assert.equal(await page.locator('#al-show-scene-buttons').isChecked(),false);
- await page.locator('#al-show-scene-buttons').check();assert.equal(await page.evaluate(()=>settings.moduleSettings.archiveLoreShowSceneButtons),true);
+ assert.equal(await page.locator('#al-show-scene-buttons').count(),0);
+ await page.locator('#al-show-injection').check();assert.equal(await page.evaluate(()=>settings.moduleSettings.archiveLoreShowInjection),true);
  await page.locator('#al-collection-no-keywords').check();assert.equal(await page.evaluate(()=>settings.moduleSettings.archiveLoreCollectionNoKeywords),true);
  assert.equal(await page.locator('#al-collection-no-keywords-help').isVisible(),false);
  await page.evaluate(()=>document.documentElement.classList.remove('al-detailed-help-off'));assert(await page.locator('#al-collection-no-keywords-help').isVisible());

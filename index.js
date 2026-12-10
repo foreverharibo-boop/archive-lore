@@ -7,7 +7,7 @@ import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
 import { mountInjectionPreference } from './lore-injection-view.js';
 import { applyAutoHideRanges } from './lore-auto-hide.js';
 import { captureIntervalScene } from './lore-side-after-memory.js';
-import { nativePreferences, applyNativeTheme, resolveBookPreference, createNativePreferences, mountSceneButtonPreference, BOOK_MODES } from './lore-native-preferences.js';
+import { nativePreferences, applyNativeTheme, resolveBookPreference, createNativePreferences, BOOK_MODES } from './lore-native-preferences.js';
 import { resolveSearchBooks } from './lore-book-sources.js';
 import { scenePreview, mountLazyDetails } from './lore-native-lazy.js';
 import { getArchiveLoreBookRoute } from './utils.js';
@@ -78,14 +78,10 @@ import {
   getSceneMarkers,
   setSceneRange,
   clearScene,
-  updateAllButtonStates,
-  updateNewMessageButtonStates,
   validateSceneMarkers,
   handleMessageDeletion,
-  createSceneButtons,
   getSceneData,
   updateSceneStateCache,
-  getCurrentSceneState,
   saveMetadataForCurrentContext,
   getHighestMemoryProcessed
 } from "./sceneManager.js";
@@ -543,142 +539,6 @@ function setDefaultProfileTitleFormat(settings, titleFormat) {
 /* Settings cache for restoration */
 let cachedSettings = null;
 
-// MutationObserver for chat message monitoring
-let chatObserver = null;
-let updateTimeout = null;
-
-/**
- * Process messages and return processed elements
- * @param {Node} node The DOM node to process.
- * @returns {Array} Array of message elements that had buttons added
- */
-function processNodeForMessages(node) {
-  const processedMessages = [];
-
-  // If the node itself is a message element
-  if (node.matches && node.matches("#chat .mes[mesid]")) {
-    if (createSceneButtons(node)) {
-      processedMessages.push(node);
-    }
-  }
-  // Find any message elements within the added node
-  else if (node.querySelectorAll) {
-    const newMessages = node.querySelectorAll("#chat .mes[mesid]");
-    newMessages.forEach((mes) => {
-      if (createSceneButtons(mes)) {
-        processedMessages.push(mes);
-      }
-    });
-  }
-
-  return processedMessages;
-}
-
-/**
- * Chat observer with partial updates
- */
-function initializeChatObserver() {
-  // Clean up existing observer if any
-  if (chatObserver) {
-    chatObserver.disconnect();
-    chatObserver = null;
-  }
-
-  const chatContainer = document.getElementById("chat");
-  if (!chatContainer) {
-    throw new Error(
-      translate(
-        "STMemoryBooks: Chat container not found. SillyTavern DOM structure may have changed.",
-        "index.error.chatContainerNotFound",
-      ),
-    );
-  }
-
-  // Ensure scene state is initialized before starting observer
-  const sceneState = getCurrentSceneState();
-  if (!sceneState || (sceneState.start === null && sceneState.end === null)) {
-    updateSceneStateCache();
-  }
-
-  chatObserver = new MutationObserver((mutations) => {
-    const newlyProcessedMessages = [];
-
-    for (const mutation of mutations) {
-      for (const node of mutation.addedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          try {
-            // Collect all newly processed messages
-            const processed = processNodeForMessages(node);
-            newlyProcessedMessages.push(...processed);
-          } catch (error) {
-            console.error(
-              translate(
-                "STMemoryBooks: Error processing new chat elements:",
-                "index.error.processingChatElements",
-              ),
-              error,
-            );
-          }
-        }
-      }
-    }
-
-    if (newlyProcessedMessages.length > 0) {
-      // Debounce the state update to prevent excessive calls
-      clearTimeout(updateTimeout);
-      updateTimeout = setTimeout(() => {
-        try {
-          // Use partial update for new messages only
-          updateNewMessageButtonStates(newlyProcessedMessages);
-
-        } catch (error) {
-          console.error(
-            translate(
-              "STMemoryBooks: Error updating button states:",
-              "index.error.updatingButtonStates",
-            ),
-            error,
-          );
-        }
-      }, UI_SETTINGS.CHAT_OBSERVER_DEBOUNCE_MS);
-    }
-  });
-
-  // Start observing the chat container
-  chatObserver.observe(chatContainer, {
-    childList: true,
-    subtree: true,
-  });
-
-  console.log(
-    translate(
-      "STMemoryBooks: Chat observer initialized",
-      "index.log.chatObserverInitialized",
-    ),
-  );
-}
-
-/**
- * Clean up chat observer
- */
-function cleanupChatObserver() {
-  if (chatObserver) {
-    chatObserver.disconnect();
-    chatObserver = null;
-    console.log(
-      translate(
-        "STMemoryBooks: Chat observer disconnected",
-        "index.log.chatObserverDisconnected",
-      ),
-    );
-  }
-
-  if (updateTimeout) {
-    clearTimeout(updateTimeout);
-    updateTimeout = null;
-  }
-}
-
 let lastContextPromptChatKey = null;
 
 async function handleChatChanged(chatId) {
@@ -713,8 +573,6 @@ async function handleChatChanged(chatId) {
 
   setTimeout(() => {
     try {
-      // Full update needed for chat changes
-      processExistingMessages();
       flushDeferredQueuedAutoHideRanges().catch((error) => {
         console.warn("STMemoryBooks: deferred auto-hide flush failed:", error);
       });
@@ -1851,7 +1709,7 @@ function validateSettings(settings) {
 
   // Discard retired preferences; collection is always explicitly requested.
   let retiredSettingsChanged = false;
-  for (const key of ["showNotifications","showFloatingClipButton","memoryBoundaryMode","memoryBoundaryButtonPosition","narratorCastDrawerPosition","narratorCastDrawerCollapsed","unhideBeforeMemory","refreshEditor","manualModeEnabled","allowSceneOverlap","autoRollbackEnabled","autoRollbackApplyToBranches","autoRollbackUpdateLastProcessed","autoRollbackDeleteLastMemory","autoRollbackRestorePreviousSidePrompts",'alwaysUseDefault','autoSummaryEnabled','autoSummaryInterval','autoSummaryTriggerMode','autoSummaryTokenThreshold','autoSummaryBuffer','automaticMemoryReminders','automaticMemoryReminderInterval','manualMemoryReminders','manualMemoryReminderInterval','autoAcceptGroupParticipants','characterAwareMemories','useSeparateGroupSidePrompts']) {
+  for (const key of ["archiveLoreShowSceneButtons","showNotifications","showFloatingClipButton","memoryBoundaryMode","memoryBoundaryButtonPosition","narratorCastDrawerPosition","narratorCastDrawerCollapsed","unhideBeforeMemory","refreshEditor","manualModeEnabled","allowSceneOverlap","autoRollbackEnabled","autoRollbackApplyToBranches","autoRollbackUpdateLastProcessed","autoRollbackDeleteLastMemory","autoRollbackRestorePreviousSidePrompts",'alwaysUseDefault','autoSummaryEnabled','autoSummaryInterval','autoSummaryTriggerMode','autoSummaryTokenThreshold','autoSummaryBuffer','automaticMemoryReminders','automaticMemoryReminderInterval','manualMemoryReminders','manualMemoryReminderInterval','autoAcceptGroupParticipants','characterAwareMemories','useSeparateGroupSidePrompts']) {
     if (Object.hasOwn(settings.moduleSettings, key)) { delete settings.moduleSettings[key]; retiredSettingsChanged = true; }
   }
   if (retiredSettingsChanged) saveSettingsDebounced();
@@ -7863,7 +7721,6 @@ async function showGeneralSettingsPopup(options = {}) {
     });
     markStmbPopup(popup);
     if(globalThis.archiveLoreFork){
-        mountSceneButtonPreference(popup.dlg,{settings:initializeSettings(),save:saveSettingsDebounced});
         mountCollectionPreferences(popup.dlg,{settings:initializeSettings(),save:saveSettingsDebounced,translate});
         mountInjectionPreference(popup.dlg,{settings:initializeSettings(),save:saveSettingsDebounced,changed:()=>globalThis.archiveLoreSearch?.refreshInjectionMenu?.()});
     }
@@ -8464,26 +8321,7 @@ async function refreshPopupContent() {
   }
 }
 
-/**
- * Process existing messages and use full update (for chat loads)
- */
-function processExistingMessages() {
-  if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return;
-  const messageElements = document.querySelectorAll("#chat .mes[mesid]");
 
-  if (messageElements.length > 0) {
-    let buttonsAdded = 0;
-    messageElements.forEach((messageElement) => {
-      if (createSceneButtons(messageElement)) {
-        buttonsAdded++;
-      }
-    });
-
-    // Full update needed for chat loads
-    updateAllButtonStates();
-  }
-
-}
 
 /**
  * Register slash commands using proper SlashCommand classes
@@ -9096,7 +8934,6 @@ function setupEventListeners() {
     }
   });
 
-  window.addEventListener("beforeunload", cleanupChatObserver);
   window.addEventListener("beforeunload", cleanupLorebookRegenerationObserver);
 
 }
@@ -10064,21 +9901,6 @@ async function init() {
   // Initialize scene state
   updateSceneStateCache();
 
-  // Initialize chat observer
-  try {
-    initializeChatObserver();
-  } catch (error) {
-    console.error("STMemoryBooks: Failed to initialize chat observer:", error);
-    toastr.error(
-      translate(
-        "STMemoryBooks: Failed to initialize chat monitoring. Please refresh the page.",
-        "STMemoryBooks_FailedToInitializeChatMonitoring",
-      ),
-      "STMemoryBooks",
-    );
-    return;
-  }
-
   // Setup event listeners
   messageDeletionTracker.snapshot(getStmbChatKey(), chat);
   setupEventListeners();
@@ -10098,20 +9920,10 @@ async function init() {
   // Register slash commands
   registerSlashCommands();
 
-  // Process any messages that are already on the screen at initialization time
-  // This handles cases where a chat is already loaded when the extension initializes
   try {
     progressChatLoaded();
-    processExistingMessages();
-
-    console.log(
-      "STMemoryBooks: Processed existing messages during initialization",
-    );
   } catch (error) {
-    console.error(
-      "STMemoryBooks: Error processing existing messages during init:",
-      error,
-    );
+    console.error("STMemoryBooks: Error restoring collection progress during init:", error);
   }
 
   // Add CSS classes helper for Handlebars

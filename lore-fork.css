@@ -11,7 +11,6 @@
 .al-toast-region .al-toast-body>strong {display:block;}
 .al-toast-region .al-toast-close {flex:0 0 auto;min-width:28px;min-height:28px;margin:0;padding:0 4px;border:0;background:transparent;color:inherit;font:inherit;font-size:22px;line-height:1;cursor:pointer;}
 /* Display preference only: collection ranges, message text and other actions stay intact. */
-.al-hide-scene-buttons #chat :is(.mes_stmb_start,.mes_stmb_end) {display:none!important;}
 /* Explanations are UI-only. Scope visibility to marked guidance, never statuses. */
 .al-help-label,.al-help-radio-group {flex-wrap:wrap;}
 .al-setting-help {

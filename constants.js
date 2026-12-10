@@ -15,9 +15,6 @@ export const MEMORY_GENERATION = {
 
 // Scene management settings
 export const SCENE_MANAGEMENT = {
-    MAX_SCAN_RANGE: 100,
-    MAX_AFFECTED_MESSAGES: 200,
-    BUTTON_UPDATE_DEBOUNCE_MS: 50,
     VALIDATION_DELAY_MS: 500,
 };
 
@@ -84,8 +81,6 @@ export const DISPLAY_NAME_I18N_KEYS = {
 // First-pass additional constants for common defaults and thresholds
 export const CHARS_PER_TOKEN = 4;
 export const MAX_PREVIEW_CHARS = 100000;
-export const MAX_SCAN_RANGE = SCENE_MANAGEMENT.MAX_SCAN_RANGE;
-export const MAX_AFFECTED_MESSAGES = SCENE_MANAGEMENT.MAX_AFFECTED_MESSAGES;
 
 // First-pass boolean and string defaults to be targeted for consolidation
 export const BOOLEAN_DEFAULTS = {

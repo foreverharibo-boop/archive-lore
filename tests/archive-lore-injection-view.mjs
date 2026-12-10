@@ -7,7 +7,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=path.resolve(import.meta.dirname,'..');
 const server=http.createServer(async(req,res)=>{
     try{
-        if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/lore-fork.css"><style>body{font:14px/1.5 Arial;background:#f8f1f6;color:#493c47;margin:12px}button{font:inherit}main{max-width:650px;margin:auto}#extensionsMenu{padding:8px 0}.list-group-item{cursor:pointer}small{opacity:.75}</style><main><label><input id="al-show-scene-buttons" type="checkbox">수집 구간 버튼</label><div id="extensionsMenu"></div><div id="view"></div></main>');return;}
+        if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/lore-fork.css"><style>body{font:14px/1.5 Arial;background:#f8f1f6;color:#493c47;margin:12px}button{font:inherit}main{max-width:650px;margin:auto}#extensionsMenu{padding:8px 0}.list-group-item{cursor:pointer}small{opacity:.75}</style><main><div id="al-general-display-options"></div><div id="extensionsMenu"></div><div id="view"></div></main>');return;}
         const name=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!name.startsWith(root+path.sep))throw Error('path');
         res.setHeader('Content-Type',name.endsWith('.css')?'text/css':'text/javascript');res.end(await fs.readFile(name));
     }catch{res.statusCode=404;res.end();}

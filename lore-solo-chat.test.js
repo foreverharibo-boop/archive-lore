@@ -37,7 +37,6 @@ test('group validation never creates a lorebook or mutates chat metadata',async(
  const result=await load('./lorebookValidation.js','validateLorebookRequirement',scope)();
  assert.equal(result.valid,false);
  const markers=load('./sceneManager.js','getSceneMarkers',scope)();assert.equal(markers.sceneStart,null);
- assert.equal(load('./sceneManager.js','createSceneButtons',scope)({}),false);
  assert.equal(JSON.stringify(metadata),before);
 });
 test('retired group controls and legacy profile tools are absent from templates',()=>{

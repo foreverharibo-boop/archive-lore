@@ -3,14 +3,10 @@ import { archiveToast as toastr } from './lore-scoped-toast.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { chat, chat_metadata } from '../../../../script.js';
-import { saveMetadataDebounced, getContext, extension_settings } from '../../../extensions.js';
-import { applySceneButtonVisibility } from './lore-native-preferences.js';
+import { chat } from '../../../../script.js';
+import { saveMetadataDebounced, getContext } from '../../../extensions.js';
 import { createSceneRequest, estimateTokenCount, compileScene } from './chatcompile.js';
-import { SCENE_MANAGEMENT } from './constants.js';
-import { t as __st_t_tag, translate } from '../../../i18n.js';
-
-const MODULE_NAME = 'STMemoryBooks-SceneManager';
+import { translate } from '../../../i18n.js';
 
 // Cache for current scene state
 let currentSceneState = {
@@ -61,169 +57,11 @@ export function getHighestMemoryProcessed() {
 }
 
 /**
- * Update button states only for affected messages (instead of all messages)
- * @param {number|null} oldStart - Previous start marker
- * @param {number|null} oldEnd - Previous end marker  
- * @param {number|null} newStart - New start marker
- * @param {number|null} newEnd - New end marker
- */
-function updateAffectedButtonStates(oldStart, oldEnd, newStart, newEnd) {
-    // Calculate the range of messages that could be affected
-    const affectedRange = calculateAffectedRange(oldStart, oldEnd, newStart, newEnd);
-
-    if (affectedRange.needsFullUpdate) {
-        // Fall back to full update for complex changes
-        updateAllButtonStates();
-        return;
-    }
-
-    if (affectedRange.min === null || affectedRange.max === null) {
-        // No messages affected
-        return;
-    }
-
-    // Only query and update the affected message range
-    const selector = `#chat .mes[mesid]`;
-    const allMessages = document.querySelectorAll(selector);
-
-    const affectedMessages = Array.from(allMessages).filter(messageElement => {
-        const messageId = parseInt(messageElement.getAttribute('mesid'));
-        const minCheck = affectedRange.min !== null ? messageId >= affectedRange.min : true;
-        const maxCheck = affectedRange.max !== null && affectedRange.max !== undefined ? messageId <= affectedRange.max : true;
-        return minCheck && maxCheck;
-    });
-
-    if (affectedMessages.length > 0) {
-        const markers = getSceneMarkers();
-        updateButtonStatesForElements(affectedMessages, markers);
-    }
-}
-
-/**
- * Calculate which message range is affected by scene marker changes
- * @param {number|null} oldStart - Previous start marker
- * @param {number|null} oldEnd - Previous end marker
- * @param {number|null} newStart - New start marker  
- * @param {number|null} newEnd - New end marker
- * @returns {Object} Range info with min, max, and needsFullUpdate flag
- */
-function calculateAffectedRange(oldStart, oldEnd, newStart, newEnd) {
-    const affectedIds = new Set();
-    
-    // Add old scene range
-    if (oldStart !== null && oldEnd !== null) {
-        for (let i = oldStart; i <= oldEnd; i++) {
-            affectedIds.add(i);
-        }
-    }
-    
-    // Add old markers
-    if (oldStart !== null) affectedIds.add(oldStart);
-    if (oldEnd !== null) affectedIds.add(oldEnd);
-    
-    // Add new scene range
-    if (newStart !== null && newEnd !== null) {
-        for (let i = newStart; i <= newEnd; i++) {
-            affectedIds.add(i);
-        }
-    }
-    
-    // Add new markers
-    if (newStart !== null) affectedIds.add(newStart);
-    if (newEnd !== null) affectedIds.add(newEnd);
-    
-    // Add messages that might need "valid-start-point" or "valid-end-point" classes
-    if (newStart !== null && newEnd === null) {
-        // Start set, no end - all messages after start could be valid end points
-        // Limit the range to avoid scanning thousands of messages
-        const maxScan = Math.min(newStart + SCENE_MANAGEMENT.MAX_SCAN_RANGE, chat.length - 1);
-        for (let i = newStart + 1; i <= maxScan; i++) {
-            affectedIds.add(i);
-        }
-    }
-    
-    if (newEnd !== null && newStart === null) {
-        // End set, no start - all messages before end could be valid start points
-        // Limit the range to avoid scanning thousands of messages  
-        const minScan = Math.max(newEnd - SCENE_MANAGEMENT.MAX_SCAN_RANGE, 0);
-        for (let i = minScan; i < newEnd; i++) {
-            affectedIds.add(i);
-        }
-    }
-    
-    // Add messages that had valid-point classes in the old state but won't in the new state
-    if (oldStart !== null && oldEnd === null && newStart !== null && newEnd !== null) {
-        // Transitioning from "start only" to "complete scene" - need to clear valid-end-point from messages after newEnd
-        const maxScan = Math.min(oldStart + SCENE_MANAGEMENT.MAX_SCAN_RANGE, chat.length - 1);
-        for (let i = newEnd + 1; i <= maxScan; i++) {
-            affectedIds.add(i);
-        }
-    }
-    
-    if (oldEnd !== null && oldStart === null && newStart !== null && newEnd !== null) {
-        // Transitioning from "end only" to "complete scene" - need to clear valid-start-point from messages before newStart
-        const minScan = Math.max(oldEnd - SCENE_MANAGEMENT.MAX_SCAN_RANGE, 0);
-        for (let i = minScan; i < newStart; i++) {
-            affectedIds.add(i);
-        }
-    }
-    
-    if (affectedIds.size === 0) {
-        return { min: null, max: null, needsFullUpdate: false };
-    }
-    
-    // If we're affecting more than MAX_AFFECTED_MESSAGES, fall back to full update
-    if (affectedIds.size > SCENE_MANAGEMENT.MAX_AFFECTED_MESSAGES) {
-        return { needsFullUpdate: true };
-    }
-    
-    const sortedIds = Array.from(affectedIds).sort((a, b) => a - b);
-    return {
-        min: sortedIds[0],
-        max: sortedIds[sortedIds.length - 1],
-        needsFullUpdate: false
-    };
-}
-
-/**
- * Set scene marker with validation
- * Returns a Promise that resolves immediately after state is committed to cache
- * (The debounced save to disk happens asynchronously in the background)
- */
-function setSceneMarker(messageId, type) {
-    const markers = getSceneMarkers();
-
-    // Store previous state for optimization
-    const oldStart = markers.sceneStart ?? null;
-    const oldEnd = markers.sceneEnd ?? null;
-
-    // Calculate new state atomically
-    const newState = calculateNewSceneState(markers, messageId, type);
-
-    // Update both metadata and cache simultaneously
-    markers.sceneStart = newState.start;
-    markers.sceneEnd = newState.end;
-    currentSceneState.start = newState.start;
-    currentSceneState.end = newState.end;
-
-    // Persist to metadata and update DOM to match committed state
-    saveMetadataForCurrentContext();
-    updateAffectedButtonStates(oldStart, oldEnd, newState.start, newState.end);
-    
-    // Return resolved Promise to signal that cache is updated and getSceneData() will work
-    return Promise.resolve();
-}
-
-/**
  * Atomically set both scene markers (start and end) and keep cache consistent.
  * This avoids stale currentSceneState overwriting freshly-set metadata.
  */
 export function setSceneRange(startId, endId) {
     const markers = getSceneMarkers();
-
-    // Store previous state for optimization
-    const oldStart = markers.sceneStart ?? null;
-    const oldEnd = markers.sceneEnd ?? null;
 
     // Normalize to numbers
     const s = Number(startId);
@@ -235,9 +73,8 @@ export function setSceneRange(startId, endId) {
     currentSceneState.start = s;
     currentSceneState.end = e;
 
-    // Persist and update only affected DOM
+    // Persist the range used by explicit collection.
     saveMetadataForCurrentContext();
-    updateAffectedButtonStates(oldStart, oldEnd, s, e);
 }
 
 /**
@@ -247,104 +84,14 @@ export function clearScene() {
 
     const markers = getSceneMarkers();
 
-    // Store previous state for optimization
-    const oldStart = markers.sceneStart ?? null;
-    const oldEnd = markers.sceneEnd ?? null;
-    
     // Clear both metadata and cache simultaneously
     markers.sceneStart = null;
     markers.sceneEnd = null;
     currentSceneState.start = null;
     currentSceneState.end = null;
     
-    // Persist and update DOM
+    // Persist cleared selection.
     saveMetadataForCurrentContext();
-    updateAllButtonStates();    
-}
-
-/**
- * Update visual states of all currently rendered message buttons (FULL UPDATE)
- * Use this for: chat loads, scene marker changes, initialization
- */
-export function updateAllButtonStates() {
-    const markers = getSceneMarkers();
-    
-    // Find all rendered message elements
-    const messageElements = document.querySelectorAll('#chat .mes[mesid]');
-    
-    // Apply button states to all messages
-    updateButtonStatesForElements(messageElements, markers);    
-}
-
-/**
- * Update visual states of specific message buttons only (PARTIAL UPDATE)
- * Use this for: new messages added to current chat
- * @param {NodeList|Array} messageElements - Specific message elements to update
- */
-export function updateNewMessageButtonStates(messageElements) {
-    if (!messageElements || messageElements.length === 0) return;
-    
-    const markers = getSceneMarkers();
-    
-    // Apply button states to only the specified messages
-    updateButtonStatesForElements(messageElements, markers);
-    
-}
-
-/**
- * Core logic for updating button states on a set of message elements
- * @private
- * @param {NodeList|Array} messageElements - Message elements to update
- * @param {Object} markers - Current scene markers
- */
-function updateButtonStatesForElements(messageElements, markers) {
-    const { sceneStart, sceneEnd } = markers;
-        
-    messageElements.forEach(messageElement => {
-        const messageId = parseInt(messageElement.getAttribute('mesid'));
-        const startBtn = messageElement.querySelector('.mes_stmb_start');
-        const endBtn = messageElement.querySelector('.mes_stmb_end');
-        
-        if (!startBtn || !endBtn) return;
-        
-        // Clear all special classes
-        startBtn.classList.remove('on', 'valid-start-point', 'in-scene');
-        endBtn.classList.remove('on', 'valid-end-point', 'in-scene');
-        
-        // Apply appropriate classes based on current state
-        if (sceneStart != null && sceneEnd != null) {
-            // Complete scene - highlight range and markers distinctly
-            if (messageId === sceneStart) {
-                // This is the start marker
-                startBtn.classList.add('on');
-            } else if (messageId === sceneEnd) {
-                // This is the end marker
-                endBtn.classList.add('on');
-            } else if (messageId > sceneStart && messageId < sceneEnd) {
-                // This is a message between start and end
-                startBtn.classList.add('in-scene');
-                endBtn.classList.add('in-scene');
-            }
-            // Messages outside the scene range (before start or after end) should have no special styling
-            // The classes were already cleared above, so no additional action needed
-
-        } else if (sceneStart != null) {
-            // Start set, show valid end points
-            if (messageId === sceneStart) {
-                startBtn.classList.add('on');
-            } else if (messageId > sceneStart) {
-                endBtn.classList.add('valid-end-point');
-            }
-
-        } else if (sceneEnd != null) {
-            // End set, show valid start points
-            if (messageId === sceneEnd) {
-                endBtn.classList.add('on');
-            } else if (messageId < sceneEnd) {
-                startBtn.classList.add('valid-start-point');
-            }
-        }
-    });
 }
 
 /**
@@ -353,10 +100,6 @@ function updateButtonStatesForElements(messageElements, markers) {
 export function validateSceneMarkers() {
     const markers = getSceneMarkers();
 
-    // Store previous state for optimization
-    const oldStart = markers.sceneStart ?? null;
-    const oldEnd = markers.sceneEnd ?? null;
-    
     let hasChanges = false;
     
     // Check if markers are within chat bounds
@@ -406,8 +149,6 @@ export function validateSceneMarkers() {
         currentSceneState.end = markers.sceneEnd;
         saveMetadataForCurrentContext();
         
-        // Use selective update instead of full update
-        updateAffectedButtonStates(oldStart, oldEnd, markers.sceneStart, markers.sceneEnd);
     }
 }
 
@@ -447,7 +188,6 @@ export function handleMessageDeletion(deletion, settings) {
         currentSceneState.start = newStart;
         currentSceneState.end = newEnd;
         saveMetadataForCurrentContext();
-        updateAffectedButtonStates(oldStart, oldEnd, newStart, newEnd);
 
         {
             const cleared = (oldStart != null && newStart == null) || (oldEnd != null && newEnd == null);
@@ -462,65 +202,6 @@ export function handleMessageDeletion(deletion, settings) {
 
     // Always validate the markers after any deletion
     validateSceneMarkers();
-}
-
-/**
- * Create message action buttons with consistent styling
- */
-export function createSceneButtons(messageElement) {
-    if (globalThis.archiveLoreFork && isGroupChatContext(getContext())) return false;
-    const getCurrentMessageId = () => parseInt(messageElement.getAttribute('mesid'));
-    let extraButtonsContainer = messageElement.querySelector('.extraMesButtons');
-    let addedButton = false;
-
-    // If the button container doesn't exist (e.g., on user messages), create and append it.
-    if (!extraButtonsContainer) {
-        extraButtonsContainer = document.createElement('div');
-        extraButtonsContainer.classList.add('extraMesButtons');
-        
-        // SillyTavern messages have a 'mes_block' that contains the text and buttons.
-        // Appending our container here ensures consistent placement.
-        const messageBlock = messageElement.querySelector('.mes_block');
-        if (messageBlock) {
-            messageBlock.appendChild(extraButtonsContainer);
-        } else {
-            // As a fallback, append to the main message element.
-            // The .extraMesButtons CSS should still position it reasonably well.
-            messageElement.appendChild(extraButtonsContainer);
-        }
-    }
-    
-    if (!messageElement.querySelector('.mes_stmb_start')) {
-        const startButton = document.createElement('div');
-        startButton.title = translate('Mark Scene Start', 'STMemoryBooks_MarkSceneStart');
-        startButton.classList.add('mes_stmb_start', 'fa-solid', 'fa-caret-right', 'interactable');
-        startButton.setAttribute('tabindex', '0');
-        startButton.setAttribute('data-i18n', '[title]STMemoryBooks_MarkSceneStart');
-        startButton.addEventListener('click', (e) => {
-            e.stopPropagation();
-            setSceneMarker(getCurrentMessageId(), 'start');
-        });
-        extraButtonsContainer.appendChild(startButton);
-        addedButton = true;
-    }
-
-    if (!messageElement.querySelector('.mes_stmb_end')) {
-        const endButton = document.createElement('div');
-        endButton.title = translate('Mark Scene End', 'STMemoryBooks_MarkSceneEnd');
-        endButton.classList.add('mes_stmb_end', 'fa-solid', 'fa-caret-left', 'interactable');
-        endButton.setAttribute('tabindex', '0');
-        endButton.setAttribute('data-i18n', '[title]STMemoryBooks_MarkSceneEnd');
-        endButton.addEventListener('click', (e) => {
-            e.stopPropagation();
-            setSceneMarker(getCurrentMessageId(), 'end');
-        });
-        extraButtonsContainer.appendChild(endButton);
-        addedButton = true;
-    }
-
-    if(globalThis.archiveLoreFork)applySceneButtonVisibility(extension_settings.STMemoryBooks,messageElement);
-
-    return addedButton;
 }
 
 /**
@@ -591,47 +272,10 @@ export async function getSceneData({ includeHiddenMessages = false } = {}) {
 }
 
 /**
- * Calculate new scene state based on marker type and message ID
- * @private
- */
-function calculateNewSceneState(markers, messageId, type) {
-    const numericId = parseInt(messageId);
-    let newStart = markers.sceneStart;
-    let newEnd = markers.sceneEnd;
-    
-    if (type === 'start') {
-        // If setting start, clear end if it would be invalid (start = end is valid)
-        if (markers.sceneEnd !== null && (markers.sceneEnd ?? null) < numericId) {
-            newEnd = null;
-        }
-
-        // Toggle start marker
-        newStart = markers.sceneStart === numericId ? null : numericId;
-    } else if (type === 'end') {
-        // If setting end, clear start if it would be invalid (start = end is valid)
-        if (markers.sceneStart !== null && (markers.sceneStart ?? null) > numericId) {
-            newStart = null;
-        }
-        
-        // Toggle end marker
-        newEnd = markers.sceneEnd === numericId ? null : numericId;
-    }
-    
-    return { start: newStart, end: newEnd };
-}
-
-/**
  * Update scene state cache
  */
 export function updateSceneStateCache() {
     const markers = getSceneMarkers();
     currentSceneState.start = markers.sceneStart;
     currentSceneState.end = markers.sceneEnd;
-}
-
-/**
- * Get current scene state from cache
- */
-export function getCurrentSceneState() {
-    return { ...currentSceneState };
 }

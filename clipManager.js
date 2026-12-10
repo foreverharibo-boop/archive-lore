@@ -1302,6 +1302,8 @@ async function showCompactionPromptEditorPopup() {
         okButton: false,
         cancelButton: false,
     });
+    markStmbPopup(popup);
+    popup.dlg?.classList.add("al-compression-popup");
     const showPromise = popup.show();
     const textarea = popup.dlg?.querySelector('#stmb-compaction-prompt-template');
     textarea?.addEventListener('input', () => {
@@ -1353,6 +1355,8 @@ async function showCompactionRequestPopup(entry, originalContent, entryKind, opt
         cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
     };
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', options.showGoBack ? withGoBackButton(popupOptions) : popupOptions);
+    markStmbPopup(popup);
+    popup.dlg?.classList.add("al-compression-popup");
     const showPromise = popup.show();
     populateCompactionPromptButton(popup);
     initializeCompactionProfileSelect(popup, 'stmb-compaction-request-profile-select');
@@ -1388,7 +1392,7 @@ export async function showCompactReviewPopup(lorebookName, lorebookData, entry, 
     } catch (error) {
         notifyCompactionRequestSettled(options);
         console.error(`${MODULE_NAME}: Compaction failed:`, error);
-        toastr.error(error?.message || tr('STMemoryBooks_Compaction_Failed', 'Compaction failed.'), 'STMemoryBooks');
+        toastr.error(error?.message ? `개별 기억 압축에 실패했어요. 오류 상세(원문): ${error.message}` : tr('STMemoryBooks_Compaction_Failed', 'Compaction failed.'), 'STMemoryBooks');
         return false;
     }
     notifyCompactionRequestSettled(options);
@@ -1418,6 +1422,8 @@ export async function showCompactReviewPopup(lorebookName, lorebookData, entry, 
         cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
     };
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', options.showGoBack ? withGoBackButton(popupOptions) : popupOptions);
+    markStmbPopup(popup);
+    popup.dlg?.classList.add("al-compression-popup");
     const showPromise = popup.show();
     popup.dlg?.querySelector('#stmb-copy-compacted')?.addEventListener('click', async () => {
         try {
@@ -3049,6 +3055,8 @@ export async function showStmbEntryReviewPopup(options = {}) {
         }
     };
 
+    markStmbPopup(popup);
+    popup.dlg?.classList.add("al-compression-popup");
     const showPromise = popup.show();
     populateCompactionPromptButton(popup);
     initializeCompactionLorebookSelect(popup);

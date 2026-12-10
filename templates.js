@@ -501,26 +501,6 @@ export const automaticMemoriesSettingsTemplate = Handlebars.compile(`
         </label>
     </div>
 
-    <div class="world_entry_form_control">
-        <label class="checkbox_label">
-            <input type="checkbox" id="stmb-auto-consolidation-prompt-enabled" {{#if autoConsolidationPromptEnabled}}checked{{/if}}>
-            <span data-i18n="STMemoryBooks_AutoConsolidationEnabled">Prompt for consolidation when a tier is ready</span>
-        </label>
-        <small class="opacity50p" data-i18n="STMemoryBooks_AutoConsolidationDesc">Shows a yes/no prompt when any selected summary tier has enough eligible source entries. Uses each tier's saved minimum.</small>
-    </div>
-
-    <div class="world_entry_form_control">
-        <label for="stmb-auto-consolidation-target-tier">
-            <h4 data-i18n="STMemoryBooks_AutoConsolidationTier">Auto-Consolidation Tiers:</h4>
-            <small class="opacity50p" data-i18n="STMemoryBooks_AutoConsolidationTierDesc">Choose which summary tiers should trigger the confirmation prompt.</small>
-        </label>
-    </div>
-
-    <select id="stmb-auto-consolidation-target-tier" class="text_pole" multiple size="6">
-        {{#each autoConsolidationTierOptions}}
-        <option value="{{value}}" {{#if isSelected}}selected{{/if}}>{{label}}</option>
-        {{/each}}
-    </select>
 `);
 
 /**

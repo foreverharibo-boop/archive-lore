@@ -229,17 +229,10 @@ import {
 } from "./consolidationRecovery.js";
 import * as ArcPrompts from "./arcAnalysisPromptManager.js";
 import {
-  STMB_SUMMARY_TIERS,
-  getDefaultSummaryMinChildren,
   getDefaultSummaryTitleFormat,
-  getEntrySummaryTier,
-  getSourceTierForTarget,
-  getSummaryTierLabel,
-  isEligibleSummarySourceEntry,
   migrateLorebookSummarySchema,
-  normalizeSummaryMinChildren,
 } from "./summaryTiers.js";
-import { isEligibleManualCompressionEntry, getCompressionTitle, selectNonOverlappingCompressionEntries } from "./manualCompressionPolicy.js";
+import { isEligibleManualCompressionEntry, getCompressionTitle, formatCompressionResult, selectNonOverlappingCompressionEntries } from "./manualCompressionPolicy.js";
 import {
   applyRegenerationReplacement,
   buildRegenerationIndexes,
@@ -647,8 +640,6 @@ const defaultSettings = {
     autoSummaryTriggerMode: 'messages',
     autoSummaryTokenThreshold: 4000,
     autoSummaryBuffer: 2,
-    autoConsolidationPromptEnabled: false,
-    autoConsolidationTargetTiers: [1],
     autoCreateLorebook: false,
     copyMemoryBooksOnBranch: true,
     autoAcceptGroupParticipants: false,
@@ -683,14 +674,6 @@ const defaultSettings = {
     summaryReverseStart: 9999,
     summaryEntrySettings: {
       ...DEFAULT_LOREBOOK_ENTRY_SETTINGS,
-    },
-    summaryTierMinimums: {
-      1: 5,
-      2: 5,
-      3: 5,
-      4: 5,
-      5: 5,
-      6: 5,
     },
   },
   characterMemoryBookLocks: {},
@@ -1538,7 +1521,7 @@ async function handleChatChanged(chatId) {
   if (hasActiveStmbJobs()) {
     toastr.warning(
       translate(
-        "Memory Books jobs are still active. Auto-memory and auto-consolidation prompts may not run until you return or another trigger occurs.",
+        "Memory Books jobs are still active. Automatic memory collection may not run until you return or another trigger occurs.",
         "STMemoryBooks_Jobs_ChatChangedActiveWarning",
       ),
       translate("STMemoryBooks", "index.toast.title"),
@@ -2826,9 +2809,6 @@ function validateSettings(settings) {
   settings.moduleSettings.autoSummaryBuffer = clampInt(settings.moduleSettings.autoSummaryBuffer ?? 0, 0, 50);
   settings.moduleSettings.autoSummaryTriggerMode = settings.moduleSettings.autoSummaryTriggerMode === 'tokens' ? 'tokens' : 'messages';
   settings.moduleSettings.autoSummaryTokenThreshold = clampInt(settings.moduleSettings.autoSummaryTokenThreshold ?? 4000, 1, 1000000);
-  if (settings.moduleSettings.autoConsolidationPromptEnabled === undefined) {
-    settings.moduleSettings.autoConsolidationPromptEnabled = false;
-  }
   if (settings.moduleSettings.showConsolidationPreviews === undefined) {
     settings.moduleSettings.showConsolidationPreviews = false;
   }
@@ -2864,13 +2844,6 @@ function validateSettings(settings) {
   if (settings.moduleSettings.narratorCastDrawerCollapsed === undefined) {
     settings.moduleSettings.narratorCastDrawerCollapsed = true;
   }
-  settings.moduleSettings.autoConsolidationTargetTiers =
-    normalizeAutoConsolidationTargetTiers(
-      settings.moduleSettings.autoConsolidationTargetTiers ??
-        settings.moduleSettings.autoConsolidationTargetTier,
-      { fallback: [1] },
-    );
-
   // Validate auto-create lorebook setting - always defaults to false
   if (settings.moduleSettings.autoCreateLorebook === undefined) {
     settings.moduleSettings.autoCreateLorebook = false;
@@ -2999,24 +2972,6 @@ function validateSettings(settings) {
   settings.moduleSettings.arcOrderValue = settings.moduleSettings.summaryOrderValue;
   settings.moduleSettings.arcReverseStart =
     settings.moduleSettings.summaryReverseStart;
-
-  const defaultsByTier =
-    deepClone(defaultSettings.moduleSettings.summaryTierMinimums) || {};
-  const existingMinimums =
-    settings.moduleSettings.summaryTierMinimums &&
-    typeof settings.moduleSettings.summaryTierMinimums === "object"
-      ? settings.moduleSettings.summaryTierMinimums
-      : {};
-  const normalizedMinimums = {};
-  for (const cfg of STMB_SUMMARY_TIERS) {
-    if (cfg.tier <= 0 || cfg.tier > 6) continue;
-    const fallback = defaultsByTier[cfg.tier] ?? getDefaultSummaryMinChildren(cfg.tier);
-    normalizedMinimums[cfg.tier] = normalizeSummaryMinChildren(
-      existingMinimums[cfg.tier],
-      fallback,
-    );
-  }
-  settings.moduleSettings.summaryTierMinimums = normalizedMinimums;
 
   // Ensure mutual exclusion: both cannot be true at the same time
   if (
@@ -5216,7 +5171,7 @@ async function executeQueuedLorebookRegenerationJob(job, jobContext) {
     { detail: job.detail },
   );
   if (approval?.decision === "cancel" || approval?.decision === "reject") {
-    jobContext.patch({ state: "canceled", detail: "Canceled in approval" });
+    jobContext.patch({ state: "canceled", detail: "검토 중 취소됨" });
     return;
   }
   if (approval?.decision === "error") {
@@ -6053,10 +6008,6 @@ async function executeMemoryGeneration(
       __st_t_tag`Memory "${addResult.entryTitle}" created successfully${contextMsg}${retryMsg}!`,
       "STMemoryBooks",
     );
-    await maybePromptSelectedAutoConsolidation({
-      minTargetTier: 1,
-      lorebookValidation,
-    });
     if(collectionReceipt){collectionReceipt.complete=true;refreshCollectionStatus();}
     return true;
   } catch (error) {
@@ -6567,14 +6518,6 @@ async function completeQueuedMemoryPostSave({
   jobContext.throwIfCancelled();
   if (isStmbJobChatCurrent(job.chatRef)) {
     clearAutoSummaryState();
-    await maybePromptSelectedAutoConsolidation({
-      minTargetTier: 1,
-      lorebookValidation: {
-        valid: true,
-        name: lorebookName,
-        data: latestLorebookData,
-      },
-    });
   }
 }
 
@@ -6596,7 +6539,7 @@ async function executeQueuedMemoryJob(job, jobContext) {
   if (payload.resumeSavedMemory === true) {
     const latestLorebookData = await loadWorldInfo(lorebookName);
     if (!latestLorebookData?.entries) {
-      throw new Error(`Lorebook "${lorebookName}" could not be loaded.`);
+      throw new Error(`「${lorebookName}」 로어북을 불러오지 못했어요.`);
     }
     jobContext.setResult(payload.retryMemoryResult || {
       lorebookName,
@@ -6644,7 +6587,7 @@ async function executeQueuedMemoryJob(job, jobContext) {
       { detail: job.detail },
     );
     if (approval?.decision === "cancel" || approval?.decision === "reject") {
-      jobContext.patch({ state: "canceled", detail: "Canceled in approval" });
+      jobContext.patch({ state: "canceled", detail: "검토 중 취소됨" });
       return;
     }
     if (approval?.decision === "retry") {
@@ -6696,7 +6639,7 @@ async function executeQueuedMemoryJob(job, jobContext) {
   await withLorebookWriteLanes(lorebookWriteLaneNames, async () => {
     const freshLorebook = await loadWorldInfo(lorebookName);
     if (!freshLorebook?.entries) {
-      throw new Error(`Lorebook "${lorebookName}" could not be loaded.`);
+      throw new Error(`「${lorebookName}」 로어북을 불러오지 못했어요.`);
     }
     if (!settings.moduleSettings?.allowSceneOverlap) {
       const overlap = findOverlappingMemoryInLorebook(freshLorebook, sceneData, compiledScene.metadata?.chatId);
@@ -6801,7 +6744,7 @@ function verifyConsolidationSourceFingerprints(lorebookData, expected, sourceIds
     if (!fingerprint) continue;
     const freshEntry = entries.find((entry) => String(entry?.uid) === String(uid));
     if (!freshEntry || fingerprintLorebookEntry(freshEntry) !== fingerprint) {
-      const error = new Error("A consolidation source entry changed before commit. Review the job before overwriting.");
+      const error = new Error("압축 중 원본 항목이 변경됐어요. 원본을 확인하고 다시 압축해 주세요.");
       error.name = "StmbJobNeedsReview";
       throw error;
     }
@@ -6956,9 +6899,8 @@ async function runConsolidationPreviewWorkflow({
 
 async function executeQueuedConsolidationJob(job, jobContext) {
   const payload = job?.payload || {};
-  const compressionOptions = payload.manualCompression
-    ? { manualCompression: true }
-    : { targetTier: clampInt(Number(payload.targetTier), 1, 6) };
+  // Old queued snapshots must not re-enable the removed tier workflow.
+  const compressionOptions = { manualCompression: true };
   const lorebookName = String(payload.lorebookName || job.lorebookName || "").trim();
   const checkpointIds = Array.isArray(payload.consolidationCheckpointIds) ? payload.consolidationCheckpointIds : [];
   if (checkpointIds.length > 0) {
@@ -6971,8 +6913,11 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     if (leftovers.length) jobContext.setDetail(translate(
       'Saved summaries recovered. Start a new consolidation for the remaining sources.',
       'STMemoryBooks_Consolidation_RecoveryPartial'));
-    await runPostConsolidationCommitFlow({ created: results.length, ...compressionOptions,
-      lorebookName, lorebookData: await loadWorldInfo(lorebookName), chatRef: job.chatRef });
+    for (const id of checkpointIds) {
+      const checkpoint = getConsolidationCheckpoint(id);
+      if (checkpoint) await markConsolidationPostEffectsDone(lorebookName, checkpoint.options.targetTier,
+        checkpoint.chatKey, checkpoint.options.manualCompression);
+    }
     return;
   }
   if (payload.consolidationSaveAttempted) {
@@ -6981,15 +6926,11 @@ async function executeQueuedConsolidationJob(job, jobContext) {
       "STMemoryBooks_Consolidation_RetryNeedsReview",
     ));
   }
-  const sourceLabel = payload.manualCompression
-    ? translate("Entries", "STMemoryBooks_ContextSettings_Entries")
-    : getSummaryTierLabel(getSourceTierForTarget(compressionOptions.targetTier));
-  const targetLabel = payload.manualCompression
-    ? translate("Compress Memories", "STMemoryBooks_ConsolidateArcs_Title")
-    : getSummaryTierLabel(compressionOptions.targetTier);
+  const sourceLabel = translate("Entries", "STMemoryBooks_ContextSettings_Entries");
+  const targetLabel = translate("Compress Memories", "STMemoryBooks_ConsolidateArcs_Title");
   const selectedEntries = Array.isArray(payload.selectedEntries) ? payload.selectedEntries : [];
   if (!lorebookName || selectedEntries.length === 0) {
-    throw new Error("Consolidation job snapshot is incomplete.");
+    throw new Error("압축 작업에 필요한 로어북 또는 원본 항목 정보가 없어요.");
   }
 
   jobContext.setState("generating", {
@@ -7013,7 +6954,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     ? analysis.summaryCandidates
     : [];
   if (summaryCandidates.length === 0) {
-    throw new Error("Summary analysis produced no usable summaries.");
+    throw new Error("저장할 수 있는 압축 결과를 만들지 못했어요.");
   }
 
   const liveSettings = initializeSettings();
@@ -7058,7 +6999,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
               await withStmbWriteLane({ type: "lorebook", name: lorebookName }, async () => {
                 const freshLorebook = await loadWorldInfo(lorebookName);
                 if (!freshLorebook?.entries) {
-                  throw new Error(`Lorebook "${lorebookName}" could not be loaded.`);
+                  throw new Error(`「${lorebookName}」 로어북을 불러오지 못했어요.`);
                 }
                 verifyConsolidationSourceFingerprints(
                   freshLorebook,
@@ -7095,7 +7036,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
       { detail: job.detail },
     );
     if (approval?.decision === "cancel" || approval?.decision === "reject") {
-      jobContext.patch({ state: "canceled", detail: "Canceled in approval" });
+      jobContext.patch({ state: "canceled", detail: "검토 중 취소됨" });
       return;
     }
     if (approval?.decision === "error") {
@@ -7104,7 +7045,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     const previewResult = approval?.previewResult;
     const created = Number(previewResult?.created || 0);
     if (previewResult?.canceled && !previewResult.created) {
-      jobContext.patch({ state: "canceled", detail: "Canceled in approval" });
+      jobContext.patch({ state: "canceled", detail: "검토 중 취소됨" });
       return;
     }
     jobContext.setResult({
@@ -7131,7 +7072,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
   await withStmbWriteLane({ type: "lorebook", name: lorebookName }, async () => {
     const freshLorebook = await loadWorldInfo(lorebookName);
     if (!freshLorebook?.entries) {
-      throw new Error(`Lorebook "${lorebookName}" could not be loaded.`);
+      throw new Error(`「${lorebookName}」 로어북을 불러오지 못했어요.`);
     }
     verifyConsolidationSourceFingerprints(freshLorebook, payload.sourceFingerprints || {});
     const result = await commitSummaryEntries({
@@ -9590,219 +9531,6 @@ async function importArcPrompts(event, popup) {
   }
 }
 
-function pluralizeSummaryLabel(label) {
-  const raw = String(label || "").trim();
-  if (!raw) return "Entries";
-  if (/series$/i.test(raw)) return raw;
-  if (/memory$/i.test(raw)) return `${raw.slice(0, -1)}ies`;
-  if (/y$/i.test(raw)) return `${raw.slice(0, -1)}ies`;
-  return `${raw}s`;
-}
-
-function normalizeAutoConsolidationTargetTiers(value, options = {}) {
-  const fallback = Array.isArray(options?.fallback)
-    ? options.fallback
-    : [1];
-
-  if (value === undefined || value === null) {
-    return [...fallback];
-  }
-
-  const isExplicitCollection =
-    Array.isArray(value) || typeof value === "string";
-  const rawValues = Array.isArray(value)
-    ? value
-    : typeof value === "string"
-      ? value.split(/[,\s]+/g)
-      : [value];
-  const normalized = Array.from(
-    new Set(
-      rawValues
-        .map((item) => Number(item))
-        .filter((item) => Number.isFinite(item))
-        .map((item) => clampInt(Math.trunc(item), 1, 5))
-        .filter((item) => item >= 1 && item <= 5),
-    ),
-  ).sort((a, b) => a - b);
-  if (normalized.length) {
-    return normalized;
-  }
-  return isExplicitCollection ? [] : [...fallback];
-}
-
-function getSummaryTierOptions() {
-  return STMB_SUMMARY_TIERS.filter((cfg) => cfg.tier >= 1 && cfg.tier <= 6).map(
-    (cfg) => ({
-      value: cfg.tier,
-      label: `${cfg.tier} - ${cfg.label}`,
-    }),
-  );
-}
-
-function getAutoConsolidationTierOptions() {
-  return getSummaryTierOptions().filter((option) => Number(option.value) <= 5);
-}
-
-async function maybePromptAutoConsolidation(targetTier, lorebookValidation = null) {
-  const emptyResult = {
-    checked: false,
-    ready: false,
-    prompted: false,
-    alreadyPrompted: false,
-  };
-
-  try {
-    const settings = initializeSettings();
-    if (!settings?.moduleSettings?.autoConsolidationPromptEnabled) {
-      return emptyResult;
-    }
-
-    const normalizedTargetTier = clampInt(Number(targetTier), 1, 6);
-    const configuredTargetTiers = normalizeAutoConsolidationTargetTiers(
-      settings.moduleSettings.autoConsolidationTargetTiers ??
-        settings.moduleSettings.autoConsolidationTargetTier,
-    );
-    if (!configuredTargetTiers.includes(normalizedTargetTier)) {
-      return emptyResult;
-    }
-
-    const sourceTier = getSourceTierForTarget(normalizedTargetTier);
-    const lorebookState =
-      lorebookValidation && lorebookValidation.valid
-        ? lorebookValidation
-        : await validateLorebook(true);
-    if (!lorebookState?.valid || !lorebookState?.data) {
-      return { ...emptyResult, checked: true, targetTier: normalizedTargetTier };
-    }
-
-    const lorebookData = lorebookState.data;
-    if (migrateLorebookSummarySchema(lorebookData)) {
-      await saveWorldInfo(lorebookState.name, lorebookData, true);
-    }
-
-    const requiredMin = normalizeSummaryMinChildren(
-      settings.moduleSettings.summaryTierMinimums?.[normalizedTargetTier],
-      getDefaultSummaryMinChildren(normalizedTargetTier),
-    );
-    const eligibleCount = Object.values(lorebookData.entries || {}).filter((entry) =>
-      isEligibleSummarySourceEntry(entry, sourceTier),
-    ).length;
-    if (eligibleCount < requiredMin) {
-      return {
-        ...emptyResult,
-        checked: true,
-        targetTier: normalizedTargetTier,
-        eligibleCount,
-        requiredMin,
-      };
-    }
-
-    const stmbData = getSceneMarkers() || {};
-    const promptKey = `${normalizedTargetTier}:${eligibleCount}`;
-    if (stmbData.autoConsolidationLastPromptKey === promptKey) {
-      return {
-        checked: true,
-        ready: true,
-        prompted: false,
-        alreadyPrompted: true,
-        targetTier: normalizedTargetTier,
-        eligibleCount,
-        requiredMin,
-      };
-    }
-    stmbData.autoConsolidationLastPromptKey = promptKey;
-    saveMetadataForCurrentContext();
-
-    const sourceLabel = getSummaryTierLabel(sourceTier).toLowerCase();
-    const sourcePlural = pluralizeSummaryLabel(sourceLabel).toLowerCase();
-    const targetLabel = getSummaryTierLabel(normalizedTargetTier).toLowerCase();
-    const content = `
-      <h3>${escapeHtml(translate("Consolidation Available", "STMemoryBooks_AutoConsolidationPrompt_Title"))}</h3>
-      <p>${escapeHtml(
-        tr(
-          "STMemoryBooks_AutoConsolidationPrompt_Body",
-          "You now have {{count}} eligible {{sourcePlural}}. That meets the minimum of {{min}} needed to create a {{targetLabel}}.",
-          {
-            count: eligibleCount,
-            sourcePlural,
-            min: requiredMin,
-            targetLabel,
-          },
-        ),
-      )}</p>
-      <p class="opacity70p">${escapeHtml(
-        translate(
-          "Open Consolidate Memories now?",
-          "STMemoryBooks_AutoConsolidationPrompt_Question",
-        ),
-      )}</p>
-    `;
-
-    const popup = new Popup(content, POPUP_TYPE.CONFIRM, "", {
-      okButton: translate(
-        "Open Consolidation",
-        "STMemoryBooks_OpenConsolidation",
-      ),
-      cancelButton: translate("Later", "STMemoryBooks_Later"),
-    });
-    const result = await popup.show();
-    if (result === POPUP_RESULT.AFFIRMATIVE) {
-      await showSummaryConsolidationPopup({
-        initialTargetTier: normalizedTargetTier,
-        lorebookValidation: lorebookState,
-      });
-    }
-    return {
-      checked: true,
-      ready: true,
-      prompted: true,
-      alreadyPrompted: false,
-      targetTier: normalizedTargetTier,
-      eligibleCount,
-      requiredMin,
-    };
-  } catch (error) {
-    console.error("STMemoryBooks: Auto-consolidation prompt check failed:", error);
-    return { ...emptyResult, error };
-  }
-}
-
-async function maybePromptSelectedAutoConsolidation({
-  minTargetTier = 1,
-  lorebookValidation = null,
-} = {}) {
-  const settings = initializeSettings();
-  if (!settings?.moduleSettings?.autoConsolidationPromptEnabled) {
-    return null;
-  }
-
-  const minimumTier = clampInt(Number(minTargetTier), 1, 5);
-  const configuredTargetTiers = normalizeAutoConsolidationTargetTiers(
-    settings.moduleSettings.autoConsolidationTargetTiers ??
-      settings.moduleSettings.autoConsolidationTargetTier,
-  ).filter((tier) => tier >= minimumTier && tier <= 5);
-
-  for (const targetTier of configuredTargetTiers) {
-    const result = await maybePromptAutoConsolidation(targetTier, lorebookValidation);
-    if (result?.ready || result?.error) {
-      return result;
-    }
-  }
-  return null;
-}
-
-function clearAutoConsolidationPromptState(targetTier) {
-  const stmbData = getSceneMarkers() || {};
-  const prefix = `${clampInt(Number(targetTier), 1, 6)}:`;
-  if (
-    typeof stmbData.autoConsolidationLastPromptKey === "string" &&
-    stmbData.autoConsolidationLastPromptKey.startsWith(prefix)
-  ) {
-    delete stmbData.autoConsolidationLastPromptKey;
-    saveMetadataForCurrentContext();
-  }
-}
-
 async function runPostConsolidationCommitFlow({
   created,
   targetTier,
@@ -9821,19 +9549,7 @@ async function runPostConsolidationCommitFlow({
     return;
   }
 
-  const normalizedTargetTier = clampInt(Number(targetTier), 1, 6);
-  clearAutoConsolidationPromptState(normalizedTargetTier);
-  if (normalizedTargetTier < 6) {
-    await maybePromptSelectedAutoConsolidation({
-      minTargetTier: normalizedTargetTier + 1,
-      lorebookValidation: {
-        valid: true,
-        name: lorebookName,
-        data: lorebookData,
-      },
-    });
-  }
-  await markConsolidationPostEffectsDone(lorebookName, normalizedTargetTier, getStmbChatKey(chatRef));
+  await markConsolidationPostEffectsDone(lorebookName, targetTier, getStmbChatKey(chatRef));
 }
 
 /**
@@ -9842,6 +9558,7 @@ async function runPostConsolidationCommitFlow({
 async function showSummaryConsolidationPopup(popupOptions = {}) {
   const memoryBooksContext = getCurrentMemoryBooksContext();
   const applyCharacterFilters = !isCharacterAwarenessDisabled({}, memoryBooksContext);
+  let compressionProgressToast = null;
   try {
     // Do not auto-create a lorebook for this path; allow UI to render
     const lorebookValidation = popupOptions?.lorebookValidation?.valid
@@ -9858,7 +9575,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
 
     if (!lorebookValidation?.valid || !lorebookName) {
       toastr.info(
-        "No memory lorebook currently assigned, no memories found.",
+        "연결된 로어북이 없어요. 압축할 로어북을 선택해 주세요.",
         "SillyTavern Memory Books",
       );
       // Keep rendering the popup with empty data so the UI can render
@@ -10092,6 +9809,9 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       popupOptions.showGoBack ? withGoBackButton(summaryPopupOptions) : summaryPopupOptions,
     );
 
+    markStmbPopup(popup);
+    popup.dlg?.classList.add("al-compression-popup");
+
     // Attach handlers before show
     const dlg = popup.dlg;
     let isSourceLorebookLoading = false;
@@ -10300,13 +10020,12 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     const candidates = getCandidates();
     const requiredMin = 1;
     const sourceLabel = translate("Entries", "STMemoryBooks_ContextSettings_Entries");
-    const sourcePlural = sourceLabel;
     const selected = Array.from(dlg.querySelectorAll(".stmb-arc-item"))
       .filter((cb) => cb.checked)
       .map((cb) => cb.value);
     if (selected.length === 0) {
       toastr.error(
-        `Select at least one ${sourceLabel.toLowerCase()} to consolidate.`,
+        "압축할 로어북 항목을 하나 이상 선택해 주세요.",
         "STMemoryBooks",
       );
       return;
@@ -10314,7 +10033,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
 
     if (!lorebookName) {
       toastr.info(
-        "Summary consolidation requires a memory lorebook. No lorebook assigned.",
+        "압축할 로어북을 먼저 선택해 주세요.",
         "STMemoryBooks",
       );
       return;
@@ -10445,7 +10164,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         consolidationWorkItems = readyItems;
       }
     } catch (error) {
-      toastr.error(error.message || String(error), "STMemoryBooks");
+      toastr.error(`압축할 원본 항목을 준비하지 못했어요. 오류 상세(원문): ${error.message || error}`, "STMemoryBooks");
       return;
     }
 
@@ -10525,10 +10244,8 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       return;
     }
 
-    toastr.info(
-      `Consolidating ${sourcePlural.toLowerCase()} into ${pluralizeSummaryLabel(
-        targetLabel,
-      ).toLowerCase()}...`,
+    compressionProgressToast = toastr.info(
+      "선택한 로어북 항목을 압축하고 있어요…",
       "STMemoryBooks",
       { timeOut: 0 },
     );
@@ -10545,14 +10262,14 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           );
         } catch (e) {
           if (isStmbStopError(e)) return;
-          toastr.error(__st_t_tag`Summary analysis failed for "${workItem.lorebookName}": ${e.message}`, "STMemoryBooks");
+          toastr.error(`「${workItem.lorebookName}」 압축에 실패했어요. 오류 상세(원문): ${e.message}`, "STMemoryBooks");
           return;
         }
         const itemCandidates = Array.isArray(itemAnalysis?.summaryCandidates)
           ? itemAnalysis.summaryCandidates
           : [];
         if (itemCandidates.length === 0) {
-          toastr.warning(__st_t_tag`No usable summaries were produced for "${workItem.lorebookName}".`, "STMemoryBooks");
+          toastr.warning(`「${workItem.lorebookName}」에서 저장할 수 있는 압축 결과를 만들지 못했어요.`, "STMemoryBooks");
           continue;
         }
         try {
@@ -10560,7 +10277,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           await withStmbWriteLane({ type: "lorebook", name: workItem.lorebookName }, async () => {
             const freshLorebook = await loadWorldInfo(workItem.lorebookName);
             if (!freshLorebook?.entries) {
-              throw new Error(`Lorebook "${workItem.lorebookName}" could not be loaded.`);
+              throw new Error(`「${workItem.lorebookName}」 로어북을 불러오지 못했어요.`);
             }
             verifyConsolidationSourceFingerprints(freshLorebook, workItem.sourceFingerprints || {});
             result = await commitSummaryEntries({
@@ -10586,7 +10303,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           totalCreated += Array.isArray(result?.results) ? result.results.length : itemCandidates.length;
         } catch (e) {
           if (isStmbStopError(e)) return;
-          toastr.error(__st_t_tag`Failed to commit summaries for "${workItem.lorebookName}": ${e.message}`, "STMemoryBooks");
+          toastr.error(`「${workItem.lorebookName}」의 압축 결과를 저장하지 못했어요. 오류 상세(원문): ${e.message}`, "STMemoryBooks");
           return;
         }
       }
@@ -10609,14 +10326,14 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           );
         } catch (e) {
           if (isStmbStopError(e)) return;
-          toastr.error(__st_t_tag`Summary analysis failed for "${workItem.lorebookName}": ${e.message}`, "STMemoryBooks");
+          toastr.error(`「${workItem.lorebookName}」 압축에 실패했어요. 오류 상세(원문): ${e.message}`, "STMemoryBooks");
           return;
         }
         const itemCandidates = Array.isArray(itemAnalysis?.summaryCandidates)
           ? itemAnalysis.summaryCandidates
           : [];
         if (itemCandidates.length === 0) {
-          toastr.warning(__st_t_tag`No usable summaries were produced for "${workItem.lorebookName}".`, "STMemoryBooks");
+          toastr.warning(`「${workItem.lorebookName}」에서 저장할 수 있는 압축 결과를 만들지 못했어요.`, "STMemoryBooks");
           continue;
         }
 
@@ -10644,7 +10361,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
               await withStmbWriteLane({ type: "lorebook", name: workItem.lorebookName }, async () => {
                 const freshLorebook = await loadWorldInfo(workItem.lorebookName);
                 if (!freshLorebook?.entries) {
-                  throw new Error(`Lorebook "${workItem.lorebookName}" could not be loaded.`);
+                  throw new Error(`「${workItem.lorebookName}」 로어북을 불러오지 못했어요.`);
                 }
                 verifyConsolidationSourceFingerprints(
                   freshLorebook,
@@ -10686,7 +10403,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           }
         } catch (e) {
           if (isStmbStopError(e)) return;
-          toastr.error(__st_t_tag`Summary preview failed for "${workItem.lorebookName}": ${e.message || e}`, "STMemoryBooks");
+          toastr.error(`「${workItem.lorebookName}」의 압축 미리보기를 열지 못했어요. 오류 상세(원문): ${e.message || e}`, "STMemoryBooks");
           return;
         }
       }
@@ -10709,7 +10426,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         return;
       }
       try {
-        toastr.clear(lastArcFailureToast);
+        if (lastArcFailureToast) toastr.clear(lastArcFailureToast);
       } catch (e2) {}
       lastFailedArcError = e;
       lastFailedArcContext = {
@@ -10729,7 +10446,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
 
       if (e?.name === "ArcAIResponseError") {
         lastArcFailureToast = toastr.error(
-          __st_t_tag`Summary analysis failed (invalid JSON): ${e.message}`,
+          `압축 응답의 형식이 올바르지 않아요. 알림을 눌러 응답을 확인해 주세요. 오류 상세(원문): ${e.message}`,
           "STMemoryBooks",
           {
             timeOut: 0,
@@ -10747,7 +10464,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         );
       } else {
         toastr.error(
-          __st_t_tag`Summary analysis failed: ${e.message}`,
+          `압축에 실패했어요. 오류 상세(원문): ${e.message}`,
           "STMemoryBooks",
         );
       }
@@ -10785,10 +10502,10 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         applyCharacterFilters,
       };
       try {
-        toastr.clear(lastArcFailureToast);
+        if (lastArcFailureToast) toastr.clear(lastArcFailureToast);
       } catch (e2) {}
       lastArcFailureToast = toastr.warning(
-        __st_t_tag`Summary analysis produced no usable summaries. Review the raw response to fix/extract a summary.`,
+        "저장할 수 있는 압축 결과가 없어요. 알림을 눌러 AI 응답을 확인하거나 수정해 주세요.",
         "STMemoryBooks",
         {
           timeOut: 0,
@@ -10837,7 +10554,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             await withStmbWriteLane({ type: "lorebook", name: lorebookName }, async () => {
               const freshLorebook = await loadWorldInfo(lorebookName);
               if (!freshLorebook?.entries) {
-                throw new Error(`Lorebook "${lorebookName}" could not be loaded.`);
+                throw new Error(`「${lorebookName}」 로어북을 불러오지 못했어요.`);
               }
               verifyConsolidationSourceFingerprints(
                 freshLorebook,
@@ -10865,18 +10582,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         });
         const created = Number(previewResult?.created || 0);
         if (created > 0) {
-          const createdLabel =
-            created === 1
-              ? targetLabel.toLowerCase()
-              : pluralizeSummaryLabel(targetLabel).toLowerCase();
-          const leftoverCount = Array.isArray(previewResult?.leftovers)
-            ? previewResult.leftovers.length
-            : 0;
-          let msg = `Created ${created} ${createdLabel}${leftoverCount ? `, ${leftoverCount} leftover` : ""}.`;
-          if (previewResult?.canceled) {
-            msg += " Remaining consolidation canceled.";
-          }
-          toastr.success(__st_t_tag`${msg}`, "STMemoryBooks");
+          toastr.success(formatCompressionResult(created, previewResult?.leftovers?.length || 0, previewResult?.canceled), "STMemoryBooks");
           await runPostConsolidationCommitFlow({
             created,
             manualCompression: true,
@@ -10887,7 +10593,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         lastFailedArcError = null;
         lastFailedArcContext = null;
         try {
-          toastr.clear(lastArcFailureToast);
+          if (lastArcFailureToast) toastr.clear(lastArcFailureToast);
         } catch (e) {}
         lastArcFailureToast = null;
       } catch (e) {
@@ -10895,7 +10601,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           return;
         }
         toastr.error(
-          __st_t_tag`Summary preview failed: ${e.message || e}`,
+          `압축 미리보기를 열지 못했어요. 오류 상세(원문): ${e.message || e}`,
           "STMemoryBooks",
         );
       }
@@ -10919,19 +10625,11 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       const created = Array.isArray(res2?.results)
         ? res2.results.length
         : summaryCandidates.length;
-      const createdLabel =
-        created === 1
-          ? targetLabel.toLowerCase()
-          : pluralizeSummaryLabel(targetLabel).toLowerCase();
-      let msg = `Created ${created} ${createdLabel}${leftovers?.length ? `, ${leftovers.length} leftover` : ""}.`;
-      if (created === 1 && (!leftovers || leftovers.length === 0)) {
-        msg += ` (all selected ${sourcePlural.toLowerCase()} were consumed into a single ${targetLabel.toLowerCase()})`;
-      }
-      toastr.success(__st_t_tag`${msg}`, "STMemoryBooks");
+      toastr.success(formatCompressionResult(created, leftovers?.length || 0), "STMemoryBooks");
       lastFailedArcError = null;
       lastFailedArcContext = null;
       try {
-        toastr.clear(lastArcFailureToast);
+        if (lastArcFailureToast) toastr.clear(lastArcFailureToast);
       } catch (e) {}
       lastArcFailureToast = null;
       await runPostConsolidationCommitFlow({
@@ -10945,56 +10643,23 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         return;
       }
       toastr.error(
-        __st_t_tag`Failed to commit summaries: ${e.message}`,
+        `압축 결과를 저장하지 못했어요. 오류 상세(원문): ${e.message}`,
         "STMemoryBooks",
       );
     }
   } catch (error) {
     console.error("STMemoryBooks: showSummaryConsolidationPopup failed:", error);
     toastr.error(
-      __st_t_tag`Failed to open consolidate popup: ${error.message}`,
+      `여러 기억 압축 창을 열지 못했어요. 오류 상세(원문): ${error.message}`,
       "STMemoryBooks",
     );
+  } finally {
+    if (compressionProgressToast) toastr.clear(compressionProgressToast);
   }
 }
 
 async function showArcConsolidationPopup() {
   return showSummaryConsolidationPopup();
-}
-
-function initializeSettingsPopupSelect2(popupInstance = currentPopupInstance) {
-  if (!popupInstance?.dlg) return;
-
-  setTimeout(() => {
-    try {
-      if (!window.jQuery || typeof window.jQuery.fn.select2 !== "function") {
-        return;
-      }
-
-      const $select = window.jQuery(popupInstance.dlg).find("#stmb-auto-consolidation-target-tier");
-      if (!$select.length) return;
-
-      if ($select.hasClass("select2-hidden-accessible")) {
-        $select.select2("destroy");
-      }
-
-      $select.select2({
-        width: "100%",
-        placeholder: translate(
-          "Select tiers…",
-          "STMemoryBooks_AutoConsolidationTierPlaceholder",
-        ),
-        closeOnSelect: false,
-        allowClear: true,
-        dropdownParent: window.jQuery(popupInstance.dlg),
-      });
-    } catch (error) {
-      console.warn(
-        "STMemoryBooks: Settings Select2 initialization failed (using native select)",
-        error,
-      );
-    }
-  }, 0);
 }
 
 async function buildSettingsTemplateData({ includeSidePromptSets = false } = {}) {
@@ -11049,10 +10714,6 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
     narratorConfig.enabled = false;
     saveMetadataForCurrentContext();
   }
-  const autoConsolidationTargetTiers = normalizeAutoConsolidationTargetTiers(
-    settings.moduleSettings.autoConsolidationTargetTiers ??
-      settings.moduleSettings.autoConsolidationTargetTier,
-  );
   const sidePromptSets = includeSidePromptSets ? await listSets() : [];
   const buildDefaultSidePromptSetOptions = (selectedKey) => {
     const normalizedSelectedKey = normalizeSidePromptSetKey(selectedKey);
@@ -11155,19 +10816,12 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
     autoSummaryTriggerTokens: (settings.moduleSettings.autoSummaryTriggerMode ?? 'messages') === 'tokens',
     autoSummaryTokenThreshold: settings.moduleSettings.autoSummaryTokenThreshold ?? 4000,
     autoSummaryBuffer: settings.moduleSettings.autoSummaryBuffer ?? 2,
-    autoConsolidationPromptEnabled:
-      settings.moduleSettings.autoConsolidationPromptEnabled ?? false,
-    autoConsolidationTargetTiers,
     autoCreateLorebook: settings.moduleSettings.autoCreateLorebook ?? false,
     copyMemoryBooksOnBranch:
       settings.moduleSettings.copyMemoryBooksOnBranch !== false,
     lorebookNameTemplate:
       settings.moduleSettings.lorebookNameTemplate ||
       "LTM - {{char}} - {{chat}}",
-    autoConsolidationTierOptions: getAutoConsolidationTierOptions().map((option) => ({
-      ...option,
-      isSelected: autoConsolidationTargetTiers.includes(Number(option.value)),
-    })),
     profiles: settings.profiles.map((profile, index) => ({
       ...profile,
       name:
@@ -11403,7 +11057,6 @@ async function showSettingsPopup() {
     markStmbPopup(currentPopupInstance);
     setupSettingsEventListeners(currentPopupInstance);
     populateInlineButtons();
-    initializeSettingsPopupSelect2(currentPopupInstance);
     captureSettingsForm(currentPopupInstance.dlg);
     const openedPopup=currentPopupInstance;
     const closed=openedPopup.show();
@@ -11469,7 +11122,6 @@ async function showAutomaticMemoriesSettingsPopup() {
     });
     markStmbPopup(popup);
     setupSettingsEventListeners(popup);
-    initializeSettingsPopupSelect2(popup);
     captureSettingsForm(popup.dlg);
     await popup.show();
   } catch (error) {
@@ -12104,22 +11756,6 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-auto-consolidation-prompt-enabled")) {
-      settings.moduleSettings.autoConsolidationPromptEnabled = e.target.checked;
-      saveSettingsDebounced();
-      return;
-    }
-
-    if (e.target.matches("#stmb-auto-consolidation-target-tier")) {
-      const value = normalizeAutoConsolidationTargetTiers(
-        Array.from(e.target.selectedOptions || []).map((option) => option.value),
-        { fallback: [] },
-      );
-      settings.moduleSettings.autoConsolidationTargetTiers = value;
-      saveSettingsDebounced();
-      return;
-    }
-
     if (e.target.matches("#stmb-max-tokens")) {
       const value = readIntInput(e.target, DEFAULT_MAX_TOKENS);
       settings.moduleSettings.maxTokens =
@@ -12344,23 +11980,6 @@ function persistMainPopupSettings(popupElement) {
     0,
     50,
   );
-  const autoConsolidationPromptEnabled =
-    popupElement.querySelector("#stmb-auto-consolidation-prompt-enabled")
-      ?.checked ?? settings.moduleSettings.autoConsolidationPromptEnabled;
-  const autoConsolidationTargetTierSelect = popupElement.querySelector(
-    "#stmb-auto-consolidation-target-tier",
-  );
-  const autoConsolidationTargetTiers = autoConsolidationTargetTierSelect
-    ? normalizeAutoConsolidationTargetTiers(
-        Array.from(autoConsolidationTargetTierSelect.selectedOptions ?? []).map(
-          (option) => option.value,
-        ),
-        { fallback: [] },
-      )
-    : normalizeAutoConsolidationTargetTiers(
-        settings.moduleSettings.autoConsolidationTargetTiers ??
-          settings.moduleSettings.autoConsolidationTargetTier,
-      );
   const maxTokens = readIntInput(
     popupElement.querySelector("#stmb-max-tokens"),
     settings.moduleSettings.maxTokens ?? DEFAULT_MAX_TOKENS,
@@ -12529,29 +12148,6 @@ function persistMainPopupSettings(popupElement) {
   }
 
   if (
-    autoConsolidationPromptEnabled !==
-    settings.moduleSettings.autoConsolidationPromptEnabled
-  ) {
-    settings.moduleSettings.autoConsolidationPromptEnabled =
-      autoConsolidationPromptEnabled;
-    hasChanges = true;
-  }
-
-  if (
-    JSON.stringify(autoConsolidationTargetTiers) !==
-    JSON.stringify(
-      normalizeAutoConsolidationTargetTiers(
-        settings.moduleSettings.autoConsolidationTargetTiers ??
-          settings.moduleSettings.autoConsolidationTargetTier,
-      ),
-    )
-  ) {
-    settings.moduleSettings.autoConsolidationTargetTiers =
-      autoConsolidationTargetTiers;
-    hasChanges = true;
-  }
-
-  if (
     maxTokensNormalized !==
     (settings.moduleSettings.maxTokens ?? DEFAULT_MAX_TOKENS)
   ) {
@@ -12658,7 +12254,6 @@ async function refreshPopupContent() {
 
     // Repopulate profile buttons after content refresh
     populateInlineButtons();
-    initializeSettingsPopupSelect2(currentPopupInstance);
     captureSettingsForm(currentPopupInstance.dlg);
     if(globalThis.archiveLoreFork)mountArchiveLoreLazyDetails(currentPopupInstance);
   } catch (error) {
@@ -14376,10 +13971,10 @@ async function applyManualFixedSummaryJson(correctedRaw) {
     try {
       parsed = parseSummaryJsonResponse(trimmedRaw);
     } catch (error) {
-      const msg = error?.message || "Failed to parse corrected summary JSON.";
+      const msg = error?.message || "수정한 압축 응답을 읽지 못했어요.";
       const code = error?.code ? ` [${error.code}]` : "";
       toastr.error(
-        __st_t_tag`Corrected summary JSON is still invalid${code}: ${msg}`,
+        `수정한 압축 응답의 형식이 올바르지 않아요${code}. 오류 상세(원문): ${msg}`,
         "STMemoryBooks",
       );
       return;
@@ -14495,10 +14090,7 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       },
     );
 
-    const compressionOptions = context.manualCompression || context.options?.manualCompression
-      ? { manualCompression: true }
-      : { targetTier: clampInt(Number(context?.targetTier ?? 1), 1, 6) };
-    const targetLabel = compressionOptions.manualCompression ? 'Summary' : getSummaryTierLabel(compressionOptions.targetTier);
+    const compressionOptions = { manualCompression: true };
     const res = await withStmbWriteLane({ type: "lorebook", name: context.lorebookName }, () => commitSummaryEntries({
       lorebookName: context.lorebookName,
       lorebookData: context.lorebookData,
@@ -14522,19 +14114,15 @@ async function applyManualFixedSummaryJson(correctedRaw) {
     const created = Array.isArray(res?.results)
       ? res.results.length
       : summaryCandidates.length;
-    const createdLabel =
-      created === 1
-        ? targetLabel.toLowerCase()
-        : pluralizeSummaryLabel(targetLabel).toLowerCase();
     toastr.success(
-      __st_t_tag`Created ${created} ${createdLabel} from corrected JSON.`,
+      `수정한 응답으로 압축 결과 ${created}개를 저장했어요.`,
       "STMemoryBooks",
     );
 
     lastFailedArcError = null;
     lastFailedArcContext = null;
     try {
-      toastr.clear(lastArcFailureToast);
+      if (lastArcFailureToast) toastr.clear(lastArcFailureToast);
     } catch (e) {}
     lastArcFailureToast = null;
     await runPostConsolidationCommitFlow({
@@ -14549,7 +14137,7 @@ async function applyManualFixedSummaryJson(correctedRaw) {
     }
     console.error("STMemoryBooks: applyManualFixedSummaryJson failed:", e);
     toastr.error(
-      __st_t_tag`Failed to apply corrected summary JSON: ${e.message}`,
+      `수정한 압축 응답을 적용하지 못했어요. 오류 상세(원문): ${e.message}`,
       "STMemoryBooks",
     );
   } finally {
@@ -14692,6 +14280,8 @@ function showFailedSummaryResponsePopup(error) {
       cancelButton: translate("Close", "STMemoryBooks_Close"),
     });
 
+    markStmbPopup(popup);
+    popup.dlg?.classList.add("al-compression-popup");
     const dlg = popup.dlg;
     dlg
       .querySelector("#stmb-arc-copy-raw")

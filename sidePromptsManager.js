@@ -1,3 +1,4 @@
+import { removeSideIntervalTrigger } from './lore-retired-side-interval.js';
 import { isRetiredMemoryAssistanceTemplate, retireMemoryAssistanceTemplates } from './retiredMemoryAssistance.js';
 import { excludedSidePromptKeys } from './lore-side-search.js';
 import { archiveSideTemplates } from './lore-side-presets.js';
@@ -110,10 +111,7 @@ function normalizeTemplateTriggers(next) {
         ? { ...next.triggers }
         : { commands: ['sideprompt'] };
 
-    if (next.triggers.onInterval) {
-        const vis = Math.max(1, Number(next.triggers.onInterval.visibleMessages ?? 50));
-        next.triggers.onInterval = { visibleMessages: vis };
-    }
+    removeSideIntervalTrigger(next);
     if (next.triggers.onAfterMemory) {
         next.triggers.onAfterMemory = { enabled: !!next.triggers.onAfterMemory.enabled };
     }
@@ -129,14 +127,11 @@ function normalizeTemplateTriggers(next) {
 
     const strippedAutoTriggers = [];
     if (hasTemplateRuntimeMacros(next)) {
-        if (next.triggers.onInterval) {
-            delete next.triggers.onInterval;
-            strippedAutoTriggers.push('onInterval');
-        }
         if (next.triggers.onAfterMemory) {
             delete next.triggers.onAfterMemory;
             strippedAutoTriggers.push('onAfterMemory');
         }
+        if (!Array.isArray(next.triggers.commands)) next.triggers.commands = [];
         if (!next.triggers.commands.some(c => String(c).toLowerCase() === 'sideprompt')) {
             next.triggers.commands.push('sideprompt');
         }
@@ -164,14 +159,6 @@ function validateSidePromptsFileV2(data) {
 
         // triggers must exist in v2
         if (!p.triggers || typeof p.triggers !== 'object' || Array.isArray(p.triggers)) return false;
-
-        // onInterval validation (optional)
-        if (p.triggers.onInterval != null) {
-            const oi = p.triggers.onInterval;
-            if (typeof oi !== 'object') return false;
-            const vis = Number(oi.visibleMessages);
-            if (!Number.isFinite(vis) || vis < 1) return false;
-        }
 
         // onAfterMemory validation (optional)
         if (p.triggers.onAfterMemory != null) {
@@ -258,7 +245,6 @@ function migrateV1toV2(v1) {
             createdAt: p.createdAt || createdAt,
             updatedAt: createdAt,
             triggers: {
-                onInterval: undefined,
                 onAfterMemory: undefined,
                 commands: ['sideprompt'],
             },
@@ -266,11 +252,7 @@ function migrateV1toV2(v1) {
 
         // Map types to triggers
         const type = String(p.type || '').toLowerCase();
-        if (type === 'tracker') {
-            const intervalVisibleMessages = Math.max(1, Number(p.settings?.intervalVisibleMessages ?? 50));
-            next.triggers.onInterval = { visibleMessages: intervalVisibleMessages };
-            // trackers don't need after-memory by default
-        } else if (type === 'plotpoints') {
+        if (type === 'plotpoints') {
             const withMemories = !!(p.settings?.withMemories ?? true);
             next.triggers.onAfterMemory = { enabled: !!withMemories };
         } else if (type === 'scoreboard') {
@@ -362,6 +344,8 @@ async function loadSidePromptsDocument() {
     }
     data = normalizeDoc(data);
     data = await migrateSideDefaults(data, { translate, now: nowIso(), hash: sha256 }) || data;
+    // Identify untouched defaults before removing their retired trigger fields.
+    for (const template of Object.values(data.prompts)) removeSideIntervalTrigger(template);
     if (JSON.stringify(data) !== before) await saveDoc(data);
     cachedDoc = data;
     updateSearchExclusions(data);
@@ -558,6 +542,7 @@ export async function upsertTemplate(input) {
         };
 
     if (!isEnabledOnlyUpdate) normalizeTemplateTriggers(next);
+    removeSideIntervalTrigger(next);
 
     data.prompts[key] = next;
     try {
@@ -971,7 +956,6 @@ export async function recreateBuiltInSidePrompt(key) {
 
 /**
  * Back-compat: List enabled templates by legacy type
- * - tracker => has onInterval trigger
  * - plotpoints => has onAfterMemory enabled
  * - scoreboard => has commands (manual), also onAfterMemory if originally withMemories
  */
@@ -979,9 +963,6 @@ export async function listEnabledByType(type) {
     const t = String(type || '').toLowerCase();
     const all = await listTemplates();
 
-    if (t === 'tracker') {
-        return all.filter(p => p.enabled && p.triggers?.onInterval && Number(p.triggers.onInterval.visibleMessages) >= 1);
-    }
     if (t === 'plotpoints') {
         return all.filter(p => !p.settings?.archiveLoreSetOnly && p.enabled && p.triggers?.onAfterMemory?.enabled);
     }
@@ -994,16 +975,12 @@ export async function listEnabledByType(type) {
 
 /**
  * New: List templates by trigger kind
- * - 'onInterval' => interval-enabled and template.enabled === true
  * - 'onAfterMemory' => after-memory enabled and template.enabled === true
  * - 'command:<name>' => has commands including <name> (enabled flag not required for manual run)
  */
 export async function listByTrigger(kind) {
     const all = await listTemplates();
 
-    if (kind === 'onInterval') {
-        return all.filter(p => p.enabled && p.triggers?.onInterval && Number(p.triggers.onInterval.visibleMessages) >= 1 && !hasTemplateRuntimeMacros(p));
-    }
     if (kind === 'onAfterMemory') {
         return all.filter(p => !p.settings?.archiveLoreSetOnly && p.enabled && p.triggers?.onAfterMemory?.enabled && !hasTemplateRuntimeMacros(p));
     }

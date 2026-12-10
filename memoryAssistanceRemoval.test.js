@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as retired from './retiredMemoryAssistance.js';
+import { isRetiredSideIntervalRun } from './lore-retired-side-interval.js';
 import { buildJobRetryPlan } from './stmbJobRetryPolicy.js';
 import { stableHashString } from './stableHash.js';
 
@@ -63,7 +64,7 @@ test('retired jobs cannot enqueue or execute even if an old executor exists', ()
 test('mixed legacy batches call AI only for remaining ordinary sides', async () => {
     const calls = [];
     const stop = new Error('stop after request inspection');
-    const scope = vm.createContext({ ...retired, runLLM: async prompt => { calls.push(prompt); throw stop; } });
+    const scope = vm.createContext({ ...retired, isRetiredSideIntervalRun, runLLM: async prompt => { calls.push(prompt); throw stop; } });
     install(scope, 'sidePrompts.js', ['executeQueuedSidePromptJob', 'executeQueuedSidePromptBatchJob', 'prepareSidePromptRun', 'generateSidePromptFromSnapshot']);
     await scope.executeQueuedSidePromptJob({ payload: { tpl: { key: 'clip-review' } } }, {});
     await scope.executeQueuedSidePromptBatchJob({ payload: { items: [{ tpl: { key: 'clip-review' } }] } }, {});

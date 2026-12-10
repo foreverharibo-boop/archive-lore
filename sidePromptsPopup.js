@@ -54,9 +54,6 @@ const SIDE_PROMPT_SET_VALUE_PREFIX = 'set:';
 function getTriggersSummary(tpl) {
     const badges = [];
     const trig = tpl?.triggers || {};
-    if (trig.onInterval && Number(trig.onInterval.visibleMessages) >= 1) {
-        badges.push(`${translate('Interval', 'STMemoryBooks_Interval')}:${Number(trig.onInterval.visibleMessages)}`);
-    }
     if (trig.onAfterMemory && !!trig.onAfterMemory.enabled) {
         badges.push(translate('AfterMemory', 'STMemoryBooks_AfterMemory'));
     }
@@ -83,7 +80,7 @@ function getRuntimeMacroStrippedToastOptions() {
     };
 }
 
-function validateRuntimeMacroTriggerConfig({ name, prompt, responseFormat, titleOverride, intervalOn, afterOn }) {
+function validateRuntimeMacroTriggerConfig({ name, prompt, responseFormat, titleOverride, afterOn }) {
     const runtimeMacros = collectTemplateRuntimeMacros({
         prompt,
         responseFormat,
@@ -98,7 +95,6 @@ function validateRuntimeMacroTriggerConfig({ name, prompt, responseFormat, title
     }
 
     const strippedAutoTriggers = [];
-    if (intervalOn) strippedAutoTriggers.push(translate('Run on visible message interval', 'STMemoryBooks_RunOnVisibleMessageInterval'));
     if (afterOn) strippedAutoTriggers.push(translate('Run automatically after memory', 'STMemoryBooks_RunAutomaticallyAfterMemory'));
 
     if (strippedAutoTriggers.length === 0) {
@@ -122,9 +118,6 @@ function validateRuntimeMacroTriggerConfig({ name, prompt, responseFormat, title
 }
 
 function formatStrippedTriggerLabel(triggerKey) {
-    if (triggerKey === 'onInterval') {
-        return translate('Run on visible message interval', 'STMemoryBooks_RunOnVisibleMessageInterval');
-    }
     if (triggerKey === 'onAfterMemory') {
         return translate('Run automatically after memory', 'STMemoryBooks_RunAutomaticallyAfterMemory');
     }
@@ -646,8 +639,6 @@ async function openEditTemplate(parentPopup, key) {
         const s = tpl.settings || {};
         const trig = tpl.triggers || {};
 
-        const intervalEnabled = !!(trig.onInterval && Number(trig.onInterval.visibleMessages) >= 1);
-        const intervalVal = intervalEnabled ? Math.max(1, Number(trig.onInterval.visibleMessages)) : 50;
         const afterEnabled = !!(trig.onAfterMemory && trig.onAfterMemory.enabled);
 
 
@@ -673,16 +664,6 @@ async function openEditTemplate(parentPopup, key) {
             ${sideSearchControl('stmb-sp-edit', s)}
             <div class="world_entry_form_control">
                 <h4>${escapeHtml(translate('Triggers:', 'STMemoryBooks_Triggers'))}</h4>
-                <label class="checkbox_label">
-                    <input type="checkbox" id="stmb-sp-edit-trg-interval" ${intervalEnabled ? 'checked' : ''}>
-                    <span>${escapeHtml(translate('Run on visible message interval', 'STMemoryBooks_RunOnVisibleMessageInterval'))}</span>
-                </label>
-                <div id="stmb-sp-edit-interval-container" style="display:${intervalEnabled ? 'block' : 'none'}; margin-left:28px;">
-                    <label for="stmb-sp-edit-interval">
-                        <h4 style="margin: 0 0 4px 0;">${escapeHtml(translate('Interval (visible messages):', 'STMemoryBooks_IntervalVisibleMessages'))}</h4>
-                        <input type="number" id="stmb-sp-edit-interval" class="text_pole" min="1" step="1" value="${intervalVal}">
-                    </label>
-                </div>
                 <label class="checkbox_label">
                     <input type="checkbox" id="stmb-sp-edit-trg-aftermem" ${afterEnabled ? 'checked' : ''}>
                     <span>${escapeHtml(translate('Run automatically after memory', 'STMemoryBooks_RunAutomaticallyAfterMemory'))}</span>
@@ -796,12 +777,6 @@ async function openEditTemplate(parentPopup, key) {
             const dlg = editPopup.dlg;
             if (!dlg) return;
 
-            const cbInterval = dlg.querySelector('#stmb-sp-edit-trg-interval');
-            const intervalCont = dlg.querySelector('#stmb-sp-edit-interval-container');
-            cbInterval?.addEventListener('change', () => {
-                if (intervalCont) intervalCont.style.display = cbInterval.checked ? 'block' : 'none';
-                if (cbInterval.checked) dlg.querySelector('#stmb-sp-edit-interval')?.focus();
-            });
 
             // Lorebook order mode visibility
             const orderAuto = dlg.querySelector('#stmb-sp-edit-lb-order-auto');
@@ -851,7 +826,6 @@ async function openEditTemplate(parentPopup, key) {
 
             // Triggers
             const triggers = {};
-            const intervalOn = !!dlg.querySelector('#stmb-sp-edit-trg-interval')?.checked;
             const afterOn = !!dlg.querySelector('#stmb-sp-edit-trg-aftermem')?.checked;
 
             const validation = validateRuntimeMacroTriggerConfig({
@@ -859,16 +833,10 @@ async function openEditTemplate(parentPopup, key) {
                 prompt: newPrompt,
                 responseFormat: newResponseFormat,
                 titleOverride: lorebookEntryTitleOverride,
-                intervalOn,
                 afterOn,
             });
             const allowAutoTriggers = validation.runtimeMacros.length === 0;
 
-            if (intervalOn && allowAutoTriggers) {
-                const intervalRaw = parseInt(dlg.querySelector('#stmb-sp-edit-interval')?.value ?? '50', 10);
-                const vis = Math.max(1, isNaN(intervalRaw) ? 50 : intervalRaw);
-                triggers.onInterval = { visibleMessages: vis };
-            }
             if (afterOn && allowAutoTriggers) {
                 triggers.onAfterMemory = { enabled: true };
             }
@@ -957,16 +925,6 @@ async function openNewTemplate(parentPopup) {
         ${sideSearchControl('stmb-sp-new', {})}
         <div class="world_entry_form_control">
             <h4>${escapeHtml(translate('Triggers:', 'STMemoryBooks_Triggers'))}</h4>
-            <label class="checkbox_label">
-                <input type="checkbox" id="stmb-sp-new-trg-interval">
-                <span>${escapeHtml(translate('Run on visible message interval', 'STMemoryBooks_RunOnVisibleMessageInterval'))}</span>
-            </label>
-            <div id="stmb-sp-new-interval-container" class="displayNone" style="margin-left:28px;">
-                <label for="stmb-sp-new-interval">
-                    <h4 style="margin: 0 0 4px 0;">${escapeHtml(translate('Interval (visible messages):', 'STMemoryBooks_IntervalVisibleMessages'))}</h4>
-                    <input type="number" id="stmb-sp-new-interval" class="text_pole" min="1" step="1" value="50">
-                </label>
-            </div>
             <label class="checkbox_label">
                 <input type="checkbox" id="stmb-sp-new-trg-aftermem">
                 <span>${escapeHtml(translate('Run automatically after memory', 'STMemoryBooks_RunAutomaticallyAfterMemory'))}</span>
@@ -1067,12 +1025,6 @@ async function openNewTemplate(parentPopup) {
     const attachHandlers = () => {
         const dlg = newPopup.dlg;
 
-        const cbInterval = dlg.querySelector('#stmb-sp-new-trg-interval');
-        const intervalCont = dlg.querySelector('#stmb-sp-new-interval-container');
-        cbInterval?.addEventListener('change', () => {
-            if (intervalCont) intervalCont.style.display = cbInterval.checked ? 'block' : 'none';
-            if (cbInterval.checked) dlg.querySelector('#stmb-sp-new-interval')?.focus();
-        });
 
         // Lorebook order mode visibility
         const orderAuto = dlg.querySelector('#stmb-sp-new-lb-order-auto');
@@ -1122,7 +1074,6 @@ async function openNewTemplate(parentPopup) {
 
         // Build triggers
         const triggers = {};
-        const intervalOn = !!dlg.querySelector('#stmb-sp-new-trg-interval')?.checked;
         const afterOn = !!dlg.querySelector('#stmb-sp-new-trg-aftermem')?.checked;
 
         const validation = validateRuntimeMacroTriggerConfig({
@@ -1130,16 +1081,10 @@ async function openNewTemplate(parentPopup) {
             prompt,
             responseFormat,
             titleOverride: lorebookEntryTitleOverride,
-            intervalOn,
             afterOn,
         });
         const allowAutoTriggers = validation.runtimeMacros.length === 0;
 
-        if (intervalOn && allowAutoTriggers) {
-            const intervalRaw = parseInt(dlg.querySelector('#stmb-sp-new-interval')?.value ?? '50', 10);
-            const vis = Math.max(1, isNaN(intervalRaw) ? 50 : intervalRaw);
-            triggers.onInterval = { visibleMessages: vis };
-        }
         if (afterOn && allowAutoTriggers) {
             triggers.onAfterMemory = { enabled: true };
         }

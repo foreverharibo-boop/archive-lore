@@ -1,3 +1,4 @@
+import { isRetiredSideIntervalJob } from './lore-retired-side-interval.js';
 import { isRetiredMemoryAssistanceJob } from './retiredMemoryAssistance.js';
 import { SIDE_PROMPT_CONCURRENCY } from './lore-side-write-mode.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
@@ -13,7 +14,7 @@ function jobsHarness() {
     const source = readFileSync(new URL('./stmbJobs.js', import.meta.url), 'utf8')
         .replace(/^import[\s\S]*?;\r?\n/gm, '').replace(/^export /gm, '');
     const deps = {
-        SIDE_PROMPT_CONCURRENCY, isRetiredMemoryAssistanceJob,
+        SIDE_PROMPT_CONCURRENCY, isRetiredMemoryAssistanceJob, isRetiredSideIntervalJob,
         POPUP_RESULT: { CUSTOM1: 1001 }, structuredClone, console, setTimeout, clearTimeout, AbortController,
         translate: fallback => fallback,
         createViewSort: () => ({}),

@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=fileURLToPath(new URL('../',import.meta.url));
 const source=await fs.readFile(root+'sidePromptsPopup.js','utf8');
-const fn=name=>{const m=source.match(new RegExp(`(function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^})`,'m'));assert(m,name);return m[1];};
+const fn=name=>{const m=source.match(new RegExp(`((?:async )?function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?^})`,'m'));assert(m,name);return m[1];};
 const built=await build({stdin:{contents:`export * from './sidePromptsManager.js'; export * from './templatesSidePrompts.js';`,resolveDir:root},bundle:true,write:false,format:'esm',plugins:[{name:'host',setup(b){
  b.onResolve({filter:/^\.\.\//},a=>({path:a.path,namespace:'host'}));
  b.onLoad({filter:/.*/,namespace:'host'},()=>({contents:`export const Handlebars=window.Handlebars,getRequestHeaders=()=>({}),translate=(s,k)=>window.locale[k]||s,t=(s,...v)=>s.reduce((a,p,i)=>a+p+(v[i]??''),''),substituteParamsExtended=s=>s;
@@ -16,6 +16,7 @@ const built=await build({stdin:{contents:`export * from './sidePromptsManager.js
 const harness=`
 import * as manager from '/manager.js';
 import {sideRecordChatTarget} from '/lore-side-presets.js';
+import {sideWriteModeControl} from '/lore-side-write-mode.js';
 window.locale=await (await fetch('/locales/ko-kr.json')).json();
 const fixtures=await (await fetch('/tests/fixtures/archive-side-legacy.json')).json();
 const legacy=fixtures.filter(t=>t.key.startsWith('archive-lore-imported-')&&t.settings.archiveLorePlainRecord);
@@ -31,6 +32,15 @@ const tr=(_k,s,values)=>s.replace('{{name}}',values.name),world_names=['Book A',
 window.markers={sidePromptLorebookOverrides:{'archive-lore-imported-agreements':'Book A','archive-lore-imported-plans':'Book B'}};
 const getSceneMarkers=()=>markers,saveMetadataForCurrentContext=()=>{},getMemoryLorebookName=()=> 'Main book';
 ${['getChatSidePromptLorebookOverrides','setChatSidePromptLorebookOverride','getLorebookTargetSelectValue','buildLorebookTargetBlock'].map(fn).join('\n')}
+const getTemplate=manager.getTemplate,sideSearchControl=()=>'',withGoBackButton=x=>x,DOMPurify={sanitize:x=>x},POPUP_TYPE={TEXT:1},POPUP_RESULT={AFFIRMATIVE:1};
+const toastr={error:message=>{throw Error(message);}};
+class Popup{
+ constructor(html){this.dlg=document.createElement('dialog');this.dlg.className='al-fork-surface stmb-popup';this.dlg.innerHTML=html;window.activePopup=this;}
+ show(){document.body.append(this.dlg);this.dlg.showModal();return new Promise(resolve=>this.resolve=resolve);}
+ cancel(){this.dlg.close();this.dlg.remove();this.resolve(0);}
+}
+${['openEditTemplate','openNewTemplate'].map(fn).join('\n')}
+window.openSideEditor=mode=>mode==='edit'?openEditTemplate({},disk.archiveLoreDefaults.keys.preferences):openNewTemplate({});
 window.manager=manager;const templates=await manager.listTemplates();
 document.querySelector('#stmb-sp-list').innerHTML=manager.sidePromptsTableTemplate({items:templates});
 const tpl=templates.find(t=>t.archiveLoreBuiltin.id==='commitments');
@@ -63,6 +73,12 @@ try{
   await page.evaluate(async()=>{const key=disk.archiveLoreDefaults.keys.preferences;await manager.upsertTemplate({key,prompt:'My edited instruction'});manager.clearCache();await manager.loadSidePrompts();});
   assert.equal(await page.evaluate(()=>disk.prompts[disk.archiveLoreDefaults.keys.preferences].prompt),'My edited instruction');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'no horizontal overflow');
+  for(const mode of ['edit','new']){
+   await page.evaluate(mode=>{void openSideEditor(mode);},mode);await page.locator('dialog').waitFor();
+   assert.equal(await page.locator('dialog [id*="interval"]').count(),0);
+   assert(await page.locator('#stmb-sp-'+mode+'-trg-aftermem').isVisible());
+   await page.evaluate(()=>activePopup.cancel());
+  }
   assert.deepEqual(errors,[]);await page.close();console.log('Side defaults/target controls verified at '+width+' px');
  }
 }finally{await browser.close();await new Promise(r=>server.close(r));}

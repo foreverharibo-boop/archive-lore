@@ -1,5 +1,13 @@
 # Archive Lore 0.5.0 — Memory Books fork
 
+## Side execution after interval removal
+
+Side prompts support **지금 실행** (manual execution) and **기억 수집 후 함께 실행** (after a saved memory). The message-count interval checkbox, numeric input, badges, message-event dispatcher, idle retry, threshold evaluation and interval-only after-memory dispatch are removed. Neither incoming messages nor job-idle events initiate side AI requests. Manual catch-up chunk size remains a separate collection control.
+
+Loading, saving and importing prompt configuration remove the retired interval trigger and legacy interval setting without altering authored instructions, response formats, remaining triggers or set references. Default identification happens before this cleanup so customized defaults remain preserved. Existing queued interval jobs are skipped, including interval-only rows carried by old after-memory batches; genuine after-memory and manual rows still run. Old lorebook entries and tracker checkpoint metadata remain readable for manual continuation and are not deleted.
+
+Validation covers message/idle events, old configuration and imports, queued/retried jobs, mixed batches, manual execution and after-memory collection. The production new/edit dialogs are checked in Chromium at 320/390/1000 px to ensure interval controls are absent and the after-memory checkbox remains.
+
 ## Archive Lore side defaults (December 2026)
 
 The native side manager now supplies three editable presets and an available default set: **취향·습관** (Preferences & Habits), **약속·계획·미해결 사항** (Promises, Plans & Open Issues), and **감정·관계 변화** (Feelings & Relationship Changes). Instructions and response-format guidance are authored in Korean; saved records are English plain text. Preferences separate durable habits from single actions; commitments track each issue once across proposal, progress and outcome; feelings distinguish current evidence from historical relationship changes. Default write mode is Continue, preserving supported prior facts and important history. No supported facts yields `Not established.`. Summary, consolidation and individual-compression prompts are unchanged by this update.
@@ -25,7 +33,7 @@ Floating selection clips, memory boundary widgets, automatic rollback after mess
 
 로어북 연결·테마 saves each valid change immediately; there is no Apply button. Rapid edits are serialized; an incomplete fixed-book selection retains the prior valid route, and a rejected write restores the last saved controls. Busy jobs, missing books and chat changes still guard destination changes. Theme changes apply to open Archive surfaces. 검색·임베딩 설정 has no Memory Books launcher.
 
-Automatic memory collection and automatic/manual collection reminders are removed, including the old standalone browser/server scheduling entry points. Old flags cannot reactivate them. Manual collection, explicit catch-up, hiding and independently configured side-prompt intervals remain. Collection uses the selected/default profile without a profile-confirmation prompt; memory and consolidation previews remain optional and can still require review before saving. Notifications retain their Archive theme and the single completion receipt.
+Automatic memory collection and automatic/manual collection reminders are removed, including the old standalone browser/server scheduling entry points. Old flags cannot reactivate them. Manual collection, explicit catch-up, hiding, manual sides and after-memory sides remain; message-interval side execution is also removed. Collection uses the selected/default profile without a profile-confirmation prompt; memory and consolidation previews remain optional and can still require review before saving. Notifications retain their Archive theme and the single completion receipt.
 
 Summary and consolidation prompt managers start without shipped Memory Books presets. Exact SHA-256 fingerprints remove unchanged shipped text across locales and its English-output variants; edited/user-created prompts are retained. There is no built-in restoration. New/import/export actions use accessible icon buttons; the clone-a-built-in tip is gone. Missing prompts fail before an AI request and instruct the user to create/select a prompt. Network errors and invalid prompt documents never overwrite saved files; only a 404 initializes an empty catalog. Failed edits leave the cached prompt unchanged. Individual-compaction prompt text is unchanged.
 
@@ -120,7 +128,7 @@ The manager keeps prompts in creation order: toggling power or editing a prompt 
 
 Ordinary sides no longer fetch previous memory summaries or Additional Context, and ignore saved per-side AI profile overrides. They use the normal memory/default connection. Concurrency is fixed at six in direct after-memory runs and the job queue. The manager's search, compaction shortcut, built-in recreation shortcut and concurrency input are removed; new/export/import are icon buttons. Set creation uses the plus beside its heading. Memory Assistance has been removed.
 
-**기록 정리 방식** selects **과거 이력도 남기기** (retain past information while updating) or **현재 상태만 남기기** (prune resolved or obsolete information). In message-count catch-up collection, the former runs after each saved chunk. The latter waits until the final chunk is successfully saved and reads only that final chunk's original dialogue plus its existing side record, not all earlier chunks or their summaries. It can therefore miss changes found only in earlier chunks. Failures or cancellation stop the batch before a final refresh. Independent interval callbacks are held during the batch.
+**기록 정리 방식** selects **과거 이력도 남기기** (retain past information while updating) or **현재 상태만 남기기** (prune resolved or obsolete information). In message-count catch-up collection, the former runs after each saved chunk. The latter waits until the final chunk is successfully saved and reads only that final chunk's original dialogue plus its existing side record, not all earlier chunks or their summaries. It can therefore miss changes found only in earlier chunks. Failures or cancellation stop the batch before a final refresh. There are no independent message-interval callbacks.
 
 The global **새 항목 생성 및 이전 항목 끄기** switch alone controls ordinary side version history. The per-template version, enable, previous-memory, additional-context, profile-override and title-override editor fields are removed. Existing title overrides remain internally preserved for stable history lookup, while new templates use their display name. Save-location selection and keyword/injection settings remain available.
 
@@ -997,7 +1005,7 @@ No separate Group Chat Mode switch is required. Open a group chat and use STMB n
 | **character-aware memories** | Enables participant-based memory filters and configured character-specific memory processing. | Uses ordinary single-book processing for new memories, regeneration, and consolidation. No participant confirmation, character filters, character-book copies, linked regeneration, character-based consolidation streams, or automatic group/character prompt routing. |
 | **Use separate group side prompts** | Automatic side prompts inherit the group default. | Automatic side prompts inherit the solo default. |
 
-The memory checkbox does not affect the side-prompt checkbox. Side-prompt default routing applies to both after-memory and interval triggers; explicit per-chat set selections or individually enabled prompts still take precedence, and manual runs remain available.
+The memory checkbox does not affect the side-prompt checkbox. Side-prompt default routing applies to after-memory triggers; explicit per-chat set selections or individually enabled prompts still take precedence, and manual runs remain available.
 
 When character-aware memories is off, **Automatically accept detected participants in future**, **Group Character Lorebooks** assignments, **Use separate group and character prompts in group chats**, and its **Group Summary Prompt / Character Summary Prompt** selectors remain visible but grayed out. Their tooltips explain that they are disabled and not applied because the General Settings checkbox is unchecked. When separate group side prompts is off, only the group side-prompt default selector is grayed out for that reason. Saved choices are retained and restored when re-enabled.
 
@@ -1443,13 +1451,9 @@ Archive Lore no longer calls AI to review Clips or propose/apply additions. The 
 
 Existing lorebook Memories, Clips, Side Prompt records, and saved assistance reports are not deleted. Ordinary Side Prompts, selected-text Clips, individual Compaction, and their configured AI requests remain available.
 
-### 16.6 Automatic visible-message intervals
+### 16.6 Removed visible-message intervals
 
-A Side Prompt can enable **Run on visible message interval** and specify a number of visible messages since its checkpoint.
-
-Hidden and system messages do not count.
-
-When a set is active, only rows in that set whose referenced prompt has the appropriate interval trigger are candidates.
+Message-count interval execution is no longer available. Use manual execution or the after-memory checkbox. Previously saved interval configuration is discarded on load/import and cannot enable an automatic request.
 
 ### 16.7 Side Prompt Sets
 
@@ -1497,7 +1501,7 @@ An empty global default means individual mode.
 
 If a selected set is deleted, STMB warns rather than silently substituting another workflow. A missing row prompt or unresolved macro causes that row to be skipped with a warning.
 
-The set selects candidate rows. Each referenced Side Prompt still needs the relevant automatic trigger for after-Memory or interval execution. Manual set commands do not require those trigger checkboxes.
+The set selects candidate rows. Each referenced Side Prompt still needs the after-Memory trigger for automatic execution. Manual set commands do not require those trigger checkboxes.
 
 ### 16.9 Macros
 
@@ -1628,7 +1632,7 @@ Stable headings reduce drift across repeated updates.
 
 If a prompt did not run:
 
-- confirm the Memory or interval event actually occurred;
+- confirm the Memory was saved and after-Memory execution is enabled;
 - inspect the chat’s individual/set selection;
 - verify the referenced prompt still exists;
 - verify the relevant automatic trigger is enabled;
@@ -2380,7 +2384,6 @@ Open **Settings → Trackers & Side Prompts** in the main panel.
 | **Side Prompt Set Name** | **New Set** or edit a set; per set | Names a reusable ordered group of Side Prompt runs. |
 | **Side Prompt / Row Label / Macro Values** | Side Prompt Set row; per set | Chooses the template for a row, gives the row an optional display/title label, supplies literal or set-level runtime macro values, and uses row order as execution order. |
 | **Power / Run now** | Manager row; per template | Power enables the side for automatic and manual runs. Run now starts one side with no range-input dialog. |
-| **Run on visible message interval / Interval** | Side Prompt editor; per template | Runs after the configured number of visible messages. Automatic triggers are unavailable when the template requires unresolved runtime macros. |
 | **Run automatically after memory** | Side Prompt editor; per template | Runs the template after a successful Memory, subject to the chat's Side Prompt mode or selected set. |
 | **Prompt / Response Format** | Side Prompt editor; per template | Defines the instruction and optional output structure. Both fields may use supported Side Prompt macros. |
 | **Side Prompt save location** | Side Prompt editor; per template or per chat | Saves output to the normal Memory Book or another chosen lorebook. When changed, STMB asks whether the choice applies only to this chat or to the template going forward. |
@@ -2991,7 +2994,7 @@ The side manager provides **기억 수집 후 사이드 프롬프트 자동 실�
 is stored in the current chat's scene metadata and defaults on for existing chats.
 Turning it off skips automatic after-memory side work, including retry scheduling,
 without deleting records or changing each template's enabled/trigger settings.
-Manual and interval-triggered side work remain separate. Already-started memory
+Manual side work remains separate. Already-started memory
 jobs use their originating settings snapshot. Version management is independent:
 new versions require both global version management and the template's save-all-
 versions option; otherwise the latest record is updated.
@@ -3352,7 +3355,7 @@ receive stable template/chat identity; unique older identity-bearing outputs can
 be recovered after a template rename. A story memory is never adopted solely
 because its title matches a side template. Explicit version-history settings
 remain honored. These fixes do not change custom summary prompts or independent
-interval-side triggers, and do not establish the cause of a particular missing
+retired interval-side triggers, and do not establish the cause of a particular missing
 summary without its execution data.
 
 Update the browser extension and reload. This change needs no additional server
@@ -3362,11 +3365,11 @@ changes, legacy receipts and unrelated-entry preservation. Browser engine and
 live provider behavior are not claimed by these host-mocked tests.
 
 
-### Archive Lore: memory-first automatic side prompts
+### Archive Lore: manual and after-memory side prompts
 
-Archive Lore message-interval side prompts run independently when their configured visible-message threshold is reached. The message handler checks automatic memory creation first. Only overlapping work waits for the active memory to save; the after-memory dispatcher combines due interval rows with after-memory rows and runs each row once. Queued side work is not dispatched again before its checkpoint is saved. Deferred evaluation resumes once at job idle and is discarded on stop or a chat change. The chat's after-memory switch controls the after-memory trigger; interval and manual triggers remain independent.
+Archive Lore no longer runs side prompts on message-count intervals. The after-memory dispatcher runs only templates with the after-memory trigger enabled, within the selected set when one is chosen. The chat switch controls these after-memory runs; manual runs remain available. Incoming messages and idle-job notifications cannot dispatch sides.
 
-Overlapping intervals use the pre-hide snapshot of the originating memory, excluding later messages. They retain the 200-message dialogue input cap. Archive Lore side updates use only the current run's compiled dialogue and that side record's prior content. After-memory updates use the just-collected scene; independent interval updates use dialogue since that side's checkpoint. Saved story memories are not loaded or appended, including when a template has a legacy previous-memory count. Existing explicit additional-context selections remain unchanged.
+Archive Lore side updates use only the current run's compiled dialogue and that side record's prior content. After-memory updates use the just-collected scene. Manual updates use dialogue since that side's checkpoint, with the existing 200-message cap. Saved story memories are not loaded or appended, including when a template has a legacy previous-memory count. Existing explicit additional-context selections remain unchanged.
 
 The update prompt preserves existing facts and wording, applies only changes supported by the current scene, and returns the complete updated record. A fact's absence from the current scene is not grounds for removal. Manual side and side-set refreshes with no new dialogue use an empty scene and preserve the prior record rather than compiling an inverted range. Queued retries retain the captured dialogue; legacy saved-story attachments are ignored. Existing records change only after a successful generated response is saved.
 

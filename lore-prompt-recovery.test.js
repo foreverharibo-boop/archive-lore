@@ -1,3 +1,4 @@
+import {retireStockPromptOverrides} from './lore-retired-prompts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,9 +7,9 @@ import {bindSavedConnection} from './lore-native-connection.js';
 
 function manager(file, initial) {
     let saved=structuredClone(initial),fail=false;
-    const scope={console,Date,structuredClone,btoa,unescape,encodeURIComponent,
-        getRequestHeaders:()=>({}),getBuiltInPresetPrompts:()=>({summary:'Shipped summary'}),getDefaultPrompt:()=> 'Shipped summary',
-        getBuiltInArcPrompts:()=>({arc_default:'Shipped consolidation',arc_tiny:'Shipped tiny'}),getDefaultArcPrompt:()=> 'Shipped consolidation',
+    const scope={retireStockPromptOverrides,console,Date,structuredClone,btoa,unescape,encodeURIComponent,
+        getRequestHeaders:()=>({}),getBuiltInPresetPrompts:()=>({}),getDefaultPrompt:()=> '',
+        getBuiltInArcPrompts:()=>({}),getDefaultArcPrompt:()=> '',
         FILE_NAMES:{PROMPTS_FILE:'prompts.json',ARC_PROMPTS_FILE:'arc.json'},SCHEMA:{CURRENT_VERSION:1},DISPLAY_NAME_DEFAULTS:{summary:'Summary'},DISPLAY_NAME_I18N_KEYS:{},
         translate:s=>s,CONSOLIDATION_REGENERATION_PRESET_KEY:'regen',GROUP_CHAT_CONSOLIDATION_PRESET_KEY:'group',
         isOrdinaryConsolidationPreset:()=>true,isRegenerationOnlyPreset:()=>false,isGroupChatOnlyPreset:()=>false,
@@ -35,18 +36,18 @@ for(const file of ['./summaryPromptManager.js','./arcAnalysisPromptManager.js'])
         assert.equal(saved().overrides[first].prompt,'one');
     });
 }
-test('targeted consolidation restoration keeps custom and other modified builtins',async()=>{
-    const {scope:m,saved}=manager('./arcAnalysisPromptManager.js',{version:1,defaultPresetKey:'custom',overrides:{arc_tiny:{prompt:'my tiny'},custom:{prompt:'my custom'}}});
-    await m.restoreDefaultPreset();
-    assert.equal(saved().overrides.arc_default.prompt,'Shipped consolidation');assert.equal(saved().defaultPresetKey,'arc_default');
-    assert.equal(saved().overrides.arc_tiny.prompt,'my tiny');assert.equal(saved().overrides.custom.prompt,'my custom');
-});
-test('failed restore leaves cached prompt unchanged',async()=>{
-    const fixture=manager('./arcAnalysisPromptManager.js',{version:1,overrides:{arc_default:{prompt:'edited'}}});
-    await fixture.scope.getPrompt('arc_default');fixture.fail();
-    await assert.rejects(fixture.scope.restoreDefaultPreset());
-    assert.equal(await fixture.scope.getPrompt('arc_default'),'edited');
-});
+for(const file of ['./summaryPromptManager.js','./arcAnalysisPromptManager.js']) {
+ test(file+': removed restoration cannot return stock prompts; edited prompts survive reload',async()=>{
+  const {scope:m}=manager(file,{version:1,overrides:{arc_tiny:{prompt:'my tiny'},custom:{prompt:'my custom'}}});
+  assert.equal(m.restoreDefaultPreset,undefined);assert.equal(m.rebuildFromBuiltIns,undefined);assert.equal(m.recreateBuiltInPrompts,undefined);
+  assert.equal(await m.getPrompt('missing'),'');assert.equal(await m.getPrompt('arc_tiny'),'my tiny');m.clearCache();assert.equal(await m.getPrompt('custom'),'my custom');
+ });
+ test(file+': failed edit leaves cached and saved prompt unchanged',async()=>{
+  const fixture=manager(file,{version:1,overrides:{custom:{prompt:'original'}}});
+  await fixture.scope.getPrompt('custom');fixture.fail();await assert.rejects(fixture.scope.upsertPreset('custom','new','Renamed'));
+  assert.equal(await fixture.scope.getPrompt('custom'),'original');assert.equal(fixture.saved().overrides.custom.prompt,'original');
+ });
+}
 test('saved connection binding preserves prompts and manual configuration; rejects missing/text profiles',()=>{
     const profile={preset:'my-prompt',connection:{api:'custom',model:'old-model',endpoint:'keep'}};
     const before=structuredClone(profile);const service={getProfile:id=>({id,model:'saved-model'}),validateProfile:()=>({selected:'openai',source:'makersuite'}),sendRequest:()=>{}};

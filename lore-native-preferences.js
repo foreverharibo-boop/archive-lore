@@ -73,31 +73,43 @@ export function createNativePreferences({settings,books=[],activeBook='',save,ch
     const status=document.createElement('small');status.textContent='현재 대상 · '+(activeBook || '연결된 로어북 없음');box.append(status);
     const legacyButton=document.createElement('button');legacyButton.type='button';legacyButton.className='menu_button';legacyButton.id='al-legacy-book';
     legacyButton.textContent=translate('Select Lorebook','STMemoryBooks_Button_SelectLorebook');box.append(legacyButton);
-    const help=document.createElement('small');help.textContent='지정한 책은 모든 새 채팅에서도 유지됩니다. 캐릭터 모드는 해당 캐릭터에 연결된 월드 로어북을 따릅니다. 수집 위치는 채팅별로 따로 저장됩니다. 그룹 채팅은 채팅 연결이나 지정한 책을 선택해 주세요.';box.append(help);
-    const sources=searchSources?createBookSourcePicker({books,selected:searchSources.selected,translate}):null;
+    const help=document.createElement('small');help.textContent='변경한 설정은 바로 저장·적용됩니다. 지정한 책은 새 채팅에서도 유지되며, 수집 위치는 채팅별로 따로 저장됩니다.';box.append(help);
+    const sources=searchSources?createBookSourcePicker({books,selected:searchSources.selected,translate,onChange:()=>persist()}):null;
     if(sources)box.append(sources.node);
     const palette=field('아카이브 로어 색상','al-palette',PALETTES,p.palette);
     const message=document.createElement('p');message.setAttribute('role','status');box.append(message);
     const sync=()=>{
         book.parentElement.hidden=mode.value!=='fixed';
-        legacyButton.hidden=!changeLegacyBook || p.mode!=='legacy' || mode.value!=='legacy';
+        legacyButton.hidden=!changeLegacyBook || mode.value!=='legacy';
         sources?.updateBase(searchSources.baseBooks({archiveLoreBookMode:mode.value,archiveLoreBook:book.value}));
     };sync();
-    // One explicit save keeps a partially chosen destination from becoming active.
-    const button=document.createElement('button');button.type='button';button.className='menu_button';button.id='al-preferences-apply';button.textContent='적용';box.append(button);
-    mode.onchange=sync;
-    book.onchange=sync;
+    let saved={mode:p.mode,book:p.book,palette:p.palette,sources:sources?.value()},serial=Promise.resolve(),revision=0;
+    function persist() {
+        const id=++revision,next={mode:mode.value,book:book.value,palette:palette.value,sources:sources?.value()};
+        sync();message.textContent='저장 중…';
+        serial=serial.then(async()=>{
+            const incomplete=next.mode==='fixed' && !books.includes(next.book);
+            // An incomplete destination never replaces a working route. Color
+            // and search-source edits can still be saved while selecting a book.
+            const route=incomplete?saved:next;
+            try {
+                const name=await save({archiveLoreBookMode:route.mode,archiveLoreBook:route.book,archiveLorePalette:next.palette},next.sources);
+                saved={mode:route.mode,book:route.book,palette:next.palette,sources:next.sources};
+                if(id===revision){message.textContent=incomplete?'사용할 로어북을 선택해 주세요.':'저장했습니다.';if(typeof name==='string')status.textContent='현재 대상 · '+(name || '연결된 로어북 없음');}
+            }catch(error){
+                if(id===revision){mode.value=saved.mode;book.value=saved.book;palette.value=saved.palette;sources?.setValue(saved.sources);sync();message.textContent=error.message;}
+            }
+        });
+        return serial;
+    }
+    mode.onchange=persist;
+    book.onchange=persist;
+    palette.onchange=persist;
     legacyButton.onclick=async()=>{
-        legacyButton.disabled=true;button.disabled=true;mode.disabled=true;
-        try{const name=await changeLegacyBook();status.textContent='현재 대상 · '+(name || '연결된 로어북 없음');sync();}
+        legacyButton.disabled=true;mode.disabled=true;
+        try{await serial;const name=await changeLegacyBook();status.textContent='현재 대상 · '+(name || '연결된 로어북 없음');sync();}
         catch(e){message.textContent=e.message;}
-        finally{legacyButton.disabled=false;button.disabled=false;mode.disabled=false;}
-    };
-    button.onclick=async()=>{
-        if(mode.value==='fixed' && !books.includes(book.value)){message.textContent='사용할 로어북을 선택해 주세요.';return;}
-        button.disabled=true;
-        try{await save({archiveLoreBookMode:mode.value,archiveLoreBook:book.value,archiveLorePalette:palette.value},sources?.value());message.textContent='적용했습니다.';}
-        catch(e){message.textContent=e.message;}finally{button.disabled=false;}
+        finally{legacyButton.disabled=false;mode.disabled=false;}
     };
     return box;
 }

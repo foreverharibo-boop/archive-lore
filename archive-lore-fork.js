@@ -21,7 +21,7 @@ import { createInjectionView, mountInjectionMenu } from './lore-injection-view.j
 globalThis.archiveLoreFork=true;
 configureArchiveToastTheme(() => nativePreferences(extension_settings.STMemoryBooks));
 configureArchiveToastNotifications(() => extension_settings.STMemoryBooks?.moduleSettings?.showNotifications !== false);
-await import('./index.build.js?v=collection-completion-20261210');
+await import('./index.build.js?v=settings-cleanup-20261210');
 await globalThis.archiveLoreMemoryBooks.initialize();
 await import('./archive-lore.js');
 const native=globalThis.archiveLoreMemoryBooks;
@@ -177,4 +177,3 @@ function setup(){
     }));
 }
 setup();
-

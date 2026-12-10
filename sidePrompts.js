@@ -15,7 +15,7 @@ import { loadWorldInfo, world_names } from '../../../world-info.js';
 import { toReadableText } from './chatcompile.js';
 import { compileMessageRange } from './messageRange.js';
 import { getCurrentApiInfo, getUIModelSettings, getCurrentMemoryBooksContext, normalizeCompletionSource, resolveEffectiveConnectionFromProfile, createStmbInFlightTask, isStmbStopError, getStmbStopEpoch, throwIfStmbStopped } from './utils.js';
-import { appendAdditionalContextSection, applySelectedRegex, assertProviderDidNotTruncate, requestCompletion } from './stmemory.js';
+import { applySelectedRegex, assertProviderDidNotTruncate, requestCompletion } from "./stmemory.js";
 import { findSetByName, getTemplate, listByTrigger, findTemplateByName, resolveSetItemsForRun } from './sidePromptsManager.js';
 import { upsertLorebookEntryByTitle, upsertLorebookEntriesBatch } from './addlore.js';
 import { showMemoryPreviewPopup } from './confirmationPopup.js';
@@ -171,16 +171,9 @@ async function compileRange(start, end) {
 /**
  * Build a plain prompt by combining template prompt + prior content + compiled scene text
  */
-function appendSidePromptAdditionalContext(parts, additionalContextEntries = []) {
-    const section = [];
-    appendAdditionalContextSection(section, additionalContextEntries);
-    if (section.length === 0) return;
 
-    parts.push('\n');
-    parts.push(section.join('\n'));
-}
 
-function buildPrompt(templatePrompt, priorContent, compiledScene, responseFormat, previousSummaries = [], runtimeMacros = {}, additionalContextEntries = [], writeMode = 'continue') {
+function buildPrompt(templatePrompt, priorContent, compiledScene, responseFormat, previousSummaries = [], runtimeMacros = {}, writeMode = 'continue') {
     const parts = [];
     parts.push(applySidePromptMacros(templatePrompt, runtimeMacros));
     if (priorContent && String(priorContent).trim()) {
@@ -222,7 +215,7 @@ function buildPrompt(templatePrompt, priorContent, compiledScene, responseFormat
         )}\n`);
     }
     if (globalThis.archiveLoreFork && writeMode !== 'refresh') parts.push('\n' + SIDE_UPDATE_RULES);
-    appendSidePromptAdditionalContext(parts, additionalContextEntries);
+
     // Derive scene text from the compiled scene here to keep a single source of truth
     const sceneText = compiledScene ? toReadableText(compiledScene) : '';
     parts.push(`\n${translate(
@@ -316,7 +309,7 @@ async function runLLM(prompt, overrides = null, options = {}) {
         archiveLoreConnectionProfileId: overrides?.archiveLoreConnectionProfileId || '',
     });
     assertProviderDidNotTruncate(full, text);
-    
+
     // Apply the same explicit incoming regex selection flow used by memories.
     let output = text || '';
     try {
@@ -639,7 +632,7 @@ async function prepareSidePromptRun({
 
     // Side generation reads only the prior side record and this run's source dialogue.
     const writeMode = sideWriteMode(tpl.settings);
-    const finalPrompt = buildPrompt(tpl.prompt, prior, compiledScene, tpl.responseFormat, [], runtimeMacros, [], writeMode);
+    const finalPrompt = buildPrompt(tpl.prompt, prior, compiledScene, tpl.responseFormat, [], runtimeMacros, writeMode);
     const conn = { ...(defaultOverrides || resolveSidePromptConnection(null)) };
     conn.archiveLorePlainRecord = tpl.settings?.archiveLorePlainRecord === true && tpl.responseFormat === PLAIN_SIDE_FORMAT;
     conn.sideWriteMode = writeMode;
@@ -1850,7 +1843,6 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
         parentTask.finish();
     }
 }
-
 
 
 /**

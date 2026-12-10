@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ test('installer backs up config, enables plugins idempotently and rejects a diff
         fs.writeFileSync(path.join(cwd,'package.json'),JSON.stringify({name:'SillyTavern'}));
         const original='port: 8000\nenableServerPlugins: false # keep comment\n';
         fs.writeFileSync(path.join(cwd,'config.yaml'),original);
-        const run=()=>execFileSync(process.execPath,[script.pathname],{cwd,stdio:'pipe'});
+        const run=()=>execFileSync(process.execPath,[fileURLToPath(script)],{cwd,stdio:'pipe'});
         run();run();
         assert.equal(fs.readFileSync(path.join(cwd,'config.yaml'),'utf8'),'port: 8000\nenableServerPlugins: true # keep comment\n');
         const backups=fs.readdirSync(cwd).filter(f=>f.endsWith('.bak'));assert.equal(backups.length,1);assert.equal(fs.readFileSync(path.join(cwd,backups[0]),'utf8'),original);

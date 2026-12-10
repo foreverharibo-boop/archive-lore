@@ -1,3 +1,4 @@
+import {isRetiredStockPrompt} from './lore-retired-prompts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -53,7 +54,7 @@ test('manual prompts identify mixed input as source entries while automatic prom
 
 function runner({manualCompression=true,maxPasses=10,noProgress=false}={}) {
   const calls=[];
-  const scope={console:{debug(){},info(){}},createStmbInFlightTask:()=>({epoch:1,finish(){},throwIfStopped(){}}),
+  const scope={isRetiredStockPrompt,console:{debug(){},info(){}},createStmbInFlightTask:()=>({epoch:1,finish(){},throwIfStopped(){}}),
     throwIfStmbStopped(){},extension_settings:{},ArcPrompts:{isValid:async()=>true,getPrompt:async()=> 'Preset'},
     getDefaultArcPrompt:()=> 'Default',resolveConnection:()=>({}),
     buildBriefsFromEntries:entries=>entries.map((e,i)=>({id:String(e.uid),order:i,content:e.content})),

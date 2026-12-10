@@ -5,12 +5,7 @@ import { assertSoloChat } from './lore-solo-chat.js';
 import { chat, name1, name2 } from '../../../../script.js';
 import { getContext, extension_settings } from '../../../extensions.js';
 import { captureEventSources, recentContextKey, EVENT_FIELD } from './lore-recent-events.js';
-import {
-    createGroupParticipantResolver,
-    estimateTokens,
-    resolveGroupParticipantFilterName,
-    getCurrentMemoryBooksContext,
-} from './utils.js';
+import { estimateTokens } from "./utils.js";
 import { t as __st_t_tag, translate } from '../../../i18n.js';
 
 const MODULE_NAME = 'STMemoryBooks-ChatCompile';
@@ -19,7 +14,7 @@ const MODULE_NAME = 'STMemoryBooks-ChatCompile';
  * Compile chat messages between scene markers into structured format
  * @param {Object} sceneRequest - Scene compilation request
  * @param {number} sceneRequest.sceneStart - Start message ID
- * @param {number} sceneRequest.sceneEnd - End message ID  
+ * @param {number} sceneRequest.sceneEnd - End message ID
  * @param {string} sceneRequest.chatId - Current chat ID
  * @param {string} sceneRequest.characterName - Character name
  * @param {Object} [options] - Compilation options
@@ -29,7 +24,7 @@ const MODULE_NAME = 'STMemoryBooks-ChatCompile';
 export function compileScene(sceneRequest, { includeHiddenMessages = false, messageIndices = null } = {}) {
     if (globalThis.archiveLoreFork) { assertSoloChat(sceneRequest); assertSoloChat(getContext()); }
     const { sceneStart, sceneEnd, chatId, characterName } = sceneRequest;
-    
+
     // Validate input parameters
     if (sceneStart == null || sceneEnd == null) {
         throw new Error(translate('Scene markers are required', 'chatcompile.errors.sceneMarkersRequired'));
@@ -42,15 +37,14 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
     if (sceneStart < 0 || sceneEnd >= chat.length) {
         throw new Error(__st_t_tag`Message IDs out of bounds: ${sceneStart}-${sceneEnd} (0-${chat.length - 1})`);
     }
-    
+
     // Extract and format messages in range
     const sceneMessages = [];
-    const participantFilterNames = new Set();
-    const presentCharacterNames = new Set();
-    const groupParticipantResolver = createGroupParticipantResolver();
+
+
     let hiddenMessagesSkipped = 0;
     let skippedMessageCount = 0;
-    
+
     if (messageIndices !== null && (!Array.isArray(messageIndices) || messageIndices.length === 0
         || messageIndices.some(i => !Number.isInteger(i) || i < sceneStart || i > sceneEnd || !chat[i]))) {
         throw new Error('Invalid selected message indices');
@@ -60,13 +54,13 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
     for (let offset = 0; offset < requestedCount; offset++) {
         const i = indices ? indices[offset] : sceneStart + offset;
         const message = chat[i];
-        
+
         // Handle missing messages gracefully
         if (!message) {
             skippedMessageCount++;
             continue;
         }
-        
+
         // Hidden messages are marked with is_system: true. Preview callers can
         // include them to model the scene after the configured /unhide step.
         if (message.is_system) {
@@ -75,7 +69,7 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
                 continue;
             }
         }
-        
+
         // Create clean message object following JSONL structure
         const compiledMessage = {
             id: i,
@@ -87,25 +81,16 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
         if (!message.is_user && typeof message.original_avatar === 'string' && message.original_avatar.trim()) {
             compiledMessage.original_avatar = message.original_avatar.trim();
         }
-        
+
         // Add optional user indicator if available
         if (message.is_user !== undefined) {
             compiledMessage.is_user = message.is_user;
         }
 
-        if (groupParticipantResolver && !message.is_user) {
-            const filterName = resolveGroupParticipantFilterName(message, groupParticipantResolver, i, MODULE_NAME);
-            if (filterName) {
-                participantFilterNames.add(filterName);
-            }
-            if (filterName || groupParticipantResolver.avatarsBySpeaker.has(compiledMessage.name)) {
-                presentCharacterNames.add(compiledMessage.name);
-            }
-        }
-        
+
         sceneMessages.push(compiledMessage);
     }
-    
+
     // Create metadata
     const metadata = {
         sceneStart,
@@ -122,13 +107,7 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
         userName: name1 || translate('User', 'chatcompile.defaults.user')
     };
 
-    if (participantFilterNames.size > 0) {
-        metadata.characterFilterNames = Array.from(participantFilterNames);
-    }
-    if (groupParticipantResolver) {
-        metadata.presentCharacterNames = Array.from(presentCharacterNames);
-    }
-    
+
     if (globalThis.archiveLoreFork && extension_settings.archiveLore?.recentEventsEnabled) {
         metadata[EVENT_FIELD] = captureEventSources(chat,recentContextKey(getContext()),sceneMessages.map(m=>m.id));
     }
@@ -138,13 +117,13 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
         messages: sceneMessages
     };
     // Keep detected participants until the operation applies its captured policy.
-    metadata.groupChatPolicy = getCurrentMemoryBooksContext().groupChatPolicy;
-    
+
+
     // Validate that we have at least some visible messages
     if (sceneMessages.length === 0) {
         throw new Error(__st_t_tag`No visible messages in range ${sceneStart}-${sceneEnd}`);
     }
-    
+
     return compiledScene;
 }
 
@@ -156,14 +135,14 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
  */
 export function createSceneRequest(sceneStart, sceneEnd) {
     const context = getContext();
-    
+
     const sceneRequest = {
         sceneStart,
         sceneEnd,
         chatId: context.chatId || 'unknown',
         characterName: context.name2 || name2 || translate('Unknown', 'common.unknown')
     };
-    
+
     return sceneRequest;
 }
 
@@ -187,24 +166,24 @@ export async function estimateTokenCount(compiledScene) {
  */
 export async function getSceneStats(compiledScene) {
     const { metadata, messages } = compiledScene;
-    
+
     // Count speakers
     const speakers = new Set();
     let totalMessageLength = 0;
     let userMessages = 0;
     let characterMessages = 0;
-    
+
     messages.forEach(message => {
         speakers.add(message.name);
         totalMessageLength += (message.mes || '').length;
-        
+
         if (message.is_user) {
             userMessages++;
         } else {
             characterMessages++;
         }
     });
-    
+
     return {
         messageCount: messages.length,
         speakerCount: speakers.size,
@@ -228,44 +207,44 @@ export async function getSceneStats(compiledScene) {
 export function validateCompiledScene(compiledScene) {
     const errors = [];
     const warnings = [];
-    
+
     // Check basic structure
     if (!compiledScene.metadata) {
         errors.push(translate('Missing metadata', 'chatcompile.validation.errors.missingMetadata'));
     }
-    
+
     if (!compiledScene.messages || !Array.isArray(compiledScene.messages)) {
         errors.push(translate('Invalid messages array', 'chatcompile.validation.errors.invalidMessagesArray'));
     }
-    
+
     if (compiledScene.messages && compiledScene.messages.length === 0) {
         warnings.push(translate('No messages', 'chatcompile.validation.warnings.noMessages'));
     }
-    
+
     // Check message structure
     if (compiledScene.messages) {
         compiledScene.messages.forEach((message, index) => {
             if (!message.id && message.id !== 0) {
                 warnings.push(__st_t_tag`Message at index ${index} missing id`);
             }
-            
+
             if (!message.name) {
                 warnings.push(__st_t_tag`Message at index ${index} missing name`);
             }
-            
+
             if (!message.mes && message.mes !== '') {
                 warnings.push(__st_t_tag`Message at index ${index} missing content`);
             }
         });
     }
-    
+
     // Check for large scenes
     if (compiledScene.messages && compiledScene.messages.length > 100) {
         warnings.push(translate('Very large scene', 'chatcompile.validation.warnings.veryLargeScene'));
     }
-    
+
     const isValid = errors.length === 0;
-    
+
     return {
         valid: isValid,
         errors,
@@ -280,7 +259,7 @@ export function validateCompiledScene(compiledScene) {
  */
 export function toReadableText(compiledScene) {
     const { metadata, messages } = compiledScene;
-    
+
     let output = [];
     output.push(translate('=== SCENE METADATA ===', 'chatcompile.readable.headerMetadata'));
     output.push(metadata.sourceMode === 'selection'
@@ -295,7 +274,7 @@ export function toReadableText(compiledScene) {
     messages.forEach(message => {
         output.push(__st_t_tag`[${message.id}] ${message.name}: ${message.mes}`);
     });
-    
+
     return output.join('\n');
 }
 

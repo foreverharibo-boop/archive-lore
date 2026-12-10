@@ -435,7 +435,7 @@ test('restarting marks interrupted jobs and persists completed vectors; users ca
 test('path traversal and unsaved source snapshots are rejected before AI work',async t=>{
     const f=fixture(t);const bad=f.input();bad.chat.avatar='../../evil.png';await assert.rejects(f.service.submit(f.user,'collect',bad,randomUUID()),/경로/);
     const changed=f.input();changed.context.messages[0].mes='not saved';await assert.rejects(f.service.submit(f.user,'collect',changed,randomUUID()),/대화 저장/);assert.equal(f.calls.length,0);
-    const outside=fs.mkdtempSync(path.join(os.tmpdir(),'al-outside-'));t.after(()=>fs.rmSync(outside,{recursive:true,force:true}));fs.symlinkSync(outside,path.join(f.root,'escape'));assert.throws(()=>inside(f.root,'escape','file'),/외부 경로/);
+    const outside=fs.mkdtempSync(path.join(os.tmpdir(),'al-outside-'));t.after(()=>fs.rmSync(outside,{recursive:true,force:true}));fs.symlinkSync(outside,path.join(f.root,'escape'),process.platform==='win32'?'junction':'dir');assert.throws(()=>inside(f.root,'escape','file'),/외부 경로/);
 });
 test('server drafts survive service recreation; applying preserves history and consumes draft once',async t=>{
     const f=fixture(t);f.replies.push(memory());let job=await f.service.submit(f.user,'collect',f.input(),randomUUID());await done(f.service,f.user,job.id);

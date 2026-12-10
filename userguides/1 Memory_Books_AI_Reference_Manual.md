@@ -1,15 +1,23 @@
 # Archive Lore 0.5.0 — Memory Books fork
 
-The active browser entry is `archive-lore-fork.js`. It loads the original Memory Books bundle (`index.build.js`) for collection, clips, side prompts, consolidation, compaction, regeneration, profiles, automatic collection, hiding and recovery. The Korean home has three tabs: 기억 수집, 저장된 기억, 설정. Only the active tab is shown. Archive Lore is the only main screen. The original-layout selector and 원본 메모리북 drawer have been removed. Storage/narrator controls appear under 설정 → 로어북 생성·인물 설정; profile import/export and pending-save review remain accessible from the Archive tabs; profile deletion is in the profile editor footer. The original duplicate footer actions are omitted in the fork home; scene clearing is available within the selected-range details. `archive-lore.js` runs as a search/embedding companion, with its former collection scheduler and dashboard disabled. Rebuild native changes with `npm install --ignore-scripts` and `npm run build:fork`.
+The active browser entry is `archive-lore-fork.js`. It loads the Memory Books-derived bundle (`index.build.js`) for manual collection, clips, side prompts, consolidation, compaction, regeneration, profiles, hiding and recovery. The Korean home has three tabs: 수집, 저장된 기억, 설정. Archive Lore is the only main screen. Storage/narrator controls live under 설정 → 일반·고급 설정 → 로어북 생성·인물 설정. Collection-profile import/export has been removed; deletion remains in the profile editor footer. Recovery buttons appear only while corresponding pending work exists. `archive-lore.js` is the search/embedding companion. Rebuild native changes with `npm install --ignore-scripts` and `npm run build:fork`.
 
+
+## Settings cleanup and immediate updates
+
+로어북 연결·테마 saves each valid change immediately; there is no Apply button. Rapid edits are serialized; an incomplete fixed-book selection retains the prior valid route, and a rejected write restores the last saved controls. Busy jobs, missing books and chat changes still guard destination changes. Theme changes apply to open Archive surfaces. 검색·임베딩 설정 has no Memory Books launcher.
+
+Automatic memory collection and automatic/manual collection reminders are removed, including the old standalone browser/server scheduling entry points. Old flags cannot reactivate them. Manual collection, explicit catch-up, hiding and independently configured side-prompt intervals remain. Collection uses the selected/default profile without a profile-confirmation prompt; memory and consolidation previews remain optional and can still require review before saving. Notifications retain their Archive theme and the single completion receipt.
+
+Summary and consolidation prompt managers start without shipped Memory Books presets. Exact SHA-256 fingerprints remove unchanged shipped text across locales and its English-output variants; edited/user-created prompts are retained. There is no built-in restoration. New/import/export actions use accessible icon buttons; the clone-a-built-in tip is gone. Missing prompts fail before an AI request and instruct the user to create/select a prompt. Network errors and invalid prompt documents never overwrite saved files; only a 404 initializes an empty catalog. Failed edits leave the cached prompt unchanged. Individual-compaction prompt text is unchanged.
 
 ## Simplified profile editor and solo-chat scope
 
-The settings home no longer exposes the “AI에게 보여줄 자료” (Context Settings) action, and its original backing menu button is no longer created. This is a menu-only cleanup: existing reference-context settings and collection behavior are retained. Profile backup/import and storage/narrator controls are existing controls relocated from the removed original UI, not newly introduced features. Delete is now in the existing profile editor footer: confirmation cancellation retains unsaved inputs, successful deletion closes the editor without saving it again, and the required built-in/last profile remains protected. The title-format explanatory line is removed. The browser entry uses a revised bundle URL to distinguish this update from a cached older bundle.
+The “AI에게 보여줄 자료” reference-context menu, editor, migration and generation append paths are removed. Collection-profile transfer UI and code are removed. Delete remains in the profile editor footer: cancellation retains unsaved inputs, successful deletion closes the editor, and the required built-in/last profile remains protected. Built-in collection profile names are editable and preserved through validation and reopening. The title-format explanatory line is removed.
 
 The profile editor uses a saved SillyTavern AI connection selector with the same width as the profile name field. Legacy manual API/model/credential controls, the nested Summary Prompt Manager launcher, and Refresh Presets are removed. Existing connection credentials and request options survive a profile rename or other edit; new profiles use the current SillyTavern connection unless a saved connection is selected. The main prompt manager remains available.
 
-Collection profile creation, edits, deletion, and import await the main view refresh. Summary prompt saves publish `stmb-presets-updated` after updating the cache, including imports and programmatic changes. Open profile editors update their lists while retaining the selected prompt. Neither operation requires a page reload. Reload once after installing this code update.
+Collection profile creation, edits, and deletion await the main view refresh. Summary and consolidation prompt saves publish `stmb-presets-updated` after updating the cache, including imports and programmatic changes. Open profile editors update their lists while retaining the selected prompt. Neither operation requires a page reload. Reload once after installing this code update.
 
 Group-specific settings, participant selection settings, character-book binding UI, separate group prompt selectors/defaults, and group prompt catalog entries are removed. Archive Lore does not start group collection or side prompts; automatic triggers and restored/queued group jobs are skipped, and the group-speaker lorebook injection hook is removed. Existing lorebook records and compatibility metadata remain readable; this is not a data deletion or migration. Solo narrator mode remains available.
 
@@ -52,11 +60,11 @@ Open **magic wand → Archive Lore** or `/al`:
 
 | Group | Features |
 | --- | --- |
-| 수집·자동화 | Collect selected scenes, explicit message ranges, catch-up, automatic message/token triggers, pending work |
+| 수집·자동화 | Collect selected scenes, explicit message ranges, catch-up, pending-work recovery |
 | 기억 관리 | 여러 기억 압축 (selected entries), 개별 기억 압축 (individual compaction), saved records, native regeneration, recovery |
 | 클립·사이드 기록 | Editable side prompts and sets; plain clips retain the original text-selection controls |
 | 검색·주입 | Independent embedding credentials, dialogue/question/vector retrieval, diagnostics and preview |
-| 프롬프트·고급 설정 | Original memory/consolidation prompts, additional context, general settings and profiles |
+| 프롬프트·고급 설정 | User-managed memory/consolidation prompts, general settings and profiles |
 
 The native memory UI controls collection and side prompts. Search settings control only retrieval/embedding. The search activation checkbox does not disable native automatic collection; use native automatic settings for that. Selected connection profiles for collection/sides are editable in the native profile editor. Search has a separate profile. Original `/stmb-*` and `/scenememory` commands are retained. `/al-collect` uses native collection, `/al-collect 0-19` supplies an explicit range, and `/al-catchup 0-245 40` invokes native catch-up. `/al-embed` embeds missing/changed chunks; `/al-recall` runs retrieval preview; `/al-stop` cancels native in-flight tasks and search. Preview and diagnostic downloads are also available from the search-tools button.
 

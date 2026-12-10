@@ -64,5 +64,5 @@ export function selectConsolidationDefaultPresetKey(data = null, builtIns = {}) 
   if (overrides.arc_default || builtIns.arc_default) return 'arc_default';
   return Object.keys(overrides).find(isOrdinaryConsolidationPreset)
     || Object.keys(builtIns).find(isOrdinaryConsolidationPreset)
-    || 'arc_default';
+    || '';
 }

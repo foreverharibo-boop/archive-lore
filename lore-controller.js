@@ -11,7 +11,7 @@ import { NS, normalizeSettings, sourceRange, matchesRange, validReceipts, nextSt
     sideRecords, parseSideChanges, applySideChanges, sideSnapshot, parseStoryDate, currentStoryDate } from './lore-core.js';
 import { entrySearchAllowed } from './lore-side-search.js';
 import { enabledSides, sideInstructions } from './lore-side-config.js';
-import { automaticReady, collectedHideRanges } from './lore-automation.js';
+import { collectedHideRanges } from "./lore-automation.js";
 import { consolidationView, maintenanceRequest, maintenanceResult } from './lore-maintenance.js';
 import { digest, embeddingKey, makeId } from './lore-api.js';
 import { prepareReview } from './lore-review-budget.js';
@@ -80,7 +80,7 @@ export function createLoreController(host) {
         notify(label);
         try {
             await log('configuration.snapshot',{settings:config,profiles:host.profileInfo?.()});
-            await log('settings', {mode:config.mode,recentCount:config.recentCount,injectionTokens:config.injectionTokens,candidateCount:config.candidateCount,reviewTokens:config.reviewTokens,selectionFocus:config.selectionFocus,profile:config.profile,searchProfile:config.searchProfile,embeddingProvider:config.embeddingProvider,embeddingModel:config.embeddingModel,books:host.books(),profiles:host.profileInfo?.(),autoCollect:config.autoCollect,autoMode:config.autoMode,autoMessages:config.autoMessages,autoTokens:config.autoTokens,keepMessages:config.keepMessages,enabledSides:enabledSides(config).map(s=>s.id)});
+            await log('settings', {mode:config.mode,recentCount:config.recentCount,injectionTokens:config.injectionTokens,candidateCount:config.candidateCount,reviewTokens:config.reviewTokens,selectionFocus:config.selectionFocus,profile:config.profile,searchProfile:config.searchProfile,embeddingProvider:config.embeddingProvider,embeddingModel:config.embeddingModel,books:host.books(),profiles:host.profileInfo?.(),keepMessages:config.keepMessages,enabledSides:enabledSides(config).map(s=>s.id)});
             abort.signal.throwIfAborted();
             const result=await callback(abort.signal);abort.signal.throwIfAborted();await trace?.finish('success');abort.signal.throwIfAborted();return result;
         } catch (error) { await trace?.finish(abort.signal.aborted?'canceled':'error',errorInfo(error,abort.signal));notify(abort.signal.aborted ? '작업 중지됨 · 저장한 기억은 유지돼' : error.message); throw error; }
@@ -134,12 +134,7 @@ export function createLoreController(host) {
         const ranges=collectedHideRanges(validReceipts(data,messages),messages,config.keepMessages);
         for(const range of ranges){assertCurrent(snapshot,signal);await host.hideRange(range,snapshot.key);await log('collection.hidden',range);}
     }
-    async function maybeAutoCollect() {
-        const config=settings();if(!config.enabled || active || !config.autoCollect || host.generating?.())return false;
-        const key=host.context().key;const view=await controllerDashboard();
-        if(key!==host.context().key||host.generating?.()||active)return false;
-        if(automaticReady(config,host.context().messages,view.next)){await collect();return true;}return false;
-    }
+
     async function collect(options = {}) {
         return job('수집 준비 중', async signal => {
             const config = settings(), snapshot = structuredClone(host.context());
@@ -463,7 +458,7 @@ export function createLoreController(host) {
         cachedEmbeddingCounts:()=>countCache?.key===countKey()?{...countCache.value}:null,
         invalidateEmbeddingCounts,
         prepareEmbedding:signal=>readEmbeddingCounts(true,signal),
-        maybeAutoCollect,
+
     };
     async function readEmbeddingCounts(migrate=false,signal) {
         // Only the current book entries and vector presence are needed here.

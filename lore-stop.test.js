@@ -33,7 +33,7 @@ test('real RP stop listener cancels before recall finishes, blocks stale injecti
     vm.runInContext(source.slice(stop,source.indexOf('\n    if(!globalThis.archiveLoreFork)for',stop)),scope);
     listeners.get('start')('normal',{},false);
     const pending=scope.intercept([],0,()=>{},'normal');await started;
-    await listeners.get('stop')();assert.equal(cancels,1);assert.equal(scope.autoPending,false);
+    await listeners.get('stop')();assert.equal(cancels,1);assert.equal(schedules,0);
     await listeners.get('end')();assert.equal(schedules,0);
     resolve(result);await pending;assert.deepEqual(injections,[]);assert.equal(scope.pendingGeneration,null);
     listeners.get('start')('normal',{},false);await scope.intercept([],0,()=>{},'normal');

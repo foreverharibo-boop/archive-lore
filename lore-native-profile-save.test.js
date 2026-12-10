@@ -11,7 +11,7 @@ function load(file,name,scope) {
 }
 test('native profile form keeps selected title, preset, saved connection and entry settings through serialization',()=>{
  const scope={archiveLoreFork:true};
- for(const name of ['parseTemperature','parseBooleanFlag','clampInt','generateProfileKey','normalizeAdditionalContextEntries','createProfileObject'])load('./utils.js',name,scope);
+ for(const name of ['parseTemperature','parseBooleanFlag','clampInt','generateProfileKey','createProfileObject'])load('./utils.js',name,scope);
  load('./profileManager.js','buildProfileFromForm',scope);
  const form={
   '#stmb-profile-name':{value:'Collection'},'#stmb-profile-api':{value:'current_st'},

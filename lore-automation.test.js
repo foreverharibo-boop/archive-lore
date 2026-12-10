@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { automaticReady, collectedHideRanges } from './lore-automation.js';
+import { collectedHideRanges } from './lore-automation.js';
 import { normalizeSettings, sourceRange, NS, entryAvailable } from './lore-core.js';
 import { normalizeSides, sideInstructions, DEFAULT_SIDES } from './lore-side-config.js';
 import { consolidationView } from './lore-maintenance.js';
 const messages=Array.from({length:10},(_,i)=>({mes:'Message '+i,is_user:i%2===0}));
-test('message and token triggers count uncollected visible dialogue with no buffer',()=>{
-    const c=normalizeSettings({autoCollect:true,autoMessages:2});
-    assert.equal(automaticReady(c,messages,8),true);assert.equal(automaticReady(c,messages,9),false);
-    assert.equal(automaticReady({...c,autoCollect:false},messages,0),false);
-    assert.equal(automaticReady({...c,autoMode:'tokens',autoTokens:4},messages,9),true);
-    assert.equal(automaticReady(c,[...messages.slice(0,9),{mes:'hidden',is_system:true}],8),false);
+test('retired automation flags do not survive settings normalization',()=>{
+ const c=normalizeSettings({autoCollect:true,autoMessages:1,autoMode:'tokens',autoTokens:1});
+ for(const key of ['autoCollect','autoMessages','autoMode','autoTokens'])assert.equal(Object.hasOwn(c,key),false);
 });
+
 test('hiding respects committed ranges, gaps, retained messages and edited sources',()=>{
     const receipts=[{source:sourceRange(messages,0,2)},{source:sourceRange(messages,5,8)}];
     assert.deepEqual(collectedHideRanges(receipts,messages,2),[{start:0,end:2},{start:5,end:6}]);

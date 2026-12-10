@@ -6,25 +6,13 @@ import { bindSavedConnection, savedConnectionOptions } from './lore-native-conne
 
 import { saveSettingsDebounced } from '../../../../script.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
-import { moment, Handlebars, DOMPurify } from '../../../../lib.js';
+import { Handlebars, DOMPurify } from "../../../../lib.js";
 import { extension_settings, getContext } from '../../../extensions.js';
-import {
-    validateProfile,
-    generateSafeProfileName,
-    createProfileObject,
-    clampInt,
-    readIntInput,
-    parseBooleanFlag,
-    normalizeAdditionalContextEntries,
-    getLorebookEntryDisplayName,
-    getLorebookEntryByUid,
-    generateProfileKey
-} from './utils.js';
+import { validateProfile, generateSafeProfileName, createProfileObject, clampInt, readIntInput, parseBooleanFlag, generateProfileKey } from "./utils.js";
 import { getDefaultTitleFormats } from './addlore.js';
 import * as SummaryPromptManager from './summaryPromptManager.js';
-import { t as __st_t_tag, translate } from '../../../i18n.js';
-import { loadWorldInfo, world_names } from '../../../world-info.js';
-import { escapeHtml, getSortableDelay } from '../../../utils.js';
+import { translate } from "../../../i18n.js";
+
 
 const MODULE_NAME = 'STMemoryBooks-ProfileManager';
 const BUILTIN_CURRENT_ST_NAME = 'Current SillyTavern Settings';
@@ -47,7 +35,7 @@ const profileEditTemplate = Handlebars.compile(`
     <div class="world_entry_form_control marginTop5">
         <label for="stmb-profile-name">
             <h4 data-i18n="STMemoryBooks_ProfileName">Profile Name:</h4>
-            <input type="text" id="stmb-profile-name" value="{{name}}" class="text_pole" data-i18n="[placeholder]STMemoryBooks_ProfileNamePlaceholder" placeholder="Profile name" {{#if isNameLocked}}disabled title="Name locked for this profile"{{/if}}>
+            <input type="text" id="stmb-profile-name" value="{{name}}" class="text_pole" data-i18n="[placeholder]STMemoryBooks_ProfileNamePlaceholder" placeholder="Profile name">
         </label>
     </div>
 
@@ -86,25 +74,6 @@ const profileEditTemplate = Handlebars.compile(`
         <input type="text" id="stmb-profile-custom-title-format" class="text_pole marginTop5 {{#unless showCustomTitleInput}}displayNone{{/unless}}"
             data-i18n="[placeholder]STMemoryBooks_EnterCustomFormat" placeholder="Enter custom format" value="{{titleFormat}}">
     </div>
-
-    {{#if canUseAdditionalContext}}
-    <div class="world_entry_form_control marginTop5" id="stmb-profile-additional-context-section">
-        <h4 data-i18n="STMemoryBooks_Profile_AlsoInclude">Also include:</h4>
-        <small class="opacity50p" data-i18n="STMemoryBooks_Profile_AlsoIncludeDesc">Include selected lorebook entries as additional reference context when creating memories with this profile. Entries will be included in the order below. Drag and drop to reorder.</small>
-        <div class="buttons_block gap10px marginTop5">
-            <label for="stmb-profile-additional-lorebook" class="flex1">
-                <span data-i18n="STMemoryBooks_Profile_AlsoIncludeLorebook">Lorebook</span>
-                <select id="stmb-profile-additional-lorebook" class="text_pole"></select>
-            </label>
-            <label for="stmb-profile-additional-entry" class="flex1">
-                <span data-i18n="STMemoryBooks_Profile_AlsoIncludeEntry">Entry</span>
-                <select id="stmb-profile-additional-entry" class="text_pole"></select>
-            </label>
-            <button id="stmb-profile-additional-add" type="button" class="menu_button whitespacenowrap" data-i18n="STMemoryBooks_Profile_AlsoIncludeAdd">Add</button>
-        </div>
-        <div id="stmb-profile-additional-context-list" class="marginTop5"></div>
-    </div>
-    {{/if}}
 
     <hr>
     <h4 data-i18n="STMemoryBooks_LorebookEntrySettings">Lorebook Entry Settings</h4>
@@ -199,14 +168,12 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
         const isCustomTitleFormat = !allTitleFormats.includes(profileTitleFormat);
         const isBuiltinCurrentST = !!profile.isBuiltinCurrentST;
         const templateData = {
-            name: isBuiltinCurrentST
-                ? translate(BUILTIN_CURRENT_ST_NAME, 'STMemoryBooks_Profile_CurrentST')
-                : profile.name,
+            name: profile.name,
             connection: connection,
             prompt: profile.prompt || '',
             preset: profile.preset || '',
             presetOptions: presetOptions,
-            isNameLocked: isBuiltinCurrentST,
+
             connectionFallbackLabel: connection.api && connection.api !== 'current_st' ? '저장된 연결 유지' : '현재 실리태번 연결 사용',
             archiveLoreConnections:savedConnectionOptions(extension_settings.connectionManager?.profiles || [], profile.archiveLoreConnectionProfileId),
             // Pass title format data to the template
@@ -227,7 +194,7 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
             delayUntilRecursion: profile.delayUntilRecursion,
             outletName: profile.outletName || '',
             hasLegacyCustomPrompt: (profile.prompt && profile.prompt.trim()) ? true : false,
-            canUseAdditionalContext: false,
+
         };
 
         const content = DOMPurify.sanitize(profileEditTemplate(templateData));
@@ -241,7 +208,7 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
         });
 
         setupProfileEditEventHandlers(popupInstance, settings, {
-            additionalContextEntries: isBuiltinCurrentST ? [] : profile.additionalContextEntries,
+
         });
         mountProfileDeleteButton(popupInstance, settings, profile, refreshCallback);
 
@@ -253,7 +220,7 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
             // Enforce builtin profile invariants even if UI is bypassed.
             if (profile?.isBuiltinCurrentST) {
                 updatedProfile.isBuiltinCurrentST = true;
-                updatedProfile.name = BUILTIN_CURRENT_ST_NAME;
+
                 updatedProfile.connection = updatedProfile.connection || {};
                 updatedProfile.connection.api = 'current_st';
             }
@@ -302,7 +269,7 @@ export async function newProfile(settings, refreshCallback) {
             prompt: '',
             preset: '',
             presetOptions: presetOptions,
-            isNameLocked: false,
+
             connectionFallbackLabel: '현재 실리태번 연결 사용',
             archiveLoreConnections: savedConnectionOptions(extension_settings.connectionManager?.profiles || []),
             // Pass title format data to the template
@@ -322,7 +289,7 @@ export async function newProfile(settings, refreshCallback) {
             preventRecursion: false,
             delayUntilRecursion: false,
             outletName: '',
-            canUseAdditionalContext: false,
+
         };
 
         const content = DOMPurify.sanitize(profileEditTemplate(templateData));
@@ -336,7 +303,7 @@ export async function newProfile(settings, refreshCallback) {
         });
 
         setupProfileEditEventHandlers(popupInstance, settings, {
-            additionalContextEntries: [],
+
         });
 
         const result = await popupInstance.show();
@@ -447,38 +414,7 @@ export async function deleteProfile(settings, profileIndex, refreshCallback) {
  * Export profiles to JSON file
  * @param {Object} settings - Extension settings
  */
-export function exportProfiles(settings) {
-    try {
-        const exportData = {
-            profiles: settings.profiles,
-            exportDate: moment().toISOString(),
-            version: 1,
-            moduleVersion: settings.migrationVersion || 1
-        };
 
-        const dataStr = JSON.stringify(exportData, null, 2);
-        const dataBlob = new Blob([dataStr], { type: 'application/json' });
-
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(dataBlob);
-        link.download = `stmemorybooks-profiles-${moment().format('YYYY-MM-DD')}.json`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        // Clean up the object URL
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-
-        toastr.success(translate('Profiles exported successfully', 'STMemoryBooks_ProfilesExportedSuccess'), 'STMemoryBooks');
-    } catch (error) {
-        console.error(`${MODULE_NAME}: Error exporting profiles:`, error);
-        toastr.error(translate('Failed to export profiles', 'STMemoryBooks_FailedToExportProfiles'), 'STMemoryBooks');
-    }
-}
-
-function cleanProfile(profile) {
-    return createProfileObject(profile);
-}
 
 /**
  * Import profiles from JSON file
@@ -486,291 +422,14 @@ function cleanProfile(profile) {
  * @param {Object} settings - Extension settings
  * @param {Function} refreshCallback - Function to refresh UI after changes
  */
-export function importProfiles(event, settings, refreshCallback) {
-    const file = event.target.files[0];
-    if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async function(e) {
-        try {
-            const importData = JSON.parse(e.target.result);
-
-            if (!importData.profiles || !Array.isArray(importData.profiles)) {
-                throw new Error(translate('Invalid profile data format - missing profiles array', 'STMemoryBooks_ImportErrorInvalidFormat'));
-            }
-
-            // Validate and clean profile structure
-            const validProfiles = importData.profiles
-                .filter(profile => validateProfile(profile))
-                .map(profile => cleanProfile(profile));
-
-            if (validProfiles.length === 0) {
-                throw new Error(translate('No valid profiles found in import file', 'STMemoryBooks_ImportErrorNoValidProfiles'));
-            }
-
-            let importedCount = 0;
-            let skippedCount = 0;
-            const existingNames = settings.profiles.map(p => p.name);
-            const existingProfileKeys = new Set(settings.profiles.map(p => String(p?.profileKey || '').trim()).filter(Boolean));
-
-            // Merge profiles (avoid duplicates by name)
-            validProfiles.forEach(importProfile => {
-                const exists = existingNames.includes(importProfile.name);
-                if (!exists) {
-                    // Ensure unique name and clean structure
-                    const finalName = generateSafeProfileName(importProfile.name, existingNames);
-                    importProfile.name = finalName;
-                    if (!importProfile.profileKey || existingProfileKeys.has(importProfile.profileKey)) {
-                        importProfile.profileKey = generateProfileKey();
-                    }
-                    existingProfileKeys.add(importProfile.profileKey);
-                    existingNames.push(finalName);
-
-                    settings.profiles.push(importProfile);
-                    importedCount++;
-                } else {
-                    skippedCount++;
-                }
-            });
-
-            if (importedCount > 0) {
-                saveSettingsDebounced();
-                if (refreshCallback) await refreshCallback();
-
-                let message = __st_t_tag`Imported ${importedCount} profile${importedCount === 1 ? '' : 's'}`;
-                if (skippedCount > 0) {
-                    message += __st_t_tag` (${skippedCount} duplicate${skippedCount === 1 ? '' : 's'} skipped)`;
-                }
-
-                toastr.success(message, translate('STMemoryBooks profile import completed', 'STMemoryBooks_ImportComplete'));
-            } else {
-                toastr.warning(translate('No new profiles imported - all profiles already exist', 'STMemoryBooks_ImportNoNewProfiles'), 'STMemoryBooks');
-            }
-
-        } catch (error) {
-            console.error(`${MODULE_NAME}: Error importing profiles:`, error);
-            toastr.error(__st_t_tag`Failed to import profiles: ${error.message}`, 'STMemoryBooks');
-        }
-    };
-
-    reader.onerror = function() {
-        console.error(`${MODULE_NAME}: Error reading import file`);
-        toastr.error(translate('Failed to read import file', 'STMemoryBooks_ImportReadError'), 'STMemoryBooks');
-    };
-
-    reader.readAsText(file);
-
-    // Clear the file input
-    event.target.value = '';
-}
-
-async function getLorebookEntriesForPicker(lorebookName) {
-    const data = await loadWorldInfo(lorebookName);
-    return Object.entries(data?.entries || {})
-        .map(([key, entry]) => ({
-            uid: String(entry?.uid ?? key),
-            title: getLorebookEntryDisplayName(entry, key),
-        }))
-        .sort((a, b) => a.title.localeCompare(b.title));
-}
-
-async function resolveAdditionalContextRows(refs) {
-    const normalized = normalizeAdditionalContextEntries(refs);
-    const cache = new Map();
-    const rows = [];
-
-    for (const ref of normalized) {
-        let staleReason = '';
-        let title = '';
-        try {
-            if (!Array.isArray(world_names) || !world_names.includes(ref.lorebookName)) {
-                staleReason = translate('Missing lorebook', 'STMemoryBooks_Profile_AlsoIncludeMissingLorebook');
-            } else {
-                if (!cache.has(ref.lorebookName)) {
-                    cache.set(ref.lorebookName, await loadWorldInfo(ref.lorebookName));
-                }
-                const entry = getLorebookEntryByUid(cache.get(ref.lorebookName), ref.uid);
-                if (entry) {
-                    title = getLorebookEntryDisplayName(entry, ref.uid);
-                } else {
-                    staleReason = translate('Missing entry', 'STMemoryBooks_Profile_AlsoIncludeMissingEntry');
-                }
-            }
-        } catch (error) {
-            console.warn(`${MODULE_NAME}: Failed to resolve additional context entry`, ref, error);
-            staleReason = translate('Load failed', 'STMemoryBooks_Profile_AlsoIncludeLoadFailedShort');
-        }
-
-        rows.push({
-            ...ref,
-            title: title || String(ref.uid),
-            staleReason,
-        });
-    }
-
-    return rows;
-}
-
-function readAdditionalContextEntriesFromList(list) {
-    if (!list) return [];
-    return normalizeAdditionalContextEntries(Array.from(list.querySelectorAll('[data-lorebook-name][data-entry-uid]')).map(row => ({
-        lorebookName: row.dataset.lorebookName,
-        uid: row.dataset.entryUid,
-    })));
-}
-
-function setupSortableAdditionalContextList(list) {
-    if (!list || typeof window.jQuery !== 'function') return;
-    try {
-        const $list = window.jQuery(list);
-        if ($list.data('ui-sortable')) {
-            $list.sortable('destroy');
-        }
-        $list.sortable({
-            delay: getSortableDelay(),
-            handle: '.stmb-additional-context-drag',
-        });
-    } catch (error) {
-        console.warn(`${MODULE_NAME}: Failed to initialize additional context sorting`, error);
-    }
-}
-
-function renderAdditionalContextResolvedRows(list, rows) {
-    if (!list) return;
-
-    if (rows.length === 0) {
-        list.innerHTML = `<div class="opacity70p" data-i18n="STMemoryBooks_Profile_AlsoIncludeEmpty">${escapeHtml(translate('No additional context entries selected.', 'STMemoryBooks_Profile_AlsoIncludeEmpty'))}</div>`;
-        return;
-    }
-
-    list.innerHTML = rows.map(row => {
-        const label = `${row.lorebookName} - ${row.title}`;
-        const stale = row.staleReason
-            ? `<span class="textWarn" data-i18n="STMemoryBooks_Profile_AlsoIncludeStale">${escapeHtml(translate('Stale', 'STMemoryBooks_Profile_AlsoIncludeStale'))}: ${escapeHtml(row.staleReason)}</span>`
-            : '';
-        return `
-            <div class="stmb-profile-additional-context-row flex-container alignitemscenter gap10px marginTop5" data-lorebook-name="${escapeHtml(row.lorebookName)}" data-entry-uid="${escapeHtml(row.uid)}">
-                <span class="fa-solid fa-grip-lines stmb-additional-context-drag drag-handle" title="${escapeHtml(translate('Drag to reorder', 'STMemoryBooks_Profile_AlsoIncludeDrag'))}"></span>
-                <span class="flex1">${escapeHtml(label)}</span>
-                ${stale}
-                <button type="button" class="menu_button stmb-additional-context-remove whitespacenowrap" data-i18n="STMemoryBooks_Profile_AlsoIncludeRemove">${escapeHtml(translate('Remove', 'STMemoryBooks_Profile_AlsoIncludeRemove'))}</button>
-            </div>
-        `;
-    }).join('');
-
-    list.querySelectorAll('.stmb-additional-context-remove').forEach(button => {
-        button.addEventListener('click', () => {
-            button.closest('[data-lorebook-name][data-entry-uid]')?.remove();
-            if (!list.querySelector('[data-lorebook-name][data-entry-uid]')) {
-                void renderAdditionalContextRows(list, []);
-            }
-        });
-    });
-
-    setupSortableAdditionalContextList(list);
-}
-
-async function renderAdditionalContextRows(list, refs) {
-    if (!list) return;
-    const normalized = normalizeAdditionalContextEntries(refs);
-    const renderToken = `${Date.now()}:${Math.random()}`;
-    list.dataset.renderToken = renderToken;
-
-    renderAdditionalContextResolvedRows(list, normalized.map(ref => ({
-        ...ref,
-        title: String(ref.uid),
-        staleReason: '',
-    })));
-
-    const rows = await resolveAdditionalContextRows(normalized);
-    if (list.dataset.renderToken !== renderToken) return;
-    renderAdditionalContextResolvedRows(list, rows);
-}
-
-function populateAdditionalContextLorebookSelect(select) {
-    if (!select) return;
-    const names = Array.isArray(world_names) ? world_names.filter(Boolean) : [];
-    if (names.length === 0) {
-        select.innerHTML = `<option value="">${escapeHtml(translate('No lorebooks found', 'STMemoryBooks_Profile_AlsoIncludeNoLorebooks'))}</option>`;
-        select.disabled = true;
-        return;
-    }
-
-    select.disabled = false;
-    select.innerHTML = [
-        `<option value="">${escapeHtml(translate('Select a lorebook...', 'STMemoryBooks_Profile_AlsoIncludeSelectLorebook'))}</option>`,
-        ...names.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`),
-    ].join('');
-}
-
-async function populateAdditionalContextEntrySelect(select, lorebookName) {
-    if (!select) return;
-    select.disabled = true;
-    if (!lorebookName) {
-        select.innerHTML = `<option value="">${escapeHtml(translate('Select an entry...', 'STMemoryBooks_Profile_AlsoIncludeSelectEntry'))}</option>`;
-        return;
-    }
-
-    select.innerHTML = `<option value="">${escapeHtml(translate('Loading entries...', 'STMemoryBooks_Profile_AlsoIncludeLoadingEntries'))}</option>`;
-    try {
-        const entries = await getLorebookEntriesForPicker(lorebookName);
-        if (entries.length === 0) {
-            select.innerHTML = `<option value="">${escapeHtml(translate('No entries found', 'STMemoryBooks_Profile_AlsoIncludeNoEntries'))}</option>`;
-            return;
-        }
-
-        select.innerHTML = [
-            `<option value="">${escapeHtml(translate('Select an entry...', 'STMemoryBooks_Profile_AlsoIncludeSelectEntry'))}</option>`,
-            ...entries.map(entry => `<option value="${escapeHtml(entry.uid)}">${escapeHtml(entry.title)}</option>`),
-        ].join('');
-        select.disabled = false;
-    } catch (error) {
-        console.warn(`${MODULE_NAME}: Failed to load entries for additional context picker`, error);
-        select.innerHTML = `<option value="">${escapeHtml(translate('Failed to load entries', 'STMemoryBooks_Profile_AlsoIncludeLoadFailed'))}</option>`;
-    }
-}
-
-function setupAdditionalContextControls(popupElement, initialRefs = []) {
-    const section = popupElement.querySelector('#stmb-profile-additional-context-section');
-    if (!section) return;
-
-    const lorebookSelect = section.querySelector('#stmb-profile-additional-lorebook');
-    const entrySelect = section.querySelector('#stmb-profile-additional-entry');
-    const addButton = section.querySelector('#stmb-profile-additional-add');
-    const list = section.querySelector('#stmb-profile-additional-context-list');
-
-    populateAdditionalContextLorebookSelect(lorebookSelect);
-    void populateAdditionalContextEntrySelect(entrySelect, lorebookSelect?.value || '');
-    void renderAdditionalContextRows(list, initialRefs);
-
-    lorebookSelect?.addEventListener('change', () => {
-        void populateAdditionalContextEntrySelect(entrySelect, lorebookSelect.value);
-    });
-
-    addButton?.addEventListener('click', async () => {
-        const lorebookName = String(lorebookSelect?.value || '').trim();
-        const uid = String(entrySelect?.value || '').trim();
-        if (!lorebookName || !uid) {
-            toastr.warning(translate('Choose a lorebook and entry first.', 'STMemoryBooks_Profile_AlsoIncludeMissingSelection'), 'STMemoryBooks');
-            return;
-        }
-
-        const current = readAdditionalContextEntriesFromList(list);
-        if (current.some(ref => ref.lorebookName === lorebookName && ref.uid === uid)) {
-            toastr.warning(translate('That entry is already included in this profile.', 'STMemoryBooks_Profile_AlsoIncludeDuplicate'), 'STMemoryBooks');
-            return;
-        }
-
-        await renderAdditionalContextRows(list, [...current, { lorebookName, uid }]);
-    });
-}
 
 /**
  * Setup event handlers for profile edit popup
  */
 function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
     const popupElement = popupInstance.dlg;
-    setupAdditionalContextControls(popupElement, options.additionalContextEntries);
+
 
     async function refreshSummaryPresetSelects() {
         const selectors = [
@@ -955,7 +614,7 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
 function buildProfileFromForm(popupElement, fallbackName, existingProfile = {}) {
     // Step 1: Gather all the raw data from the form into a single object.
     const data = {
-        additionalContextEntries: existingProfile.additionalContextEntries,
+
         profileKey: existingProfile?.profileKey,
         name: popupElement.querySelector('#stmb-profile-name')?.value.trim() || fallbackName,
         connection: existingProfile.connection || { api: 'current_st', temperature: 0.7 },
@@ -971,10 +630,6 @@ function buildProfileFromForm(popupElement, fallbackName, existingProfile = {}) 
         chatCompletionPreset: existingProfile.chatCompletionPreset,
     };
 
-    const additionalContextList = popupElement.querySelector('#stmb-profile-additional-context-list');
-    if (additionalContextList) {
-        data.additionalContextEntries = readAdditionalContextEntriesFromList(additionalContextList);
-    }
 
     // Step 2: Intelligently determine whether to use the selected preset or the custom prompt.
     const presetSelect = popupElement.querySelector('#stmb-profile-preset');
@@ -1020,7 +675,7 @@ export function validateAndFixProfiles(settings) {
         const dynamicProfile = createProfileObject({
             name: BUILTIN_CURRENT_ST_NAME,
             api: 'current_st',
-            preset: 'summary',
+            preset: '',
             isBuiltinCurrentST: true,
             titleFormat: legacyTitleFormat,
         });
@@ -1070,7 +725,7 @@ export function validateAndFixProfiles(settings) {
                 const dynamicProfile = createProfileObject({
                     name: BUILTIN_CURRENT_ST_NAME,
                     api: 'current_st',
-                    preset: 'summary',
+                    preset: '',
                     isBuiltinCurrentST: true,
                     titleFormat: legacyTitleFormat,
                 });
@@ -1114,7 +769,7 @@ export function validateAndFixProfiles(settings) {
 
         // Enforce builtin profile invariants.
         if (profile?.isBuiltinCurrentST) {
-            profile.name = BUILTIN_CURRENT_ST_NAME;
+
             profile.connection = profile.connection || {};
             profile.connection.api = 'current_st';
             if ('additionalContextEntries' in profile) {
@@ -1186,18 +841,7 @@ export function validateAndFixProfiles(settings) {
                 fixes.push(`Removed inactive 'chatCompletionPreset' from profile "${profile.name}"`);
             }
         }
-        if (!profile?.isBuiltinCurrentST) {
-            const additionalContextEntries = normalizeAdditionalContextEntries(profile.additionalContextEntries);
-            if (additionalContextEntries.length > 0) {
-                if (JSON.stringify(profile.additionalContextEntries) !== JSON.stringify(additionalContextEntries)) {
-                    profile.additionalContextEntries = additionalContextEntries;
-                    fixes.push(`Normalized 'additionalContextEntries' for profile "${profile.name}"`);
-                }
-            } else if ('additionalContextEntries' in profile) {
-                delete profile.additionalContextEntries;
-                fixes.push(`Removed empty 'additionalContextEntries' from profile "${profile.name}"`);
-            }
-        }
+
         // Ensure all existing profiles have a title format
         if (!profile.titleFormat) {
             profile.titleFormat = legacyTitleFormat;

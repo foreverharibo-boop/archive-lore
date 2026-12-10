@@ -29,14 +29,7 @@ test('group collection and manual side prompts stop before markers, AI requests 
   const run=load('./'+file,name,groupScope());await assert.rejects(()=>run(...args),/개인 채팅/);
  }
 });
-test('group background triggers do not invoke automatic collection or interval side prompts',async()=>{
- for(const name of ['handleMessageReceived','handleStmbJobStateChanged','processExistingMessages']) await load('./index.js',name,groupScope())();
- assert.equal(await load('./sidePrompts.js','evaluateTrackers',groupScope())(),0);
- let cleared=0;const scope={...groupScope(),clearAutoSummaryState:()=>cleared++};
- await load('./autosummary.js','handleAutoSummaryMessageReceived',scope)();
- await load('./autosummary.js','retryAutoSummaryAfterJobIdle',scope)();
- assert.equal(cleared,2);
-});
+
 test('group validation never creates a lorebook or mutates chat metadata',async()=>{
  const scope=groupScope();const metadata={STMemoryBooks:{sceneStart:9}};
  scope.getContext=()=>({groupId:'g',chatMetadata:metadata});

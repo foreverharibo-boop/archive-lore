@@ -43,17 +43,17 @@ test('stock prompt conversion changes exact defaults only, leaving edits/importe
     const next=migrateUneditedSideDefaults(sides,{stock:{prompt:'원본',responseFormat:'양식'}},{stock:{prompt:'English',responseFormat:'Format'}});
     assert.equal(next.prompts.stock.prompt,'English');assert.equal(next.prompts.imported.prompt,'원본');
 });
-test('real summary/arc default factories produce English while localized UI fallback is available',()=>{
-    const source=fs.readFileSync(new URL('./utils.js',import.meta.url),'utf8');const start=source.indexOf('export function getBuiltInPresetPrompts(');const end=source.indexOf('/* DEFAULT_PROMPT',start);
-    const scope={archiveLoreFork:true,englishPrompt,translate:()=> '한글 기본'};
-    vm.runInNewContext(source.slice(start,end).replace(/^export /gm,''),scope);
-    const english=scope.getBuiltInPresetPrompts();assert.match(english.summary,/You are/);assert.match(english.summary,/in English/);assert.equal(scope.getBuiltInPresetPrompts(true).summary,'한글 기본');
-    assert.match(scope.getDefaultPrompt(),/in English/);
-    const arc=fs.readFileSync(new URL('./templatesArcPrompts.js',import.meta.url),'utf8');
-    Object.assign(scope,{CONSOLIDATION_REGENERATION_PRESET_KEY:'regen',GROUP_CHAT_CONSOLIDATION_PRESET_KEY:'group'});
-    vm.runInNewContext(arc.slice(arc.indexOf('function getDefinitions(')).replace(/^export /gm,''),scope);
-    assert.match(scope.getBuiltInArcPrompts().arc_default,/in English/);assert.equal(scope.getBuiltInArcPrompts(true).arc_default,'한글 기본');
+test('stock summary and consolidation factories stay empty in every locale',async()=>{
+ const source=fs.readFileSync(new URL('./utils.js',import.meta.url),'utf8');
+ const scope={};
+ for(const name of ['getBuiltInPresetPrompts','getDefaultPrompt']){
+  const match=source.match(new RegExp('function '+name+'\\([^]*?\n}', 'm'));
+  assert(match);vm.runInNewContext(match[0],scope);
+ }
+ assert.deepEqual(Object.keys(scope.getBuiltInPresetPrompts()),[]);assert.equal(scope.getDefaultPrompt(),'');
+ const arc=await import('./templatesArcPrompts.js');assert.deepEqual(arc.getBuiltInArcPrompts(),{});assert.equal(arc.getDefaultArcPrompt(),'');
 });
+
 test('changing destination book binds current chat without moving memories; chat switch is rejected',async()=>{
     const source=fs.readFileSync(new URL('./utils.js',import.meta.url),'utf8');const start=source.indexOf('export async function showLorebookSelectionPopup('),end=source.indexOf('\n}\n',start)+2;
     let metadata={},switchChat=false,saves=0,themed=0;const markers={};

@@ -43,7 +43,7 @@ import { translate } from '../../../i18n.js';
 // Native reader support: installers must not patch this source for Weave Kit.
 export const WEAVE_KIT_ARCHIVE_PROTOCOL = 2;
 const PROMPT = 'archive-lore-recalled', CORE_PROMPT = 'archive-lore-core', GUIDANCE_PROMPT = 'archive-lore-guidance';
-let ui, recalled = new Set(), activeBooks = [], writing = false, generationInFlight=false, autoTimer=null, autoAttempt='', autoPending=false;
+let ui, recalled = new Set(), activeBooks = [], writing = false, generationInFlight=false;
 let nativeInjection=null;
 const simulationCapture=createSimulationCapture();
 // Use the native manager's cache (including edits/imports), not a second module instance.
@@ -220,7 +220,7 @@ const localController = createLoreController({
     store:vectorStore, embed:(config,text,query,signal,observe)=>config.serverEnabled?serverCall('/embedding',{settings:config,text,query},{signal}).then(r=>r.vector):embed(config,text,query,signal,undefined,observe),
     ask:(profile,system,data,signal,tokens,observe)=>ask(getContext(),profile,system,data,signal,tokens,observe),
     countTokens:text=>getContext().getTokenCountAsync(text,0),
-    changed:()=>{notifySearchViews();void ui?.refresh().catch(error);if(autoPending&&!controller.state().busy&&!generationInFlight&&!writing)scheduleAutomatic();},
+    changed:()=>{notifySearchViews();void ui?.refresh().catch(error);},
 });
 const serverInput=async(kind,options,report=async()=>{})=>{
         const step=async(name,work)=>{const start=Date.now();try{return await work();}finally{await report(name,Date.now()-start);}};
@@ -258,7 +258,7 @@ const serverInput=async(kind,options,report=async()=>{})=>{
 };
 const controller=createServerController({local:localController,enabled:()=>!!settings()?.serverEnabled,settings,context:chatContext,call:serverCall,
     cancelBackground:()=>backgroundRecall.cancel(),
-    changed:()=>{notifySearchViews();void ui?.refresh().catch(error);if(autoPending&&!controller.state().busy&&!generationInFlight&&!writing)scheduleAutomatic();},
+    changed:()=>{notifySearchViews();void ui?.refresh().catch(error);},
     generating:()=>generationInFlight||writing,countTokens:text=>getContext().getTokenCountAsync(text,0),
     input:serverInput,
     sync:async job=>{
@@ -351,20 +351,7 @@ async function checkEmbeddingConnection() {
         await trace.finish('error',errorInfo(error));throw error;
     }
 }
-function scheduleAutomatic() {
-    if(globalThis.archiveLoreFork || generationStopped)return;
-    autoPending=true;
-    clearTimeout(autoTimer);
-    autoTimer=setTimeout(async()=>{
-        if(!settings().autoCollect){autoPending=false;return;}
-        if(generationInFlight||writing||controller.state().busy)return;
-        autoPending=false;
-        const context=chatContext(),stamp=JSON.stringify([context.key,context.messages.map(m=>[m.mes,m.is_user,m.swipe_id])]);
-        if(stamp===autoAttempt)return;
-        autoAttempt=stamp;
-        try{await controller.maybeAutoCollect();}catch(e){error(e);}
-    },250);
-}
+
 async function saveRecord(id, changes) {
     if(controller.state().busy || writing)throw new Error('진행 중인 작업이 끝난 뒤 수정해 줘.');
     const [book,uid]=JSON.parse(id); if(!books().includes(book))throw new Error('현재 검색 대상이 아닌 로어북이야.');
@@ -401,7 +388,7 @@ async function saveRecord(id, changes) {
         entry.constant=changes.core;
         if(chatContext().key!==key)throw new Error('채팅방이 바뀌어서 저장하지 않았어.');
         await saveBook(book,data);clearPrompts();
-    } finally {writing=false;if(autoPending)scheduleAutomatic();}
+    } finally {writing=false;}
 }
 async function intercept(_chat,_contextSize,abort,type) {
     const started=Date.now();
@@ -512,11 +499,11 @@ function init() {
     });
     eventSource.on(event_types.WORLDINFO_UPDATED,()=>controller.invalidateEmbeddingCounts());
     for(const event of [event_types.CHAT_CHANGED,event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED,event_types.MESSAGE_RECEIVED])if(event)eventSource.on(event,()=>controller.invalidateEmbeddingCounts());
-    eventSource.on(event_types.CHAT_CHANGED,()=>{simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();clearTimeout(autoTimer);autoPending=false;autoAttempt='';generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
+    eventSource.on(event_types.CHAT_CHANGED,()=>{simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
     for(const event of [event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED])if(event)eventSource.on(event,()=>{injectionRecorder.invalidate();backgroundRecall.cancel();controller.cancel();clearPrompts();});
-    if(event_types.GENERATION_STARTED)eventSource.on(event_types.GENERATION_STARTED,(_type,_options,dryRun)=>{simulationCapture.capture({type:_type,options:_options,dryRun,prompts:getContext().extensionPrompts,chat:getContext().chat});if(dryRun)return;generationStopped=false;generationInFlight=true;clearTimeout(autoTimer);});
+    if(event_types.GENERATION_STARTED)eventSource.on(event_types.GENERATION_STARTED,(_type,_options,dryRun)=>{simulationCapture.capture({type:_type,options:_options,dryRun,prompts:getContext().extensionPrompts,chat:getContext().chat});if(dryRun)return;generationStopped=false;generationInFlight=true;});
     if(event_types.MESSAGE_RECEIVED)eventSource.on(event_types.MESSAGE_RECEIVED,async index=>{
-        scheduleAutomatic();
+
         const run=pendingGeneration,context=chatContext();if(!run || context.key!==run.key)return;
         const message=context.messages[Number(index)];
         if(message && !message.is_user)await run.trace.event('rp.response',{index:Number(index),name:message.name,text:message.mes,swipeId:message.swipe_id});
@@ -525,9 +512,9 @@ function init() {
         generationInFlight=false;simulationCapture.clear();
         if(pendingGeneration?.simulation)clearPrompts();
         if(name==='GENERATION_STOPPED'){
-            injectionRecorder.invalidate();backgroundRecall.cancel();generationStopped=true;generationEpoch++;clearTimeout(autoTimer);autoPending=false;
+            injectionRecorder.invalidate();backgroundRecall.cancel();generationStopped=true;generationEpoch++;
             controller.cancel();controller.clearRecall();clearPrompts();
-        }else if(!generationStopped){void backgroundRecall.completed().catch(error);scheduleAutomatic();}
+        }else if(!generationStopped){void backgroundRecall.completed().catch(error);}
         const run=pendingGeneration;if(!run)return;pendingGeneration=null;
         const context=chatContext();
         await run.trace.event(name==='GENERATION_STOPPED'?'rp.stopped':'rp.ended',{sameChat:context.key===run.key,messageCount:context.messages.length,latestAssistant:context.key===run.key?context.messages.map((m,index)=>({index,name:m.name,text:m.mes,is_user:m.is_user,is_system:m.is_system})).filter(m=>!m.is_user&&!m.is_system).slice(-1):[]});

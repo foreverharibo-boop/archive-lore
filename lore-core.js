@@ -33,6 +33,7 @@ export function integer(value, fallback, min, max) {
 }
 export function normalizeSettings(value = {}) {
     value = { ...value, prompts: { ...value.prompts } };
+    for (const key of ['autoCollect','autoMode','autoMessages','autoTokens']) delete value[key];
     if ((value.promptRevision || 0) < 2) {
         if (value.prompts.collect === LEGACY_COLLECT) value.prompts.collect = COLLECT_PROMPT;
         if (value.sidePrompt === LEGACY_SIDE) value.sidePrompt = SIDE_PROMPT;
@@ -88,8 +89,6 @@ export function normalizeSettings(value = {}) {
         selectionConcurrency: integer(value.selectionConcurrency ?? 1,1,1,2),
         diagnosticsDetailed: value.diagnosticsDetailed === true,
         sideTemplates: normalizeSides(value.sideTemplates),
-        autoCollect:value.autoCollect===true,autoMode:value.autoMode==='tokens'?'tokens':'messages',
-        autoMessages:integer(value.autoMessages ?? 20,20,1,1000),autoTokens:integer(value.autoTokens ?? 6000,6000,100,100000),
         keepMessages:integer(value.keepMessages ?? 10,10,0,1000),
         mode: ['questions','embedding'].includes(value.mode) ? value.mode : 'dialogue',
         embeddingProvider: ['openai','vertex','nanogpt'].includes(value.embeddingProvider) ? value.embeddingProvider : 'gemini',

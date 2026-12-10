@@ -66,7 +66,7 @@ export async function showConfirmationPopup(sceneData, settings, currentModelSet
   const effectivePrompt = await getEffectivePrompt(selectedProfile);
   const templateData = {
     ...sceneData,
-    profileName: (selectedProfile?.isBuiltinCurrentST) ? translate('Current SillyTavern Settings', 'STMemoryBooks_Profile_CurrentST') : selectedProfile.name,
+    profileName: selectedProfile.name,
     effectivePrompt: effectivePrompt,
     profileModel: (selectedProfile.useDynamicSTSettings || (selectedProfile?.connection?.api === 'current_st')) ?
       translate('Current SillyTavern model', 'STMemoryBooks_Label_CurrentSTModel') : (selectedProfile.connection?.model || translate('Current SillyTavern model', 'STMemoryBooks_Label_CurrentSTModel')),
@@ -81,7 +81,7 @@ export async function showConfirmationPopup(sceneData, settings, currentModelSet
     showWarning: sceneData.estimatedTokens > (settings.moduleSettings.tokenWarningThreshold ?? 30000),
     profiles: settings.profiles.map((profile, index) => ({
       ...profile,
-      name: (profile?.isBuiltinCurrentST) ? translate('Current SillyTavern Settings', 'STMemoryBooks_Profile_CurrentST') : profile.name,
+      name: profile.name,
       isDefault: index === settings.defaultProfile,
       isSelected: index === profileIndex
     }))
@@ -163,7 +163,7 @@ export async function showAdvancedOptionsPopup(sceneData, settings, selectedProf
     availableMemories: availableMemories,
     profiles: settings.profiles.map((profile, index) => ({
       ...profile,
-      name: (profile?.isBuiltinCurrentST) ? translate('Current SillyTavern Settings', 'STMemoryBooks_Profile_CurrentST') : profile.name,
+      name: profile.name,
       isDefault: index === settings.defaultProfile
     })),
     effectivePrompt: effectivePrompt,

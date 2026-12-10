@@ -24,7 +24,7 @@ const world_names=['Shared','Other'],POPUP_TYPE={TEXT:1},POPUP_RESULT={CANCELLED
 const saveSettingsDebounced=()=>saves++;
 const getCurrentCanonicalLorebookName=()=>testSettings.moduleSettings.archiveLoreBook;
 const reconcileCurrentManualGroupStloFilters=async()=>{};
-const setupSettingsEventListeners=()=>{currentPopupInstance.dlg.querySelector('#stmb-manual-mode-enabled').addEventListener('change',()=>calls.push('manual-mode'));},initializeSettingsPopupSelect2=()=>{},captureSettingsForm=()=>{},mountArchiveLoreLazyDetails=()=>{};
+const setupSettingsEventListeners=()=>{},initializeSettingsPopupSelect2=()=>{},captureSettingsForm=()=>{},mountArchiveLoreLazyDetails=()=>{};
 const handleSettingsFormPopupClose=()=>{},refreshPopupContent=async()=>{};
 const getSceneMarkers=()=>({sceneStart:0,sceneEnd:1});
 const initiateMemoryCreation=async()=>calls.push('create'),showSummaryConsolidationPopup=async()=>calls.push('consolidate'),clearScene=()=>calls.push('clear');
@@ -75,21 +75,18 @@ try{
   for(let round=0;round<2;round++){
    await page.locator('[data-home-tab=settings]').click();
    assert.equal(await page.locator('.al-feature-home #stmb-delete-profile, .al-feature-home #stmb-context-settings').count(),0);
-   for(const id of ['stmb-manual-mode-enabled','stmb-auto-create-lorebook','stmb-lorebook-name-template','stmb-narrator-mode-enabled','stmb-import-profiles','stmb-export-profiles']) assert(await page.locator('#'+id).isVisible(),id);
+   for(const id of ['stmb-manual-mode-enabled','stmb-auto-create-lorebook','stmb-lorebook-name-template','stmb-narrator-mode-enabled','stmb-import-profiles','stmb-export-profiles','stmb-automatic-memories-settings']) assert.equal(await page.locator('#'+id).count(),0,id);
    assert(!await page.locator('#stmb-profile-summary').isVisible());
-   await page.locator('#stmb-import-profiles').click();assert.equal(await page.evaluate(()=>calls.at(-1)),'stmb-import-profiles');
    await page.evaluate(()=>repaint());
-   assert.equal(await page.locator('#stmb-manual-mode-enabled').count(),1);
-   assert.equal(await page.locator('.al-home-settings-group').count(),1);
-   const count=await page.evaluate(()=>calls.filter(x=>x==='manual-mode').length);
-   await page.locator('#stmb-manual-mode-enabled').click();
-   assert.equal(await page.evaluate(()=>calls.filter(x=>x==='manual-mode').length),count+1);
+   assert.equal(await page.locator('.al-home-settings-group').count(),0);
    assert.equal(await page.locator('.al-feature-home').getAttribute('data-tab'),'settings');
    await page.locator('#al-preferences').click();await page.locator('#al-palette').waitFor();
    assert.equal(await page.locator('#al-layout').count(),0);
    assert.equal(await page.locator('#al-fixed-book').inputValue(),'Shared');
    await page.locator('#al-palette').selectOption(round?'rose':'sage');
-   await page.getByRole('button',{name:'적용',exact:true}).click();await page.waitForFunction(palette=>document.querySelectorAll('dialog').length===1 && !!document.querySelector('.al-feature-home') && document.querySelector('dialog').dataset.alPalette===palette,round?'rose':'sage');
+   assert.equal(await page.getByRole('button',{name:'적용',exact:true}).count(),0);
+   await page.waitForFunction(palette=>document.querySelectorAll('dialog').length===2 && [...document.querySelectorAll('dialog')].every(d=>d.dataset.alPalette===palette),round?'rose':'sage');
+   await page.locator('dialog').last().locator('.popup-button-cancel').click();await page.waitForFunction(()=>document.querySelectorAll('dialog').length===1);
    assert.equal(await page.locator('dialog').getAttribute('data-al-palette'),round?'rose':'sage');
    assert.equal(await page.evaluate(()=>testSettings.moduleSettings.archiveLoreBook),'Shared');
   }

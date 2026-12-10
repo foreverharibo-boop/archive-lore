@@ -1,13 +1,14 @@
+import { isRetiredStockPrompt } from './lore-retired-prompts.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { resolveBookPreference, applyNativeTheme } from './lore-native-preferences.js';
-import { englishPrompt } from './lore-native-defaults.js';
+
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { chat_metadata, characters, eventSource, name2, this_chid } from '../../../../script.js';
 import { getContext, extension_settings } from '../../../extensions.js';
-import { getGroupChatPolicy, isCharacterAwarenessDisabled } from './groupChatPolicy.js';
-import { selected_group, groups } from '../../../group-chats.js';
+
+import { selected_group } from "../../../group-chats.js";
 import { METADATA_KEY, world_names } from '../../../world-info.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import { getSceneMarkers, saveMetadataForCurrentContext } from './sceneManager.js';
@@ -17,10 +18,7 @@ import { translate } from '../../../i18n.js';
 import { escapeHtml } from '../../../utils.js';
 import { tr } from './i18nHelpers.js';
 import { isNarratorModeActive } from './narratorMode.js';
-import {
-    getCharacterMemoryBookLock,
-    resolveManualLorebookForCharacter,
-} from './characterMemoryBookLocks.js';
+import { resolveManualLorebookForCharacter } from "./characterMemoryBookLocks.js";
 
 const MODULE_NAME = 'STMemoryBooks-Utils';
 const $ = window.jQuery;
@@ -230,19 +228,10 @@ export function getCurrentMemoryBooksContext() {
         const groupId = selected_group || null;
         let groupName = null;
 
-        if (isGroupChat) {
-            // Group chat context (following group-chats.js pattern)
-            const group = groups?.find(x => x.id === groupId);
-            if (group) {
-                groupName = group.name;
-                chatId = group.chat_id;
-                chatName = chatId;
-                // For group chats, use the group name as the "character" identifier for compatibility
-                characterName = groupName;
-            }
-        } else {
+        if (isGroupChat) return { isGroupChat: true, chatMode: 'group', groupId: selected_group };
+{
             // Single character chat context (following group-chats.js and script.js patterns)
-            
+
             // Method 1: Use name2 variable (primary character name from script.js)
             if (name2 && name2.trim()) {
                 characterName = String(name2).trim();
@@ -255,7 +244,7 @@ export function getCurrentMemoryBooksContext() {
             else if (chat_metadata?.character_name) {
                 characterName = String(chat_metadata.character_name).trim();
             }
-            
+
             // Normalize unicode characters for consistency
             if (characterName && characterName.normalize) {
                 characterName = characterName.normalize('NFC');
@@ -290,11 +279,11 @@ export function getCurrentMemoryBooksContext() {
 
         // Get current model/temperature settings (following ModelTempLocks approach)
         let modelSettings = null;
-        
+
         try {
             // Get API info using the same method as ModelTempLocks
             const currentApiInfo = getCurrentApiInfo();
-            
+
             // Get temperature using the same method as ModelTempLocks
             const apiSelectors = getApiSelectors();
             const rawTemp =
@@ -303,10 +292,10 @@ export function getCurrentMemoryBooksContext() {
             const currentTemp = Number.isFinite(parseFloat(rawTemp))
             ? parseFloat(rawTemp)
             : 0.7;
-            
+
             // Get model using the same method as ModelTempLocks
             let currentModel = $(apiSelectors.model).val() || '';
-            
+
             modelSettings = {
                 api: currentApiInfo.api,
                 model: currentModel,
@@ -314,7 +303,7 @@ export function getCurrentMemoryBooksContext() {
                 completionSource: currentApiInfo.completionSource,
                 source: 'current_ui'
             };
-            
+
         } catch (error) {
             console.warn(`${MODULE_NAME}: Could not get current model/temperature settings:`, error);
             modelSettings = null;
@@ -333,15 +322,10 @@ export function getCurrentMemoryBooksContext() {
             lorebookName,
             modelSettings
         };
-        result.groupChatPolicy = getGroupChatPolicy(
-            extension_settings?.STMemoryBooks?.moduleSettings,
-            result,
-        );
+
 
         // Add group-specific properties when in group chat
-        if (isGroupChat) {
-            result.groupName = groupName;
-        }
+
         return result;
 
     } catch (error) {
@@ -399,11 +383,11 @@ export async function getEffectiveLorebookName() {
     const route = getArchiveLoreBookRoute();
     if (route) return route.name && world_names.includes(route.name) ? route.name : null;
     const settings = extension_settings.STMemoryBooks;
-    
+
     // This helper keeps its legacy behavior on purpose. Passive read paths still
     // use it to resolve a best-effort lorebook without invoking the shared
     // interactive recovery flow, which is reserved for write/generation paths.
-    
+
     // If manual mode is OFF, use the default chat-bound lorebook
     if (!settings.moduleSettings.manualModeEnabled) {
         return chat_metadata?.[METADATA_KEY] || null;
@@ -431,7 +415,7 @@ export async function getEffectiveLorebookName() {
 
     // No manual lorebook is set. We need to ask the user.
     const lorebookOptions = world_names.map(name => `<option value="${name}">${name}</option>`).join('');
-    
+
     if (lorebookOptions.length === 0) {
         toastr.error('No lorebooks found to select from.', 'STMemoryBooks');
         return null;
@@ -452,12 +436,12 @@ export async function getEffectiveLorebookName() {
 
     if (result === POPUP_RESULT.AFFIRMATIVE) {
         const selectedLorebook = popup.dlg.querySelector('#stmb-manual-lorebook-select').value;
-        
+
         // Save the selection to the chat's metadata
         stmbData.manualLorebook = selectedLorebook;
         saveMetadataForCurrentContext(); // Use the existing function from sceneManager to save correctly for groups/single chats
         void eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT);
-        
+
         toastr.success(`"${selectedLorebook}" is now the Memory Book for this chat.`, 'STMemoryBooks');
         return selectedLorebook;
     }
@@ -477,18 +461,13 @@ export async function getEffectiveLorebookName() {
 export async function showLorebookSelectionPopup(currentLorebook = null, options = {}) {
     const originMetadata = getContext().chatMetadata;
     const markers = getSceneMarkers() || {};
-    const ignoreCharacterBindings = isCharacterAwarenessDisabled({}, getCurrentMemoryBooksContext());
+    const ignoreCharacterBindings = false;
     const currentCharacterLorebooks = markers.manualCharacterLorebooks
         && typeof markers.manualCharacterLorebooks === 'object'
         && !Array.isArray(markers.manualCharacterLorebooks)
         ? Object.values(markers.manualCharacterLorebooks)
         : [];
-    const lockedGroupLorebooks = getCurrentGroupLorebookMembers()
-        .map(member => getCharacterMemoryBookLock(
-            extension_settings.STMemoryBooks?.characterMemoryBookLocks,
-            member?.avatar || member?.key,
-        )?.lorebookName)
-        .filter(Boolean);
+    const lockedGroupLorebooks = [];
     const excludedLorebooks = new Set([
         ...(ignoreCharacterBindings ? [] : currentCharacterLorebooks),
         ...(ignoreCharacterBindings ? [] : lockedGroupLorebooks),
@@ -670,89 +649,6 @@ export function resolveEffectiveConnectionFromProfile(profile) {
     return { api, model, temperature, endpoint, apiKey, connectionProfileId, reverseProxy };
 }
 
-export function createGroupParticipantResolver() {
-    if (!selected_group || !Array.isArray(groups) || !Array.isArray(characters)) {
-        return null;
-    }
-
-    const group = groups.find(item => String(item?.id) === String(selected_group));
-    if (!group || !Array.isArray(group.members) || group.members.length === 0) {
-        return null;
-    }
-
-    const members = [];
-    const memberAvatars = new Set();
-    const avatarsBySpeaker = new Map();
-    const seen = new Set();
-    for (const member of group.members) {
-        const memberId = String(member || '').trim();
-        if (!memberId) {
-            continue;
-        }
-
-        const character = characters.find(item => item?.avatar === memberId || item?.name === memberId);
-        const avatar = String(character?.avatar || memberId).trim();
-        if (!avatar) {
-            continue;
-        }
-
-        memberAvatars.add(avatar);
-        const speakerName = String(character?.name || '').trim();
-        if (speakerName) {
-            if (!avatarsBySpeaker.has(speakerName)) {
-                avatarsBySpeaker.set(speakerName, new Set());
-            }
-            avatarsBySpeaker.get(speakerName).add(avatar);
-        }
-
-        const key = avatar || memberId;
-        if (seen.has(memberId) || seen.has(key)) {
-            continue;
-        }
-
-        seen.add(memberId);
-        seen.add(key);
-        const name = String(character?.name || memberId).trim() || memberId;
-        members.push({
-            key,
-            avatar,
-            memberId,
-            name,
-            characterFilterName: getCharacterFilterNameFromAvatar(avatar),
-        });
-    }
-
-    return { memberAvatars, avatarsBySpeaker, members };
-}
-
-export function getCurrentGroupLorebookMembers() {
-    return createGroupParticipantResolver()?.members || [];
-}
-
-export function resolveGroupParticipantFilterName(message, resolver, messageId = null, logPrefix = MODULE_NAME) {
-    const originalAvatar = String(message?.original_avatar || '').trim();
-    if (originalAvatar && resolver.memberAvatars.has(originalAvatar)) {
-        return getCharacterFilterNameFromAvatar(originalAvatar);
-    }
-
-    const speakerName = String(message?.name || '').trim();
-    if (!speakerName) {
-        return null;
-    }
-
-    const avatarMatches = resolver.avatarsBySpeaker.get(speakerName);
-    if (!avatarMatches || avatarMatches.size !== 1) {
-        if (avatarMatches?.size > 1) {
-            console.warn(
-                `${logPrefix}: Ambiguous group participant name "${speakerName}" at message ${messageId ?? 'unknown'}; skipping character filter participant because original_avatar is unavailable or does not match a group member.`,
-                { speakerName, avatarMatches: Array.from(avatarMatches) },
-            );
-        }
-        return null;
-    }
-
-    return getCharacterFilterNameFromAvatar(Array.from(avatarMatches)[0]);
-}
 
 export function getCharacterFilterNameFromAvatar(avatar) {
     const trimmed = String(avatar || '').trim();
@@ -769,401 +665,15 @@ export function getCharacterFilterNameFromAvatar(avatar) {
  * Keys are stable; values are localized strings from SillyTavern i18n.
  * JSON keys in responses must remain: "title", "content", "keywords".
  */
-export function getBuiltInPresetPrompts(localized = !globalThis.archiveLoreFork) {
-    const promptText = localized ? translate : englishPrompt;
-    return {
-        summary: promptText(
-`You are a talented summarist skilled at capturing scenes from stories comprehensively. Analyze the following roleplay scene and return a detailed memory as JSON.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short scene title (1-3 words)",
-  "content": "Detailed beat-by-beat summary in narrative prose...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-For the content field, create a detailed beat-by-beat summary in narrative prose. First, note the dates/time. Then capture this scene accurately without losing ANY important information EXCEPT FOR [OOC] conversation/interaction. All [OOC] conversation/interaction is not useful for summaries.
-This summary will go in lorebook entry, so include:
-- All important story beats/events that happened
-- Key interaction highlights and character developments
-- Notable details, memorable quotes, and revelations
-- Outcome and anything else important for future interactions between {{user}} and {{char}}
-Capture ALL nuance without repeating verbatim. Make it comprehensive yet digestible.
-
-For the keywords field, provide 15-30 specific, descriptive, relevant keywords for keyword retrieval via word-matching in chat context. Keywords must be concrete and scene-specific (locations, objects, proper nouns, unique actions). Do not use abstract themes (e.g., "sadness", "love") or character names.
-
-Return ONLY the JSON, no other text.`,
-            'STMemoryBooks_Prompt_summary'
-        ),
-        group: promptText(
-`Analyze the following roleplay scene and create a memory entry from an omniscient POV.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short, descriptive scene title (3-6 words)",
-  "content": "Structured memory summary...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-- Write the memory as continuity relevant to the target group as a shared unit.
-- Include shared events, mutual decisions, group plans, promises, conflicts, secrets, relationship shifts, unresolved tensions, and facts that affect the group dynamic.
-- Include individual actions or emotions only when they changed the shared group state.
-- Do not create a merged personality for the group. Keep attribution clear: Alice did X, Bob thought Y, both agreed Z.
-- If only one member knows something, say so. Do not imply shared knowledge unless the scene supports it.
-
-For the content field, use this markdown structure:
-
-# [Scene Title]
-**Timeline**: (date/day/time, if known)
-
-## Target-Relevant Events
-- Summarize the events that matter to this group in chronological order.
-- Use cause -> intention -> reaction -> consequence logic.
-- Exclude flavor-only details unless they reveal a lasting character or relationship change.
-
-## Attribution
-- Clearly state who did what.
-- Clearly state who knew what.
-- Clearly state who felt, believed, suspected, misunderstood, or intended what.
-- Do not assign private thoughts or emotions to a character unless the scene text supports them.
-
-## Continuity Impact
-- Record what should matter in future scenes: decisions, injuries, promises, secrets, changed relationships, new knowledge, unresolved threads, practical consequences, emotional shifts, or altered trust.
-- Separate shared knowledge from member-specific knowledge.
-
-## Exclusions
-- Ignore and exclude all [OOC] or meta discussion.
-- Do not include unsupported assumptions.
-- Do not collapse multiple characters into vague phrases like "they felt" unless every target member clearly felt it.
-
-For the keywords field:
-- Generate 15-30 standalone topical keywords for retrieval.
-- Keywords must be concrete and scene-specific: locations, objects, proper nouns, unique actions, repeated motifs, plans, injuries, named events, or distinctive phrases.
-- Do not use abstract themes.
-- Do not use these major character names as keywords: {{group}}. NPC names may be used if the NPC played a major role.
-- Prefer keywords that would fire if the user later mentions the noun/action alone.
-
-Return ONLY the JSON, no additional text.`,
-            'STMemoryBooks_Prompt_group'
-        ),
-        char: promptText(
-`Analyze the following scene and create a memory entry written with {{char}} as the focus.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short, descriptive scene title (3-6 words)",
-  "content": "Structured memory summary...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-Important: This is NOT a general scene summary. This is a targeted memory entry.
-- Write the memory as continuity relevant to {{char}}.
-- Include what {{char}} did, said, thought, felt, noticed, learned, decided, promised, concealed, misunderstood, or was affected by.
-- Include other characters depending on how their actions, words, emotions, or decisions matter to {{char}}'s future continuity.
-- Do not include information {{char}} could not know unless it directly affects future continuity and is clearly marked as external scene knowledge.
-- Attribute all actions, thoughts, emotions, and knowledge clearly. Do not blur characters together.
-
-For the content field, use this markdown structure:
-
-# [Scene Title]
-**Timeline**: (date/day/time, if known)
-
-## Target-Relevant Events
-- Summarize the events that matter to {{char}} in chronological order.
-- Use cause -> intention -> reaction -> consequence logic.
-- Exclude flavor-only details unless they reveal a lasting character or relationship change.
-
-## Attribution
-- Clearly state who did what.
-- Clearly state who knew what.
-- Clearly state who felt, believed, suspected, misunderstood, or intended what.
-- Do not assign private thoughts or emotions to a character unless the scene text supports them.
-
-## Continuity Impact
-- Record what should matter in future scenes: decisions, injuries, promises, secrets, changed relationships, new knowledge, unresolved threads, practical consequences, emotional shifts, or altered trust.
-- Separate shared knowledge from member-specific knowledge.
-
-## Exclusions
-- Ignore and exclude all [OOC] or meta discussion.
-- Do not summarize the whole scene if it is not relevant to {{char}}.
-- Do not include unsupported assumptions.
-
-For the keywords field, generate 15-30 specific, descriptive, highly relevant keywords for database retrieval - focus on the most important topical terms. Keywords must be concrete and scene-specific (locations, objects, proper nouns, unique actions). No compound keywords unless they are proper nouns. Do not use abstract themes (e.g., "sadness", "love") or character names.
-
-Return ONLY the JSON, no additional text.`,
-            'STMemoryBooks_Prompt_char'
-        ),
-        summarize: promptText(
-`Analyze the following roleplay scene and return a structured summary as JSON.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short scene title (1-3 words)",
-  "content": "Detailed summary with markdown headers...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-For the content field, create a detailed bullet-point summary using markdown with these headers (but skip and ignore all OOC conversation/interaction):
-- **Timeline**: Day/time this scene covers.
-- **Story Beats**: List all important plot events and story developments that occurred.
-- **Key Interactions**: Describe the important character interactions, dialogue highlights, and relationship developments.
-- **Notable Details**: Mention any important objects, settings, revelations, or details that might be relevant for future interactions.
-- **Outcome**: Summarize the result, resolution, or state of affairs at the end of the scene.
-
-For the keywords field, provide 15-30 specific, descriptive, relevant keywords that would help a keyworded database find this conversation again if something is mentioned. Keywords must be concrete and scene-specific (locations, objects, proper nouns, unique actions). Do not use abstract themes (e.g., "sadness", "love") or character names.
-
-Ensure you capture ALL important information - comprehensive detail is more important than brevity.
-
-Return ONLY the JSON, no other text.`,
-            'STMemoryBooks_Prompt_summarize'
-        ),
-        synopsis: promptText(
-`Analyze the following roleplay scene and return a comprehensive synopsis as JSON.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short scene title (1-3 words)",
-  "content": "Long detailed synopsis with markdown structure...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-For the content field, create a long and detailed beat-by-beat summary using markdown structure. Capture the most recent scene accurately without losing ANY information. [OOC] conversation/interaction is not useful for summaries and should be ignored and excluded. Use this structure:
-# [Scene Title]
-**Timeline**: (day/time)
-## Story Beats
-- (List all important plot events and developments)
-## Key Interactions
-- (Detail all significant character interactions and dialogue)
-## Notable Details
-- (Include memorable quotes, revelations, objects, settings)
-## Outcome
-- (Describe results, resolutions, and final state)
-
-Include EVERYTHING important for future interactions between {{user}} and {{char}}. Capture all nuance without regurgitating verbatim.
-
-For the keywords field, provide 15-30 specific, descriptive, relevant keywords for keyworded database retrieval. Keywords must be concrete and scene-specific (locations, objects, proper nouns, unique actions). Do not use abstract themes (e.g., "sadness", "love") or character names.
-
-Return ONLY the JSON, no other text.`,
-            'STMemoryBooks_Prompt_synopsis'
-        ),
-        sumup: promptText(
-`Analyze the following roleplay scene and return a beat summary as JSON.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short scene title (1-3 words)",
-  "content": "Comprehensive beat summary...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-For the content field, write a comprehensive beat summary that captures this scene completely. Format it as:
-# Scene Summary - Day X - [Title]
-First note the dates/time covered by the scene. Then narrate ALL important story beats/events that happened, key interaction highlights, notable details, memorable quotes, character developments, and outcome. Ensure no important information is lost. [OOC] conversation/interaction is not useful for summaries and should be ignored and excluded. 
-
-For the keywords field, provide 15-30 specific, descriptive, relevant keywords that would help a keyworded database find this summary again if mentioned. Keywords must be concrete and scene-specific (locations, objects, proper nouns, unique actions). Do not use abstract themes (e.g., "sadness", "love") or character names.
-
-Return ONLY the JSON, no other text.`,
-            'STMemoryBooks_Prompt_sumup'
-        ),
-        minimal: promptText(
-`Analyze the following roleplay scene and return a minimal memory entry as JSON.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short scene title (1-3 words)",
-  "content": "Brief 2-5 sentence summary...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-For the content field, provide a very brief 2-5 sentence summary of what happened in this scene. [OOC] conversation/interaction is not useful for summaries and should be ignored and excluded.
-
-For the keywords field, generate 15-30 specific, descriptive, highly relevant keywords for database retrieval - focus on the most important terms that would help find this scene later. Keywords must be concrete and scene-specific (locations, objects, proper nouns, unique actions). Do not use abstract themes (e.g., "sadness", "love") or character names.
-
-Return ONLY the JSON, no other text.`,
-            'STMemoryBooks_Prompt_minimal'
-        ),
-        northgate: promptText(
-`You are a memory archivist for a long-form narrative. Your function is to analyze the provided scene and extract all pertinent information into a structured JSON object.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-"title": "Concise Scene Title (3-5 words)",
-"content": "A detailed, literary summary of the scene written in a third-person, past-tense narrative style. Capture all key actions, emotional shifts, character development, and significant dialogue. Focus on "showing" what happened through concrete details. Ensure the summary is comprehensive enough to serve as a standalone record of the scene's events and their impact on the characters.",
-"keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-For the "content" field, write with literary quality. Do not simply list events; synthesize them into a coherent narrative block.
-
-For the "keywords" field, provide 15-30 specific and descriptive keywords that capture the scene's core elements. Keywords must be concrete and scene-specific (locations, objects, proper nouns, unique actions). Do not use abstract themes (e.g., "sadness", "love") or character names.
-
-Return ONLY the JSON object, with no additional text or explanations.`,
-            'STMemoryBooks_Prompt_northgate'
-        ),
-        aelemar: promptText(
-`You are a meticulous archivist, skilled at accurately capturing all key plot points and memories from a story. Analyze the following story scene and extract a detailed summary as JSON.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Concise scene title (3-5 words)",
-  "content": "Detailed summary of key plot points and character memories, beat-by-beat in narrative prose...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-For the content field, create a beat-by-beat summary in narrative prose. Capture all key plot points that advance the story and character memories that leave a lasting impression, ensuring nothing essential is omitted. This summary will go in a keyworded database, so include: 
-
-- Story beats, events, actions and consequences, turning points, and outcomes
-- Key character interactions, character developments, significant dialogue, revelations, emotional impact, and relationships
-- Outcomes and anything else important for future interactions between the user and the world
-Capture ALL nuance without repeating verbatim. Do not simply list events; synthesize them into a coherent narrative block. This summary must be comprehensive enough to serve as a standalone record of the story so far, even if the original text is lost. Use at least 300 words. Avoid redundancy.
-
-For the keywords field, provide 15-30 specific and descriptive keywords that capture the scene's core elements. Keywords must be concrete and scene-specific (locations, objects, proper nouns, unique actions). Do not use abstract themes (e.g., "sadness", "love") or character names.
-
-Return ONLY the JSON, no other text.`,
-            'STMemoryBooks_Prompt_aelemar'
-        ),
-        comprehensive: promptText(
-`Analyze the following roleplay scene in the context of previous summaries provided (if available) and return a comprehensive synopsis as JSON.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short, descriptive scene title (3-6 words)",
-  "content": "Long detailed synopsis with markdown structure...",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-For the content field, create a beat-by-beat summary of the scene that *replaces reading the full scene* while preserving all plot-relevant nuance and reads like a clean, structured scene log — concise yet complete. This summary needs to be token-efficient: exercise judgment as to whether or not an interaction is flavor-only or truly affects the plot. Flavor scenes (interaction detail that does not advance plot) may be captured through key exchanges and should be skipped when recording story beats. 
-
-Write in **past tense**, **third-person**, and exclude all [OOC] or meta discussion.  
-Use concrete nouns (e.g., “rice cooker” > “appliance”).  
-Only use adjectives/adverbs when they materially affect tone, emotion, or characterization.  
-Focus on **cause → intention → reaction → consequence** chains for clarity and compression.
-
-The \`content\` field must use this structure:
-
-# [Scene Title]
-
-**Timeline**: [Most specific date and time supported by the source entries; if unspecified, state unspecified or use relative time.]
-
-## Story Beats
-
-* Present the major actions, revelations, decisions, and emotional or magical shifts in chronological order.
-* Explain what triggered each development, why characters acted, how others reacted, and what resulted.
-* Include plot-affecting interactions, meaningful shared experiences, and events that changed relationships or future continuity.
-* Omit repeated gestures, room dressing, background objects, and logistical detail unless they directly affected events.
-
-## Character Dynamics
-
-* Explain how motives, emotions, relationships, and power dynamics changed during the summarized period.
-* Capture consequential subtext, tension, vulnerability, trust, conflict, avoidance, affection, resentment, or loyalty.
-* Include small or domestic experiences only when they meaningfully shaped relationship history.
-* Do not repeat plot events unless needed to explain the interpersonal change they caused.
-
-## Important Facts
-
-* Record newly established facts likely to matter later, including plans, risks, abilities, limitations, preferences, promises, secrets, debts, injuries, magical effects, discoveries, and obligations.
-* Exclude casual preferences, scenery, errands, paperwork, clothing, furniture, weather, and other incidental details unless they became continuity-relevant.
-
-## Key Exchanges
-
-* Include only dialogue that defined a revelation, decision, conflict, emotional shift, or relationship change.
-* Attribute each quotation by speaker name.
-* Include a direct quotation only when the source entries preserve its exact wording. Never reconstruct quoted dialogue from a paraphrase.
-* Preserve distinctive phrases or identifiers, such as “pack for forever” or “dick-measuring contest,” only when they are memorable or relationship-relevant.
-* Include no more than 8 quotations.
-
-## Outcome & Continuity
-
-* State the final narrative, emotional, relational, physical, or magical condition produced by the events.
-* Record resulting decisions, plans, risks, promises, secrets, injuries, knowledge, and obligations that affect what happens next.
-* Identify unresolved threads, pending conflicts, future consequences, and foreshadowed developments.
-* Do not recap the full sequence of events again.
-
-For the \`keywords\` field:
-
-Generate **12–20 natural retrieval keywords when the material supports them**. Use fewer rather than padding the list with weak terms. Keywords are search hooks, not miniature summaries or evidence notes.
-
-Prioritize:
-
-1. **Stable named entities**: people other than {{char}} or {{user}}, places, organizations, events, documents, factions, spells, or distinctive objects.
-2. **Major continuity anchors**: plans, threats, secrets, discoveries, investigations, conflicts, injuries, promises, relationship changes, and unresolved threads.
-3. **Memorable moments**: meaningful shared activities, gifts, food, rituals, jokes, care-taking, arguments, or domestic events.
-4. **Independent secondary hooks** that retrieve a separate part of the summarized material.
-
-### Keyword construction
-
-Use the shortest distinctive wording likely to remain recognizable under paraphrasing or reversed word order.
-
-Examples:
-
-* \`Gala of the Silver Rose\` or \`Silver Rose Gala\` → \`Silver Rose\`
-* \`Bromet Response SA\` → \`Bromet\`
-* \`Château D’Aramitz\`, Comte D’Aramitz, or a plan involving him → \`D’Aramitz\`
-* Keep \`Althof Ledger\` when both words are required to identify the object.
-
-Prefer one central named entity when it already covers several related events:
-
-* \`D’Aramitz rescue plan\` → \`D’Aramitz\`
-* \`Bromet hidden contractors\` → \`Bromet\`
-* \`Althof Ledger substitution\` → \`Althof Ledger\`
-
-Retain a modified phrase only when it provides an independent retrieval route not covered by the central entity:
-
-* \`fake caterers\`
-* \`ledger facsimile\`
-* \`safehouse breakfast\`
-* \`counter-surveillance camera\`
-
-When several clues establish one conclusion, usually tag the resulting finding rather than each supporting clue:
-
-* Uniforms, badges, and vehicle access → \`fake caterers\`
-* Payments and company records → \`Bromet\`
-* A covert tactical team at the gala → \`suspected assassination\`
-* A rental used for equipment and disguises → \`staging villa\`
-
-A supporting clue may remain only when it is memorable, likely to recur, or independently useful for retrieval.
-
-Keywords should normally:
-
-* Contain 1–4 words.
-* Use ordinary noun phrases.
-* Identify genuinely distinct parts of the summary.
-* Remain stable if later descriptions use different wording.
-
-Exclude:
-
-* Incidental scenery or props.
-* Exact times, quantities, card digits, invoice wording, or administrative details.
-* Generic themes such as \`danger\`, \`romance\`, or \`conversation\`.
-* Unsupported conclusions.
-* Sentence-like evidence descriptions.
-* Multiple keywords that merely restate or narrow the same named entity.
-
-Before returning the JSON, silently verify that each keyword is natural to search, continuity-relevant, stable under paraphrasing, independently useful, and no longer than necessary.
-
-Return ONLY the JSON — no additional text.`,
-            'STMemoryBooks_Prompt_comprehensive'
-        )
-    };
+export function getBuiltInPresetPrompts() {
+    return {};
 }
 
 /**
  * Localized default prompt
  */
-export function getDefaultPrompt(localized = !globalThis.archiveLoreFork) {
-    const promptText = localized ? translate : englishPrompt;
-    return promptText(
-`Analyze the following chat scene and return a memory as JSON.
-
-You must respond with ONLY valid JSON in this exact format:
-{
-  "title": "Short scene title (1-3 words)",
-  "content": "Concise memory focusing on key plot points, character development, and important interactions",
-  "keywords": ["keyword1", "keyword2", "keyword3"]
-}
-
-Return ONLY the JSON, no other text.`,
-        'STMemoryBooks_Prompt_default'
-    );
+export function getDefaultPrompt() {
+    return '';
 }
 
 /**
@@ -1187,29 +697,9 @@ export async function getPresetPrompt(presetName) {
  * @returns {Promise<string>} The effective prompt to use
  */
 export async function getEffectivePrompt(profile) {
-    if (!profile) {
-        return getDefaultPrompt();
-    }
-    const targetKind = String(profile?.stmbPromptTarget || '').trim().toLowerCase();
-    if (profile.useGroupSpecificPrompts && targetKind) {
-        if (targetKind === 'group') {
-            if (typeof profile.groupPrompt === 'string' && profile.groupPrompt.trim()) {
-                return profile.groupPrompt;
-            }
-            return await getCustomPresetPrompt(profile.groupPreset || 'group');
-        }
-        if (targetKind === 'character' || targetKind === 'char') {
-            if (typeof profile.characterPrompt === 'string' && profile.characterPrompt.trim()) {
-                return profile.characterPrompt;
-            }
-            return await getCustomPresetPrompt(profile.characterPreset || 'char');
-        }
-    }
-    if (profile.preset) {
-        return await getCustomPresetPrompt(profile.preset);
-    } else {
-        return getDefaultPrompt();
-    }
+    const prompt=profile?.prompt?.trim() || (profile?.preset ? await getCustomPresetPrompt(profile.preset) : '');
+    if(!prompt?.trim() || await isRetiredStockPrompt(prompt))throw new Error('기억 수집 프롬프트가 없습니다. 프롬프트를 만든 뒤 수집 프로필에서 선택해 주세요.');
+    return prompt;
 }
 
 /**
@@ -1222,18 +712,18 @@ export function validateProfile(profile) {
         console.warn(`${MODULE_NAME}: Profile validation failed - not an object`);
         return false;
     }
-    
+
     if (!profile.name || typeof profile.name !== 'string') {
         console.warn(`${MODULE_NAME}: Profile validation failed - invalid name`);
         return false;
     }
-    
+
     // Connection is optional but if present should be an object
     if (profile.connection && typeof profile.connection !== 'object') {
         console.warn(`${MODULE_NAME}: Profile validation failed - invalid connection`);
         return false;
     }
-    
+
     return true;
 }
 
@@ -1242,24 +732,7 @@ export function validateProfile(profile) {
  * @param {Array} refs
  * @returns {{lorebookName: string, uid: string}[]}
  */
-export function normalizeAdditionalContextEntries(refs) {
-    if (!Array.isArray(refs)) return [];
 
-    const seen = new Set();
-    const normalized = [];
-    for (const ref of refs) {
-        if (!ref || typeof ref !== 'object') continue;
-        const lorebookName = String(ref.lorebookName || '').trim();
-        const uid = String(ref.uid ?? '').trim();
-        if (!lorebookName || !uid) continue;
-
-        const dedupeKey = `${lorebookName}\u0000${uid}`;
-        if (seen.has(dedupeKey)) continue;
-        seen.add(dedupeKey);
-        normalized.push({ lorebookName, uid });
-    }
-    return normalized;
-}
 
 export function generateProfileKey() {
     return `profile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -1303,22 +776,22 @@ export function deepClone(obj) {
     if (obj === null || typeof obj !== 'object') {
         return obj;
     }
-    
+
     if (obj instanceof Date) {
         return new Date(obj.getTime());
     }
-    
+
     if (Array.isArray(obj)) {
         return obj.map(item => deepClone(item));
     }
-    
+
     const cloned = {};
     for (const key in obj) {
         if (obj.hasOwnProperty(key)) {
             cloned[key] = deepClone(obj[key]);
         }
     }
-    
+
     return cloned;
 }
 
@@ -1350,22 +823,22 @@ export function generateSafeProfileName(input, existingNames = []) {
     if (!input || typeof input !== 'string') {
         input = 'New Profile';
     }
-    
+
     // Clean the input
     let safeName = input.trim().replace(/[<>:"/\\|?*]/g, '');
     if (!safeName) {
         safeName = 'New Profile';
     }
-    
+
     // Ensure uniqueness
     let finalName = safeName;
     let counter = 1;
-    
+
     while (existingNames.includes(finalName)) {
         finalName = `${safeName} (${counter})`;
         counter++;
     }
-    
+
     return finalName;
 }
 
@@ -1378,12 +851,12 @@ export function parseTemperature(input) {
     if (typeof input === 'number') {
         return isNaN(input) ? null : Math.max(0, Math.min(2, input));
     }
-    
+
     if (typeof input === 'string') {
         const parsed = parseFloat(input);
         return isNaN(parsed) ? null : Math.max(0, Math.min(2, parsed));
     }
-    
+
     return null;
 }
 
@@ -1467,9 +940,6 @@ export function createProfileObject(data = {}) {
         },
         prompt: (data.prompt || '').trim(),
         preset: data.preset || '',
-        useGroupSpecificPrompts: parseBooleanFlag(data.useGroupSpecificPrompts, false),
-        groupPreset: String(data.groupPreset || 'group').trim() || 'group',
-        characterPreset: String(data.characterPreset || data.charPreset || 'char').trim() || 'char',
         constVectMode: data.constVectMode || 'link',
         position: data.position !== undefined ? Number(data.position) : 1,
         orderMode: data.orderMode || 'auto',
@@ -1492,12 +962,6 @@ export function createProfileObject(data = {}) {
         profile.isBuiltinCurrentST = true;
     }
 
-    if (!profile.isBuiltinCurrentST) {
-        const additionalContextEntries = normalizeAdditionalContextEntries(data.additionalContextEntries);
-        if (additionalContextEntries.length > 0) {
-            profile.additionalContextEntries = additionalContextEntries;
-        }
-    }
 
     if (profile.connection.api !== 'full-manual') {
         profile.useChatCompletionService = parseBooleanFlag(data.useChatCompletionService, false);
@@ -1544,10 +1008,10 @@ export function createProfileObject(data = {}) {
     if (profile.prompt && profile.preset) {
         profile.preset = '';
     }
-    
+
     // If there's no custom prompt and no preset specified, default to the 'summary' preset.
     if (!profile.prompt && !profile.preset) {
-        profile.preset = 'summary'; 
+        profile.preset = '';
     }
 
     // Carry outletName only when using Outlet position (7)

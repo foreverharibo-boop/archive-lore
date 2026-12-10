@@ -158,7 +158,6 @@ export const settingsTemplate = Handlebars.compile(`
             </select>
             <input type="text" id="stmb-custom-title-format" class="text_pole marginTop5 {{#unless showCustomInput}}displayNone{{/unless}}"
                 data-i18n="[placeholder]STMemoryBooks_EnterCustomFormat" placeholder="Enter custom format" value="{{titleFormat}}">
-            <small class="opacity50p">[0], [00], [000]은 자동 번호입니다. 제목·장면·인물·사용자·메시지·프로필·날짜·시간 태그를 사용할 수 있습니다.</small>
         </div>
 
         <div class="world_entry_form_control">

@@ -74,7 +74,8 @@ try{
   assert.equal(await page.locator('.popup-button-custom').count(),0);
   for(let round=0;round<2;round++){
    await page.locator('[data-home-tab=settings]').click();
-   for(const id of ['stmb-manual-mode-enabled','stmb-auto-create-lorebook','stmb-lorebook-name-template','stmb-narrator-mode-enabled','stmb-import-profiles','stmb-export-profiles','stmb-delete-profile']) assert(await page.locator('#'+id).isVisible(),id);
+   assert.equal(await page.locator('.al-feature-home #stmb-delete-profile, .al-feature-home #stmb-context-settings').count(),0);
+   for(const id of ['stmb-manual-mode-enabled','stmb-auto-create-lorebook','stmb-lorebook-name-template','stmb-narrator-mode-enabled','stmb-import-profiles','stmb-export-profiles']) assert(await page.locator('#'+id).isVisible(),id);
    assert(!await page.locator('#stmb-profile-summary').isVisible());
    await page.locator('#stmb-import-profiles').click();assert.equal(await page.evaluate(()=>calls.at(-1)),'stmb-import-profiles');
    await page.evaluate(()=>repaint());

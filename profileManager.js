@@ -77,7 +77,6 @@ const profileEditTemplate = Handlebars.compile(`
 
     <div class="world_entry_form_control marginTop5">
         <h4 data-i18n="STMemoryBooks_TitleFormat">Memory Title Format:</h4>
-        <small class="opacity50p">[0], [00], [000]은 자동 번호입니다. 제목·장면·인물·사용자·메시지·프로필·날짜·시간 태그를 사용할 수 있습니다.</small>
         <select id="stmb-profile-title-format-select" class="text_pole">
             {{#each titleFormats}}
             <option value="{{value}}" {{#if isSelected}}selected{{/if}}>{{#if label}}{{label}}{{else}}{{value}}{{/if}}</option>
@@ -244,6 +243,7 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
         setupProfileEditEventHandlers(popupInstance, settings, {
             additionalContextEntries: isBuiltinCurrentST ? [] : profile.additionalContextEntries,
         });
+        mountProfileDeleteButton(popupInstance, settings, profile, refreshCallback);
 
         const result = await popupInstance.show();
 
@@ -366,11 +366,37 @@ export async function newProfile(settings, refreshCallback) {
 }
 
 /**
- * Delete an existing profile
- * @param {Object} settings - Extension settings
- * @param {number} profileIndex - The index of the profile to delete
- * @param {Function} refreshCallback - Function to refresh UI after changes
+ * Add profile deletion to the editor footer without submitting the edit form.
  */
+function mountProfileDeleteButton(popup, settings, profile, refreshCallback) {
+    const controls = popup.dlg.querySelector('.popup-controls');
+    if (!controls) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'menu_button al-profile-delete';
+    button.textContent = translate('Delete', 'STMemoryBooks_Delete');
+    button.disabled = !!profile.isBuiltinCurrentST || settings.profiles.length <= 1;
+    if (button.disabled) button.title = profile.isBuiltinCurrentST
+        ? translate('Cannot delete the "Current SillyTavern Settings" profile - it is required for the extension to work', 'STMemoryBooks_CannotDeleteDefaultProfile')
+        : translate('Cannot delete the last profile', 'STMemoryBooks_CannotDeleteLastProfile');
+    button.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        button.disabled = true;
+        try {
+            const index = settings.profiles.indexOf(profile);
+            if (index >= 0) await deleteProfile(settings, index, refreshCallback);
+            // A cancelled confirmation leaves this editor and its unsaved inputs intact.
+            // Successful deletion closes without running the profile-save path.
+            if (!settings.profiles.includes(profile)) await popup.completeCancelled();
+        } finally {
+            button.disabled = !!profile.isBuiltinCurrentST || settings.profiles.length <= 1;
+        }
+    });
+    controls.append(button);
+}
+
+/** Delete an existing profile after confirmation, retaining required profiles. */
 export async function deleteProfile(settings, profileIndex, refreshCallback) {
     if (settings.profiles.length <= 1) {
         toastr.error(translate('Cannot delete the last profile', 'STMemoryBooks_CannotDeleteLastProfile'), 'STMemoryBooks');
@@ -378,6 +404,7 @@ export async function deleteProfile(settings, profileIndex, refreshCallback) {
     }
 
     const profile = settings.profiles[profileIndex];
+    if (!profile) return;
 
     // Prevent deletion of the required default profile
     if (profile?.isBuiltinCurrentST) {
@@ -390,7 +417,9 @@ export async function deleteProfile(settings, profileIndex, refreshCallback) {
         const result = await new Popup(confirmText, POPUP_TYPE.CONFIRM, '').show();
 
         if (result === POPUP_RESULT.AFFIRMATIVE) {
-            const deletedName = profile.name;
+            // Resolve the same profile again in case another operation changed the list.
+            profileIndex = settings.profiles.indexOf(profile);
+            if (profileIndex < 0 || settings.profiles.length <= 1) return;
             settings.profiles.splice(profileIndex, 1);
 
             // If we deleted the profile that was the default, reset default to the first profile.

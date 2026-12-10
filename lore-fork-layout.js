@@ -25,7 +25,6 @@ export const FEATURE_GROUPS = [
         ['stmb-prompt-manager','기억 수집 프롬프트','새 기억을 요약할 형식과 기준을 편집합니다.'],
         ['stmb-arc-prompt-manager','통합 프롬프트','여러 기억을 아크 등으로 묶는 기준을 편집합니다.'],
         ['stmb-general-settings','일반·고급 설정','미리보기·분기·되돌리기 등 메모리북 기능을 설정합니다.'],
-        ['stmb-delete-profile','선택한 수집 프로필 삭제','현재 선택한 수집 프로필을 삭제합니다.'],
         ['stmb-export-profiles','수집 프로필 내보내기','수집 프로필을 파일로 백업합니다.'],
         ['stmb-import-profiles','수집 프로필 가져오기','파일에서 수집 프로필을 가져옵니다.'],
         ['stmb-pending-progress','대기 중인 저장 확인','아직 완료되지 않은 기억 저장 기록을 확인합니다.'],
@@ -35,7 +34,7 @@ export const FEATURE_GROUPS = [
 const PANES = [
     ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover']],
     ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-consolidation-recovery','stmb-pending-progress']],
-    ['settings','설정','연결, 자동 수집과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-automatic-memories-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-general-settings','stmb-export-profiles','stmb-import-profiles','stmb-delete-profile']],
+    ['settings','설정','연결, 자동 수집과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-automatic-memories-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-general-settings','stmb-export-profiles','stmb-import-profiles']],
 ];
 
 export function restoreFeatureButtons(root) {

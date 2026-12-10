@@ -97,7 +97,6 @@ import {
 import {
   editProfile,
   newProfile,
-  deleteProfile,
   exportProfiles,
   importProfiles,
   validateAndFixProfiles,
@@ -203,7 +202,6 @@ import {
   getChatContextSettingKey,
   hasValidChatContextSettingSelection,
   maybePromptForMigratedContextSetting,
-  showContextSettingsPopup,
 } from "./contextSettingsPopup.js";
 import {
   runSummaryAnalysisSequential,
@@ -7786,30 +7784,6 @@ function populateInlineButtons() {
         }
       },
     },
-    {
-      text: "🗑️ " + translate("Delete Profile", "STMemoryBooks_DeleteProfile"),
-      id: "stmb-delete-profile",
-      action: async () => {
-        try {
-          const profileSelect = currentPopupInstance?.dlg?.querySelector(
-            "#stmb-profile-select",
-          );
-          if (!profileSelect) return;
-
-          const selectedIndex = readIntInput(profileSelect, settings.defaultProfile ?? 0);
-          await deleteProfile(settings, selectedIndex, refreshPopupContent);
-        } catch (error) {
-          console.error(`${MODULE_NAME}: Error in delete profile:`, error);
-          toastr.error(
-            translate(
-              "Failed to delete profile",
-              "STMemoryBooks_FailedToDeleteProfile",
-            ),
-            "STMemoryBooks",
-          );
-        }
-      },
-    },
   ];
 
   // Create additional function buttons
@@ -7928,24 +7902,6 @@ function populateInlineButtons() {
             translate(
               "Failed to open Trackers & Side Prompts Manager",
               "STMemoryBooks_FailedToOpenSidePrompts",
-            ),
-            "STMemoryBooks",
-          );
-        }
-      },
-    },
-    {
-      text: "📎 " + translate("Context Settings", "STMemoryBooks_ContextSettings_Title"),
-      id: "stmb-context-settings",
-      action: async () => {
-        try {
-          await showContextSettingsPopup();
-        } catch (error) {
-          console.error(`${MODULE_NAME}: Error opening Context Settings:`, error);
-          toastr.error(
-            translate(
-              "Failed to open Context Settings",
-              "STMemoryBooks_ContextSettings_OpenFailed",
             ),
             "STMemoryBooks",
           );

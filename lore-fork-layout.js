@@ -14,7 +14,6 @@ export const FEATURE_GROUPS = [
         ['stmb-consolidation-recovery','중단된 압축 복구','중단된 기억 압축 작업의 저장 상태를 확인합니다.'],
     ]],
     ['클립·사이드 기록', '장면 요약과 별도로 문구·주제·변화하는 상태를 관리합니다.', [
-        ['stmb-topical-clip','주제별 클립','특정 주제의 정보를 모아 정리합니다. 일반 클립은 대화 문구를 선택해 저장합니다.'],
         ['stmb-side-prompts','사이드 프롬프트','관계·약속 등 기록의 프롬프트와 실행 조건을 설정합니다.'],
         ['stmb-clip-review-suggestions','기억 보완 제안','기존 기억에서 보완할 부분을 AI에게 검토받습니다.'],
     ]],
@@ -33,7 +32,7 @@ export const FEATURE_GROUPS = [
 
 const PANES = [
     ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover']],
-    ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-topical-clip','stmb-clip-review-suggestions','stmb-consolidation-recovery']],
+    ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-clip-review-suggestions','stmb-consolidation-recovery']],
     ['settings','설정','연결, 자동 수집과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-automatic-memories-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-context-settings','stmb-general-settings']],
 ];
 

@@ -38,7 +38,7 @@ Open **magic wand → Archive Lore** or `/al`:
 | --- | --- |
 | 수집·자동화 | Collect selected scenes, explicit message ranges, catch-up, automatic message/token triggers, pending work |
 | 기억 관리 | 여러 기억 압축 (selected entries), 개별 기억 압축 (individual compaction), saved records, native regeneration, recovery |
-| 클립·사이드 기록 | Topical clips, editable side prompts and sets, suggestions; plain clips retain the original text-selection controls |
+| 클립·사이드 기록 | Editable side prompts and sets, ordinary clip suggestions; plain clips retain the original text-selection controls |
 | 검색·주입 | Independent embedding credentials, dialogue/question/vector retrieval, diagnostics and preview |
 | 프롬프트·고급 설정 | Original memory/consolidation prompts, additional context, general settings and profiles |
 
@@ -299,7 +299,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 - [12. Narrator Mode](#12-narrator-mode)
 - [13. Branching Chats](#13-branching-chats)
 - [14. Clips](#14-clips)
-- [15. Topical Clips](#15-topical-clips)
+- [15. Retired Topical Clips](#15-retired-topical-clips)
 - [16. Side Prompts](#16-side-prompts)
 - [17. Consolidation](#17-consolidation)
 - [18. Compaction](#18-compaction)
@@ -402,7 +402,7 @@ A **Memory Book** is an ordinary SillyTavern lorebook used by STMB. It can be op
 
 - scene Memories;
 - Arc, Chapter, Book, Legend, Series, or Epic summaries;
-- Clip and Topical Clip entries;
+- Clip entries (including previously saved Topical Clips);
 - Side Prompt tracker entries;
 - other STMB-managed entries.
 
@@ -427,7 +427,6 @@ Hiding processed messages does not delete them. It prevents those messages from 
 |---|---|---|
 | Summarize one selected or automatic chat range | **Memory** | “Remember what happened in this scene.” |
 | Save selected chat wording or one fact | **Clip** | “Save this note.” |
-| Gather facts about one subject from saved Memories | **Topical Clip** | “Gather everything my Memories say about this.” |
 | Maintain changing information over repeated runs | **Side Prompt** | “Keep this tracker updated.” |
 | Combine several lower-tier Memories or summaries | **Consolidation** | “Roll these entries into a higher-level recap.” |
 | Shorten one existing STMB-managed entry | **Compaction** | “Trim this entry without losing its facts.” |
@@ -435,8 +434,6 @@ Hiding processed messages does not delete them. It prevents those messages from 
 
 ### Feature distinctions that users commonly confuse
 
-- **Clip vs Topical Clip:** A Clip starts with text highlighted in the current chat. A Topical Clip starts with existing confirmed STMB Memories.
-- **Topical Clip vs Side Prompt:** A Topical Clip is run manually to gather a topic. A Side Prompt can repeatedly maintain a changing tracker.
 - **Compaction vs Consolidation:** Compaction rewrites one entry. Consolidation creates a new higher-tier summary from several entries.
 - **Memory vs Side Prompt:** Memories are normally sequential scene records. Side Prompts usually update or overwrite one continuing support document.
 - **Generation vs retrieval:** Creating an entry does not guarantee that SillyTavern later activates it.
@@ -1325,135 +1322,11 @@ Clips save only the chosen text. They do not add source attribution automaticall
 
 ---
 
-## 15. Topical Clips
+## 15. Retired Topical Clips
 
-A Topical Clip reads confirmed STMB Memory entries, an explicit range of messages from the current chat, or both, and asks an AI to produce a focused “about this topic” entry. Eligible Memory sources can include scene Memories and consolidated summaries; Clip and Side Prompt entries are excluded as sources.
+Archive Lore no longer provides Topical Clip creation, updating, combination, chat-selection Extract, or automatic topic discovery. Existing lorebook entries and their metadata remain intact. Ordinary selected-text Clips and individual entry Compaction remain available.
 
-### 15.1 Use Topical Clip when
-
-Information about one subject is spread across several Memories, for example:
-
-- a recurring NPC;
-- a relationship history;
-- a location or faction;
-- an investigation or mystery;
-- powers, injuries, promises, preferences, or secrets;
-- an important object;
-- an unresolved plot thread.
-
-Topical Clip is organized by subject, not by the chronology of every source Memory.
-
-### 15.2 Source restrictions
-
-Topical Clip uses:
-
-- confirmed STMB Memory entries from the selected source book, including eligible consolidated summaries.
-- messages from an explicitly selected inclusive `X-Y` range in the current chat. Hidden messages are included only when **Also use hidden messages** is checked.
-
-The **Include saved Memories** and **Include chat messages** controls can be used separately or together. **Also use hidden messages**, directly below **Include chat messages**, controls whether message ranges and Extract selections include hidden messages. It defaults to unchecked and is saved globally, with the same setting available in General Settings directly below **Unhide hidden messages for memory generation**. Topical Clip reads hidden messages without changing their visibility and independently of the unhide-before-memory setting.
-
-When the Topical Clip window opens, **Start message ID** defaults to the selected scene-start, otherwise the highest processed Memory message ID (the value returned by `/stmb-highest`), otherwise `0`. **End message ID** defaults to the selected scene-end, otherwise the current last message ID; it stays blank in an empty chat. Message IDs are zero-based, and the highest processed ID is used directly without adding one. These defaults are set once when the window opens. You can edit them, and changing modes, targets, or Memory Books preserves your edits. Invalid or reversed ranges must be corrected before generating.
-
-It does not use:
-
-- chat messages outside the selected range;
-- ordinary Clip entries;
-- Side Prompt entries;
-- unrelated ordinary lorebook entries.
-
-### 15.3 Create a Topical Clip
-
-1. Open Memory Books.
-2. Click **Topical Clip**.
-3. Choose the source Memory Book.
-4. Enter the topic.
-5. Enter activation keywords, or leave them blank to use the topic.
-6. Choose a new entry or an existing `[STMB Clip]` update target.
-7. Choose saved Memories, chat messages, or both as sources.
-8. Optionally select only specific source Memories. For chat messages, enter an exact range or click **Extract…** to search the full current chat and select individual messages, including noncontiguous messages. Check **Also use hidden messages** to include selected hidden messages.
-9. Choose the generation profile.
-10. Generate the draft.
-11. Review and edit it.
-12. Save only when correct.
-
-The generated draft is never saved automatically.
-
-**Edit Topical Format** controls the saved entry's outer text. Its default uses the existing `=== title ===` and `=== END title ===` borders. The format must contain `{{CONTENT}}` exactly once; `{{TITLE}}` is optional. For example, `## {{TITLE}}` followed by `{{CONTENT}}` saves a Markdown heading, while `{{CONTENT}}` alone saves the body without borders. The preview shows the result. Reset restores the built-in format. A new preference affects subsequent saves, not existing entries. Ordinary Clip appends preserve the format recorded on an entry; Topical Clip updates use the current preference for that clip type.
-
-The insertion override lets you select a position and order for this save. Selecting **Outlet** requires an **Outlet Name**. An update target or ordinary Clip target that is disabled is hidden by default; **Show disabled clips** reveals it. Saving an update to a disabled Topical Clip enables it.
-
-### Combine existing Topical Clips
-
-In the **Topical Clip** window, click **Combine Clips**. Select a Memory Book, choose at least two Topical Clips (use **Show disabled clips** to include disabled clips), and enter the new clip's title. Only Topical Clips created by STMB appear; ordinary Clips are excluded. The new clip's activation keywords are the union of the selected clips' primary keywords, without duplicates. Secondary keyword conditions are not copied.
-
-Choose a generation profile and click **Generate Draft**. The AI receives each selected clip's title and full content and is asked to consolidate supported facts, remove repetition, and retain unresolved conflicts. Review and edit the draft before saving. Changing the selected sources, title, or Memory Book clears the draft. If a source changes before saving, generate a fresh draft.
-
-**Edit Combine Clips Prompt** changes the AI consolidation instructions. Its template requires `{{SOURCE_CLIPS}}` exactly once and can use `{{TITLE}}`. **Edit Combined Format** independently controls how the saved result is wrapped, using the same `{{CONTENT}}` and optional `{{TITLE}}` placeholders as Topical Format. Both editors offer Reset to Default. The insertion override includes position, Outlet Name when Outlet is chosen, and order.
-
-**Disable original clips after saving** is checked by default. Uncheck it to preserve their current activation states. Saving creates the new enabled Topical Clip and, when checked, disables the originals in the same Memory Book update. The originals are never deleted. The combined clip records its source IDs separately from normal Topical Clip Memory-source history.
-
-When text is highlighted in the chat, the floating control offers **Clip** and **Extract**. Extract opens the same message picker with the highlighted text as its search query. It searches the full history of the current chat, including messages that are not rendered onscreen. An empty search lists all messages. Search matches literal text or speaker names, ignoring case; **Hidden only** restricts matches to hidden messages.
-
-Results appear in batches of 50. Use **Load more** to display more matches, expand a result to read its complete text with highlighted matches, or use **Previous message** and **Next message** to reveal surrounding context. Context messages are not selected automatically and can appear even when they do not match the search or Hidden only filter. Hidden messages are labeled; selected hidden messages are included in the Topical Clip source only when **Also use hidden messages** is checked, without unhiding them in the chat.
-
-Selections are retained across searches and filter changes. The selection count includes messages outside the displayed results. **Select loaded results** selects every displayed result, including any revealed context messages; **Clear selection** removes all selections. Choose **Topical Clip** from standalone Extract or **Use selected messages** when returning to an existing editor. The query supplies the initial topic and keywords, which remain editable.
-
-STMB records source fingerprints when messages enter the picker and checks selected messages before accepting them, generating a draft, and saving it. If a selected source changes, **Refresh results** clears the selection and reloads the results so you can select sources again. Finish or cancel any unfinished message edit before searching. Switching chats closes the picker. Extract does not search other chats.
-
-### 15.4 Updating an existing Topical Clip
-
-After a successful run, STMB records which source Memories were used and, when applicable, the source chat, message range, message IDs, and hashes. A later Memory-based update normally sends only new or changed source Memories together with the existing Clip content. Review the pre-populated message range or enter a different range for each run.
-
-Use **Rebuild from all source memories** when:
-
-- the current entry is incomplete or disorganized;
-- the prompt changed;
-- older Memories were substantially edited;
-- the whole topic should be reconsidered.
-
-### 15.5 Manual source selection and token warnings
-
-Use **Use only selected memories** when the book is large, the topic is limited to one story period, names overlap, or strict evidence control is needed.
-
-STMB estimates request size and warns when the configured token threshold is exceeded. Reduce sources, raise the threshold deliberately, or run once anyway.
-
-### 15.6 Review standard
-
-Check that the draft:
-
-- stays on topic;
-- preserves names and relationships;
-- includes major relevant facts;
-- identifies contradictions rather than silently choosing one version;
-- does not invent explanations unsupported by source Memories;
-- merges updates without unnecessary duplication.
-
-### 15.7 Prompt placeholders
-
-A custom Topical Clip prompt must include `{{SOURCE_MEMORIES}}` when saved Memories are selected and `{{SOURCE_MESSAGES}}` when chat messages are selected.
-
-Source placeholders:
-
-```text
-{{SOURCE_MEMORIES}}
-{{SOURCE_MESSAGES}}
-```
-
-Supported placeholders include:
-
-```text
-{{MODE}}
-{{TOPIC}}
-{{KEYWORDS}}
-{{EXISTING_CLIP}}
-{{EXISTING_ENTRY_CONTENT}}
-{{SOURCE_MEMORIES}}
-{{SOURCE_MESSAGES}}
-```
-
-Reset to Default if a custom prompt stops producing useful output.
-
----
+Legacy Memory Assistance **Suggest** settings become **Off**; **Update and Suggest** becomes **Update**. These migrations also apply when executing previously queued jobs. Existing topical entries are excluded from Memory Assistance review, and stored topical replacements cannot be applied.
 
 ## 16. Side Prompts
 
@@ -1518,38 +1391,17 @@ A selected set replaces individually enabled automatic prompts for that chat. It
 
 #### Memory Assistance Side Prompt
 
-**Memory Assistance** is a reserved Side Prompt with five independent modes. It runs after successfully saved Memories regardless of ordinary Side Prompt enablement or the selected Side Prompt Set. It does not run during Memory regeneration.
+**Memory Assistance** reviews ordinary Clips after a Memory is saved, independently of ordinary Side Prompt enablement and the selected Side Prompt Set. It does not run during Memory regeneration. Disabled Clips and legacy Topical Clips are excluded.
 
-Memory Assistance compares the raw processed scene with enabled ordinary and Topical Clips in each Memory Book that received the Memory. It sends each reviewed Clip's title/topic, keywords, current content, stable ID, and type to the AI. Disabled Clips are excluded from queries and hidden from pending suggestions without deleting saved reports.
+- **Off** disables automatic Memory Assistance.
+- **Update** proposes exact excerpts from the processed scene for approval in **Memory Assistance Suggestions**. More than five Clips open a selection list with **Query Selected** and **Query All**.
+- **Automatic** reviews all eligible Clips in token-based batches and directly applies valid additions. Failed additions remain available for manual review.
 
-When the job queue is available, each target Memory Book receives a separate **Memory Assistance** job after the Memory is saved. A request, response-validation, report-save, or automatic-application error marks that job **Failed** and exposes the error in the queue. The saved Memory remains **Completed**, and retrying Memory Assistance does not regenerate the Memory.
+Each Clip receives at most one exact excerpt from a single original message. The response maps Clip UIDs to excerpt strings; an empty object means no updates. The editable Update prompt and connection override remain available. Regex scripts still run on outgoing prompts and incoming responses; rewritten excerpts must match an original scene message to pass validation.
 
-- **Off** disables Memory Assistance.
-- **Update** reviews five or fewer Clips directly; more than five Clips open a selection list. Proposed changes wait for manual approval.
-- **Suggest** discovers new Topical Clip topics without reviewing or updating existing Clips.
-- **Update and Suggest** first performs one topic-discovery request, then runs the same existing-Clip review workflow as Update.
-- **Automatic** reviews every Clip in token-based batches without asking which Clips to review. It directly applies valid ordinary Clip additions, while Topical Clip replacements remain pending for approval in **Memory Assistance Suggestions**.
+When the queue is available, each target Memory Book receives its own job. Request, validation, save, and application errors fail that job without undoing the saved Memory. Retrying does not regenerate the Memory. Reports are stored in **Memory Assistance (STMB SidePrompt)**. Completion notices open the updated book's suggestions. Cancellation clears the previous suggestions.
 
-- In Update and Update and Suggest modes, the larger selection list provides **Query Selected** and **Query All**.
-- Query All and Automatic mode use token-based batches rather than forcing every Clip into one oversized request.
-- Each ordinary Clip receives at most one exact message excerpt proposed as an addition.
-- Topical Clips receive complete replacement drafts.
-- The AI response is a simple JSON object mapping each affected Clip UID directly to its suggested excerpt or replacement. An empty object means that no Clips need updating.
-- Update results are written to `Memory Assistance (STMB SidePrompt)` and remain unapplied until approved through **Memory Assistance Suggestions**.
-- Automatic-mode results record how many ordinary Clip additions were applied and retain Topical Clip replacements and any application failures for manual review.
-- Canceling the selection clears older suggestions so they cannot be mistaken for results from the latest scene.
-
-Update and Suggest uses a separate suggestion-only prompt before the existing-Clip review batches. The request contains the processed scene and a lightweight list of existing Topical Clip titles, topics, and keywords. It does not send ordinary Clips or existing Clip bodies during discovery. The AI returns zero to five new topics as JSON objects containing a topic and activation keywords; `{"topics":[]}` is a valid result.
-
-Suggested topics are saved in the Memory Assistance report. In **Memory Assistance Suggestions**, choose **Review Topics** to see them as checked, editable rows. You can uncheck unwanted topics, edit topic names or keywords, or add additional topics. Confirmed topics open the standard Topical Clip draft workflow one at a time. A pending topic is removed only after its Topical Clip is saved; closing the draft leaves it available through **Memory Assistance Suggestions**.
-
-When reviewable suggestions are ready, STMB opens a completion popup for the updated Memory Book. **Dismiss** closes the notice, while **Go to Suggestions** opens **Memory Assistance Suggestions** with that Memory Book already selected. Opening **Memory Assistance Suggestions** from the extension menu selects the current chat's effective Memory Book first (the chat-bound book in Automatic Mode or the resolved manual book in Manual Mode).
-
-The Update and Topic Suggestions prompts and connection-profile override are independently editable, but both structured response contracts are fixed. Memory Assistance cannot be deleted, duplicated, or placed in a Side Prompt Set.
-
-Memory Assistance honors **Use regex (advanced)** and the configured outgoing and incoming scripts. Outgoing scripts run on the complete prompt for all Clip update batches (ordinary, topical, or mixed) and topic suggestions. They also run on Topical Clip generation prompts that include chat messages, whether selected individually or by range. A failing outgoing script stops the request before it is sent. Incoming scripts run on all responses before JSON parsing and validation. Ordinary Clip additions must still match an excerpt from an original scene message, so outgoing or incoming transformations that rewrite those excerpts can cause suggestions to be rejected. Regex scripts must preserve the required JSON response structure.
-
-Run `/memory-assist` to run Memory Assistance independently, without creating a Memory or running other Side Prompts. It follows the selected Memory Assistance mode; when the setting is **Off**, this manual run uses **Update** without changing the saved setting. It targets the current chat's effective Memory Book (chat-bound in Automatic Mode, resolved manual book in Manual Mode). With no arguments, it reviews the current scene between its start and end markers. If there is no complete current scene, it reports an error asking for a message range. Use `/memory-assist X-Y` to review an inclusive message-ID range, for example `/memory-assist 10-30`. It uses the existing Memory Assistance connection override and suggestion approval behavior. When the job queue is enabled, it creates a standalone Memory Assistance job that can be retried independently.
+The reserved Memory Assistance template cannot be deleted, duplicated, or placed in a Side Prompt Set. **/memory-assist X-Y** runs an explicit message range; without a range it uses the selected scene. Manual use runs Update when automatic assistance is Off.
 
 ### 16.6 Automatic visible-message intervals
 
@@ -2067,7 +1919,7 @@ Weak prompts specify style but not structure, ask for analysis instead of a fina
 
 ### 21.2 Built-in Summary Prompts and choosing one
 
-These presets are for ordinary Memory generation only. They do not control Consolidation, Side Prompts, Topical Clips, or Compaction. A profile selects one under **Memory Creation Method**. **Summary** is the ordinary fallback/default when a profile does not specify another preset. Built-in means supplied by STMB; it does not mean every preset runs or that all of them are equally suitable for one chat.
+These presets are for ordinary Memory generation only. They do not control Consolidation, Side Prompts, or Compaction. A profile selects one under **Memory Creation Method**. **Summary** is the ordinary fallback/default when a profile does not specify another preset. Built-in means supplied by STMB; it does not mean every preset runs or that all of them are equally suitable for one chat.
 
 There is no universal best prompt, because detail, readability, retrieval quality, and token cost pull in different directions. The practical short answer is:
 
@@ -2126,10 +1978,6 @@ Ordinary consolidation requires the schema in Section 17.5. A strong prompt:
 - uses concrete keywords.
 
 The dedicated **Regenerate Consolidation** preset is for one replacement summary and is not selectable as the normal consolidation default.
-
-### 21.6 Topical Clip authoring
-
-The prompt must include `{{SOURCE_MEMORIES}}`, remain focused on the requested topic, distinguish source evidence from inference, merge new material into existing Clip content, and surface contradictions.
 
 ### 21.7 Compaction authoring
 
@@ -2311,7 +2159,7 @@ When teaching from a screenshot, describe the visible icon and label rather than
 
 ## 27. Settings Map and Current Settings Reference
 
-This section is the settings map. It identifies where each user-facing STMB configuration control is located and what it controls. It also lists the important saved and one-run controls in specialized interfaces. One-time content fields used only to create a particular Clip, Topical Clip, Compaction, or preview are documented in their workflow sections rather than repeated here.
+This section is the settings map. It identifies where each user-facing STMB configuration control is located and what it controls. It also lists the important saved and one-run controls in specialized interfaces. One-time content fields used only to create a particular Clip, Compaction, or preview are documented in their workflow sections rather than repeated here.
 
 The common starting path is:
 
@@ -2414,7 +2262,6 @@ These controls are lower in the same **General Settings** popup under **Token Sa
 | **Auto-hide messages after adding memory** | Global | Chooses no automatic hiding, all processed messages through the latest Memory, or only the range used by the latest Memory. Hiding is reversible and does not delete messages. |
 | **Messages to leave unhidden** | Global | Keeps this many recent messages visible when auto-hiding, preserving overlap near the Memory boundary. `0` hides through the applicable scene end. |
 | **Unhide hidden messages for memory generation** | Global | Runs the equivalent of `/unhide X-Y` for the source range before STMB compiles it. The selected auto-hide mode determines what is hidden again after a successful save. |
-| **Also use hidden messages** | Global; also available in Topical Clip | Includes hidden messages in Topical Clip ranges and Extract selections without unhiding them. Defaults to unchecked; independent of unhide-before-memory. |
 
 ### 27.3 Automatic Memories and consolidation reminders
 
@@ -2501,8 +2348,8 @@ Open **Settings → Trackers & Side Prompts** in the main panel.
 | **Activation Mode / Insertion Position / Outlet Name** | Side Prompt editor; per template | Controls activation and placement for the Side Prompt's lorebook entry. |
 | **Insertion Order / Order Value** | Side Prompt editor; per template | Uses automatic Memory-number ordering or a fixed manual order value. |
 | **Prevent Recursion / Delay Until Recursion / Ignore Budget** | Side Prompt editor; per template | Applies the corresponding SillyTavern lorebook-entry recursion and budget flags. |
-| **Memory Assistance Mode** | Edit **Memory Assistance**; global | **Off** disables it; **Update** proposes changes to existing Clips; **Update and Suggest** also discovers Topical Clip topics; **Automatic** directly applies ordinary Clip additions while leaving Topical Clip replacements for approval. |
-| **Update Prompt / Topic Suggestions Prompt** | Edit **Memory Assistance**; per built-in template | Controls its two AI tasks. Their response contracts remain fixed. |
+| **Memory Assistance Mode** | Edit **Memory Assistance**; global | **Off** disables it; **Update** proposes additions to ordinary Clips; **Automatic** applies valid additions. |
+| **Update Prompt** | Edit **Memory Assistance**; per built-in template | Controls ordinary Clip review. The excerpt response contract remains fixed. |
 | **Use a connection profile override** | Edit **Memory Assistance**; per built-in template | Uses the selected STMB profile for Memory Assistance instead of the default. |
 
 ### 27.7 Prompt managers
@@ -2513,20 +2360,9 @@ Open **Settings → Trackers & Side Prompts** in the main panel.
 | **Default consolidation prompt** | **Settings → Consolidation Prompt Manager → Set Default** | Global | Selects the normal prompt preselected by **Consolidate Memories**. Regeneration-only and group-only presets cannot be selected. |
 | **Consolidation Prompt name and prompt text** | **Settings → Consolidation Prompt Manager → New Consolidation Preset** or edit | Per preset | Defines reusable consolidation instructions. The dedicated regeneration and group presets are restricted to those workflows. |
 
-### 27.8 Topical Clip and Compaction defaults
+### 27.8 Compaction defaults
 
-Open **Settings → Topical Clip** or **Settings → Compaction** in the main panel.
-
-| Setting | Location | Scope | What it does |
-|---|---|---|---|
-| **Generation Profile / Compaction Profile** | **Topical Clip → Generation Profile**, or **Compaction → Compaction Profile** | Global shared default | Selects the STMB profile used for Topical Clip generation and Compaction. Changing it in either interface changes the shared selection used by both workflows. |
-| **Topical Clip Prompt** | **Topical Clip → Edit Topical Clip Prompt** | Global | Saves a custom prompt template for Topical Clip generation. **Reset to Default** returns to the current built-in prompt. Required source macros are validated before save or generation. |
-| **Topical Format** | **Topical Clip → Edit Topical Format** | Global | Formats newly saved Topical Clips and later updates. Requires `{{CONTENT}}`; `{{TITLE}}` is optional. |
-| **Combined Format** | **Combine Clips → Edit Combined Format** | Global | Formats newly saved combined clips and later updates, separately from Topical Format. |
-| **Combine Clips Prompt** | **Combine Clips → Edit Combine Clips Prompt** | Global | Defines combination instructions. Requires `{{SOURCE_CLIPS}}`; `{{TITLE}}` is optional. |
-| **Compaction Prompt** | **Compaction → Edit Compaction Prompt** | Global | Saves a custom prompt template for shortening existing Memory, Clip, and Side Prompt entries. **Reset to Default** returns to the current built-in prompt. `{{ENTRY_CONTENT}}` is required. |
-
-The Memory Book, topic, keywords, source inclusion, source selection, message range, draft, and entry selected for Compaction are per-run workflow choices, not persistent settings.
+Open **Settings → Compaction** in the main panel. The Compaction Profile chooses the STMB profile used for individual entry compression. The saved Compaction Prompt is editable and can be reset to its built-in default. Prompt contents and existing profile selections are unchanged by the removal of Topical Clips.
 
 ### 27.9 Consolidate Memories controls
 
@@ -2826,7 +2662,7 @@ If no other lorebook entry starts recursion, a delayed Memory entry may never ac
 
 ### What should a user do after the first successful Memory?
 
-Verify entry retrieval, then enable automatic Memories, choose interval/buffer, enable token hiding, and add Clips or a narrowly defined Side Prompt only when needed. Use Topical Clip and Consolidation after enough Memories exist.
+Verify entry retrieval, then enable automatic Memories, choose interval/buffer, enable token hiding, and add Clips or a narrowly defined Side Prompt only when needed. Use Consolidation after enough Memories exist.
 
 ---
 
@@ -2938,7 +2774,7 @@ For a new user, teach only this sequence first:
 7. Verify that the entry can activate later.
 8. Enable automatic Memories and choose interval/buffer.
 9. Enable auto-hide only after explaining that hidden messages are not deleted.
-10. Introduce Clips, then Side Prompts, then Topical Clip/Consolidation only when the user has a concrete need.
+10. Introduce Clips, then Side Prompts, then Consolidation only when the user has a concrete need.
 
 Do not begin with custom prompts, Full Manual endpoints, multiple character books, Regex, or consolidation unless the user’s actual problem requires them.
 

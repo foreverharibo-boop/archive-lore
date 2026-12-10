@@ -31,7 +31,7 @@ test('all Archive notification call sites use the private binding and old instal
         }
         assert(!/from ['"]\.\.\/\.\.\/\.\.\/popup\.js/.test(source) || name==='lore-popup.js', `${name} bypasses the owned popup lifecycle`);
     }
-    for (const name of ['index.js','clipManager.js','sidePrompts.js','profileManager.js']) {
+    for (const name of ['index.js','clipManager.js','sidePrompts.js','profileManager.js','stmbProgress.js','addlore.js','sceneManager.js']) {
         assert(callers.has(name), `Notification audit must cover ${name}`);
     }
 });

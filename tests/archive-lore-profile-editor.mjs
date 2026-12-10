@@ -39,16 +39,17 @@ const validateProfile=p=>!!p.name&&!!p.connection?.api;
 const generateSafeProfileName=(name,names)=>names.includes(name)?name+' 2':name;
 window.errors=[];const toastr={success(){},error:x=>errors.push(x)};
 window.saves=0;const saveSettingsDebounced=()=>saves++;
-const POPUP_TYPE={TEXT:1},POPUP_RESULT={AFFIRMATIVE:1};
+const POPUP_TYPE={TEXT:1,CONFIRM:2},POPUP_RESULT={AFFIRMATIVE:1};
 class Popup {
- constructor(html,type,value,options){this.dlg=document.createElement('dialog');this.dlg.className='stmb-popup al-fork-surface';this.dlg.innerHTML=html;this.options=options;window.active=this;}
+ constructor(html,type,value,options={}){this.dlg=document.createElement('dialog');this.dlg.className='stmb-popup al-fork-surface';this.dlg.innerHTML=html;const controls=document.createElement('div');controls.className='popup-controls';this.dlg.append(controls);this.options=options;window.active=this;}
  show(){document.body.append(this.dlg);this.dlg.showModal();return new Promise(resolve=>this.resolve=resolve);}
  complete(value){this.dlg.close();this.resolve(value);}
+ completeCancelled(){this.complete(null);}
 }
 Handlebars.registerHelper('eq',(a,b)=>a===b);
 ${['parseTemperature','parseBooleanFlag','clampInt','readIntInput','generateProfileKey','normalizeAdditionalContextEntries','createProfileObject'].map(n=>fn(utils,n)).join('\n')}
 ${template}
-${['buildProfileFromForm','setupProfileEditEventHandlers','newProfile','editProfile'].map(n=>fn(profile,n)).join('\n')}
+${['buildProfileFromForm','setupProfileEditEventHandlers','mountProfileDeleteButton','deleteProfile','newProfile','editProfile'].map(n=>fn(profile,n)).join('\n')}
 window.settings={profiles:[],moduleSettings:{},defaultProfile:0};
 window.refreshes=0;
 const refresh=async()=>{await new Promise(r=>setTimeout(r,10));refreshes++;document.querySelector('#profiles').replaceChildren(...settings.profiles.map(p=>new Option(p.name,p.profileKey)));};
@@ -95,6 +96,27 @@ try{
   await page.evaluate(()=>active.complete(1));await page.waitForFunction(()=>done);
   assert.deepEqual(await page.evaluate(()=>settings.profiles[0].connection),{api:'full-manual',endpoint:'https://example.invalid',apiKey:'test-only',model:'legacy-model',temperature:.25});
   assert.equal(await page.locator('#profiles option').textContent(),'이름 수정');assert.deepEqual(errors,[]);
+  // The footer action deletes the edited profile, not its saved AI connection.
+  await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());settings.profiles.push({name:'Keep',profileKey:'keep',connection:{api:'current_st'}});openEdit();});
+  await page.locator('dialog[open] .al-profile-delete').waitFor();
+  assert.equal(await page.locator('h4[data-i18n="STMemoryBooks_TitleFormat"] + small').count(),0);
+  await page.fill('#stmb-profile-name','Unsaved edit');
+  await page.locator('dialog[open] .al-profile-delete').click();
+  await page.waitForFunction(()=>document.querySelectorAll('dialog[open]').length===2);
+  await page.evaluate(()=>active.complete(0));
+  await page.waitForFunction(()=>!document.querySelector('dialog[open] .al-profile-delete').disabled);
+  assert.equal(await page.inputValue('#stmb-profile-name'),'Unsaved edit');
+  assert.equal(await page.evaluate(()=>settings.profiles.length),2);
+  await page.locator('dialog[open] .al-profile-delete').click();
+  await page.waitForFunction(()=>document.querySelectorAll('dialog[open]').length===2);
+  await page.evaluate(()=>active.complete(1));await page.waitForFunction(()=>done);
+  assert.deepEqual(await page.evaluate(()=>settings.profiles.map(p=>p.profileKey)),['keep']);
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.equal(await page.locator('#profiles option').textContent(),'Keep');
+  await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());openEdit();});
+  await page.locator('dialog[open] .al-profile-delete').waitFor();
+  assert.equal(await page.locator('dialog[open] .al-profile-delete').isDisabled(),true);
+  assert.deepEqual(errors,[]);
   await page.close();console.log('Profile editor and immediate updates passed at '+width+'px');
  }
 }finally{await browser.close();server.close();}

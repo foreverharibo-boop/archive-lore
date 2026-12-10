@@ -20,7 +20,7 @@ import { createInjectionView, mountInjectionMenu } from './lore-injection-view.j
 
 globalThis.archiveLoreFork=true;
 configureArchiveToastTheme(() => nativePreferences(extension_settings.STMemoryBooks));
-await import('./index.build.js');
+await import('./index.build.js?v=profile-editor-actions-20261210');
 await globalThis.archiveLoreMemoryBooks.initialize();
 await import('./archive-lore.js');
 const native=globalThis.archiveLoreMemoryBooks;

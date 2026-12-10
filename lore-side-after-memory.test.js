@@ -36,7 +36,7 @@ test('empty visible history fallback is serializable and interval snapshot input
  assert.doesNotThrow(()=>JSON.stringify(hidden));
 });
 function harness({queued=true, fork=true, after=[], intervals=[], set=false, enabled=true,existing={}}={}) {
- const jobs=[],requests=[],saves=[],errors=[],warnings=[],historyRefs=[],preparations=[];let tasks=0;
+ const jobs=[],requests=[],saves=[],errors=[],warnings=[],notices=[],historyRefs=[],preparations=[];let tasks=0;
  const scope={
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:fork,intervalEvaluationInFlight:false,
   hasActiveStmbJobs:()=>jobs.length>0,getStmbChatKey:()=> 'origin',
@@ -68,9 +68,9 @@ function harness({queued=true, fork=true, after=[], intervals=[], set=false, ena
   resolveSidePromptPreview:async()=>({approved:true,text:'updated'}),createSidePromptRegenerationMetadataFactory:()=>()=>({}),
   withFreshSidePromptLorebook:async(_name,fn)=>fn({entries:{}}),upsertLorebookEntriesBatch:async(_name,_data,items)=>saves.push(...items),
   console:{debug(){},log(){},warn(...args){errors.push(args)},error(...args){errors.push(args)}},MODULE_NAME:'test',performance,Date,
-  toastr:{warning(...args){warnings.push(args)},info(){},success(){},error(...args){errors.push(args)}}};
+  toastr:{warning(...args){warnings.push(args)},info(...args){notices.push(["info",...args])},success(...args){notices.push(["success",...args])},error(...args){errors.push(args)}}};
  vm.createContext(scope);vm.runInContext(extract('evaluateTrackers')+'\n'+extract('runAfterMemory'),scope);
- return {scope,jobs,requests,saves,errors,warnings,historyRefs,preparations,get tasks(){return tasks}};
+ return {scope,jobs,requests,saves,errors,warnings,notices,historyRefs,preparations,get tasks(){return tasks}};
 }
 for(const queued of [true,false])test(`interval 20 runs independently before memory 50 (${queued})`,async()=>{
  const row=template('a',20);const h=harness({queued,intervals:[row]});
@@ -149,4 +149,30 @@ test('independent interval callbacks cannot run during a split collection', asyn
  h.scope.sidePromptCollections.add(h.scope.getStmbChatKey());
  await h.scope.evaluateTrackers();
  assert.equal(h.jobs.length,0);assert.equal(h.preparations.length,0);
+});
+
+for(const queued of [false,true])for(const enabled of [false,true])test(`Archive collection uses its receipt without side completion/queue toasts (queue=${queued}, notifications=${enabled})`,async()=>{
+ const h=harness({queued,after:[template('one',0,true),template('two',0,true)]});let summary;
+ h.scope.extension_settings.STMemoryBooks.moduleSettings.showNotifications=enabled;
+ await h.scope.runAfterMemory(sceneFixture().scene,null,{parentJobId:'memory',onSummary:value=>summary=value});
+ assert.deepEqual(h.notices,[]);assert.deepEqual(h.errors,[]);
+ assert.equal(queued?h.jobs.length:h.saves.length,2);
+ assert.equal(summary.failed,0);assert.equal(summary.pending,queued);
+ assert.equal(summary.updated,queued?0:2);
+});
+
+test('Archive retry queue reports pending work without a second notification',async()=>{
+ const h=harness();let summary;
+ h.scope.structuredClone=structuredClone;
+ h.scope.extension_settings.STMemoryBooks.moduleSettings.showNotifications=true;
+ await h.scope.runAfterMemory(sceneFixture().scene,null,{parentJobId:'memory',retryJobSnapshots:[{type:'sidePrompt',id:'old'}],onSummary:value=>summary=value});
+ assert.equal(h.jobs.length,1);assert.equal(h.jobs[0].parentJobId,'memory');
+ assert.equal(summary.pending,true);assert.deepEqual(h.notices,[]);assert.deepEqual(h.errors,[]);
+});
+
+test('standalone Memory Books keeps its side completion notifications',async()=>{
+ const h=harness({fork:false,queued:false,after:[template('one',0,true)]});
+ h.scope.extension_settings.STMemoryBooks.moduleSettings.showNotifications=true;
+ await h.scope.runAfterMemory(sceneFixture().scene);
+ assert.deepEqual(h.notices.map(n=>n[0]),['success','info']);assert.deepEqual(h.errors,[]);
 });

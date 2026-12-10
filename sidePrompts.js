@@ -1475,7 +1475,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 });
                 if (queuedJob) queued++;
             }
-            if (queued > 0 && extension_settings?.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
+            if (!globalThis.archiveLoreFork && queued > 0 && extension_settings?.STMemoryBooks?.moduleSettings?.showNotifications !== false) {
                 toastr.info(__st_t_tag`Side Prompts after memory queued: ${queued}.`, 'STMemoryBooks');
             }
             summaryPending = queued > 0;
@@ -1546,7 +1546,9 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
         console.debug(`${MODULE_NAME}: runAfterMemory default overrides api=${defaultOverrides.api} model=${defaultOverrides.model} temp=${defaultOverrides.temperature}`);
         const settings = extension_settings?.STMemoryBooks;
         const refreshEditor = settings?.moduleSettings?.refreshEditor !== false;
-        const showNotifications = settings?.moduleSettings?.showNotifications !== false;
+        // Archive reports the whole collection, including these side jobs, in
+        // one completion dialog. Retain failures below, not per-item/total toasts.
+        const showNotifications = !globalThis.archiveLoreFork && settings?.moduleSettings?.showNotifications !== false;
 
         const maxConcurrent = SIDE_PROMPT_CONCURRENCY;
         const lorebookResolveContext = {};

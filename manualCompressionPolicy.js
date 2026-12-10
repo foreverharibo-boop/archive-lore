@@ -37,3 +37,11 @@ export function selectNonOverlappingCompressionEntries(entries, lorebookData, pr
   }
   return entries.filter(entry => selected.has(String(entry.uid)));
 }
+
+// Korean UI copy for Archive Lore's manual compression results.
+export function formatCompressionResult(created, remaining = 0, canceled = false) {
+  let message = `압축 결과 ${created}개를 저장했어요.`;
+  if (remaining > 0) message += ` 처리하지 않은 원본 항목은 ${remaining}개예요.`;
+  if (canceled) message += ' 나머지 압축은 취소했어요.';
+  return message;
+}

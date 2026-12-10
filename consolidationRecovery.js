@@ -5,6 +5,7 @@ import { eventSource, event_types, getRequestHeaders, saveSettings } from '../..
 import { extension_settings } from '../../../extensions.js';
 import { loadWorldInfo } from '../../../world-info.js';
 import { translate } from '../../../i18n.js';
+import { getCompressionTitle } from './manualCompressionPolicy.js';
 import { commitSummaryEntries, prepareSummaryCandidateKeywords, prepareSummaryCandidateTitle } from './arcanalysis.js';
 import { consolidationSourceContentHash, consolidationSourceHash, reconcileConsolidationCheckpoint } from './consolidationReceiptPolicy.js';
 import { getCurrentStmbChatRef, getStmbChatKey, withStmbWriteLane } from './stmbJobs.js';
@@ -64,6 +65,23 @@ async function persist() {
 
 /** Reconciles a persisted intent before it can create an entry. Caller holds the lorebook write lane. */
 export async function resumeConsolidationCheckpoint(checkpoint) {
+    // Keep already-saved legacy receipts readable, but never create a new tiered entry.
+    if (!checkpoint.options.manualCompression && !['needsReview', 'dismissed'].includes(checkpoint.status)) {
+        const book = await loadWorldInfo(checkpoint.lorebookName);
+        if (book?.entries && !Object.values(book.entries).some(entry => entry?.STMB_consolidationCommitId === checkpoint.id)) {
+            const oldOptions = checkpoint.options;
+            const oldCandidate = checkpoint.candidate;
+            checkpoint.options = { ...oldOptions, manualCompression: true };
+            delete checkpoint.options.targetTier;
+            checkpoint.candidate = { ...oldCandidate, STMB_commitTitle: getCompressionTitle(oldCandidate.title) };
+            try { await persist(); }
+            catch (error) {
+                checkpoint.options = oldOptions;
+                checkpoint.candidate = oldCandidate;
+                throw error;
+            }
+        }
+    }
     try { return await reconcileConsolidationCheckpoint(checkpoint, {
         load: () => loadWorldInfo(checkpoint.lorebookName),
         persist,

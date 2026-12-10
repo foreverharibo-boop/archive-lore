@@ -31,6 +31,7 @@
 :is(input,select,textarea):is(.displayNone,[hidden],[style*="display: none"],[style*="display:none"]) + .al-setting-help {display:none!important;}
 /* Host themes may size .menu_button to min-content. Keep action labels horizontal. */
 :is(.al-fork-surface,.al-search-tools,.al-fork-settings,.al-feature-home) .menu_button,
+.al-compression-popup .menu_button,
 #top_chat_stmb_jobs .menu_button {
     display:inline-flex;align-items:center;justify-content:center;gap:6px;
     box-sizing:border-box;flex:0 0 auto!important;width:max-content!important;
@@ -272,3 +273,7 @@ dialog.al-collection-completion {box-sizing:border-box;width:300px!important;max
 .al-collection-reset .al-reset-record:has(input:checked) { background: color-mix(in srgb,currentColor 5%,transparent); }
 .al-collection-reset .al-reset-preview { margin-left: 24px; font-size: .9em; }
 .al-collection-reset .al-reset-preview p { padding: 4px 0; }
+
+/* Compression actions wrap as whole buttons, including nested prompt/result dialogs. */
+.al-compression-popup .buttons_block {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;}
+.al-compression-popup #stmb-compaction-prompt-buttons {margin-top:12px;margin-bottom:8px;}

@@ -134,7 +134,7 @@ test('manual post-save completes recovery records without promoting the result o
   assert.deepEqual(calls,[['book',undefined,'chat',true]]);
 });
 
-for(const preview of [false,true])test(`queued manual compression drops obsolete tiers through generation and ${preview?'preview retry':'direct save'}`,async()=>{
+for(const manualCompression of [false,true])for(const preview of [false,true])test(`queued compression (legacy=${!manualCompression}) drops obsolete tiers through generation and ${preview?'preview retry':'direct save'}`,async()=>{
   const text=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
   const start=text.indexOf('async function executeQueuedConsolidationJob(');
   const fn=text.slice(start,text.indexOf('\n}\n',start)+2);
@@ -156,7 +156,7 @@ for(const preview of [false,true])test(`queued manual compression drops obsolete
     runPostConsolidationCommitFlow:async options=>check(options),
   };
   vm.createContext(scope);vm.runInContext(fn,scope);
-  const job={id:'job',payload:{manualCompression:true,targetTier:6,lorebookName:'book',selectedEntries:[{uid:1}]}};
+  const job={id:'job',payload:{manualCompression,targetTier:6,lorebookName:'book',selectedEntries:[{uid:1}]}};
   const ctx={job,setState(){},throwIfCancelled(){},setResult:check};
   await scope.executeQueuedConsolidationJob(job,ctx);
   assert.equal(captured.length,preview?5:4);
@@ -177,4 +177,28 @@ test('durable manual save intents discard stale target tiers and retain the tier
   await scope.commitSummaryEntriesRecoverable({lorebookName:'book',lorebookData:{entries:{1:{uid:1}}},
     manualCompression:true,targetTier:6,summaryCandidates:[{title:'New Year',summary:'Text',memberIds:['1']}]});
   assert.equal(records.length,1);
+});
+
+for(const saved of [false,true])test(`legacy recovery ${saved?'keeps an existing receipt':'converts an uncommitted intent'} without creating a tiered result`,async()=>{
+  const text=fs.readFileSync(new URL('./consolidationRecovery.js',import.meta.url),'utf8');
+  const start=text.indexOf('export async function resumeConsolidationCheckpoint(');
+  const fn=text.slice(start,text.indexOf('\n}\n',start)+2).replace('export ','');
+  let persisted=0,committed=0;
+  const checkpoint={id:'receipt',status:'pending',options:{targetTier:2},candidate:{title:'New Year',STMB_commitTitle:'[CHAPTER 001] - New Year'}};
+  const book={entries:saved?{1:{STMB_consolidationCommitId:'receipt'}}:{}};
+  const scope={getCompressionTitle,loadWorldInfo:async()=>book,persist:async()=>{persisted++},
+    reconcileConsolidationCheckpoint:async(cp,adapters)=>{
+      if(!saved){assert.equal(cp.options.manualCompression,true);assert.equal(Object.hasOwn(cp.options,'targetTier'),false);await adapters.commit(book)}
+      return {saved};
+    },commitSummaryEntries:async options=>{assert.equal(options.manualCompression,true);assert.equal(Object.hasOwn(options,'targetTier'),false);committed++}};
+  vm.createContext(scope);vm.runInContext(fn,scope);
+  await scope.resumeConsolidationCheckpoint(checkpoint);
+  assert.equal(persisted,saved?0:1);assert.equal(committed,saved?0:1);
+  assert.equal(checkpoint.candidate.STMB_commitTitle,saved?'[CHAPTER 001] - New Year':'New Year');
+  if(!saved){
+    checkpoint.options={targetTier:2};checkpoint.candidate.STMB_commitTitle='[CHAPTER 001] - New Year';
+    scope.persist=async()=>{throw new Error('settings offline')};
+    await assert.rejects(scope.resumeConsolidationCheckpoint(checkpoint),/settings offline/);
+    assert.deepEqual(checkpoint.options,{targetTier:2});assert.equal(committed,1);
+  }
 });

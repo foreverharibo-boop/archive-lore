@@ -1102,6 +1102,7 @@ export async function showConsolidationPreviewPopup({
       ],
     });
     markStmbPopup(popup);
+    popup.dlg?.classList.add("al-compression-popup");
 
     activeMemoryPreviewPopups.add(popup);
     const result = await popup.show();

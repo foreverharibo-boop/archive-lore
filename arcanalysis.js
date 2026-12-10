@@ -219,7 +219,7 @@ function stripTrailingCommas(s) {
 
 export function resolveSummaryPromptPlaceholders(
   promptText,
-  { targetTier = 1, childTier = null, parentTier = null } = {},
+  { targetTier = 1, childTier = null, parentTier = null, manualCompression = false } = {},
 ) {
   const resolvedChildTier =
     childTier === null || childTier === undefined
@@ -228,14 +228,14 @@ export function resolveSummaryPromptPlaceholders(
   const resolvedParentTier =
     parentTier === null || parentTier === undefined ? targetTier + 1 : parentTier;
   return String(promptText || "")
-    .replace(/\{\{\s*stmbtier\s*\}\}/gi, getSummaryTierLabel(targetTier))
+    .replace(/\{\{\s*stmbtier\s*\}\}/gi, manualCompression ? 'Summary' : getSummaryTierLabel(targetTier))
     .replace(
       /\{\{\s*stmbchildtier\s*\}\}/gi,
-      getSummaryTierLabel(resolvedChildTier),
+      manualCompression ? 'Source Entry' : getSummaryTierLabel(resolvedChildTier),
     )
     .replace(
       /\{\{\s*stmbparenttier\s*\}\}/gi,
-      getSummaryTierLabel(resolvedParentTier),
+      manualCompression ? 'Summary' : getSummaryTierLabel(resolvedParentTier),
     );
 }
 
@@ -472,13 +472,14 @@ export function buildSummaryAnalysisPrompt({
   previousOrder = null,
   promptText = null,
   targetTier = 1,
+  manualCompression = false,
 }) {
   const header = resolveSummaryPromptPlaceholders(
     promptText || getDefaultArcPrompt(),
-    { targetTier },
+    { targetTier, manualCompression },
   );
-  const targetLabel = getSummaryTierLabel(targetTier).toUpperCase();
-  const childTierLabel = getSummaryTierLabel(getSourceTierForTarget(targetTier));
+  const targetLabel = manualCompression ? 'SUMMARY' : getSummaryTierLabel(targetTier).toUpperCase();
+  const childTierLabel = manualCompression ? 'Source Entry' : getSummaryTierLabel(getSourceTierForTarget(targetTier));
   const childPlural =
     /y$/i.test(childTierLabel) ? `${childTierLabel.slice(0, -1)}ies` : `${childTierLabel}s`;
   const childPluralLabel = childPlural.toUpperCase();
@@ -708,6 +709,7 @@ export async function runSummaryAnalysisSequential(
     minAssigned = 2,
     tokenTarget,
     targetTier = 1,
+    manualCompression = false,
     lockedSummaries = [],
   } = options;
   const extra = options?.extra ?? {};
@@ -834,6 +836,7 @@ export async function runSummaryAnalysisSequential(
       previousOrder: previousOrderValue,
       promptText: promptText,
       targetTier,
+      manualCompression,
     });
     let tokenEst = await estimateTokens(prompt, { estimatedOutput: 500 });
     const countRealBriefs = (briefs) => briefs.filter((b) => !b.gapMarker).length;
@@ -861,6 +864,7 @@ export async function runSummaryAnalysisSequential(
         previousOrder: previousOrderValue,
         promptText: promptText,
         targetTier,
+        manualCompression,
       });      
     tokenEst = await estimateTokens(prompt, { estimatedOutput: 500 });
     }
@@ -1015,7 +1019,7 @@ export async function runSummaryAnalysisSequential(
       );
     } catch {}
 
-    if (assigned.length < minAssigned && pass > 1) {
+    if (!manualCompression && assigned.length < minAssigned && pass > 1) {
       // low-progress stop to prevent grind
       break;
     }

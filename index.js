@@ -229,7 +229,6 @@ import {
 } from "./consolidationRecovery.js";
 import * as ArcPrompts from "./arcAnalysisPromptManager.js";
 import {
-  MIN_SUMMARY_CHILDREN,
   STMB_SUMMARY_TIERS,
   getDefaultSummaryMinChildren,
   getDefaultSummaryTitleFormat,
@@ -240,6 +239,7 @@ import {
   migrateLorebookSummarySchema,
   normalizeSummaryMinChildren,
 } from "./summaryTiers.js";
+import { isEligibleManualCompressionEntry, getManualCompressionTargetTier, selectNonOverlappingCompressionEntries } from "./manualCompressionPolicy.js";
 import {
   applyRegenerationReplacement,
   buildRegenerationIndexes,
@@ -6979,19 +6979,26 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     ));
   }
   const targetTier = clampInt(Number(payload.targetTier), 1, 6);
+  const sourceLabel = payload.manualCompression
+    ? translate("Entries", "STMemoryBooks_ContextSettings_Entries")
+    : getSummaryTierLabel(getSourceTierForTarget(targetTier));
+  const targetLabel = payload.manualCompression
+    ? translate("Compress Memories", "STMemoryBooks_ConsolidateArcs_Title")
+    : getSummaryTierLabel(targetTier);
   const selectedEntries = Array.isArray(payload.selectedEntries) ? payload.selectedEntries : [];
   if (!lorebookName || selectedEntries.length === 0) {
     throw new Error("Consolidation job snapshot is incomplete.");
   }
 
   jobContext.setState("generating", {
-    detail: `${getSummaryTierLabel(getSourceTierForTarget(targetTier))} -> ${getSummaryTierLabel(targetTier)}`,
+    detail: `${sourceLabel} -> ${targetLabel}`,
   });
   const analysis = await runSummaryAnalysisSequential(
     selectedEntries,
     {
       presetKey: payload.presetKey,
       targetTier,
+      manualCompression: payload.manualCompression === true,
       maxItemsPerPass: payload.maxItemsPerPass,
       maxPasses: payload.maxPasses,
       minAssigned: payload.minAssigned,
@@ -7015,25 +7022,26 @@ async function executeQueuedConsolidationJob(job, jobContext) {
       jobContext,
       {
         kind: "consolidationApproval",
-        title: getSummaryTierLabel(targetTier),
+        title: targetLabel,
         detail: job.detail,
         open: async () => {
           const previewResult = await runConsolidationPreviewWorkflow({
             initialAnalysis: analysis,
             selectedEntries,
             targetTier,
-            sourceLabel: getSummaryTierLabel(getSourceTierForTarget(targetTier)),
-            targetLabel: getSummaryTierLabel(targetTier),
+            sourceLabel,
+            targetLabel,
             throwIfCancelled: () => jobContext.throwIfCancelled(),
             generateAnalysis: async (entries, lockedSummaries) => {
               jobContext.setState("generating", {
-                detail: `${getSummaryTierLabel(getSourceTierForTarget(targetTier))} -> ${getSummaryTierLabel(targetTier)}`,
+                detail: `${sourceLabel} -> ${targetLabel}`,
               });
               return await runSummaryAnalysisSequential(
                 entries,
                 {
                   presetKey: payload.presetKey,
                   targetTier,
+                  manualCompression: payload.manualCompression === true,
                   maxItemsPerPass: payload.maxItemsPerPass,
                   maxPasses: payload.maxPasses,
                   minAssigned: payload.minAssigned,
@@ -9897,13 +9905,6 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         reverseStart: arcReverseStart,
       },
     );
-    const tierOptions = getSummaryTierOptions();
-    const initialTargetTier = clampInt(
-      Number(popupOptions?.initialTargetTier ?? 1),
-      1,
-      6,
-    );
-
     let content = "";
     content += `<h3>${escapeHtml(translate("Consolidate Memories", "STMemoryBooks_ConsolidateArcs_Title"))}</h3>`;
 
@@ -9923,15 +9924,6 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     content += `<small class="opacity70p al-optional-help">${escapeHtml(translate("Choose the Memory Book whose eligible entries should be consolidated. This choice applies only to this run.", "STMemoryBooks_Consolidation_SourceMemoryBookDesc"))}</small>`;
     content += "</div>";
 
-    content += '<div class="world_entry_form_control">';
-    content += `<label><strong>${escapeHtml(translate("Summary Tier", "STMemoryBooks_SummaryTier_Label"))}:</strong> `;
-    content += '<select id="stmb-summary-tier" class="text_pole">';
-    for (const cfg of tierOptions) {
-      const selected = Number(cfg.value) === initialTargetTier ? " selected" : "";
-      content += `<option value="${cfg.value}"${selected}>${escapeHtml(cfg.label)}</option>`;
-    }
-    content += "</select></label></div>";
-
     // Preset selector
     content += '<div class="world_entry_form_control">';
     content += `<label><strong>${escapeHtml(translate("Preset", "STMemoryBooks_ConsolidateArcs_Preset"))}:</strong> `;
@@ -9942,15 +9934,13 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       const sel = key === defaultPresetKey ? " selected" : "";
       content += `<option value="${escapeHtml(key)}"${sel}>${escapeHtml(name)}</option>`;
     }
-    content += `</select></label> <button id="stmb-arc-rebuild-builtins" class="menu_button whitespacenowrap">${escapeHtml(translate("Rebuild from built-ins", "STMemoryBooks_Arc_RebuildBuiltins"))}</button></div>`;
+    content += "</select></label></div>";
 
     // Options row
     content += '<div class="flex-container">';
     content += `<label><span id="stmb-summary-maxpass-label">${escapeHtml(tr("STMemoryBooks_Arc_MaxPerPass", "Maximum number of {{stmbchildtier}} entries to process in each pass", { stmbchildtier: "memory" }))}</span> <input id="stmb-arc-maxpass" type="number" min="1" max="100" value="15" class="text_pole" style="width:80px"/></label>`;
     content += `<label>${escapeHtml(translate("Token Budget", "STMemoryBooks_Arc_TokenBudget"))} <input id="stmb-arc-token" type="number" min="1000" max="150000" value="${tokenThreshold}" class="text_pole" style="width:120px"/></label>`;
     content += `<label>${escapeHtml(translate("Number of automatic summary attempts", "STMemoryBooks_Arc_MaxPasses"))} <input id="stmb-arc-maxpasses" type="number" min="1" max="50" value="10" class="text_pole" style="width:100px"/></label>`;
-    content += `<label><span id="stmb-summary-minassigned-label">${escapeHtml(tr("STMemoryBooks_Arc_MinAssigned", "Saved minimum eligible {{stmbchildtier}} needed before {{stmbtier}} is ready", { stmbchildtier: "memories", stmbtier: "arc" }))}</span> <input id="stmb-arc-minassigned" type="number" min="${MIN_SUMMARY_CHILDREN}" step="1" value="${getDefaultSummaryMinChildren(initialTargetTier)}" class="text_pole" style="width:110px"/></label>`;
-    content += `<small id="stmb-summary-minassigned-note" class="opacity70p al-optional-help">${escapeHtml(translate("Also used for auto-consolidation readiness for this tier.", "STMemoryBooks_Arc_MinAssignedNote"))}</small>`;
     content += "</div>";
 
     // Saved lorebook entry settings for summaries
@@ -10106,12 +10096,8 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     } catch (e) {
       /* noop */
     }
-    const getCurrentTargetTier = () =>
-      clampInt(readIntInput(dlg.querySelector("#stmb-summary-tier"), 1), 1, 6);
-    const getCandidatesForTier = (targetTier) => {
-      const eligibleEntries = allEntries.filter((entry) =>
-        isEligibleSummarySourceEntry(entry, getSourceTierForTarget(targetTier)),
-      );
+    const getCandidates = () => {
+      const eligibleEntries = allEntries.filter(isEligibleManualCompressionEntry);
       const isConfiguredGroupLorebook =
         applyCharacterFilters && memoryBooksContext.isGroupChat &&
         lorebookName === configuredLorebookName;
@@ -10120,9 +10106,6 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         sameLorebook: isConfiguredGroupLorebook,
       }));
     };
-    const getSavedSummaryTierMinimum = (targetTier) =>
-      settings.moduleSettings.summaryTierMinimums?.[targetTier] ??
-      getDefaultSummaryMinChildren(targetTier);
     const readSummaryEntrySettings = () =>
       normalizeLorebookEntrySettings(
         {
@@ -10153,112 +10136,47 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         },
         summaryEntrySettings,
       );
-    const persistCurrentTierMinimum = () => {
-      const targetTier = getCurrentTargetTier();
-      const minInput = dlg.querySelector("#stmb-arc-minassigned");
-      const requiredMin = normalizeSummaryMinChildren(
-        readIntInput(minInput, getSavedSummaryTierMinimum(targetTier)),
-        getSavedSummaryTierMinimum(targetTier),
-      );
-      if (minInput) {
-        minInput.value = String(requiredMin);
+    const updateCompressionSelection = (preferredUid = null) => {
+      const checkedIds = new Set(Array.from(dlg.querySelectorAll('.stmb-arc-item'))
+        .filter(cb => cb.checked).map(cb => cb.value));
+      const selectedIds = new Set(selectNonOverlappingCompressionEntries(
+        getCandidates().filter(entry => checkedIds.has(String(entry.uid))), lorebookData, preferredUid,
+      ).map(entry => String(entry.uid)));
+      dlg.querySelectorAll('.stmb-arc-item').forEach(cb => { cb.checked = selectedIds.has(cb.value); });
+      if (popup.okButton) {
+        popup.okButton.disabled = isSourceLorebookLoading || !lorebookName || selectedIds.size === 0;
       }
-      settings.moduleSettings.summaryTierMinimums[targetTier] = requiredMin;
-      extension_settings.STMemoryBooks.moduleSettings.summaryTierMinimums[
-        targetTier
-      ] = requiredMin;
-      saveSettingsDebounced();
-      return requiredMin;
     };
-    const renderTierState = () => {
-      const targetTier = getCurrentTargetTier();
-      const sourceTier = getSourceTierForTarget(targetTier);
-      const sourceLabel = getSummaryTierLabel(sourceTier);
-      const sourcePlural = pluralizeSummaryLabel(sourceLabel);
-      const targetLabel = getSummaryTierLabel(targetTier);
-      const candidates = getCandidatesForTier(targetTier);
-      const requiredMin = normalizeSummaryMinChildren(
-        getSavedSummaryTierMinimum(targetTier),
-        getDefaultSummaryMinChildren(targetTier),
-      );
-
-      const minLabel = dlg.querySelector("#stmb-summary-minassigned-label");
-      const maxPassLabel = dlg.querySelector("#stmb-summary-maxpass-label");
-      if (maxPassLabel) {
-        maxPassLabel.textContent = tr(
-          "STMemoryBooks_Arc_MaxPerPass",
-          "Maximum number of {{stmbchildtier}} entries to process in each pass",
-          { stmbchildtier: sourceLabel.toLowerCase() },
-        );
-      }
-      if (minLabel) {
-        minLabel.textContent = tr(
-          "STMemoryBooks_Arc_MinAssigned",
-          "Saved minimum eligible {{stmbchildtier}} needed before {{stmbtier}} is ready",
-          {
-            stmbchildtier: sourcePlural.toLowerCase(),
-            stmbtier: targetLabel.toLowerCase(),
-          },
-        );
-      }
-      const minInput = dlg.querySelector("#stmb-arc-minassigned");
-      if (minInput) {
-        minInput.value = String(requiredMin);
-        minInput.min = String(MIN_SUMMARY_CHILDREN);
-      }
-      const locked = candidates.length < requiredMin;
+    const renderCompressionEntries = () => {
+      const candidates = getCandidates();
       const statusEl = dlg.querySelector("#stmb-summary-lock-status");
       if (statusEl) {
-        if (isSourceLorebookLoading) {
-          statusEl.textContent = translate(
-            "Loading Memory Book...",
-            "STMemoryBooks_Consolidation_LoadingMemoryBook",
-          );
-          statusEl.className = "info-block marginBot5";
-        } else {
-          statusEl.textContent = `Need ${requiredMin} eligible ${sourcePlural}, have ${candidates.length}.`;
-          statusEl.className = locked
-            ? "info-block warning marginBot5"
-            : "info-block marginBot5";
-        }
+        statusEl.textContent = isSourceLorebookLoading
+          ? translate("Loading Memory Book...", "STMemoryBooks_Consolidation_LoadingMemoryBook")
+          : candidates.length === 0
+            ? translate("No entries found", "STMemoryBooks_Profile_AlsoIncludeNoEntries") : "";
       }
-      const tipEl = dlg.querySelector("#stmb-summary-tip");
-      if (tipEl) {
-        tipEl.textContent = `Tip: uncheck ${sourcePlural.toLowerCase()} that should not be included.`;
-      }
-
       const listEl = dlg.querySelector("#stmb-arc-list");
       if (listEl) {
         listEl.innerHTML = "";
         if (!isSourceLorebookLoading) {
-          for (const e of candidates) {
-            const title = e.comment || "(untitled)";
-            const uid = String(e.uid);
+          for (const entry of candidates) {
             const row = document.createElement("label");
             row.className = "flex-container flexGap10";
             row.style.alignItems = "center";
             row.style.margin = "2px 0";
-            row.innerHTML = `<input type="checkbox" class="stmb-arc-item" value="${escapeHtml(uid)}" checked /> <span>${escapeHtml(title)}</span>`;
+            row.innerHTML = `<input type="checkbox" class="stmb-arc-item" value="${escapeHtml(String(entry.uid))}" checked /> <span>${escapeHtml(entry.comment || "(untitled)")}</span>`;
             listEl.appendChild(row);
           }
         }
       }
-
-      if (popup.okButton) {
-        const runDisabled = isSourceLorebookLoading || !lorebookName || locked;
-        popup.okButton.disabled = runDisabled;
-        popup.okButton.style.pointerEvents = runDisabled ? "none" : "";
-        popup.okButton.style.opacity = runDisabled ? "0.5" : "";
-        popup.okButton.title = isSourceLorebookLoading
-          ? translate(
-              "Loading Memory Book...",
-              "STMemoryBooks_Consolidation_LoadingMemoryBook",
-            )
-          : locked
-          ? `Need at least ${requiredMin} eligible ${sourcePlural.toLowerCase()}`
-          : "";
-      }
+      updateCompressionSelection();
     };
+    dlg.querySelector('#stmb-arc-list')?.addEventListener('change', event => {
+      if (event.target.matches('.stmb-arc-item')) {
+        updateCompressionSelection(event.target.checked ? event.target.value : null);
+      }
+    });
     dlg
       .querySelector("#stmb-consolidation-lorebook")
       ?.addEventListener("change", async (event) => {
@@ -10267,7 +10185,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
 
         const loadSequence = ++sourceLorebookLoadSequence;
         isSourceLorebookLoading = true;
-        renderTierState();
+        renderCompressionEntries();
 
         try {
           const selectedLorebookData = await loadWorldInfo(selectedLorebookName);
@@ -10302,28 +10220,8 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         } finally {
           if (loadSequence === sourceLorebookLoadSequence) {
             isSourceLorebookLoading = false;
-            renderTierState();
+            renderCompressionEntries();
           }
-        }
-      });
-    dlg
-      .querySelector("#stmb-summary-tier")
-      ?.addEventListener("change", renderTierState);
-    dlg
-      .querySelector("#stmb-arc-minassigned")
-      ?.addEventListener("input", () => {
-        persistCurrentTierMinimum();
-        const listEl = dlg.querySelector("#stmb-arc-list");
-        const selectedById = new Set(
-          Array.from(dlg.querySelectorAll(".stmb-arc-item"))
-            .filter((cb) => cb.checked)
-            .map((cb) => String(cb.value)),
-        );
-        renderTierState();
-        if (listEl) {
-          dlg.querySelectorAll(".stmb-arc-item").forEach((cb) => {
-            cb.checked = selectedById.has(String(cb.value));
-          });
         }
       });
     dlg
@@ -10333,6 +10231,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         dlg
           .querySelectorAll(".stmb-arc-item")
           .forEach((cb) => (cb.checked = true));
+        updateCompressionSelection();
       });
     dlg
       .querySelector("#stmb-arc-deselect-all")
@@ -10341,6 +10240,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         dlg
           .querySelectorAll(".stmb-arc-item")
           .forEach((cb) => (cb.checked = false));
+        updateCompressionSelection();
       });
 
     // Arc order mode visibility
@@ -10387,112 +10287,15 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         }),
       );
     syncSummaryEntrySettingsVisibility();
-    renderTierState();
-
-    // Rebuild Arc prompts from built-ins with backup and refresh preset list
-    dlg
-      .querySelector("#stmb-arc-rebuild-builtins")
-      ?.addEventListener("click", async (e) => {
-        e.preventDefault();
-        try {
-          const confirmContent = `
-                    <h3>${escapeHtml(translate("Rebuild Consolidation Prompts from Built-ins", "STMemoryBooks_Arc_RebuildTitle"))}</h3>
-                    <div class="info-block warning">
-                        ${escapeHtml(translate("This will overwrite your saved Consolidation prompt presets with the built-ins. A timestamped backup will be created.", "STMemoryBooks_Arc_RebuildWarning"))}
-                    </div>
-                    <p class="opacity70p">${escapeHtml(translate("After rebuild, the preset list will refresh automatically.", "STMemoryBooks_Arc_RebuildNote"))}</p>
-                `;
-          const confirmPopup = new Popup(
-            confirmContent,
-            POPUP_TYPE.CONFIRM,
-            "",
-            {
-              okButton: translate("Rebuild", "STMemoryBooks_Rebuild"),
-              cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
-            },
-          );
-          const cres = await confirmPopup.show();
-          if (cres !== POPUP_RESULT.AFFIRMATIVE) return;
-
-          const result = await ArcPrompts.rebuildFromBuiltIns({ backup: true });
-
-          // Reload presets and repopulate selector
-          const newPresets = (await ArcPrompts.listPresets())
-            .filter((preset) => !preset.regenerationOnly && !preset.groupChatOnly);
-          const selEl = dlg.querySelector("#stmb-arc-preset");
-          if (selEl) {
-            const selectedBefore = selEl.value || defaultPresetKey;
-            selEl.innerHTML = "";
-            for (const p of newPresets) {
-              const key = String(p.key || "");
-              const name = String(p.displayName || key);
-              const opt = document.createElement("option");
-              opt.value = key;
-              opt.textContent = name;
-              selEl.appendChild(opt);
-            }
-            if (
-              Array.from(selEl.options).some((o) => o.value === selectedBefore)
-            ) {
-              selEl.value = selectedBefore;
-            } else {
-              selEl.value = await ArcPrompts.getDefaultPresetKey();
-            }
-          }
-
-          try {
-            window.dispatchEvent(new CustomEvent("stmb-arc-presets-updated"));
-          } catch (e2) {
-            /* noop */
-          }
-
-          const backupMsg = result?.backupName
-            ? ` (backup: ${result.backupName}) `
-            : "";
-          toastr.success(
-            __st_t_tag`Rebuilt consolidation prompts (${result?.count || 0} presets)${backupMsg}`,
-            "STMemoryBooks",
-          );
-        } catch (err) {
-          console.error("STMemoryBooks: Arc prompts rebuild failed:", err);
-          toastr.error(
-            __st_t_tag`Failed to rebuild consolidation prompts: ${err.message}`,
-            "STMemoryBooks",
-          );
-        }
-      });
+    renderCompressionEntries();
 
     const res = await popup.show();
     if (res !== POPUP_RESULT.AFFIRMATIVE) return;
 
-    const targetTier = clampInt(
-      readIntInput(dlg.querySelector("#stmb-summary-tier"), 1),
-      1,
-      6,
-    );
-    const sourceTier = getSourceTierForTarget(targetTier);
-    const sourceLabel = getSummaryTierLabel(sourceTier);
-    const targetLabel = getSummaryTierLabel(targetTier);
-    const sourcePlural = pluralizeSummaryLabel(sourceLabel);
-    const candidates = getCandidatesForTier(targetTier);
-    const requiredMin = normalizeSummaryMinChildren(
-      readIntInput(
-        dlg.querySelector("#stmb-arc-minassigned"),
-        settings.moduleSettings.summaryTierMinimums?.[targetTier] ??
-          getDefaultSummaryMinChildren(targetTier),
-      ),
-      settings.moduleSettings.summaryTierMinimums?.[targetTier] ??
-        getDefaultSummaryMinChildren(targetTier),
-    );
-
-    if (candidates.length < requiredMin) {
-      toastr.error(
-        `Need at least ${requiredMin} eligible ${sourcePlural.toLowerCase()} to create a ${targetLabel.toLowerCase()}.`,
-        "STMemoryBooks",
-      );
-      return;
-    }
-
+    const candidates = getCandidates();
+    const requiredMin = 1;
+    const sourceLabel = translate("Entries", "STMemoryBooks_ContextSettings_Entries");
+    const sourcePlural = sourceLabel;
     const selected = Array.from(dlg.querySelectorAll(".stmb-arc-item"))
       .filter((cb) => cb.checked)
       .map((cb) => cb.value);
@@ -10512,21 +10315,21 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       return;
     }
 
+    const entryMap = new Map(candidates.map(entry => [String(entry.uid), entry]));
+    const selectedEntries = selected.map(id => entryMap.get(String(id))).filter(Boolean);
+    if (selectedEntries.length === 0) return;
+    const targetTier = getManualCompressionTargetTier(selectedEntries);
+    const targetLabel = translate("Compress Memories", "STMemoryBooks_ConsolidateArcs_Title");
     const presetKey = String(
       dlg.querySelector("#stmb-arc-preset")?.value || defaultPresetKey,
     );
     const options = {
       presetKey,
       targetTier,
-      maxItemsPerPass: Math.max(
-        1,
-        readIntInput(dlg.querySelector("#stmb-arc-maxpass"), 12),
-      ),
-      maxPasses: Math.max(
-        1,
-        readIntInput(dlg.querySelector("#stmb-arc-maxpasses"), 10),
-      ),
-      minAssigned: requiredMin,
+      manualCompression: true,
+      maxItemsPerPass: clampInt(readIntInput(dlg.querySelector("#stmb-arc-maxpass"), 15), 1, 100),
+      maxPasses: clampInt(readIntInput(dlg.querySelector("#stmb-arc-maxpasses"), 10), 1, 50),
+      minAssigned: 0,
       tokenTarget: Math.max(
         1000,
         readIntInput(dlg.querySelector("#stmb-arc-token"), tokenThreshold),
@@ -10554,9 +10357,6 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     settings.moduleSettings.summaryEntrySettings = {
       ...chosenSummaryEntrySettings,
     };
-    extension_settings.STMemoryBooks.moduleSettings.summaryTierMinimums[
-      targetTier
-    ] = requiredMin;
     extension_settings.STMemoryBooks.moduleSettings.arcOrderMode =
       normalizedArcOrderMode;
     extension_settings.STMemoryBooks.moduleSettings.arcOrderValue =
@@ -10568,10 +10368,6 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     settings.moduleSettings.arcReverseStart = chosenArcReverseStart;
     saveSettingsDebounced();
 
-    const entryMap = new Map(candidates.map((e) => [String(e.uid), e]));
-    const selectedEntries = selected
-      .map((id) => entryMap.get(String(id)))
-      .filter(Boolean);
     const selectedCanonicalNumbers = new Set(
       selectedEntries.flatMap((entry) =>
         getEntrySourceCanonicalNumbers(entry, lorebookData),
@@ -10606,19 +10402,19 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             continue;
           }
           const eligibleItemEntries = Object.values(item.lorebookData.entries || {}).filter((entry) => {
-            if (!isEligibleSummarySourceEntry(entry, sourceTier)) return false;
-            if (selectedCanonicalNumbers.size === 0) return true;
+            if (!isEligibleManualCompressionEntry(entry)) return false;
+            if (selectedCanonicalNumbers.size === 0) return false;
             return getEntrySourceCanonicalNumbers(entry, item.lorebookData)
               .some((number) => selectedCanonicalNumbers.has(number));
           });
-          const itemEntries = sortEntries(filterManualGroupEntriesForRole(
+          const itemEntries = selectNonOverlappingCompressionEntries(sortEntries(filterManualGroupEntriesForRole(
             eligibleItemEntries,
             {
               role: item.role,
               sameLorebook: item.sameLorebook,
               members: item.members || (item.member ? [item.member] : []),
             },
-          ));
+          )), item.lorebookData);
           const selectedItemEntries = item.role === "character"
             ? withCharacterGapMarkers(itemEntries, lorebookData, item.members || item.member)
             : itemEntries;
@@ -10705,7 +10501,8 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             profileSettings,
             maxItemsPerPass: analysisOptions.maxItemsPerPass,
             maxPasses: analysisOptions.maxPasses,
-            minAssigned: requiredMin,
+            minAssigned: analysisOptions.minAssigned,
+            manualCompression: analysisOptions.manualCompression,
             tokenTarget: analysisOptions.tokenTarget,
             disableOriginals,
             summaryEntrySettings: chosenSummaryEntrySettings,

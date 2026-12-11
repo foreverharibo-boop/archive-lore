@@ -4034,3 +4034,6 @@ Simple mode fixes all three side categories to `sideWriteMode: refresh`. Each re
 
 
 Simple-mode side choices share the Archive side-toggle checkbox sizing (18px) and use compact labels (0.82 × the host font size). Home text-input styling excludes checkboxes and radio buttons, preserving the host checkbox shape instead of adding text-field padding and rounded corners.
+
+
+Both static notes below the recent-event percentage in Search/Embedding settings follow the global detailed-help switch. Hiding these explanations leaves the percentage control and recent-event behavior unchanged.

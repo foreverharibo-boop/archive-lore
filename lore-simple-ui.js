@@ -42,7 +42,7 @@ export function createSimpleHome({settings, markers, length, book, connection, c
     }
     box.append(sides);
     const buttons = document.createElement('div'); buttons.className = 'al-simple-actions';
-    for (const [id, label] of [['al-native-collect','지금 수집'],['al-native-books','저장된 기억'],['al-native-consolidate','여러 기억 압축'],['al-native-undo','직전 수집 되돌리기'],['al-native-recover','수집 복구·초기화'],['al-search-settings','검색·임베딩 연결']]) {
+    for (const [id, label] of [['al-native-collect','지금 수집'],['al-native-consolidate','여러 기억 압축'],['al-native-undo','직전 수집 되돌리기'],['al-native-recover','수집 복구·초기화'],['al-search-settings','검색·임베딩 연결']]) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'menu_button'; button.id = id; button.textContent = label;
         button.onclick = async () => { button.disabled = true; try { await actions[id]?.(); } catch (error) { status.textContent = error.message; } finally { button.disabled = false; } };
         buttons.append(button);

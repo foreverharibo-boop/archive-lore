@@ -75,7 +75,7 @@ export function collectionResultLines(result) {
     return lines;
 }
 
-export function createCollectionStatusPanel({ search, readResult, busy, subscribeJobs, openRecords, undo, retainResult = false, document: doc = globalThis.document }) {
+export function createCollectionStatusPanel({ search, readResult, busy, subscribeJobs, undo, retainResult = false, document: doc = globalThis.document }) {
     const key = search.context().key;
     let disposed = false, reading = false, rerun = false, counts = search.controller.cachedEmbeddingCounts?.() || null;
     let wasBusy = search.controller.state().busy;
@@ -92,11 +92,11 @@ export function createCollectionStatusPanel({ search, readResult, busy, subscrib
         b.onclick=async()=>{if(!current() || acting)return;acting=true;paint();try{await action();}catch(e){if(current())notice.textContent=e.message;}finally{acting=false;if(current())paint();}};
         actions.append(b);return b;
     };
-    const view = button('저장된 기억 보기',openRecords), back = button('되돌리기',undo);
+    const back = button('되돌리기',undo);
     function paint() {
         if(!current()){
             status.hidden=true;
-            if(retainResult && !disposed){view.disabled=true;back.disabled=true;notice.textContent='채팅이 변경되었습니다. 원래 채팅으로 돌아오면 결과 작업을 사용할 수 있습니다.';}
+            if(retainResult && !disposed){back.disabled=true;notice.textContent='채팅이 변경되었습니다. 원래 채팅으로 돌아오면 결과 작업을 사용할 수 있습니다.';}
             else card.hidden=true;
             return;
         }
@@ -115,7 +115,7 @@ export function createCollectionStatusPanel({ search, readResult, busy, subscrib
             auto?.key===key && auto.status==='failed'?'자동 임베딩 실패 · 남은 임베딩에서 다시 실행할 수 있습니다.':
             auto?.key===key && auto.status==='cancelled'?'자동 임베딩 중단':
             counts?'임베딩 대기 중':'임베딩 상태 확인 중…';
-        view.disabled=acting;back.disabled=acting||busy()||state.busy||!result.complete||!!result.side?.pending||!!result.undone;
+        back.disabled=acting||busy()||state.busy||!result.complete||!!result.side?.pending||!!result.undone;
     }
     async function refresh() {
         paint();if(!current()||search.controller.state().busy||busy())return;
@@ -132,14 +132,14 @@ export function createCollectionStatusPanel({ search, readResult, busy, subscrib
 
 // Completion notices run independently of the home screen and never block a
 // collection/embedding task while waiting for the user's explicit close.
-export function createCollectionResultPopup({search,native,snapshot,key,createPopup,affirmative,openRecords}) {
+export function createCollectionResultPopup({search,native,snapshot,key,createPopup,affirmative}) {
     let undone=false;
     const readResult=()=>{
         const latest=native.collectionKey()===key?native.collectionResult():null;
         return {...(latest?.id===snapshot.id?latest:snapshot),undone};
     };
     const panel=createCollectionStatusPanel({search,readResult,busy:()=>native.busy(),subscribeJobs:native.subscribeJobs,
-        openRecords,retainResult:true,
+        retainResult:true,
         undo:async()=>{
             if(native.collectionKey()!==key || native.collectionResult()?.id!==snapshot.id)
                 throw Error('더 최근 수집이 있거나 채팅이 변경되었습니다. 원래 채팅의 되돌리기 메뉴에서 확인해 주세요.');

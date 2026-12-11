@@ -609,8 +609,10 @@ th > .stmb-sort-button { background: none; border: 0; padding: 0; text-align: in
 .al-simple-toggle { margin-block: 8px 18px; flex-wrap: wrap; }
 .al-simple-mode > [hidden] { display: none !important; }
 .al-simple-home { gap: 16px; }
-.al-simple-home .al-simple-sides { display: grid; gap: 12px; padding: 16px; margin: 0; min-width: 0; text-align: left; }
-.al-simple-home .al-simple-sides legend { padding-inline: 6px; }
+.al-simple-home .al-simple-sides { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 6px 8px; margin: 0; min-width: 0; text-align: left; font-size: .85em; }
+.al-simple-home .al-simple-sides legend { padding-inline: 4px; font-size: inherit; }
+.al-simple-home .al-simple-sides .checkbox_label { display: inline-flex; align-items: center; gap: 5px; width: auto; min-height: 28px; margin: 0; padding: 2px 0; }
+.al-simple-home .al-simple-sides input[type="checkbox"] { flex: 0 0 14px; width: 14px; height: 14px; margin: 0; }
 .al-simple-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .al-simple-actions .menu_button { width: 100%; margin: 0; white-space: normal; }
 .al-simple-actions #al-native-collect { grid-column: 1 / -1; padding-block: 14px; font-weight: bold; }

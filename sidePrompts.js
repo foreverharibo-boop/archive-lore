@@ -449,6 +449,7 @@ function getEffectiveLorebookSettingsForTemplate(tpl) {
     return {
         constVectMode: lb.constVectMode || 'link',
         position: toNumberOr(lb.position, 0),
+        applyPositionOnUpdate: tpl?.settings?.archiveLoreSimple === true,
         orderMode: lb.orderMode === 'manual' ? 'manual' : 'auto',
         orderValue: toNumberOr(lb.orderValue, 100),
         preventRecursion: lb.preventRecursion !== false,
@@ -503,6 +504,7 @@ function makeUpsertParamsFromLorebook(lbs, runtimeMacros = {}) {
     if (lbs.orderMode === 'manual') {
         entryOverrides.order = toNumberOr(lbs.orderValue, 100);
     }
+    if (lbs.applyPositionOnUpdate) entryOverrides.position = toNumberOr(lbs.position, 0);
     if (Number(lbs.position) === 7 && lbs.outletName) {
         entryOverrides.outletName = String(lbs.outletName);
     }

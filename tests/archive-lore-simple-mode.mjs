@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/lore-fork.css"><link rel="stylesheet" href="/archive-lore.css">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/lore-fork.css">
 <style>*{box-sizing:border-box}body{margin:12px;font:16px Arial;color:#393844;background:#f9f7f0}main{max-width:700px;margin:auto}.text_pole{width:100%;min-width:0;font:inherit}.menu_button{font:inherit;padding:10px;border:1px solid #cac5dd;border-radius:8px;background:#eeebf0}.checkbox_label{display:flex;align-items:center;gap:10px}input[type=checkbox]{width:18px;height:18px}fieldset{border:1px solid #cac5dd;border-radius:8px}</style>
 <main class="al-fork-surface"><h2>Archive Lore</h2><div id="sources"><select id="stmb-profile-select"><option>Personal profile</option></select><button id="stmb-prompt-manager">Prompts</button><button id="stmb-consolidation-recovery" hidden>Recovery</button></div></main><div id="search"></div>
 <script type="module">
@@ -16,6 +16,7 @@ import {simpleMode,simpleSettings,simpleSearchSettings} from '/lore-simple-mode.
 import {createConnectionPicker} from '/lore-native-connection.js';
 import {createLoreUI} from '/lore-ui.js';
 import {normalizeSettings} from '/lore-core.js';
+const labels=await (await fetch('/locales/ko-kr.json')).json();const translate=(text,key)=>labels[key] || text;
 window.settings={defaultProfile:0,profiles:[{name:'Personal profile',prompt:'User edit',archiveLoreConnectionProfileId:'personal'}],moduleSettings:{maxTokens:1234,archiveLoreSimple:{enabled:false}}};
 window.calls=[];window.busy=false;window.errors=[];
 window.archiveLoreMemoryBooks={settings:()=>settings};
@@ -26,12 +27,12 @@ document.querySelector('#stmb-prompt-manager').onclick=()=>calls.push('original-
 function save(patch){if(busy)throw Error('작업이 끝난 뒤 변경해 주세요.');settings.moduleSettings.archiveLoreSimple={...simpleMode(settings),...patch};localStorage.setItem('simple',JSON.stringify(settings));}
 window.paint=()=>{
  restoreFeatureButtons(root);
- const actions=Object.fromEntries(['al-native-collect','al-native-books','al-native-consolidate','al-native-undo','al-native-recover','al-search-settings'].map(id=>[id,()=>calls.push(id)]));
+ const actions=Object.fromEntries(['al-native-collect','al-native-consolidate','al-native-undo','al-native-recover','al-search-settings'].map(id=>[id,()=>calls.push(id)]));
  actions['al-mode-toggle']=()=>createSimpleToggle({settings,change:enabled=>{save({enabled});paint();}});
  if(simpleMode(settings).enabled){
   const effective=simpleSettings(settings);effective.profiles[0].archiveLoreConnectionProfileId=simpleMode(settings).connectionId;
   const connection=createConnectionPicker({settings:effective,profiles:[{id:'collector',name:'Saved AI'}],service:{getProfile:()=>({model:'test'}),validateProfile:()=>({selected:'openai',source:'openai'}),sendRequest(){}},compact:true,save:()=>save({connectionId:effective.profiles[0].archiveLoreConnectionProfileId})});
-  actions['al-simple-panel']=()=>createSimpleHome({settings,markers:{highestMemoryProcessed:12},length:20,book:'Chat lorebook',connection,actions,changeSides:(id,value)=>save({sides:{...simpleMode(settings).sides,[id]:value}})});
+  actions['al-simple-panel']=()=>createSimpleHome({settings,markers:{highestMemoryProcessed:12},length:20,book:'Chat lorebook',connection,actions,translate,changeSides:(id,value)=>save({sides:{...simpleMode(settings).sides,[id]:value}})});
  }
  organizeMemoryBooks(root,actions,root);
 };
@@ -48,6 +49,9 @@ try{
   await page.locator('.al-simple-toggle input').check();
   assert.equal(await page.locator('.al-home-tabs').count(),0);assert.equal(await page.locator('[data-simple-side]:checked').count(),3);
   assert.equal(await page.locator('#stmb-profile-select').isVisible(),false);
+  assert.equal(await page.locator('#al-native-books').count(),0);
+  if(process.env.SIMPLE_MODE_SCREENSHOT && width===320)await page.screenshot({path:process.env.SIMPLE_MODE_SCREENSHOT,fullPage:true});
+  assert((await page.locator('.al-simple-sides').boundingBox()).height<=110,'side choices stay compact on mobile');
   assert.equal(await page.locator('#stmb-consolidation-recovery').isVisible(),false);
   await page.locator('[data-simple-side="feelings"]').uncheck();await page.locator('#al-home-connection').selectOption('collector');
   await page.evaluate(()=>paint());assert.equal(await page.locator('[data-simple-side="feelings"]').isChecked(),false);assert.equal(await page.locator('#al-home-connection').inputValue(),'collector');

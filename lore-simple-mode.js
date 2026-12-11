@@ -2,6 +2,8 @@
 import { COLLECT_PROMPT } from './lore-prompts.js';
 import { ARCHIVE_SIDE_PRESETS, archiveSideTemplates } from './lore-side-presets.js';
 
+export const SIMPLE_ENTRY_SETTINGS = Object.freeze({position: 1, preventRecursion: true, orderMode: 'manual', orderValue: 100});
+
 export function simpleMode(settings) {
     const saved = settings?.moduleSettings?.archiveLoreSimple || {};
     return { enabled: saved.enabled === true, connectionId: String(saved.connectionId || ''),
@@ -14,6 +16,7 @@ export function simpleSettings(settings) {
     const mode = simpleMode(settings);
     if (!mode.enabled) return settings;
     const profiles = (settings.profiles || []).map(profile => ({...profile,
+        ...SIMPLE_ENTRY_SETTINGS,
         prompt: SIMPLE_COLLECTION_PROMPT, effectivePrompt: SIMPLE_COLLECTION_PROMPT,
         ...(mode.connectionId ? {archiveLoreConnectionProfileId: mode.connectionId} : {}),
     }));
@@ -44,6 +47,7 @@ export function simpleSideItems(settings, templates = [], translate = text => te
         }
         else if (templates.some(item => item.key === tpl.key)) tpl.key = `archive-lore-simple-${tpl.archiveLoreBuiltin.id}`;
         tpl.settings.archiveLoreSimple = true;
+        Object.assign(tpl.settings.lorebook, SIMPLE_ENTRY_SETTINGS);
         return {tpl, baseTpl: tpl, name: tpl.name, runtimeMacros: {}, set: null, item: null};
     });
 }

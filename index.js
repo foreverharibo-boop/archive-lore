@@ -5160,7 +5160,7 @@ function populateInlineButtons() {
       readResult:()=>null,
       busy:()=>isMemoryProcessing()||getStmbInFlightCount()>0,
       subscribeJobs:subscribeToStmbJobs,
-      openRecords:()=>globalThis.archiveLoreSearch.openRecords(),undo:undoLastArchiveCollection,
+      undo:undoLastArchiveCollection,
     });
   }
   const actions = {
@@ -5188,7 +5188,6 @@ function populateInlineButtons() {
     'al-native-recover': () => recoverArchiveCollectionProgress(),
     'al-native-range': () => globalThis.archiveLoreSearch.openRange(),
     'al-native-consolidate': () => showSummaryConsolidationPopup({ showGoBack: true }),
-    'al-native-books': () => globalThis.archiveLoreSearch.openRecords(),
     'al-preferences': () => showArchiveLorePreferences(),
     'al-search-settings': () => globalThis.archiveLoreSearch.openSettings(),
     'al-search-tools': () => globalThis.archiveLoreSearch.openTools(),

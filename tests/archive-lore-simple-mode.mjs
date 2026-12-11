@@ -7,7 +7,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/lore-fork.css">
-<style>*{box-sizing:border-box}body{margin:12px;font:16px Arial;color:#393844;background:#f9f7f0}main{max-width:700px;margin:auto}.text_pole{width:100%;min-width:0;font:inherit}.menu_button{font:inherit;padding:10px;border:1px solid #cac5dd;border-radius:8px;background:#eeebf0}.checkbox_label{display:flex;align-items:center;gap:10px}input[type=checkbox]{width:18px;height:18px}fieldset{border:1px solid #cac5dd;border-radius:8px}</style>
+<style>*{box-sizing:border-box}body{margin:12px;font:16px Arial;color:#393844;background:#f9f7f0}main{max-width:700px;margin:auto}.text_pole{width:100%;min-width:0;font:inherit}.menu_button{font:inherit;padding:10px;border:1px solid #cac5dd;border-radius:8px;background:#eeebf0}.checkbox_label{display:flex;align-items:center;gap:10px;font-size:var(--mainFontSize,16px)!important}.checkbox_label>span{font-size:var(--mainFontSize,16px)}input[type=checkbox]{width:18px;height:18px}fieldset{border:1px solid #cac5dd;border-radius:8px}</style>
 <main class="al-fork-surface"><h2>Archive Lore</h2><div id="sources"><select id="stmb-profile-select"><option>Personal profile</option></select><button id="stmb-prompt-manager">Prompts</button><button id="stmb-consolidation-recovery" hidden>Recovery</button></div></main><div id="search"></div>
 <script type="module">
 import {organizeMemoryBooks,restoreFeatureButtons} from '/lore-fork-layout.js';
@@ -52,6 +52,13 @@ try{
   assert.equal(await page.locator('#al-native-books').count(),0);
   if(process.env.SIMPLE_MODE_SCREENSHOT && width===320)await page.screenshot({path:process.env.SIMPLE_MODE_SCREENSHOT,fullPage:true});
   assert((await page.locator('.al-simple-sides').boundingBox()).height<=110,'side choices stay compact on mobile');
+  const sideStyle=await page.locator('[data-simple-side]').first().evaluate(input=>{
+   const style=getComputedStyle(input),reference=getComputedStyle(document.querySelector('.al-simple-toggle input'));
+   return {width:style.width,height:style.height,padding:style.padding,borderRadius:style.borderRadius,referenceRadius:reference.borderRadius,fontSize:parseFloat(getComputedStyle(input.nextElementSibling).fontSize)};
+  });
+  assert.equal(sideStyle.width,'18px');assert.equal(sideStyle.height,'18px');assert.equal(sideStyle.padding,'0px');
+  assert.equal(sideStyle.borderRadius,sideStyle.referenceRadius,'side checkboxes keep the same host appearance as the mode checkbox');
+  assert(sideStyle.fontSize<=14,'side labels stay compact despite host checkbox label font rules');
   assert.equal(await page.locator('#stmb-consolidation-recovery').isVisible(),false);
   await page.locator('[data-simple-side="feelings"]').uncheck();await page.locator('#al-home-connection').selectOption('collector');
   await page.evaluate(()=>paint());assert.equal(await page.locator('[data-simple-side="feelings"]').isChecked(),false);assert.equal(await page.locator('#al-home-connection').inputValue(),'collector');

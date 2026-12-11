@@ -1637,5 +1637,6 @@
     "ArchiveLore_Side_LoadFailed": "Não foi possível carregar os prompts secundários. Os dados existentes não foram alterados.",
     "ArchiveLore_Side_InvalidFile": "Arquivo de prompts secundários inválido. Os dados existentes não foram alterados.",
     "ArchiveLore_Side_TargetConflict": "Os prompts secundários combinados têm lorebooks de destino diferentes neste chat. Escolha um destino no editor antes de executá-los.",
-    "ArchiveLore_Side_SelectTarget": "Escolher destino (destinos anteriores diferentes)"
+    "ArchiveLore_Side_SelectTarget": "Escolher destino (destinos anteriores diferentes)",
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Consolidação cronológica"
 }

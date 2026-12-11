@@ -43,7 +43,7 @@ test('stock prompt conversion changes exact defaults only, leaving edits/importe
     const next=migrateUneditedSideDefaults(sides,{stock:{prompt:'원본',responseFormat:'양식'}},{stock:{prompt:'English',responseFormat:'Format'}});
     assert.equal(next.prompts.stock.prompt,'English');assert.equal(next.prompts.imported.prompt,'원본');
 });
-test('stock summary and consolidation factories stay empty in every locale',async()=>{
+test('legacy summary defaults stay empty and consolidation supplies only the Archive preset',async()=>{
  const source=fs.readFileSync(new URL('./utils.js',import.meta.url),'utf8');
  const scope={};
  for(const name of ['getBuiltInPresetPrompts','getDefaultPrompt']){
@@ -51,7 +51,10 @@ test('stock summary and consolidation factories stay empty in every locale',asyn
   assert(match);vm.runInNewContext(match[0],scope);
  }
  assert.deepEqual(Object.keys(scope.getBuiltInPresetPrompts()),[]);assert.equal(scope.getDefaultPrompt(),'');
- const arc=await import('./templatesArcPrompts.js');assert.deepEqual(arc.getBuiltInArcPrompts(),{});assert.equal(arc.getDefaultArcPrompt(),'');
+ const arc=await import('./templatesArcPrompts.js');
+ assert.deepEqual(Object.keys(arc.getBuiltInArcPrompts()),[arc.ARCHIVE_CONSOLIDATION_PRESET_KEY]);
+ assert.equal(arc.getBuiltInArcPrompts()[arc.ARCHIVE_CONSOLIDATION_PRESET_KEY],arc.getDefaultArcPrompt());
+ assert(arc.getDefaultArcPrompt().trim());
 });
 
 test('changing destination book binds current chat without moving memories; chat switch is rejected',async()=>{

@@ -1640,5 +1640,6 @@
     "ArchiveLore_Side_LoadFailed": "サイドプロンプトを読み込めませんでした。既存のデータは変更していません。",
     "ArchiveLore_Side_InvalidFile": "サイドプロンプトファイルの形式が不正です。既存のデータは変更していません。",
     "ArchiveLore_Side_TargetConflict": "統合されたサイドプロンプトで、このチャットの保存先ロアブックが異なります。実行前にサイドプロンプト編集で保存先を選択してください。",
-    "ArchiveLore_Side_SelectTarget": "保存先を選択（以前の保存先が異なります）"
+    "ArchiveLore_Side_SelectTarget": "保存先を選択（以前の保存先が異なります）",
+    "ArchiveLore_Consolidation_Chronological": "アーカイブロア · 時系列統合"
 }

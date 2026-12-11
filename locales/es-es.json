@@ -1640,5 +1640,6 @@
     "ArchiveLore_Side_LoadFailed": "No se pudieron cargar los prompts secundarios. Los datos existentes no se han modificado.",
     "ArchiveLore_Side_InvalidFile": "Archivo de prompts secundarios no válido. Los datos existentes no se han modificado.",
     "ArchiveLore_Side_TargetConflict": "Los prompts secundarios combinados tienen distintos libros de destino en este chat. Elige un destino en el editor antes de ejecutarlos.",
-    "ArchiveLore_Side_SelectTarget": "Elegir destino (los destinos anteriores difieren)"
+    "ArchiveLore_Side_SelectTarget": "Elegir destino (los destinos anteriores difieren)",
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Consolidación cronológica"
 }

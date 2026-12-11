@@ -31,6 +31,10 @@ const PROMPTS_FILE = FILE_NAMES.ARC_PROMPTS_FILE;
 
 // Preferred translation keys for built-in consolidation presets.
 const BUILTIN_DISPLAY_NAMES = {
+  archive_lore_chronological: {
+    fallback: 'Archive Lore · Chronological Consolidation',
+    key: 'ArchiveLore_Consolidation_Chronological',
+  },
   arc_default: {
     fallback: 'Multi-Consolidation Analysis',
     key: 'STMemoryBooks_ArcPrompt_DisplayName_Default',
@@ -171,11 +175,7 @@ async function loadOverrides(settings = null) {
 
   if (mustWrite) {
     const overrides = {};
-    const now = new Date().toISOString();
-    const builtIns = getBuiltInArcPrompts() || {};
-    // Seed all built-ins as overridable entries for consistent UX
-
-
+    // Built-ins are resolved separately; only user edits are persisted here.
     data = {
       version: SCHEMA.CURRENT_VERSION,
       defaultPresetKey: '',
@@ -185,7 +185,7 @@ async function loadOverrides(settings = null) {
   }
 
 
-  const retired=await retireStockPromptOverrides(data);
+  const retired=await retireStockPromptOverrides(data, getBuiltInArcPrompts());
   if(retired){await saveOverrides(retired);data=retired;}
   cachedOverrides = data;
   return cachedOverrides;
@@ -197,7 +197,7 @@ async function loadOverrides(settings = null) {
  * @returns {Promise<void>}
  */
 async function saveOverrides(doc) {
-    doc=await retireStockPromptOverrides(doc) || doc;
+    doc=await retireStockPromptOverrides(doc, getBuiltInArcPrompts()) || doc;
   const json = JSON.stringify(doc, null, 2);
   const base64 = btoa(unescape(encodeURIComponent(json)));
   const response = await fetch('/api/files/upload', {
@@ -259,8 +259,16 @@ export async function listPresets(settings = null) {
 
   // Include any built-ins not overridden
   const builtIns = getBuiltInArcPrompts() || {};
-
-
+  for (const [key, prompt] of Object.entries(builtIns)) {
+    if (data.overrides[key]) continue;
+    presets.push({
+      key,
+      displayName: getBuiltInDisplayName(key, prompt),
+      createdAt: null,
+      groupChatOnly: isGroupChatOnlyPreset(key),
+      regenerationOnly: isRegenerationOnlyPreset(key),
+    });
+  }
   // Newest first
   presets.sort((a, b) => {
     if (!a.createdAt) return 1;

@@ -1640,5 +1640,6 @@
     "ArchiveLore_Side_LoadFailed": "Tidak dapat memuat prompt sampingan. Data yang ada tidak diubah.",
     "ArchiveLore_Side_InvalidFile": "Berkas prompt sampingan tidak valid. Data yang ada tidak diubah.",
     "ArchiveLore_Side_TargetConflict": "Prompt sampingan yang digabung memiliki tujuan lorebook berbeda dalam obrolan ini. Pilih tujuan di editor prompt sebelum menjalankannya.",
-    "ArchiveLore_Side_SelectTarget": "Pilih tujuan (tujuan sebelumnya berbeda)"
+    "ArchiveLore_Side_SelectTarget": "Pilih tujuan (tujuan sebelumnya berbeda)",
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Konsolidasi Kronologis"
 }

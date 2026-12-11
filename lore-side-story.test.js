@@ -1,3 +1,5 @@
+import { simpleSideItems } from './lore-simple-mode.js';
+import { archiveSideTemplates, isArchiveSideRecordFormat } from './lore-side-presets.js';
 import { isRetiredMemoryAssistanceTemplate } from './retiredMemoryAssistance.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +18,7 @@ test('manual refresh with no new dialogue keeps an empty scene without widening 
 });
 function preparationHarness(fork=true) {
  const calls=[];const memories=Array.from({length:12},(_,i)=>({title:`memory ${i}`,content:`established fact ${i}`,entry:{STMB_end:i,STMB_chatId:'origin'}}));
- const scope={isRetiredMemoryAssistanceTemplate,archiveLoreFork:fork, SIDE_UPDATE_RULES, sideWriteMode, SIDE_CURRENT_RULES,
+ const scope={isArchiveSideRecordFormat,isRetiredMemoryAssistanceTemplate,archiveLoreFork:fork, SIDE_UPDATE_RULES, sideWriteMode, SIDE_CURRENT_RULES,
   getUnifiedSidePromptTitle:()=> 'Side',getCurrentStmbChatRef:()=>({chatId:'wrong-open-chat'}),
   getSidePromptHistory:(_tpl,_macros,_kinds,ref)=>({chatId:ref.chatId}),
   resolveSidePromptHistory:(_data,h)=>(calls.push(['history',h.chatId]),{latest:{content:'prior side facts'}}),
@@ -105,4 +107,21 @@ test('refresh with no new dialogue still requests cleanup from the prior record 
  assert(result.finalPrompt.includes('Even when the scene is empty'));
  assert(!result.finalPrompt.includes('If the scene contains no relevant changes or is empty, return the prior record unchanged.'));
  assert.equal(h.calls.length,1);
+});
+
+test('all simple-mode side categories send current-state replacement rules while saved advanced templates stay intact', async () => {
+ const templates=Object.values(archiveSideTemplates()), before=structuredClone(templates);
+ const items=simpleSideItems({moduleSettings:{archiveLoreSimple:{enabled:true}}},templates);
+ assert.equal(items.length,3);
+ for(const {tpl} of items) {
+  const h=preparationHarness();
+  const result=await h.scope.prepareSidePromptRun({tpl,loreData:{},compiledScene:{metadata:{sceneEnd:19},messages:[{mes:'The promised meeting is complete.'}]}});
+  assert.equal(result.conn.sideWriteMode,'refresh');
+  assert.equal(result.sidePromptHistory.expectedPriorContent,'prior side facts');
+  assert(result.finalPrompt.includes('prior side facts'));
+  assert(result.finalPrompt.includes('The promised meeting is complete.'));
+  assert(result.finalPrompt.endsWith(SIDE_CURRENT_RULES));
+  assert(!result.finalPrompt.includes('=== INCREMENTAL SIDE UPDATE ==='));
+ }
+ assert.deepEqual(templates,before);
 });

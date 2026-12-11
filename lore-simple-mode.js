@@ -49,6 +49,7 @@ export function simpleSideItems(settings, templates = [], translate = text => te
         }
         else if (templates.some(item => item.key === tpl.key)) tpl.key = `archive-lore-simple-${tpl.archiveLoreBuiltin.id}`;
         tpl.settings.archiveLoreSimple = true;
+        tpl.settings.sideWriteMode = 'refresh';
         Object.assign(tpl.settings.lorebook, SIMPLE_ENTRY_SETTINGS, {constVectMode: 'green'});
         return {tpl, baseTpl: tpl, name: tpl.name, runtimeMacros: {}, set: null, item: null};
     });

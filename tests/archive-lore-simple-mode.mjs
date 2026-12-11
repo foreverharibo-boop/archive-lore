@@ -15,6 +15,8 @@ import {createSimpleHome,createSimpleToggle} from '/lore-simple-ui.js';
 import {simpleMode,simpleSettings,simpleSearchSettings} from '/lore-simple-mode.js';
 import {createConnectionPicker} from '/lore-native-connection.js';
 import {createLoreUI} from '/lore-ui.js';
+import {installSettingsHelp} from '/lore-help.js';
+window.mountHelp=()=>installSettingsHelp({read:()=>false,write:value=>window.savedHelp=value});
 import {normalizeSettings} from '/lore-core.js';
 const labels=await (await fetch('/locales/ko-kr.json')).json();const translate=(text,key)=>labels[key] || text;
 window.settings={defaultProfile:0,profiles:[{name:'Personal profile',prompt:'User edit',archiveLoreConnectionProfileId:'personal'}],moduleSettings:{maxTokens:1234,archiveLoreSimple:{enabled:false}}};
@@ -74,6 +76,20 @@ try{
   await page.locator('[data-home-tab="settings"]').click();await page.locator('#stmb-prompt-manager').click();assert.deepEqual(await page.evaluate(()=>calls),['al-native-collect','original-prompt-handler']);
   assert.equal(await page.evaluate(()=>settings.profiles[0].prompt),'User edit');assert.equal(await page.evaluate(()=>settings.moduleSettings.maxTokens),1234);
   await page.evaluate(()=>mountSearch());assert.equal(await page.locator('#search [name="recentCount"]').count(),1);
+  // The real detailed-help switch also controls static recent-event explanations.
+  await page.evaluate(()=>{window.help=mountHelp();});
+  const helpToggle=page.locator('[data-al-help-toggle]');
+  await page.locator('#search [data-settings-tab="collection"]').click();
+  await page.locator('#search [name="recentEventsEnabled"]').check();
+  const recentNotes=page.locator('#search [data-recent-events-settings] > small, #search [data-recent-events-settings] > p');
+  assert.equal(await recentNotes.count(),2);
+  for(const note of await recentNotes.all())assert.equal(await note.isVisible(),false);
+  await helpToggle.check();
+  for(const note of await recentNotes.all())assert.equal(await note.isVisible(),true);
+  await helpToggle.uncheck();
+  for(const note of await recentNotes.all())assert.equal(await note.isVisible(),false);
+  assert.equal(await page.locator('#search [name="recentEventsPercent"]').isVisible(),true);
+  await page.evaluate(()=>{help.dispose();document.documentElement.classList.remove('al-detailed-help-off');});
   assert.deepEqual(await page.evaluate(()=>errors),[]);
  }
  assert.deepEqual(errors,[]);console.log('PASS: simple/advanced switching, mobile layout, side choices, connection persistence, busy rollback, compact connection settings and original handlers.');

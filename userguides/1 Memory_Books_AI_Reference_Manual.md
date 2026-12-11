@@ -4017,3 +4017,5 @@ Search is enabled with automatic embedding, question search, two recent messages
 Storage: STMemoryBooks.moduleSettings.archiveLoreSimple contains enabled, connectionId and sides (preferences, commitments, feelings). No API credentials are shipped. Empty connectionId follows the existing collection profile connection. Runtime helpers live in lore-simple-mode.js, and the dedicated home is in lore-simple-ui.js.
 
 Simple-mode memories and all three side records use after-character insertion (position 1), recursion prevention, and manual order 100. These values also apply when an existing side record is updated; advanced profile/template settings remain unchanged. The side choices use a compact wrapping checkbox row. The home and collection completion dialog no longer show the saved-memory viewer shortcut.
+
+Simple-mode consolidation uses the same after-character insertion, recursion prevention and manual order 100. Its form fixes these controls, and each queued/recoverable save captures the effective settings. Ordinary consolidation preferences remain stored unchanged and return when simple mode is disabled.

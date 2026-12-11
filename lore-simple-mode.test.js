@@ -35,7 +35,7 @@ test('simple sides use only selected Archive defaults, keep installed identities
     templates.push({key:'custom',prompt:'Custom',enabled:true});const before=structuredClone(templates);
     assert.equal(simpleSideItems(native,templates).length,3);
     for(const {tpl} of simpleSideItems(native,templates)) assert.deepEqual([tpl.settings.lorebook.position,tpl.settings.lorebook.preventRecursion,tpl.settings.lorebook.orderMode,tpl.settings.lorebook.orderValue],[1,true,'manual',100]);
-    const first=simpleSideItems(native,templates)[0].tpl;assert.equal(first.key,'renamed-installed');assert.notEqual(first.prompt,'User edit');
+    const first=simpleSideItems(native,templates)[0].tpl;assert.equal(first.settings.lorebook.constVectMode,'green');assert.equal(first.key,'renamed-installed');assert.notEqual(first.prompt,'User edit');
     native.moduleSettings.archiveLoreSimple.sides={preferences:false,commitments:false,feelings:true};
     assert.deepEqual(simpleSideItems(native,templates).map(item=>item.tpl.archiveLoreBuiltin.id),['feelings']);
     native.moduleSettings.archiveLoreSimple.sides.feelings=false;assert.deepEqual(simpleSideItems(native,templates),[]);

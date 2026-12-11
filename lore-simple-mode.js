@@ -3,6 +3,7 @@ import { COLLECT_PROMPT } from './lore-prompts.js';
 import { ARCHIVE_SIDE_PRESETS, archiveSideTemplates } from './lore-side-presets.js';
 
 export const SIMPLE_ENTRY_SETTINGS = Object.freeze({position: 1, preventRecursion: true, orderMode: 'manual', orderValue: 100});
+export const SIMPLE_CONSOLIDATION_ENTRY_SETTINGS = Object.freeze({...SIMPLE_ENTRY_SETTINGS, constVectMode: 'blue'});
 
 export function simpleMode(settings) {
     const saved = settings?.moduleSettings?.archiveLoreSimple || {};
@@ -26,7 +27,7 @@ export function simpleSettings(settings) {
         maxTokens: 30000, tokenWarningThreshold: 100000, defaultMemoryCount: 1,
         archiveLoreCollectionNoKeywords: true, showMemoryPreviews: false,
         showConsolidationPreviews: false, autoHideMode: 'all', unhiddenEntriesCount: 5,
-        summaryEntrySettings: {...settings.moduleSettings?.summaryEntrySettings, ...SIMPLE_ENTRY_SETTINGS},
+        summaryEntrySettings: {...settings.moduleSettings?.summaryEntrySettings, ...SIMPLE_CONSOLIDATION_ENTRY_SETTINGS},
     }};
 }
 
@@ -48,7 +49,7 @@ export function simpleSideItems(settings, templates = [], translate = text => te
         }
         else if (templates.some(item => item.key === tpl.key)) tpl.key = `archive-lore-simple-${tpl.archiveLoreBuiltin.id}`;
         tpl.settings.archiveLoreSimple = true;
-        Object.assign(tpl.settings.lorebook, SIMPLE_ENTRY_SETTINGS);
+        Object.assign(tpl.settings.lorebook, SIMPLE_ENTRY_SETTINGS, {constVectMode: 'green'});
         return {tpl, baseTpl: tpl, name: tpl.name, runtimeMacros: {}, set: null, item: null};
     });
 }

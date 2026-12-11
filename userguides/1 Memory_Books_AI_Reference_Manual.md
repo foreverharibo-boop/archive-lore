@@ -4037,3 +4037,6 @@ Simple-mode side choices share the Archive side-toggle checkbox sizing (18px) an
 
 
 Both static notes below the recent-event percentage in Search/Embedding settings follow the global detailed-help switch. Hiding these explanations leaves the percentage control and recent-event behavior unchanged.
+
+
+Simple mode forces `keywordActivation: false` for Archive search-target books at runtime. Stored activation keywords and the advanced keyword preference are not changed; disabling simple mode restores the saved preference. Constant consolidated memories and unrelated lorebooks keep their existing behavior.

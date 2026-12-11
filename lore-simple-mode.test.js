@@ -1,3 +1,4 @@
+import { applyNativePolicy } from './lore-core.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -66,4 +67,30 @@ test('real memory settings resolve one previous memory, the Archive prompt and s
     const result=await scope.showAndGetMemorySettings({},{});
     assert.equal(result.summaryCount,1);assert.equal(result.tokenThreshold,100000);assert.equal(result.profileSettings.effectivePrompt,SIMPLE_COLLECTION_PROMPT);
     assert.equal(result.profileSettings.archiveLoreConnectionProfileId,'simple-ai');assert.equal(result.settings.moduleSettings.showMemoryPreviews,false);assert.deepEqual(saved,before);
+});
+
+test('simple mode blocks existing keyword activation and restores either saved preference when disabled', () => {
+    for (const keywordActivation of [true, false]) {
+        const saved={enabled:true,keywordActivation}, before=structuredClone(saved), native=enabled();
+        const effective=simpleSearchSettings(saved,native);
+        assert.equal(effective.keywordActivation,false);
+        const makeEntries=()=>({entries:[
+            {world:'memory',uid:1,constant:false,key:['existing'],content:'An old keyed memory'},
+            {world:'memory',uid:2,constant:true,content:'Consolidated memory'},
+            {world:'other',uid:3,constant:false,key:['existing'],content:'Unrelated lorebook'},
+        ]});
+        const entries=makeEntries();
+        applyNativePolicy(entries,{...effective,books:['memory'],messages:[]});
+        assert.equal(entries.entries[0].disable,true);
+        assert.notEqual(entries.entries[1].disable,true);
+        assert.notEqual(entries.entries[2].disable,true);
+        assert.deepEqual(entries.entries[0].key,['existing']);
+        assert.deepEqual(saved,before);
+        native.moduleSettings.archiveLoreSimple.enabled=false;
+        assert.equal(simpleSearchSettings(saved,native),saved);
+        const restored=makeEntries();
+        applyNativePolicy(restored,{...simpleSearchSettings(saved,native),books:['memory'],messages:[]});
+        assert.equal(restored.entries[0].disable===true,!keywordActivation);
+        assert.deepEqual(saved,before);
+    }
 });

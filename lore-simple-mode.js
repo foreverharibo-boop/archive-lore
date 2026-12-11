@@ -33,7 +33,7 @@ export function simpleSettings(settings) {
 
 export function simpleSearchSettings(search, native) {
     if (!simpleMode(native).enabled) return search;
-    return {...search, enabled: true, autoEmbed: true, mode: 'questions', recentCount: 2,
+    return {...search, enabled: true, autoEmbed: true, mode: 'questions', keywordActivation: false, recentCount: 2,
         reviewTokens: 5000, injectionTokens: 3000, selectionConcurrency: 2,
         candidateCount: 24, recentEventsEnabled: true, recentEventsPercent: 25};
 }

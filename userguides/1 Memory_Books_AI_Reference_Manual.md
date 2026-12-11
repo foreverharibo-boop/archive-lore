@@ -4031,3 +4031,6 @@ Only fingerprint-matched, unedited Memory Books prompts are retired. Edited lega
 
 
 Simple mode fixes all three side categories to `sideWriteMode: refresh`. Each request reads the prior side record and collected dialogue, then saves a complete current-state replacement. Explicitly completed/canceled commitments and obsolete history are pruned; unresolved or uncertain facts remain. The refresh rules take precedence over historical-retention text in category templates. Existing advanced templates and their chosen modes are not rewritten. This takes effect on subsequent simple-mode collection, not through a retroactive rewrite of stored records.
+
+
+Simple-mode side choices share the Archive side-toggle checkbox sizing (18px) and use compact labels (0.82 × the host font size). Home text-input styling excludes checkboxes and radio buttons, preserving the host checkbox shape instead of adding text-field padding and rounded corners.

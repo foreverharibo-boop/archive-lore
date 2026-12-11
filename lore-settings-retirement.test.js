@@ -1,3 +1,4 @@
+import { ARCHIVE_COLLECTION_PRESET_KEY, ARCHIVE_COLLECTION_PROMPT, resolveCollectionPresetKey } from './lore-collection-preset.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ test('stock fingerprint migration removes unchanged localized text, retaining ed
 });
 for(const file of ['summaryPromptManager.js','arcAnalysisPromptManager.js'])test(file+': failed/malformed reads cannot overwrite existing files; only 404 creates an empty catalog',async()=>{
  let response,writes=0;
- const scope={retireStockPromptOverrides,structuredClone,console,Date,btoa,unescape,encodeURIComponent,getRequestHeaders:()=>({}),getBuiltInPresetPrompts:()=>({}),getBuiltInArcPrompts:()=>({}),getDefaultPrompt:()=>'',getDefaultArcPrompt:()=>'',FILE_NAMES:{PROMPTS_FILE:'summary',ARC_PROMPTS_FILE:'arc'},SCHEMA:{CURRENT_VERSION:1},DISPLAY_NAME_DEFAULTS:{},DISPLAY_NAME_I18N_KEYS:{},translate:x=>x,CONSOLIDATION_REGENERATION_PRESET_KEY:'regen',GROUP_CHAT_CONSOLIDATION_PRESET_KEY:'group',selectConsolidationDefaultPresetKey:()=>'',isGroupChatOnlyPreset:()=>false,isRegenerationOnlyPreset:()=>false,isOrdinaryConsolidationPreset:()=>true,fetch:async(_url,options)=>{if(options.method==='POST'){writes++;return {ok:true};}return response;}};
+ const scope={resolveCollectionPresetKey,retireStockPromptOverrides,structuredClone,console,Date,btoa,unescape,encodeURIComponent,getRequestHeaders:()=>({}),getBuiltInPresetPrompts:()=>({}),getBuiltInArcPrompts:()=>({}),getDefaultPrompt:()=>'',getDefaultArcPrompt:()=>'',FILE_NAMES:{PROMPTS_FILE:'summary',ARC_PROMPTS_FILE:'arc'},SCHEMA:{CURRENT_VERSION:1},DISPLAY_NAME_DEFAULTS:{},DISPLAY_NAME_I18N_KEYS:{},translate:x=>x,CONSOLIDATION_REGENERATION_PRESET_KEY:'regen',GROUP_CHAT_CONSOLIDATION_PRESET_KEY:'group',selectConsolidationDefaultPresetKey:()=>'',isGroupChatOnlyPreset:()=>false,isRegenerationOnlyPreset:()=>false,isOrdinaryConsolidationPreset:()=>true,fetch:async(_url,options)=>{if(options.method==='POST'){writes++;return {ok:true};}return response;}};
  const code=read('./'+file).replace(/^import[\s\S]*?from ['"][^'"]+['"];\s*/gm,'').replace(/^export\s*\{[\s\S]*?\};/gm,'').replace(/^export /gm,'');vm.runInNewContext(code,scope);
  for(const invalid of [{ok:false,status:500},{ok:true,text:async()=>'{broken'},{ok:true,text:async()=>'{}'}]){response=invalid;await assert.rejects(scope.listPresets());assert.equal(writes,0);}
  response={ok:false,status:404};assert.equal((await scope.listPresets()).length,0);assert.equal(writes,1);

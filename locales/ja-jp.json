@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "Archive Lore · 記憶収集",
   "ArchiveLore_CollectionNoKeywords": "収集時にキーワードを生成しない",
   "ArchiveLore_CollectionNoKeywordsHelp": "新しい収集ではキーワードの生成を要求せず、空のキーワードで保存します。既存項目のキーワードは変更しません。",
   "ArchiveLore_GenerousRecall": "関連する記憶を多めに注入",

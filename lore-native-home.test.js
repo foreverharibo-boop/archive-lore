@@ -1,3 +1,4 @@
+import { ARCHIVE_COLLECTION_PRESET_KEY, ARCHIVE_COLLECTION_PROMPT } from './lore-collection-preset.js';
 import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,14 +45,14 @@ test('stock prompt conversion changes exact defaults only, leaving edits/importe
     const next=migrateUneditedSideDefaults(sides,{stock:{prompt:'원본',responseFormat:'양식'}},{stock:{prompt:'English',responseFormat:'Format'}});
     assert.equal(next.prompts.stock.prompt,'English');assert.equal(next.prompts.imported.prompt,'원본');
 });
-test('legacy summary defaults stay empty and consolidation supplies only the Archive preset',async()=>{
+test('summary and consolidation supply only Archive defaults',async()=>{
  const source=fs.readFileSync(new URL('./utils.js',import.meta.url),'utf8');
- const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,};
+ const scope={ARCHIVE_COLLECTION_PRESET_KEY, ARCHIVE_COLLECTION_PROMPT, simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,};
  for(const name of ['getBuiltInPresetPrompts','getDefaultPrompt']){
   const match=source.match(new RegExp('function '+name+'\\([^]*?\n}', 'm'));
   assert(match);vm.runInNewContext(match[0],scope);
  }
- assert.deepEqual(Object.keys(scope.getBuiltInPresetPrompts()),[]);assert.equal(scope.getDefaultPrompt(),'');
+ assert.deepEqual(Object.keys(scope.getBuiltInPresetPrompts()),[ARCHIVE_COLLECTION_PRESET_KEY]);assert.equal(scope.getDefaultPrompt(),ARCHIVE_COLLECTION_PROMPT);assert(ARCHIVE_COLLECTION_PROMPT.trim());
  const arc=await import('./templatesArcPrompts.js');
  assert.deepEqual(Object.keys(arc.getBuiltInArcPrompts()),[arc.ARCHIVE_CONSOLIDATION_PRESET_KEY]);
  assert.equal(arc.getBuiltInArcPrompts()[arc.ARCHIVE_CONSOLIDATION_PRESET_KEY],arc.getDefaultArcPrompt());

@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "Archive Lore · 記憶收集",
   "ArchiveLore_CollectionNoKeywords": "收集時不產生關鍵字",
   "ArchiveLore_CollectionNoKeywordsHelp": "新收集不要求產生關鍵字，並以空白關鍵字儲存。不更改既有項目的關鍵字。",
   "ArchiveLore_GenerousRecall": "注入更多相關記憶",

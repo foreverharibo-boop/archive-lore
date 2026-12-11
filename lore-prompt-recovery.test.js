@@ -1,13 +1,14 @@
-import {retireStockPromptOverrides} from './lore-retired-prompts.js';
+import { ARCHIVE_COLLECTION_PRESET_KEY, ARCHIVE_COLLECTION_PROMPT, resolveCollectionPresetKey } from './lore-collection-preset.js';
+import {isRetiredStockPrompt,retireStockPromptOverrides} from './lore-retired-prompts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {bindSavedConnection} from './lore-native-connection.js';
 
-function manager(file, initial) {
+function manager(file, initial, runtime = {}) {
     let saved=structuredClone(initial),fail=false;
-    const scope={retireStockPromptOverrides,console,Date,structuredClone,btoa,unescape,encodeURIComponent,
+    const scope={resolveCollectionPresetKey,retireStockPromptOverrides,console,Date,structuredClone,btoa,unescape,encodeURIComponent,
         getRequestHeaders:()=>({}),getBuiltInPresetPrompts:()=>({}),getDefaultPrompt:()=> '',
         getBuiltInArcPrompts:()=>({}),getDefaultArcPrompt:()=> '',
         FILE_NAMES:{PROMPTS_FILE:'prompts.json',ARC_PROMPTS_FILE:'arc.json'},SCHEMA:{CURRENT_VERSION:1},DISPLAY_NAME_DEFAULTS:{summary:'Summary'},DISPLAY_NAME_I18N_KEYS:{},
@@ -19,8 +20,10 @@ function manager(file, initial) {
                 if(fail)return {ok:false,statusText:'offline'};
                 saved=JSON.parse(Buffer.from(JSON.parse(options.body).data,'base64').toString());return {ok:true};
             }
+            if (saved === null) return {ok:false,status:404};
             return {ok:true,text:async()=>JSON.stringify(saved),json:async()=>structuredClone(saved)};
         }};
+    Object.assign(scope, runtime);
     let code=fs.readFileSync(new URL(file,import.meta.url),'utf8').replace(/^import[\s\S]*?from ['"][^'"]+['"];\s*/gm,'').replace(/^export\s*\{[\s\S]*?\};/gm,'').replace(/^export /gm,'');
     vm.runInNewContext(code,scope);
     return {scope,saved:()=>saved,fail:()=>{fail=true;}};
@@ -81,4 +84,80 @@ test('consolidation resolves saved profile binding and passes it through keyword
     vm.runInNewContext(source.slice(genStart,genEnd).replace('export ',''),scope);
     await scope.generateKeywordsForSummary('summary',conn);
     assert.equal(calls[0].archiveLoreConnectionProfileId,'collection');
+});
+
+// Use the shipped default providers, rather than an empty mock catalog, for update regressions.
+function collectionRuntime() {
+    const source = fs.readFileSync(new URL('./utils.js', import.meta.url), 'utf8');
+    const scope = { ARCHIVE_COLLECTION_PRESET_KEY, ARCHIVE_COLLECTION_PROMPT };
+    for (const name of ['getBuiltInPresetPrompts', 'getDefaultPrompt']) {
+        const code = source.slice(source.indexOf('export function ' + name + '('));
+        vm.runInNewContext(code.slice(0, code.indexOf('\n}') + 2).replace('export ', ''), scope);
+    }
+    return { ...scope, DISPLAY_NAME_DEFAULTS: { [ARCHIVE_COLLECTION_PRESET_KEY]: 'Archive Lore · Memory Collection' } };
+}
+async function stockPrompt() {
+    const locale = JSON.parse(fs.readFileSync(new URL('./locales/ko-kr.json', import.meta.url), 'utf8'));
+    for (const value of Object.values(locale)) if (typeof value === 'string' && await isRetiredStockPrompt(value)) return value;
+    throw Error('Expected a known shipped stock prompt fixture');
+}
+for (const state of ['fresh install', 'already empty', 'stock only']) test('collection defaults recover ' + state, async () => {
+    const stock = await stockPrompt();
+    const initial = state === 'fresh install' ? null : {version: 1, overrides: state === 'stock only' ? {summary: {prompt: stock}} : {}};
+    const fixture = manager('./summaryPromptManager.js', initial, collectionRuntime()), m = fixture.scope;
+    await m.firstRunInitIfMissing({profiles: []});
+    assert.deepEqual(Array.from(await m.listPresets(), p => p.key), [ARCHIVE_COLLECTION_PRESET_KEY]);
+    assert.equal(await m.getPrompt('summary'), ARCHIVE_COLLECTION_PROMPT);
+    assert.equal(await m.getPrompt(''), ARCHIVE_COLLECTION_PROMPT);
+    assert.equal(await m.isValid(ARCHIVE_COLLECTION_PRESET_KEY), true);
+    m.clearCache();
+    assert.equal(await m.getPrompt(ARCHIVE_COLLECTION_PRESET_KEY), ARCHIVE_COLLECTION_PROMPT);
+    assert.equal(fixture.saved().overrides.summary, undefined);
+});
+test('collection update preserves edited stock, renamed custom, imported and Archive overrides across reload', async () => {
+    const stock = await stockPrompt();
+    const overrides = {
+        summary: {prompt: stock + '\nMy specific rule', displayName: 'My edited stock'},
+        renamed: {prompt: 'My imported prompt', displayName: 'My custom name'},
+        [ARCHIVE_COLLECTION_PRESET_KEY]: {prompt: 'My edited Archive prompt', displayName: 'My Archive'},
+        stock: {prompt: stock},
+    };
+    const before = structuredClone(overrides);
+    const fixture = manager('./summaryPromptManager.js', {version: 1, overrides}, collectionRuntime()), m = fixture.scope;
+    await m.firstRunInitIfMissing({profiles: []});
+    assert.equal((await m.listPresets()).length, 3);
+    for (const key of ['summary', 'renamed', ARCHIVE_COLLECTION_PRESET_KEY]) {
+        assert.equal(await m.getPrompt(key), before[key].prompt);
+        assert.deepEqual(fixture.saved().overrides[key], before[key]);
+    }
+    m.clearCache();
+    assert.equal(await m.getPrompt('summary'), before.summary.prompt);
+    assert.equal(await m.getPrompt('missing-custom'), '', 'Do not silently replace a missing custom prompt');
+});
+test('default collection can be edited, copied and exported without losing the built-in after reload', async () => {
+    const fixture = manager('./summaryPromptManager.js', {version: 1, overrides: {}}, collectionRuntime()), m = fixture.scope;
+    const copy = await m.duplicatePreset(ARCHIVE_COLLECTION_PRESET_KEY);
+    assert.equal(await m.getPrompt(copy), ARCHIVE_COLLECTION_PROMPT);
+    const exported = JSON.parse(await m.exportToJSON());
+    assert.equal(exported.overrides[ARCHIVE_COLLECTION_PRESET_KEY].prompt, ARCHIVE_COLLECTION_PROMPT);
+    await m.upsertPreset(ARCHIVE_COLLECTION_PRESET_KEY, 'Edited default', 'My default');
+    m.clearCache();
+    assert.equal(await m.getPrompt(ARCHIVE_COLLECTION_PRESET_KEY), 'Edited default');
+    await m.importFromJSON(JSON.stringify(exported));
+    m.clearCache();
+    assert.equal(await m.getPrompt(ARCHIVE_COLLECTION_PRESET_KEY), ARCHIVE_COLLECTION_PROMPT);
+    assert.equal(await m.getPrompt(copy), ARCHIVE_COLLECTION_PROMPT);
+});
+test('both real collection resolvers recover blank and retired selections and preserve inline custom prompts', async () => {
+    const fixture = manager('./summaryPromptManager.js', {version: 1, overrides: {custom: {prompt: 'Keep custom'}}}, collectionRuntime());
+    const scope = { SummaryPromptManager: fixture.scope, getCustomPresetPrompt: fixture.scope.getPrompt, isRetiredStockPrompt };
+    for (const [file, name] of [['utils.js', 'getEffectivePrompt'], ['index.js', 'getEffectivePromptAsync']]) {
+        const source = fs.readFileSync(new URL('./' + file, import.meta.url), 'utf8');
+        const start = source.indexOf('async function ' + name + '('), end = source.indexOf('\n}', start) + 2;
+        vm.runInNewContext(source.slice(start, end), scope);
+        for (const preset of ['', 'summary', 'minimal']) assert.equal(await scope[name]({preset}), ARCHIVE_COLLECTION_PROMPT);
+        assert.equal(await scope[name]({preset: 'custom'}), 'Keep custom');
+        assert.equal(await scope[name]({preset: 'summary', prompt: 'My inline edit'}), 'My inline edit');
+    }
+    await assert.rejects(scope.getEffectivePrompt({preset: 'missing-custom'}), /프롬프트가 없습니다/);
 });

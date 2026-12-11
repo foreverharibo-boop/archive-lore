@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "아카이브 로어 · 기본 기억 수집",
   "ArchiveLore_CollectionNoKeywords": "수집 시 키워드 생성 안 함",
   "ArchiveLore_CollectionNoKeywordsHelp": "새 수집의 키워드 생성을 요청하지 않고 빈 키워드로 저장합니다. 기존 항목의 키워드는 바꾸지 않습니다.",
   "ArchiveLore_GenerousRecall": "관련 기억을 넉넉하게 주입",

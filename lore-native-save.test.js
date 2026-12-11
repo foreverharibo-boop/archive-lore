@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ const src=fs.readFileSync(new URL('./addlore.js',import.meta.url),'utf8');
 function extract(name) {const a=src.search(new RegExp('(?:export )?(?:async )?function '+name+'\\('));return src.slice(a,src.indexOf('\n}',a)+2).replace(/^export /,'');}
 function harness() {
     const state={disk:{entries:{}},cache:new Map(),writes:0,notifications:0,progress:0,fail:false};
-    const scope={getContext:()=>({chat:[]}),applySavedMemoryAutoHide:async()=>true,structuredClone,console:{warn(){},error(){}},Date,archiveLoreFork:true,
+    const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,getContext:()=>({chat:[]}),applySavedMemoryAutoHide:async()=>true,structuredClone,console:{warn(){},error(){}},Date,archiveLoreFork:true,
         collectionOptions,applyCollectionEntryOptions,
         SIDE_PROMPT_HISTORY_KEY,resolveSidePromptHistory,validateSidePromptHistoryRequest,formatSidePromptVersionTitle,fingerprintRollbackEntry,
         getRequestHeaders:()=>({}),worldInfoCache:state.cache,eventSource:{emit:async()=>{}},event_types:{WORLDINFO_UPDATED:'update'},
@@ -170,7 +171,7 @@ test('batched summary-style upserts append in saved order and preserve position 
 });
 
 test('title numbering and insertion order settings never overwrite editor position',()=>{
-    const scope={normalizeLorebookEntrySettings:s=>s,computeLorebookEntryOrder:(s,n)=>s.orderMode==='manual'?s.orderValue:n,
+    const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,normalizeLorebookEntrySettings:s=>s,computeLorebookEntryOrder:(s,n)=>s.orderMode==='manual'?s.orderValue:n,
         CONTROLLED_WORLD_INFO_DEFAULT_FIELDS:[],getWorldInfoDefaultValue:()=>null};
     vm.createContext(scope);vm.runInContext(extract('applyLorebookEntrySettings'),scope);
     const entry={displayIndex:2031};

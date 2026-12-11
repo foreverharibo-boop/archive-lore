@@ -1,3 +1,4 @@
+import { simpleSettings } from './lore-simple-mode.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { EVENT_FIELD } from './lore-recent-events.js';
 import { ARCHIVE_LORE_TITLE_FORMAT, isArchiveLoreDateFormat, archiveLoreDateTitle } from './lore-native-title.js';
@@ -582,7 +583,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
         const originalLorebookData=lorebookValidation.data;
         if (globalThis.archiveLoreFork) lorebookValidation = {...lorebookValidation, data: structuredClone(lorebookValidation.data)};
 
-        const settings = extension_settings.STMemoryBooks || {};
+        const settings = simpleSettings(extension_settings.STMemoryBooks || {});
         let titleFormat = memoryResult.titleFormat;
         if (!titleFormat) {
             titleFormat = settings.profiles?.[settings.defaultProfile]?.titleFormat || settings.titleFormat || i18n('addlore.titleFormats.8', '[000] - {{title}}');

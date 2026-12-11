@@ -1,3 +1,4 @@
+import { simpleSettings } from './lore-simple-mode.js';
 import {isRetiredStockPrompt} from './lore-retired-prompts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,7 +46,7 @@ function extract(name, async=false) {
 }
 
 test('manual prompts identify mixed input as source entries while automatic prompts retain their tier names',()=>{
-  const scope={getSummaryTierLabel,getSourceTierForTarget};vm.createContext(scope);
+  const scope={simpleSettings,getSummaryTierLabel,getSourceTierForTarget};vm.createContext(scope);
   vm.runInContext(extract('resolveSummaryPromptPlaceholders'),scope);
   const template='Combine {{stmbchildtier}} into {{stmbtier}} before {{stmbparenttier}}';
   assert.equal(scope.resolveSummaryPromptPlaceholders(template,{targetTier:3,manualCompression:true}),'Combine Source Entry into Summary before Summary');
@@ -54,7 +55,7 @@ test('manual prompts identify mixed input as source entries while automatic prom
 
 function runner({manualCompression=true,maxPasses=10,noProgress=false}={}) {
   const calls=[];
-  const scope={isRetiredStockPrompt,console:{debug(){},info(){}},createStmbInFlightTask:()=>({epoch:1,finish(){},throwIfStopped(){}}),
+  const scope={simpleSettings,isRetiredStockPrompt,console:{debug(){},info(){}},createStmbInFlightTask:()=>({epoch:1,finish(){},throwIfStopped(){}}),
     throwIfStmbStopped(){},extension_settings:{},ArcPrompts:{isValid:async()=>true,getPrompt:async()=> 'Preset'},
     getDefaultArcPrompt:()=> 'Default',resolveConnection:()=>({}),
     buildBriefsFromEntries:entries=>entries.map((e,i)=>({id:String(e.uid),order:i,content:e.content})),
@@ -92,7 +93,7 @@ test('compression titles never add a tier or sequence, including legacy titles r
 test('manual saves keep plain titles and source links, without tier metadata even when stale metadata is supplied',async()=>{
   const writes=[];
   const forbidden=()=>assert.fail('manual compression must not calculate or format a tier');
-  const scope={structuredClone,extension_settings:{},console:{info(){}},getCompressionTitle,
+  const scope={simpleSettings,structuredClone,extension_settings:{},console:{info(){}},getCompressionTitle,
     createStmbInFlightTask:()=>({epoch:1,finish(){}}),throwIfStmbStopped(){},
     getNextSummaryNumber:forbidden,getSummaryTierLabel:forbidden,getSummaryTypeKey:forbidden,
     getDefaultSummaryTitleFormat:forbidden,formatSummaryTitle:forbidden,
@@ -128,7 +129,7 @@ test('manual post-save completes recovery records without promoting the result o
   const start=text.indexOf('async function runPostConsolidationCommitFlow(');
   const fn=text.slice(start,text.indexOf('\n}\n',start)+2);
   const calls=[];const forbidden=()=>assert.fail('manual post-save must not access a tier');
-  const scope={markConsolidationPostEffectsDone:async(...args)=>calls.push(args),getStmbChatKey:()=> 'chat',
+  const scope={simpleSettings,markConsolidationPostEffectsDone:async(...args)=>calls.push(args),getStmbChatKey:()=> 'chat',
     clearAutoConsolidationPromptState:forbidden,maybePromptSelectedAutoConsolidation:forbidden,clampInt:forbidden};
   vm.createContext(scope);vm.runInContext(fn,scope);
   await scope.runPostConsolidationCommitFlow({created:1,manualCompression:true,lorebookName:'book'});
@@ -142,7 +143,7 @@ for(const manualCompression of [false,true])for(const preview of [false,true])te
   const captured=[];
   const check=options=>{assert.equal(options.manualCompression,true);assert.equal(Object.hasOwn(options,'targetTier'),false);captured.push(options)};
   const candidate={title:'New Year',summary:'summary',memberIds:['1']};
-  const scope={translate:f=>f,
+  const scope={simpleSettings,translate:f=>f,
     runSummaryAnalysisSequential:async(_entries,options)=>{check(options);return {summaryCandidates:[candidate]}},
     initializeSettings:()=>({moduleSettings:{showConsolidationPreviews:preview}}),
     awaitStmbJobApproval:async(_ctx,approval)=>approval.open(),
@@ -168,7 +169,7 @@ test('durable manual save intents discard stale target tiers and retain the tier
   const start=text.indexOf('export async function commitSummaryEntriesRecoverable(');
   const fn=text.slice(start,text.indexOf('\n}\n',start)+2).replace('export ','');
   const records=[];
-  const scope={structuredClone,makeId:()=>`receipt-${records.length}`,records:()=>records,persist:async()=>{},
+  const scope={simpleSettings,structuredClone,makeId:()=>`receipt-${records.length}`,records:()=>records,persist:async()=>{},
     prepareSummaryCandidateKeywords:async(candidate,tier,manual)=>{assert.equal(tier,undefined);assert.equal(manual,true);return candidate},
     prepareSummaryCandidateTitle:(candidate,book,tier,manual)=>{assert.equal(tier,undefined);assert.equal(manual,true);return candidate},
     getStmbChatKey:()=> 'chat',getCurrentStmbChatRef:()=>({}),
@@ -187,7 +188,7 @@ for(const saved of [false,true])test(`legacy recovery ${saved?'keeps an existing
   let persisted=0,committed=0;
   const checkpoint={id:'receipt',status:'pending',options:{targetTier:2},candidate:{title:'New Year',STMB_commitTitle:'[CHAPTER 001] - New Year'}};
   const book={entries:saved?{1:{STMB_consolidationCommitId:'receipt'}}:{}};
-  const scope={getCompressionTitle,loadWorldInfo:async()=>book,persist:async()=>{persisted++},
+  const scope={simpleSettings,getCompressionTitle,loadWorldInfo:async()=>book,persist:async()=>{persisted++},
     reconcileConsolidationCheckpoint:async(cp,adapters)=>{
       if(!saved){assert.equal(cp.options.manualCompression,true);assert.equal(Object.hasOwn(cp.options,'targetTier'),false);await adapters.commit(book)}
       return {saved};

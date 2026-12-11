@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ test('now collect uses saved cursor, not stale selected markers; no new messages
     const source=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
     const start=source.indexOf('async function collectNextArchiveLore('),end=source.indexOf('\nasync function runSceneMemoryRange',start);
     const markers={highestMemoryProcessed:19,sceneStart:0,sceneEnd:3},calls=[];
-    const scope={nextCollectionRange,chat:Array(25).fill({mes:'text'}),getSceneMarkers:()=>markers,isMemoryProcessing:()=>false,toastr:{info(){}},runSceneMemoryRange:async(a,b)=>{calls.push([a,b]);return true;}};
+    const scope={initializeSettings:()=>({}),simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,nextCollectionRange,chat:Array(25).fill({mes:'text'}),getSceneMarkers:()=>markers,isMemoryProcessing:()=>false,toastr:{info(){}},runSceneMemoryRange:async(a,b)=>{calls.push([a,b]);return true;}};
     vm.runInNewContext(source.slice(start,end),scope);
     assert.equal(await scope.collectNextArchiveLore(),true);assert.deepEqual(calls,[[20,24]]);
     markers.highestMemoryProcessed=24;assert.equal(await scope.collectNextArchiveLore(),false);assert.equal(calls.length,1);
@@ -28,7 +29,7 @@ test('now collect uses saved cursor, not stale selected markers; no new messages
 test('native saved-range checkpoint keeps max instead of moving backwards',()=>{
     const source=fs.readFileSync(new URL('./addlore.js',import.meta.url),'utf8');const start=source.indexOf('function updateHighestMemoryProcessed(');const end=source.indexOf('\n/**',start);
     const markers={highestMemoryProcessed:99};let saves=0;
-    const scope={archiveLoreFork:true,advanceCollectionCheckpoint,console:{log(){},warn(){},error(){}},MODULE_NAME:'test',i18n:(_key,fallback)=>fallback,getSceneMarkers:()=>markers,saveMetadataForCurrentContext:()=>saves++};
+    const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,archiveLoreFork:true,advanceCollectionCheckpoint,console:{log(){},warn(){},error(){}},MODULE_NAME:'test',i18n:(_key,fallback)=>fallback,getSceneMarkers:()=>markers,saveMetadataForCurrentContext:()=>saves++};
     vm.runInNewContext(source.slice(start,end),scope);
     scope.updateHighestMemoryProcessed({metadata:{sceneRange:'0-19'}});assert.equal(markers.highestMemoryProcessed,99);
     scope.updateHighestMemoryProcessed({metadata:{sceneRange:'100-119'}});assert.equal(markers.highestMemoryProcessed,119);assert.equal(saves,2);
@@ -45,7 +46,7 @@ test('stock prompt conversion changes exact defaults only, leaving edits/importe
 });
 test('legacy summary defaults stay empty and consolidation supplies only the Archive preset',async()=>{
  const source=fs.readFileSync(new URL('./utils.js',import.meta.url),'utf8');
- const scope={};
+ const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,};
  for(const name of ['getBuiltInPresetPrompts','getDefaultPrompt']){
   const match=source.match(new RegExp('function '+name+'\\([^]*?\n}', 'm'));
   assert(match);vm.runInNewContext(match[0],scope);
@@ -60,7 +61,7 @@ test('legacy summary defaults stay empty and consolidation supplies only the Arc
 test('changing destination book binds current chat without moving memories; chat switch is rejected',async()=>{
     const source=fs.readFileSync(new URL('./utils.js',import.meta.url),'utf8');const start=source.indexOf('export async function showLorebookSelectionPopup('),end=source.indexOf('\n}\n',start)+2;
     let metadata={},switchChat=false,saves=0,themed=0;const markers={};
-    const scope={archiveLoreFork:true,getContext:()=>({chatMetadata:metadata}),chat_metadata:metadata,getSceneMarkers:()=>markers,isCharacterAwarenessDisabled:()=>false,getCurrentMemoryBooksContext:()=>({}),getCurrentGroupLorebookMembers:()=>[],extension_settings:{},world_names:['new book'],escapeHtml:x=>x,translate:x=>x,METADATA_KEY:'world_info',POPUP_TYPE:{TEXT:1},POPUP_RESULT:{AFFIRMATIVE:1},MEMORY_TIER_CACHE_REFRESH_EVENT:'refresh',eventSource:{emit:async()=>{}},saveMetadataForCurrentContext:()=>saves++,toastr:{success(){},error(){}},Popup:class{dlg={querySelector:()=>({value:'new book'})};async show(){if(switchChat)metadata={};return 1;}}};
+    const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,archiveLoreFork:true,getContext:()=>({chatMetadata:metadata}),chat_metadata:metadata,getSceneMarkers:()=>markers,isCharacterAwarenessDisabled:()=>false,getCurrentMemoryBooksContext:()=>({}),getCurrentGroupLorebookMembers:()=>[],extension_settings:{},world_names:['new book'],escapeHtml:x=>x,translate:x=>x,METADATA_KEY:'world_info',POPUP_TYPE:{TEXT:1},POPUP_RESULT:{AFFIRMATIVE:1},MEMORY_TIER_CACHE_REFRESH_EVENT:'refresh',eventSource:{emit:async()=>{}},saveMetadataForCurrentContext:()=>saves++,toastr:{success(){},error(){}},Popup:class{dlg={querySelector:()=>({value:'new book'})};async show(){if(switchChat)metadata={};return 1;}}};
     scope.markStmbPopup=popup=>{themed++;return popup;};
     vm.runInNewContext(source.slice(start,end).replace('export ',''),scope);
     assert.equal(await scope.showLorebookSelectionPopup(null,{binding:'chat'}),'new book');

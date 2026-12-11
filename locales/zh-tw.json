@@ -1641,5 +1641,9 @@
     "ArchiveLore_Side_InvalidFile": "側邊提示詞檔案格式無效。現有資料未被修改。",
     "ArchiveLore_Side_TargetConflict": "合併的側邊提示詞在此聊天中使用不同的目標世界書。請先在側邊提示詞編輯器中選擇儲存位置，再執行。",
     "ArchiveLore_Side_SelectTarget": "選擇儲存位置（原儲存位置不同）",
-    "ArchiveLore_Consolidation_Chronological": "Archive Lore · 依時間順序整合"
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · 依時間順序整合",
+  "ArchiveLore_SimpleMode": "簡易模式",
+  "ArchiveLore_SimpleHelp": "點擊立即收集後，按日期儲存新對話並更新所選的側面記錄。收集後保留最近5則訊息可見。",
+  "ArchiveLore_SimpleBook": "聊天沒有世界書時會自動建立並連結。",
+  "ArchiveLore_SimpleSides": "收集後更新的側面記錄"
 }

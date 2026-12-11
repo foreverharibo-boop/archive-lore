@@ -1,3 +1,4 @@
+import { simpleSettings } from './lore-simple-mode.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -174,4 +175,10 @@ test('settings action applies an existing saved range in both modes without crea
         assert.equal(settings.moduleSettings.unhiddenEntriesCount,8);
         assert(messages.slice(12).every(m=>!m.is_system));
     }
+});
+
+test('simple collection keeps five collected messages and leaves later uncollected messages untouched',async()=>{
+ const {scope,messages}=harness();const saved={moduleSettings:{archiveLoreSimple:{enabled:true},autoHideMode:'none',unhiddenEntriesCount:20}};const before=structuredClone(saved);
+ await scope.applySavedMemoryAutoHide({metadata:{sceneRange:'10-19'}},simpleSettings(saved).moduleSettings,messages);
+ assert(messages.slice(0,15).every(m=>m.is_system));assert(messages.slice(15).every(m=>!m.is_system));assert.deepEqual(saved,before);
 });

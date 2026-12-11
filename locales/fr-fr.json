@@ -1641,5 +1641,9 @@
     "ArchiveLore_Side_InvalidFile": "Fichier de prompts secondaires invalide. Les données existantes restent inchangées.",
     "ArchiveLore_Side_TargetConflict": "Les prompts secondaires fusionnés ciblent des lorebooks différents pour cette discussion. Choisissez une destination dans leur éditeur avant de les exécuter.",
     "ArchiveLore_Side_SelectTarget": "Choisir une destination (anciennes destinations différentes)",
-    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Consolidation chronologique"
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Consolidation chronologique",
+  "ArchiveLore_SimpleMode": "Mode simplifié",
+  "ArchiveLore_SimpleHelp": "Collecter maintenant enregistre les nouveaux dialogues par date et met à jour les notes annexes sélectionnées. Les 5 derniers messages restent visibles.",
+  "ArchiveLore_SimpleBook": "Le lorebook du chat est créé et lié automatiquement si nécessaire.",
+  "ArchiveLore_SimpleSides": "Notes annexes après la collecte"
 }

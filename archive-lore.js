@@ -1,3 +1,4 @@
+import { simpleSearchSettings } from './lore-simple-mode.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { recallMentionMessages } from './lore-mention-context.js';
 import { createSearchPolicyStore } from './lore-search-policy-store.js';
@@ -50,7 +51,7 @@ const simulationCapture=createSimulationCapture();
 await globalThis.archiveLoreMemoryBooks?.sideTemplates?.();
 const settings = () => {
     const {characterSearchPolicies,...general}=extension_settings[NS] || {};
-    return {...general,...searchPolicy.effective(),excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []};
+    return simpleSearchSettings({...general,...searchPolicy.effective(),excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []}, extension_settings.STMemoryBooks);
 };
 function saveSettings(patch = {}) {
     if(Object.hasOwn(patch,'serverEnabled') && controller.state().busy)throw Error('진행 중인 작업이 끝난 뒤 실행 위치를 바꿔 줘.');
@@ -489,7 +490,7 @@ function init() {
     menu.addEventListener('click',()=>void ui.open().catch(error));menu.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();void ui.open().catch(error);}});
     document.querySelector('#extensionsMenu')?.append(menu);
     }
-    globalThis.archiveLoreSearch={subscribe:listener=>{searchViewListeners.add(listener);return ()=>searchViewListeners.delete(listener);},openSettings:()=>ui.openSettings(),controller,settings,saveSettings,books,baseBooks,additionalBooks,saveAdditionalBooks,target,loadBook,saveBook,store:vectorStore,diagnostics:diagnosticView,context:chatContext,clearPrompts,injectionRecorder};
+    globalThis.archiveLoreSearch={busy:()=>controller.state().busy || generationInFlight || writing,modeChanged:()=>{controller.clearRecall();backgroundRecall.cancel();clearPrompts();controller.invalidateEmbeddingCounts();notifySearchViews();},subscribe:listener=>{searchViewListeners.add(listener);return ()=>searchViewListeners.delete(listener);},openSettings:()=>ui.openSettings(),controller,settings,saveSettings,books,baseBooks,additionalBooks,saveAdditionalBooks,target,loadBook,saveBook,store:vectorStore,diagnostics:diagnosticView,context:chatContext,clearPrompts,injectionRecorder};
     globalThis.archiveLoreInterceptor=intercept;
     if(event_types.GENERATE_AFTER_DATA)eventSource.on(event_types.GENERATE_AFTER_DATA,(data,dryRun)=>{backgroundRecall.capture(data,dryRun);void injectionRecorder.commit(dryRun);});
     if(event_types.CHAT_COMPLETION_SETTINGS_READY)backgroundRecall.bindSettings(eventSource,event_types.CHAT_COMPLETION_SETTINGS_READY);

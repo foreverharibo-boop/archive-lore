@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,7 +35,7 @@ test('JSON and no-change commentary fail closed, while factual plain records rem
 test('actual side LLM path validates after response/regex and leaves unrelated templates unchanged',async()=>{
  const src=fs.readFileSync(new URL('./sidePrompts.js',import.meta.url),'utf8');const a=src.indexOf('async function runLLM('),b=src.indexOf('\n}\n',a)+2;
  let result='```json\n{"relationship":"Married"}\n```',calls=0;
- const scope={validatePlainSideRecord,normalizeCompletionSource:s=>s,extension_settings:{},oai_settings:{},MODULE_NAME:'test',console:{debug(){},warn(){}},assertProviderDidNotTruncate(){},requestCompletion:async()=>{calls++;return{text:result,full:{}};}};
+ const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,validatePlainSideRecord,normalizeCompletionSource:s=>s,extension_settings:{},oai_settings:{},MODULE_NAME:'test',console:{debug(){},warn(){}},assertProviderDidNotTruncate(){},requestCompletion:async()=>{calls++;return{text:result,full:{}};}};
  vm.runInNewContext(src.slice(a,b),scope);
  await assert.rejects(scope.runLLM('prompt',{api:'openai',archiveLorePlainRecord:true}),/저장하지 않았습니다/);
  assert.equal(calls,1);

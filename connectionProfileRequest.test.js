@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
@@ -138,7 +139,7 @@ function senderHarness(context) {
         sendRequest: async body => { calls.push(['legacy', body]); return { choices: [] }; },
         processRequest: async (body, options) => { calls.push(['preset', body, options]); return { choices: [] }; },
     };
-    const scope = {
+    const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,
         Error, console, MODULE_NAME: 'test',
         getSelectedConnectionProfile, prepareConnectionProfileRequest,
         applyOpenRouterRoutingSettings, attachChatCompletionServiceError,

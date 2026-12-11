@@ -1641,5 +1641,9 @@
     "ArchiveLore_Side_InvalidFile": "Некорректный файл дополнительных промптов. Существующие данные не изменены.",
     "ArchiveLore_Side_TargetConflict": "У объединённых дополнительных промптов разные целевые лорбуки для этого чата. Перед запуском выберите место сохранения в редакторе промпта.",
     "ArchiveLore_Side_SelectTarget": "Выбрать место сохранения (прежние места различаются)",
-    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Хронологическое объединение"
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Хронологическое объединение",
+  "ArchiveLore_SimpleMode": "Простой режим",
+  "ArchiveLore_SimpleHelp": "Кнопка сбора сохраняет новые диалоги по датам и обновляет выбранные дополнительные записи. Последние 5 сообщений остаются видимыми.",
+  "ArchiveLore_SimpleBook": "Книга лора чата автоматически создаётся и привязывается, если её нет.",
+  "ArchiveLore_SimpleSides": "Дополнительные записи после сбора"
 }

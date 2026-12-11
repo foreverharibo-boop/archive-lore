@@ -1,3 +1,4 @@
+import { simpleSettings } from './lore-simple-mode.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 import { isRetiredStockPrompt } from './lore-retired-prompts.js';
@@ -741,7 +742,7 @@ export async function runSummaryAnalysisSequential(
 
   // Resolve base token budget from shared settings (tokenWarningThreshold), with optional override
   const sharedThreshold =
-    extension_settings?.STMemoryBooks?.moduleSettings?.tokenWarningThreshold;
+    simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold;
   const baseTokenTarget =
     typeof tokenTarget === "number"
       ? tokenTarget
@@ -1151,7 +1152,7 @@ function resolveConnection(profileOrConnection) {
   // (Arc analysis is typically invoked without an explicit profile from the UI flow.)
   if (!profileOrConnection) {
     try {
-      const settings = extension_settings?.STMemoryBooks;
+      const settings = simpleSettings(extension_settings?.STMemoryBooks);
       const profiles = settings?.profiles;
       if (Array.isArray(profiles) && profiles.length > 0) {
         const rawIndex = settings?.defaultProfile;

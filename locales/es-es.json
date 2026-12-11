@@ -1641,5 +1641,9 @@
     "ArchiveLore_Side_InvalidFile": "Archivo de prompts secundarios no válido. Los datos existentes no se han modificado.",
     "ArchiveLore_Side_TargetConflict": "Los prompts secundarios combinados tienen distintos libros de destino en este chat. Elige un destino en el editor antes de ejecutarlos.",
     "ArchiveLore_Side_SelectTarget": "Elegir destino (los destinos anteriores difieren)",
-    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Consolidación cronológica"
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Consolidación cronológica",
+  "ArchiveLore_SimpleMode": "Modo sencillo",
+  "ArchiveLore_SimpleHelp": "Recopilar ahora guarda los diálogos nuevos por fecha y actualiza los registros secundarios seleccionados. Las últimas 5 entradas del chat siguen visibles.",
+  "ArchiveLore_SimpleBook": "Si falta el libro del chat, se crea y vincula automáticamente.",
+  "ArchiveLore_SimpleSides": "Registros secundarios tras recopilar"
 }

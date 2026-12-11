@@ -1,0 +1,69 @@
+// Real UI modules; host services and paid model calls are replaced with fixtures.
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const fixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/lore-fork.css"><link rel="stylesheet" href="/archive-lore.css">
+<style>*{box-sizing:border-box}body{margin:12px;font:16px Arial;color:#393844;background:#f9f7f0}main{max-width:700px;margin:auto}.text_pole{width:100%;min-width:0;font:inherit}.menu_button{font:inherit;padding:10px;border:1px solid #cac5dd;border-radius:8px;background:#eeebf0}.checkbox_label{display:flex;align-items:center;gap:10px}input[type=checkbox]{width:18px;height:18px}fieldset{border:1px solid #cac5dd;border-radius:8px}</style>
+<main class="al-fork-surface"><h2>Archive Lore</h2><div id="sources"><select id="stmb-profile-select"><option>Personal profile</option></select><button id="stmb-prompt-manager">Prompts</button><button id="stmb-consolidation-recovery" hidden>Recovery</button></div></main><div id="search"></div>
+<script type="module">
+import {organizeMemoryBooks,restoreFeatureButtons} from '/lore-fork-layout.js';
+import {createSimpleHome,createSimpleToggle} from '/lore-simple-ui.js';
+import {simpleMode,simpleSettings,simpleSearchSettings} from '/lore-simple-mode.js';
+import {createConnectionPicker} from '/lore-native-connection.js';
+import {createLoreUI} from '/lore-ui.js';
+import {normalizeSettings} from '/lore-core.js';
+window.settings={defaultProfile:0,profiles:[{name:'Personal profile',prompt:'User edit',archiveLoreConnectionProfileId:'personal'}],moduleSettings:{maxTokens:1234,archiveLoreSimple:{enabled:false}}};
+window.calls=[];window.busy=false;window.errors=[];
+window.archiveLoreMemoryBooks={settings:()=>settings};
+window.searchSettings=normalizeSettings({enabled:false,recentCount:8,embeddingProvider:'gemini'});
+const api={retrievalOnly:true,settings:()=>simpleSearchSettings(searchSettings,settings),saveSettings:patch=>{window.searchSettings=normalizeSettings({...searchSettings,...patch});},profiles:()=>[{id:'collector',name:'Saved AI'}],context:()=>({key:'test'}),error:error=>errors.push(error.message)};
+const root=document.querySelector('main');
+document.querySelector('#stmb-prompt-manager').onclick=()=>calls.push('original-prompt-handler');
+function save(patch){if(busy)throw Error('작업이 끝난 뒤 변경해 주세요.');settings.moduleSettings.archiveLoreSimple={...simpleMode(settings),...patch};localStorage.setItem('simple',JSON.stringify(settings));}
+window.paint=()=>{
+ restoreFeatureButtons(root);
+ const actions=Object.fromEntries(['al-native-collect','al-native-books','al-native-consolidate','al-native-undo','al-native-recover','al-search-settings'].map(id=>[id,()=>calls.push(id)]));
+ actions['al-mode-toggle']=()=>createSimpleToggle({settings,change:enabled=>{save({enabled});paint();}});
+ if(simpleMode(settings).enabled){
+  const effective=simpleSettings(settings);effective.profiles[0].archiveLoreConnectionProfileId=simpleMode(settings).connectionId;
+  const connection=createConnectionPicker({settings:effective,profiles:[{id:'collector',name:'Saved AI'}],service:{getProfile:()=>({model:'test'}),validateProfile:()=>({selected:'openai',source:'openai'}),sendRequest(){}},compact:true,save:()=>save({connectionId:effective.profiles[0].archiveLoreConnectionProfileId})});
+  actions['al-simple-panel']=()=>createSimpleHome({settings,markers:{highestMemoryProcessed:12},length:20,book:'Chat lorebook',connection,actions,changeSides:(id,value)=>save({sides:{...simpleMode(settings).sides,[id]:value}})});
+ }
+ organizeMemoryBooks(root,actions,root);
+};
+window.mountSearch=()=>{const old=document.querySelector('#search'),next=document.createElement('div');next.id='search';old.replaceWith(next);createLoreUI(api).mountSettings(next);};
+paint();window.ready=true;
+</script>`;
+const server=http.createServer(async(req,res)=>{try{const path=new URL(req.url,'http://local').pathname;if(path==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');res.end(fixture);return;}if(path.includes('..'))throw Error('path');res.setHeader('Content-Type',path.endsWith('.css')?'text/css':'text/javascript');res.end(await fs.readFile(root+path.slice(1)));}catch(e){res.statusCode=404;res.end(String(e));}});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH || undefined});
+try{
+ const page=await browser.newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));
+ for(const width of [320,390,1000]){
+  await page.setViewportSize({width,height:900});await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
+  await page.locator('.al-simple-toggle input').check();
+  assert.equal(await page.locator('.al-home-tabs').count(),0);assert.equal(await page.locator('[data-simple-side]:checked').count(),3);
+  assert.equal(await page.locator('#stmb-profile-select').isVisible(),false);
+  assert.equal(await page.locator('#stmb-consolidation-recovery').isVisible(),false);
+  await page.locator('[data-simple-side="feelings"]').uncheck();await page.locator('#al-home-connection').selectOption('collector');
+  await page.evaluate(()=>paint());assert.equal(await page.locator('[data-simple-side="feelings"]').isChecked(),false);assert.equal(await page.locator('#al-home-connection').inputValue(),'collector');
+  assert.deepEqual(await page.evaluate(()=>calls),[],'toggling and setup never collect');
+  await page.locator('#al-native-collect').click();assert.deepEqual(await page.evaluate(()=>calls),['al-native-collect']);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no mobile overflow');
+  await page.evaluate(()=>window.busy=true);await page.locator('.al-simple-toggle input').click();assert.equal(await page.locator('.al-simple-toggle input').isChecked(),true);
+  await page.evaluate(()=>window.busy=false);
+  await page.evaluate(()=>mountSearch());assert.equal(await page.locator('#search [name="recentCount"]').count(),0);assert.equal(await page.locator('#search [name="enabled"]').count(),0);
+  await page.locator('#search [name="embeddingProvider"]').selectOption('nanogpt');await page.locator('#search [name="embeddingKey"]').fill('fixture-key');await page.locator('#search [name="embeddingKey"]').dispatchEvent('change');
+  assert.equal(await page.evaluate(()=>searchSettings.embeddingKeys.nanogpt),'fixture-key');assert.equal(await page.evaluate(()=>searchSettings.recentCount),8);
+  await page.locator('.al-simple-toggle input').uncheck();assert.equal(await page.locator('.al-home-tabs button').count(),3);
+  await page.locator('[data-home-tab="settings"]').click();await page.locator('#stmb-prompt-manager').click();assert.deepEqual(await page.evaluate(()=>calls),['al-native-collect','original-prompt-handler']);
+  assert.equal(await page.evaluate(()=>settings.profiles[0].prompt),'User edit');assert.equal(await page.evaluate(()=>settings.moduleSettings.maxTokens),1234);
+  await page.evaluate(()=>mountSearch());assert.equal(await page.locator('#search [name="recentCount"]').count(),1);
+  assert.deepEqual(await page.evaluate(()=>errors),[]);
+ }
+ assert.deepEqual(errors,[]);console.log('PASS: simple/advanced switching, mobile layout, side choices, connection persistence, busy rollback, compact connection settings and original handlers.');
+}finally{await browser.close();server.close();}

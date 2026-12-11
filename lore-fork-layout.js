@@ -61,6 +61,15 @@ export function organizeMemoryBooks(root, actions = {}, explicitContent = null) 
     const store=document.createElement('div');store.className='al-control-store';store.hidden=true;
     for(const child of [...content.children])if(child!==heading)store.append(child);
     content.append(home);
+    if(actions['al-mode-toggle'])home.append(actions['al-mode-toggle']());
+    if(actions['al-simple-panel']){
+        home.classList.add('al-simple-mode');home.append(actions['al-simple-panel']());
+        for(const id of ['stmb-consolidation-recovery','stmb-pending-progress']){
+            const control=store.querySelector('#'+id);
+            if(control){if(control.parentElement?.id)control.dataset.alOriginalContainer=control.parentElement.id;home.append(control);}
+        }
+        home.append(store);return;
+    }
     if(actions['al-context-panel'])home.append(actions['al-context-panel']());
     const nav=document.createElement('nav');nav.className='al-home-tabs';nav.setAttribute('aria-label','아카이브 로어 메뉴');home.append(nav);
     const features=new Map(FEATURE_GROUPS.flatMap(g=>g[2]).map(f=>[f[0],f]));

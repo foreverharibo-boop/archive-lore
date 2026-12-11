@@ -139,6 +139,11 @@ export function createLoreUI(api) {
             const note=document.createElement('p');note.textContent='서버 실행은 검색·선별·임베딩에 적용됩니다. 메모리북 수집·사이드 작업은 브라우저에서 실행됩니다.';container.querySelector('[data-settings-pane="server"]').append(note);
 
         }
+        if(globalThis.archiveLoreMemoryBooks?.settings?.()?.moduleSettings?.archiveLoreSimple?.enabled){
+            // Keep connection and embedding editors, reusing their save/test handlers.
+            for(const node of container.querySelectorAll('.al-settings-top,.al-settings-tabs,[data-debug-settings],[data-settings-pane]:not([data-settings-pane="connection"])'))node.remove();
+            const pane=container.querySelector('[data-settings-pane="connection"]');if(pane)pane.hidden=false;
+        }
         void loadDebugLog(container);
     }
     async function loadDebugLog(container) {

@@ -1,3 +1,4 @@
+import { simpleSettings, simpleSearchSettings } from './lore-simple-mode.js';
 
 import { EVENT_FIELD, EVENT_BOOKMARK_PROMPT, withEventSchema, attachEventBookmarks } from './lore-recent-events.js';
 import { withCollectionDate, DATE_COLLECTION_JSON_SCHEMA, validateDateCollectionResponse, splitDateMemoryResult } from './lore-date-collection.js';
@@ -515,7 +516,7 @@ export async function sendRawCompletionRequest({
     // - STMB override wins if set (>0)
     // - otherwise use the largest explicit value from request extra / ST UI max_tokens
     //   (no minimum enforced)
-    const stmbOverrideRaw = extension_settings?.STMemoryBooks?.moduleSettings?.maxTokens;
+    const stmbOverrideRaw = simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.maxTokens;
     const stmbOverride = Number.parseInt(stmbOverrideRaw, 10);
     const desiredFromSources = (Number.isFinite(stmbOverride) && stmbOverride > 0)
         ? stmbOverride
@@ -1221,7 +1222,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
         // Note: ST base uses 'makersuite' as the canonical provider key for this source.
         const apiType = normalizeCompletionSource(conn.api || getCurrentApiInfo().api);
         const extra = {};
-        const stmbMaxTokensRaw = extension_settings?.STMemoryBooks?.moduleSettings?.maxTokens;
+        const stmbMaxTokensRaw = simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.maxTokens;
         const stmbMaxTokens = Number.parseInt(stmbMaxTokensRaw, 10);
         if (Number.isFinite(stmbMaxTokens) && stmbMaxTokens > 0) {
             extra.max_tokens = stmbMaxTokens;
@@ -1335,7 +1336,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
  */
 export async function createMemory(compiledScene, profile, options = {}) {
 
-    if (globalThis.archiveLoreFork) profile = { ...profile, archiveLoreCollectionOptions: collectionOptions(extension_settings.STMemoryBooks?.moduleSettings, true), archiveLoreRecentEventsEnabled: extension_settings.archiveLore?.recentEventsEnabled === true };
+    if (globalThis.archiveLoreFork) profile = { ...profile, archiveLoreCollectionOptions: collectionOptions(simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings, true), archiveLoreRecentEventsEnabled: simpleSearchSettings(extension_settings.archiveLore || {}, extension_settings.STMemoryBooks).recentEventsEnabled === true };
 
     try {
         validateInputs(compiledScene, profile);

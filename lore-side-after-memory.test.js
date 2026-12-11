@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { SIDE_PROMPT_CONCURRENCY, filterSidePromptsForCollection, sideWriteMode } from './lore-side-write-mode.js';
 import test from 'node:test';
@@ -17,7 +18,7 @@ function sceneFixture() {
 }
 function harness({queued=true, fork=true, after=[], intervals=[], set=false, enabled=true,existing={}}={}) {
  const jobs=[],requests=[],saves=[],errors=[],warnings=[],notices=[],historyRefs=[],preparations=[];let tasks=0;
- const scope={
+ const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:fork,
   hasActiveStmbJobs:()=>jobs.length>0,getStmbChatKey:()=> 'origin',
   getCurrentStmbChatRef:()=>({fileName:'currently-open-chat'}),
@@ -116,4 +117,17 @@ test('standalone Memory Books keeps its side completion notifications',async()=>
  h.scope.extension_settings.STMemoryBooks.moduleSettings.showNotifications=true;
  await h.scope.runAfterMemory(sceneFixture().scene);
  assert.deepEqual(h.notices.map(n=>n[0]),['success','info']);assert.deepEqual(h.errors,[]);
+});
+
+for(const queued of [true,false])test('simple mode runs selected builtins once after the bulk scene, without custom automatic sides ('+queued+')',async()=>{
+ const h=harness({queued,enabled:false,after:[template('custom',0,true)]});
+ const saved={moduleSettings:{archiveLoreSimple:{enabled:true,sides:{preferences:true,commitments:false,feelings:true}}}};
+ h.scope.listTemplates=async()=>[];h.scope.translate=text=>text;
+ h.scope.loadWorldInfo=async name=>{assert.equal(name,'original-book');return {entries:{}};};
+ h.scope.resolveSidePromptLorebook=async(_tpl,context)=>{const book=await context.memoryLorebookPromise;assert.equal(book.name,'original-book');return book;};
+ await h.scope.runAfterMemory(sceneFixture().scene,null,{settings:saved,chatRef:{fileName:'origin'},chatKey:'origin',lorebookName:'original-book'});
+ assert.deepEqual(h.errors,[]);const runs=queued?h.jobs:h.preparations;assert.deepEqual(runs.map(item=>item.tpl.archiveLoreBuiltin.id),['preferences','feelings']);
+ assert(runs.every(item=>item.tpl.settings.archiveLoreSimple));
+ saved.moduleSettings.archiveLoreSimple.sides={preferences:false,commitments:false,feelings:false};
+ await h.scope.runAfterMemory(sceneFixture().scene,null,{settings:saved});assert.equal((queued?h.jobs:h.preparations).length,2);
 });

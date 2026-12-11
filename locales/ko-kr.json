@@ -1641,5 +1641,9 @@
     "ArchiveLore_Side_InvalidFile": "사이드 프롬프트 파일 형식이 올바르지 않아요. 기존 데이터는 변경하지 않았어요.",
     "ArchiveLore_Side_TargetConflict": "합쳐진 사이드 프롬프트의 채팅별 저장 로어북이 서로 달라요. 사이드 프롬프트 편집에서 저장 위치를 선택한 뒤 실행해 주세요.",
     "ArchiveLore_Side_SelectTarget": "저장 위치 선택 (기존 저장 위치가 서로 달라요)",
-    "ArchiveLore_Consolidation_Chronological": "아카이브 로어 · 시간순 통합"
+    "ArchiveLore_Consolidation_Chronological": "아카이브 로어 · 시간순 통합",
+  "ArchiveLore_SimpleMode": "간편모드",
+  "ArchiveLore_SimpleHelp": "지금 수집을 누르면 새 대화를 날짜별로 저장하고 선택한 사이드를 처리합니다. 수집 후 최근 메시지 5개를 남깁니다.",
+  "ArchiveLore_SimpleBook": "채팅 로어북이 없으면 자동 생성·연결합니다.",
+  "ArchiveLore_SimpleSides": "수집 후 함께 기록할 사이드"
 }

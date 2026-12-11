@@ -12,6 +12,7 @@ test('simple runtime settings preserve edited profiles and advanced values throu
     const saved=enabled(), before=structuredClone(saved), effective=simpleSettings(saved);
     assert.equal(effective.profiles[0].prompt,SIMPLE_COLLECTION_PROMPT);
     assert.equal(effective.profiles[0].archiveLoreConnectionProfileId,'personal');
+    assert.deepEqual([effective.profiles[0].position,effective.profiles[0].preventRecursion,effective.profiles[0].orderMode,effective.profiles[0].orderValue],[1,true,'manual',100]);
     const m=effective.moduleSettings;
     assert.equal(m.maxTokens,30000);assert.equal(m.tokenWarningThreshold,100000);assert.equal(m.defaultMemoryCount,1);
     assert.equal(m.archiveLoreCollectionNoKeywords,true);assert.equal(m.showMemoryPreviews,false);assert.equal(m.showConsolidationPreviews,false);
@@ -33,6 +34,7 @@ test('simple sides use only selected Archive defaults, keep installed identities
     templates[0].key='renamed-installed';templates[0].prompt='User edit';
     templates.push({key:'custom',prompt:'Custom',enabled:true});const before=structuredClone(templates);
     assert.equal(simpleSideItems(native,templates).length,3);
+    for(const {tpl} of simpleSideItems(native,templates)) assert.deepEqual([tpl.settings.lorebook.position,tpl.settings.lorebook.preventRecursion,tpl.settings.lorebook.orderMode,tpl.settings.lorebook.orderValue],[1,true,'manual',100]);
     const first=simpleSideItems(native,templates)[0].tpl;assert.equal(first.key,'renamed-installed');assert.notEqual(first.prompt,'User edit');
     native.moduleSettings.archiveLoreSimple.sides={preferences:false,commitments:false,feelings:true};
     assert.deepEqual(simpleSideItems(native,templates).map(item=>item.tpl.archiveLoreBuiltin.id),['feelings']);

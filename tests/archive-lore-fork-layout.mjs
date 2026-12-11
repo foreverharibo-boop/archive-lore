@@ -29,7 +29,7 @@ window.mountCollectionStatus=()=>{
    close.onclick=()=>popup.complete(1);dlg.addEventListener('cancel',()=>popup.complete(null));dlg.addEventListener('click',e=>{if(e.target===dlg)popup.complete(null);});return popup;
  };
  window.statusNotifier=createCollectionCompletionNotifier({readResult:()=>statusRecord,currentKey:()=>statusKey,busy:()=>false,open:async(snapshot,key)=>{
-   const {panel,popup}=createCollectionResultPopup({search:statusSearch,native,snapshot,key,createPopup,affirmative:1,openRecords:async()=>window.statusViewed=true});
+   const {panel,popup}=createCollectionResultPopup({search:statusSearch,native,snapshot,key,createPopup,affirmative:1});
    window.resultPanel=panel;try{await popup.show();}finally{panel.dispose();}
  }});
  window.finishCollection=()=>{statusRecord={id:'result',complete:true,range:{sceneStart:2106,sceneEnd:2119},memoryCount:1,side:{updated:2,failed:0},hide:{status:'done',changed:6,keep:8}};statusNotifier.check();};
@@ -243,7 +243,7 @@ try{
         await page.getByRole('button',{name:'지금 수집',exact:true}).click();await page.getByText('기억 1개 저장 · 사이드 2개 갱신',{exact:true}).waitFor();
         assert(await page.locator('dialog[open]').isVisible());
         const buttonRects=await page.locator('dialog[open] .al-range-actions .menu_button').evaluateAll(items=>items.map(el=>{const r=el.getBoundingClientRect();return {top:r.top,right:r.right};}));
-        assert.equal(buttonRects.length,3);assert(buttonRects.every(r=>Math.abs(r.top-buttonRects[0].top)<1),'all three actions must share one row');
+        assert.equal(buttonRects.length,2);assert(buttonRects.every(r=>Math.abs(r.top-buttonRects[0].top)<1),'undo and close must share one row');
         assert(buttonRects.every(r=>r.right<=width));
         assert((await page.locator('dialog[open]').boundingBox()).width<=Math.min(440,width-24),'completion popup must fit the viewport with outer margins across installed fonts');
         const actionSpacing=await page.locator('dialog[open]').evaluate(dlg=>{
@@ -255,7 +255,7 @@ try{
         assert(Math.abs(actionSpacing.extra)<1,'popup must fit the button row without trailing empty space');
         await page.keyboard.press('Escape');await page.mouse.click(1,1);assert(await page.locator('dialog[open]').isVisible());
         assert.equal(await page.locator('#content .al-collection-result').count(),0);
-        await page.getByRole('button',{name:'저장된 기억 보기',exact:true}).click();assert.equal(await page.evaluate(()=>statusViewed),true);
+        assert.equal(await page.getByRole('button',{name:'저장된 기억 보기',exact:true}).count(),0);
         await page.evaluate(()=>{statusBusy=true;statusEmit();});assert(await page.getByRole('button',{name:'되돌리기',exact:true}).isDisabled());
         await page.evaluate(()=>{statusBusy=false;statusCounts={embedded:23,pending:0};statusEmit();});await page.getByText('연결된 로어북 임베딩 완료',{exact:true}).waitFor();
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

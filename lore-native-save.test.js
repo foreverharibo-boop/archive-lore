@@ -242,3 +242,21 @@ test('tierless compression creates independent entries with identical titles wit
     assert.equal(data.entries[1].content,'original');
     assert.equal(Object.values(data.entries).filter(e=>e.comment==='New Year').length,3);
 });
+
+for(const batch of [false,true])test('simple side entry settings apply to both new and existing records ('+batch+')',async()=>{
+ const {scope,state}=harness(),source=fs.readFileSync(new URL('./sidePrompts.js',import.meta.url),'utf8');
+ scope.toNumberOr=(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback;
+ for(const name of ['getEffectiveLorebookSettingsForTemplate','resolveLorebookEntryKeywords','makeUpsertParamsFromLorebook']){
+  const start=source.indexOf('function '+name+'(');vm.runInContext(source.slice(start,source.indexOf('\n}',start)+2),scope);
+ }
+ const items=simpleSideItems({moduleSettings:{archiveLoreSimple:{enabled:true}}});
+ for(const {tpl} of items)for(const existing of [false,true]){
+  state.disk={entries:existing?{0:{uid:0,comment:tpl.name,content:'Original',position:0,order:900,preventRecursion:false}}:{}};
+  const params=scope.makeUpsertParamsFromLorebook(scope.getEffectiveLorebookSettingsForTemplate(tpl));
+  if(batch)await scope.upsertLorebookEntriesBatch('book',structuredClone(state.disk),[{title:tpl.name,content:'Updated',...params}],{refreshEditor:false});
+  else await scope.upsertLorebookEntryByTitle('book',structuredClone(state.disk),tpl.name,'Updated',{...params,refreshEditor:false});
+  assert.deepEqual([state.disk.entries[0].position,state.disk.entries[0].order,state.disk.entries[0].preventRecursion],[1,100,true]);
+ }
+ const advanced=scope.makeUpsertParamsFromLorebook(scope.getEffectiveLorebookSettingsForTemplate({settings:{lorebook:{position:0,orderMode:'auto'}}}));
+ assert.equal(Object.hasOwn(advanced.entryOverrides,'position'),false);
+});

@@ -131,3 +131,11 @@ test('simple collection enforces keyword-free dated JSON, 30000 output tokens an
  assert(h.calls[0].jsonSchema.value.properties.memories.items.properties.events);
  assert(result.dateMemories.every(memory=>memory.suggestedKeys.length===0));
 });
+
+test('simple date memories carry after-character/manual-100/recursion-prevention settings through the real generator',async()=>{
+ const h=harness();const saved={profiles:[{...h.profile,position:0,preventRecursion:false,orderMode:'reverse',orderValue:900}],defaultProfile:0,moduleSettings:{archiveLoreSimple:{enabled:true}}};
+ const before=structuredClone(saved);Object.assign(h.profile,simpleSettings(saved).profiles[0]);h.scope.extension_settings.STMemoryBooks=saved;
+ const result=await h.run();assert.equal(result.dateMemories.length,2);
+ for(const memory of result.dateMemories)assert.deepEqual([memory.lorebookSettings.position,memory.lorebookSettings.preventRecursion,memory.lorebookSettings.orderMode,memory.lorebookSettings.orderValue],[1,true,'manual',100]);
+ assert.deepEqual(saved,before);
+});

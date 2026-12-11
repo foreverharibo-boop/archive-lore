@@ -40,7 +40,7 @@ function fixture() {
     const state={busy:false,status:''},config={enabled:true,autoEmbed:true};
     const receipt={complete:true,memoryCount:1,hide:{status:'done',changed:10,keep:8},side:{updated:2}};
     const search={context:()=>({key}),settings:()=>config,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);},controller:{state:()=>state,cachedEmbeddingCounts:()=>({embedded:2,pending:3}),embeddingCounts:()=>{reads++;return new Promise(r=>resolve=r);}}};
-    const panel=createCollectionStatusPanel({search,readResult:()=>receipt,busy:()=>nativeBusy,subscribeJobs:fn=>{jobs.add(fn);return()=>jobs.delete(fn);},openRecords:async()=>{},undo:async()=>{},document:{createElement:el}});
+    const panel=createCollectionStatusPanel({search,readResult:()=>receipt,busy:()=>nativeBusy,subscribeJobs:fn=>{jobs.add(fn);return()=>jobs.delete(fn);},undo:async()=>{},document:{createElement:el}});
     return {panel,search,state,config,receipt,emit:()=>listeners.forEach(fn=>fn()),emitJobs:()=>jobs.forEach(fn=>fn()),resolve:v=>resolve(v),set key(v){key=v;},set nativeBusy(v){nativeBusy=v;},get reads(){return reads;},get listeners(){return listeners.size+jobs.size;}};
 }
 test('home reads counts without embedding and avoids rescanning on every progress event',async()=>{

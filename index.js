@@ -1,4 +1,4 @@
-import { simpleMode, simpleSettings, SIMPLE_ENTRY_SETTINGS } from './lore-simple-mode.js';
+import { simpleMode, simpleSettings, SIMPLE_CONSOLIDATION_ENTRY_SETTINGS } from './lore-simple-mode.js';
 import { createSimpleHome, createSimpleToggle } from './lore-simple-ui.js';
 import { ARCHIVE_CONSOLIDATION_PRESET_KEY, getDefaultArcPrompt } from './templatesArcPrompts.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
@@ -6566,7 +6566,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     let isSourceLorebookLoading = false;
     let sourceLorebookLoadSequence = 0;
     if (simpleMode(settings).enabled) {
-      dlg.querySelectorAll('#stmb-summary-entry-position, #stmb-summary-entry-prevent-recursion, #stmb-arc-order-value, input[name="stmb-arc-order-mode"]')
+      dlg.querySelectorAll('#stmb-summary-entry-const-vect, #stmb-summary-entry-position, #stmb-summary-entry-prevent-recursion, #stmb-arc-order-value, input[name="stmb-arc-order-mode"]')
         .forEach(control => { control.disabled = true; });
     }
     try {
@@ -6611,7 +6611,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             !!dlg.querySelector("#stmb-summary-entry-prevent-recursion")?.checked,
           delayUntilRecursion:
             !!dlg.querySelector("#stmb-summary-entry-delay-recursion")?.checked,
-          ...(simpleMode(settings).enabled ? SIMPLE_ENTRY_SETTINGS : {}),
+          ...(simpleMode(settings).enabled ? SIMPLE_CONSOLIDATION_ENTRY_SETTINGS : {}),
         },
         summaryEntrySettings,
       );

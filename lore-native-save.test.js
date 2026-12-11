@@ -251,11 +251,12 @@ for(const batch of [false,true])test('simple side entry settings apply to both n
  }
  const items=simpleSideItems({moduleSettings:{archiveLoreSimple:{enabled:true}}});
  for(const {tpl} of items)for(const existing of [false,true]){
-  state.disk={entries:existing?{0:{uid:0,comment:tpl.name,content:'Original',position:0,order:900,preventRecursion:false}}:{}};
+  state.disk={entries:existing?{0:{uid:0,comment:tpl.name,content:'Original',position:0,order:900,preventRecursion:false,constant:true,vectorized:true}}:{}};
   const params=scope.makeUpsertParamsFromLorebook(scope.getEffectiveLorebookSettingsForTemplate(tpl));
   if(batch)await scope.upsertLorebookEntriesBatch('book',structuredClone(state.disk),[{title:tpl.name,content:'Updated',...params}],{refreshEditor:false});
   else await scope.upsertLorebookEntryByTitle('book',structuredClone(state.disk),tpl.name,'Updated',{...params,refreshEditor:false});
   assert.deepEqual([state.disk.entries[0].position,state.disk.entries[0].order,state.disk.entries[0].preventRecursion],[1,100,true]);
+  assert.equal(state.disk.entries[0].constant,false);assert.equal(state.disk.entries[0].vectorized,false);
  }
  const advanced=scope.makeUpsertParamsFromLorebook(scope.getEffectiveLorebookSettingsForTemplate({settings:{lorebook:{position:0,orderMode:'auto'}}}));
  assert.equal(Object.hasOwn(advanced.entryOverrides,'position'),false);

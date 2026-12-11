@@ -1,5 +1,6 @@
 // Archive Lore — AGPL-3.0-only.
 // Fingerprints identify unchanged shipped prompts; no retired prompt text is executable.
+import { sha256Hex } from './lore-sha256.js';
 const retired = new Set([
   // Localized consolidation resource defaults and their shipped English-output variants.
   "27ad1a5c72a615a805bab8c9bd108ddd8c0826b35d6fb2ed744b0b8e24ad647d",
@@ -281,9 +282,7 @@ const retired = new Set([
   "b3aeddc6d93162ef6b2115e3a8a7daebcaf23949bc94822bdc61527b3bf38f84"
 ]);
 export async function isRetiredStockPrompt(text) {
-    const bytes=new TextEncoder().encode(String(text || '').replaceAll('\r\n','\n').trim());
-    const digest=await crypto.subtle.digest('SHA-256',bytes);
-    return retired.has([...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join(''));
+    return retired.has(await sha256Hex(String(text || '').replaceAll('\r\n','\n').trim()));
 }
 export async function retireStockPromptOverrides(doc, builtIns = {}) {
     const next=structuredClone(doc);let changed=false;

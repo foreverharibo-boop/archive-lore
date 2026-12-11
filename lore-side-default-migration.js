@@ -1,4 +1,5 @@
 // Archive Lore — AGPL-3.0-only. Only verified untouched defaults may be replaced.
+import { sha256Hex } from './lore-sha256.js';
 import legacyFingerprints from './resources/archive-side-legacy-fingerprints.json' with { type: 'json' };
 import { ARCHIVE_SIDE_PRESET_VERSION, ARCHIVE_SIDE_PRESETS, ARCHIVE_SIDE_SET_KEY, archiveSideTemplates } from './lore-side-presets.js';
 
@@ -28,8 +29,7 @@ export function sideDefaultFingerprintText(template) {
 }
 
 async function fingerprint(text) {
-    const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    return sha256Hex(text);
 }
 
 function unusedKey(base, values) {

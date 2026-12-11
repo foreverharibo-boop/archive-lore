@@ -26,6 +26,7 @@ export function simpleSettings(settings) {
         maxTokens: 30000, tokenWarningThreshold: 100000, defaultMemoryCount: 1,
         archiveLoreCollectionNoKeywords: true, showMemoryPreviews: false,
         showConsolidationPreviews: false, autoHideMode: 'all', unhiddenEntriesCount: 5,
+        summaryEntrySettings: {...settings.moduleSettings?.summaryEntrySettings, ...SIMPLE_ENTRY_SETTINGS},
     }};
 }
 

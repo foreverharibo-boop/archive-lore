@@ -1378,7 +1378,7 @@ export async function commitSummaryEntries({
         : getDefaultSummaryTitleFormat(targetTier);
     const resolvedSummaryEntrySettings = normalizeLorebookEntrySettings(
       summaryEntrySettings ||
-        extension_settings?.STMemoryBooks?.moduleSettings?.summaryEntrySettings ||
+        simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.summaryEntrySettings ||
         {
           orderMode,
           orderValue,

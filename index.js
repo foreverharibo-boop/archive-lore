@@ -1,4 +1,4 @@
-import { simpleMode, simpleSettings } from './lore-simple-mode.js';
+import { simpleMode, simpleSettings, SIMPLE_ENTRY_SETTINGS } from './lore-simple-mode.js';
 import { createSimpleHome, createSimpleToggle } from './lore-simple-ui.js';
 import { ARCHIVE_CONSOLIDATION_PRESET_KEY, getDefaultArcPrompt } from './templatesArcPrompts.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
@@ -6565,6 +6565,10 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     const dlg = popup.dlg;
     let isSourceLorebookLoading = false;
     let sourceLorebookLoadSequence = 0;
+    if (simpleMode(settings).enabled) {
+      dlg.querySelectorAll('#stmb-summary-entry-position, #stmb-summary-entry-prevent-recursion, #stmb-arc-order-value, input[name="stmb-arc-order-mode"]')
+        .forEach(control => { control.disabled = true; });
+    }
     try {
       applyLocale(dlg);
     } catch (e) {
@@ -6607,6 +6611,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             !!dlg.querySelector("#stmb-summary-entry-prevent-recursion")?.checked,
           delayUntilRecursion:
             !!dlg.querySelector("#stmb-summary-entry-delay-recursion")?.checked,
+          ...(simpleMode(settings).enabled ? SIMPLE_ENTRY_SETTINGS : {}),
         },
         summaryEntrySettings,
       );
@@ -6813,31 +6818,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     const normalizedArcOrderMode = chosenSummaryEntrySettings.orderMode;
     const chosenArcOrderValue = chosenSummaryEntrySettings.orderValue;
     const chosenArcReverseStart = chosenSummaryEntrySettings.reverseStart;
-    extension_settings.STMemoryBooks.moduleSettings.summaryOrderMode =
-      normalizedArcOrderMode;
-    extension_settings.STMemoryBooks.moduleSettings.summaryOrderValue =
-      chosenArcOrderValue;
-    extension_settings.STMemoryBooks.moduleSettings.summaryReverseStart =
-      chosenArcReverseStart;
-    settings.moduleSettings.summaryOrderMode = normalizedArcOrderMode;
-    settings.moduleSettings.summaryOrderValue = chosenArcOrderValue;
-    settings.moduleSettings.summaryReverseStart = chosenArcReverseStart;
-    extension_settings.STMemoryBooks.moduleSettings.summaryEntrySettings = {
-      ...chosenSummaryEntrySettings,
-    };
-    settings.moduleSettings.summaryEntrySettings = {
-      ...chosenSummaryEntrySettings,
-    };
-    extension_settings.STMemoryBooks.moduleSettings.arcOrderMode =
-      normalizedArcOrderMode;
-    extension_settings.STMemoryBooks.moduleSettings.arcOrderValue =
-      chosenArcOrderValue;
-    extension_settings.STMemoryBooks.moduleSettings.arcReverseStart =
-      chosenArcReverseStart;
-    settings.moduleSettings.arcOrderMode = normalizedArcOrderMode;
-    settings.moduleSettings.arcOrderValue = chosenArcOrderValue;
-    settings.moduleSettings.arcReverseStart = chosenArcReverseStart;
-    saveSettingsDebounced();
+    persistSummaryConsolidationPopupSettings(dlg);
 
     const selectedCanonicalNumbers = new Set(
       selectedEntries.flatMap((entry) =>

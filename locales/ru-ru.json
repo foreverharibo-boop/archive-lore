@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "Archive Lore · Сбор воспоминаний",
   "ArchiveLore_CollectionNoKeywords": "Не создавать ключевые слова при сборе",
   "ArchiveLore_CollectionNoKeywordsHelp": "При новом сборе ключевые слова не запрашиваются и сохраняется пустой список. Ключевые слова существующих записей не меняются.",
   "ArchiveLore_GenerousRecall": "Добавлять больше связанных воспоминаний",

@@ -1,3 +1,4 @@
+import { ARCHIVE_COLLECTION_PRESET_KEY, resolveCollectionPresetKey } from './lore-collection-preset.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { titleFormatLabel } from './lore-native-title.js';
 import { bindSavedConnection, savedConnectionOptions } from './lore-native-connection.js';
@@ -157,10 +158,11 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
     try {
         await SummaryPromptManager.firstRunInitIfMissing(settings);
         const presetList = await SummaryPromptManager.listPresets();
+        const selectedPresetKey = resolveCollectionPresetKey(profile.preset || '', presetList.map(p => p.key));
         const presetOptions = presetList.map(p => ({
             value: p.key,
             displayName: p.displayName,
-            selected: p.key === (profile.preset || '')
+            selected: p.key === selectedPresetKey
         }));
         const connection = profile.connection || { temperature: 0.7 };
         const profileTitleFormat = profile.titleFormat || settings.titleFormat || '[000] - {{title}}';
@@ -260,14 +262,14 @@ export async function newProfile(settings, refreshCallback) {
         const presetOptions = presetList.map(p => ({
             value: p.key,
             displayName: p.displayName,
-            selected: false
+            selected: p.key === ARCHIVE_COLLECTION_PRESET_KEY
         }));
 
         const templateData = {
             name: defaultName,
             connection: { temperature: 0.7, ...(globalThis.archiveLoreFork ? {api:'current_st'} : {}) },
             prompt: '',
-            preset: '',
+            preset: ARCHIVE_COLLECTION_PRESET_KEY,
             presetOptions: presetOptions,
 
             connectionFallbackLabel: '현재 실리태번 연결 사용',
@@ -445,7 +447,7 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
         for (const selector of selectors) {
             const selectEl = popupElement.querySelector(selector);
             if (!selectEl) continue;
-            const prev = previousValues.get(selector) || '';
+            const prev = resolveCollectionPresetKey(previousValues.get(selector) || '', presetList.map(preset => preset.key));
             selectEl.innerHTML = '';
             presetList.forEach(p => {
                 const opt = document.createElement('option');

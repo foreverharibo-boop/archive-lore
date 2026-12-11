@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "Archive Lore · Collecte de souvenirs",
   "ArchiveLore_CollectionNoKeywords": "Ne pas générer de mots-clés lors de la collecte",
   "ArchiveLore_CollectionNoKeywordsHelp": "Les nouvelles collectes ne demandent pas de mots-clés et sont enregistrées sans mots-clés. Les mots-clés des entrées existantes restent inchangés.",
   "ArchiveLore_GenerousRecall": "Inclure davantage de souvenirs pertinents",

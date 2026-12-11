@@ -1,10 +1,11 @@
+import { resolveCollectionPresetKey } from './lore-collection-preset.js';
 import { retireStockPromptOverrides } from './lore-retired-prompts.js';
 
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { getRequestHeaders } from '../../../../script.js';
-import { getBuiltInPresetPrompts, getDefaultPrompt } from './utils.js';
+import { getBuiltInPresetPrompts } from './utils.js';
 import { FILE_NAMES, SCHEMA, DISPLAY_NAME_DEFAULTS, DISPLAY_NAME_I18N_KEYS } from './constants.js';
 import { translate } from '../../../i18n.js';
 
@@ -125,8 +126,7 @@ async function loadOverrides(settings = null) {
     if (mustWrite) {
         const overrides = {};
         const now = new Date().toISOString();
-        // Add all built-in presets (localized via i18n)
-        const builtIns = getBuiltInPresetPrompts();
+        // Built-ins are resolved separately; only user edits are persisted.
 
         // Scan profiles for custom prompts (legacy migration, optional)
         if (settings && settings.profiles && Array.isArray(settings.profiles)) {
@@ -151,7 +151,7 @@ async function loadOverrides(settings = null) {
     }
 
 
-    const retired=await retireStockPromptOverrides(data);
+    const retired=await retireStockPromptOverrides(data, getBuiltInPresetPrompts());
     if(retired){await saveOverrides(retired);data=retired;}
     cachedOverrides = data;
     return cachedOverrides;
@@ -163,7 +163,7 @@ async function loadOverrides(settings = null) {
  * @returns {Promise<void>}
  */
 async function saveOverrides(doc) {
-    doc=await retireStockPromptOverrides(doc) || doc;
+    doc=await retireStockPromptOverrides(doc, getBuiltInPresetPrompts()) || doc;
     try {
         const json = JSON.stringify(doc, null, 2);
         const base64 = btoa(unescape(encodeURIComponent(json)));
@@ -271,7 +271,10 @@ export async function listPresets(settings = null) {
 
     // Include any built-in presets that are not overridden (virtual entries; i18n-backed at runtime)
     const builtIns = getBuiltInPresetPrompts() || {};
-
+    for (const key of Object.keys(builtIns)) {
+        if (data.overrides[key]) continue;
+        presets.push({ key, displayName: DEFAULT_DISPLAY_NAMES[key] || toTitleCase(key), createdAt: null });
+    }
 
     // Sort by creation date (newest first)
     presets.sort((a, b) => {
@@ -300,7 +303,8 @@ export async function getPrompt(key, settings = null) {
 
     // Fallback to built-in (localized)
     const builtIns = getBuiltInPresetPrompts();
-    return builtIns[key] || getDefaultPrompt();
+    const resolvedKey = resolveCollectionPresetKey(key, [...Object.keys(data.overrides), ...Object.keys(builtIns)]);
+    return builtIns[resolvedKey] || '';
 }
 
 /**
@@ -373,7 +377,10 @@ export async function upsertPreset(key, prompt, displayName) {
 export async function duplicatePreset(sourceKey) {
     const data = structuredClone(await loadOverrides());
 
-    const source = data.overrides[sourceKey];
+    const builtInPrompt = getBuiltInPresetPrompts()[sourceKey];
+    const source = data.overrides[sourceKey] || (builtInPrompt ? {
+        displayName: DEFAULT_DISPLAY_NAMES[sourceKey] || toTitleCase(sourceKey), prompt: builtInPrompt,
+    } : null);
     if (!source) {
         throw new Error(`Preset "${sourceKey}" not found`);
     }
@@ -401,6 +408,7 @@ export async function removePreset(key) {
     const data = structuredClone(await loadOverrides());
 
     if (!data.overrides[key]) {
+        if (getBuiltInPresetPrompts()[key]) return;
         throw new Error(`Preset "${key}" not found`);
     }
 
@@ -413,7 +421,10 @@ export async function removePreset(key) {
  * @returns {Promise<string>} JSON string of the document
  */
 export async function exportToJSON() {
-    const data = await loadOverrides();
+    const data = structuredClone(await loadOverrides());
+    for (const [key, prompt] of Object.entries(getBuiltInPresetPrompts())) {
+        if (!data.overrides[key]) data.overrides[key] = { displayName: DEFAULT_DISPLAY_NAMES[key] || toTitleCase(key), prompt };
+    }
     return JSON.stringify(data, null, 2);
 }
 

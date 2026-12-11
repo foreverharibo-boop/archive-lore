@@ -53,6 +53,7 @@ export const SCHEMA = {
 
 // Display name localization defaults and i18n keys for built-in presets
 export const DISPLAY_NAME_DEFAULTS = {
+    archive_lore_collection: 'Archive Lore · Memory Collection',
     summary: 'Summary - Detailed beat-by-beat summaries in narrative prose',
     group: 'Group - Shared group memory with clear attribution',
     char: 'Character - Targeted character memory',
@@ -66,6 +67,7 @@ export const DISPLAY_NAME_DEFAULTS = {
 };
 
 export const DISPLAY_NAME_I18N_KEYS = {
+    archive_lore_collection: 'ArchiveLore_Collection_Default',
     summary: 'STMemoryBooks_DisplayName_summary',
     group: 'STMemoryBooks_DisplayName_group',
     char: 'STMemoryBooks_DisplayName_char',

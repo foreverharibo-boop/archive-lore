@@ -4021,3 +4021,10 @@ Simple-mode memories and all three side records use after-character insertion (p
 Simple-mode consolidation uses the same after-character insertion, recursion prevention and manual order 100. Its form fixes these controls, and each queued/recoverable save captures the effective settings. Ordinary consolidation preferences remain stored unchanged and return when simple mode is disabled.
 
 Simple mode saves its three side records as selective injection (green: constant=false, vectorized=false), including updates to existing side records. Consolidated memories use constant injection (blue: constant=true, vectorized=false). Both keep after-character insertion, recursion prevention and manual order 100. The consolidation activation control is fixed in simple mode; ordinary collection-memory activation and advanced settings remain unchanged.
+
+
+### Collection prompt availability after updates
+
+The Summary Prompt Manager always exposes `archive_lore_collection` (Archive Lore · Memory Collection), sharing the unchanged collection text and native JSON adapter used by simple mode. The built-in is virtual; new installs and existing empty catalogs do not need a saved override to see or use it. Edits take precedence, and copying/exporting includes the effective prompt. Removing a built-in override reveals its shipped default, matching the consolidation manager.
+
+Only fingerprint-matched, unedited Memory Books prompts are retired. Edited legacy prompts, custom names/imports and Archive overrides remain intact. Empty profile selections and missing legacy stock keys resolve to the Archive default; a missing custom key is not silently replaced. Existing explicit profile prompts remain authoritative. The profile editor selects the same effective default, and new profiles start with the Archive preset. Invalid/unreadable prompt files still fail without overwriting existing data.

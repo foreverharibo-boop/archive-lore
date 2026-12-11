@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "Archive Lore · 记忆收集",
   "ArchiveLore_CollectionNoKeywords": "收集时不生成关键词",
   "ArchiveLore_CollectionNoKeywordsHelp": "新收集不请求生成关键词，并保存为空关键词。不更改已有条目的关键词。",
   "ArchiveLore_GenerousRecall": "注入更多相关记忆",

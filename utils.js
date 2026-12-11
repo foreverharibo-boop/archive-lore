@@ -1,3 +1,4 @@
+import { ARCHIVE_COLLECTION_PRESET_KEY, ARCHIVE_COLLECTION_PROMPT } from './lore-collection-preset.js';
 import { simpleSettings } from './lore-simple-mode.js';
 import { isRetiredStockPrompt } from './lore-retired-prompts.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
@@ -556,19 +557,19 @@ export function getCharacterFilterNameFromAvatar(avatar) {
 }
 
 /**
- * Localized built-in preset prompts via i18n.
- * Keys are stable; values are localized strings from SillyTavern i18n.
+ * Archive collection preset shared with simple mode.
+ * The prompt stays in English; display names are localized separately.
  * JSON keys in responses must remain: "title", "content", "keywords".
  */
 export function getBuiltInPresetPrompts() {
-    return {};
+    return { [ARCHIVE_COLLECTION_PRESET_KEY]: ARCHIVE_COLLECTION_PROMPT };
 }
 
 /**
- * Localized default prompt
+ * Default Archive collection prompt
  */
 export function getDefaultPrompt() {
-    return '';
+    return ARCHIVE_COLLECTION_PROMPT;
 }
 
 /**
@@ -592,7 +593,7 @@ export async function getPresetPrompt(presetName) {
  * @returns {Promise<string>} The effective prompt to use
  */
 export async function getEffectivePrompt(profile) {
-    const prompt=profile?.prompt?.trim() || (profile?.preset ? await getCustomPresetPrompt(profile.preset) : '');
+    const prompt=profile?.prompt?.trim() || await getCustomPresetPrompt(profile?.preset || '');
     if(!prompt?.trim() || await isRetiredStockPrompt(prompt))throw new Error('기억 수집 프롬프트가 없습니다. 프롬프트를 만든 뒤 수집 프로필에서 선택해 주세요.');
     return prompt;
 }

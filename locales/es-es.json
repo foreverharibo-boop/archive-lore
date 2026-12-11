@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "Archive Lore · Recopilación de recuerdos",
   "ArchiveLore_CollectionNoKeywords": "No generar palabras clave al recopilar",
   "ArchiveLore_CollectionNoKeywordsHelp": "Las nuevas recopilaciones no solicitan palabras clave y se guardan sin ellas. No cambia las palabras clave de las entradas existentes.",
   "ArchiveLore_GenerousRecall": "Incluir más recuerdos relacionados",

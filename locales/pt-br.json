@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "Archive Lore · Coleta de memórias",
   "ArchiveLore_CollectionNoKeywords": "Não gerar palavras-chave ao coletar",
   "ArchiveLore_CollectionNoKeywordsHelp": "Novas coletas não solicitam palavras-chave e são salvas sem elas. Não altera as palavras-chave das entradas existentes.",
   "ArchiveLore_GenerousRecall": "Incluir mais memórias relacionadas",

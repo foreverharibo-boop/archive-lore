@@ -1,4 +1,5 @@
 {
+  "ArchiveLore_Collection_Default": "Archive Lore · Erinnerungssammlung",
   "ArchiveLore_CollectionNoKeywords": "Beim Sammeln keine Schlüsselwörter erzeugen",
   "ArchiveLore_CollectionNoKeywordsHelp": "Neue Sammlungen fordern keine Schlüsselwörter an und werden ohne Schlüsselwörter gespeichert. Schlüsselwörter vorhandener Einträge bleiben unverändert.",
   "ArchiveLore_GenerousRecall": "Mehr relevante Erinnerungen einfügen",

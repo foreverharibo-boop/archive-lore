@@ -1,5 +1,5 @@
 // Archive Lore — AGPL-3.0-only. Runtime overlays never rewrite advanced settings.
-import { COLLECT_PROMPT } from './lore-prompts.js';
+import { ARCHIVE_COLLECTION_PROMPT } from './lore-collection-preset.js';
 import { ARCHIVE_SIDE_PRESETS, archiveSideTemplates } from './lore-side-presets.js';
 
 export const SIMPLE_ENTRY_SETTINGS = Object.freeze({position: 1, preventRecursion: true, orderMode: 'manual', orderValue: 100});
@@ -11,7 +11,7 @@ export function simpleMode(settings) {
         sides: Object.fromEntries(ARCHIVE_SIDE_PRESETS.map(({id}) => [id, saved.sides?.[id] !== false])) };
 }
 
-export const SIMPLE_COLLECTION_PROMPT = `${COLLECT_PROMPT}\n\nMEMORY BOOK OUTPUT ADAPTER\nReturn one JSON object with title, content and keywords. Keep supported story time and location in the content when needed for continuity; there are no separate date/time/location fields in this format. Never return entries or side changes. If date-grouped instructions follow, use their output schema and one memory per supplied group instead.`;
+export const SIMPLE_COLLECTION_PROMPT = ARCHIVE_COLLECTION_PROMPT;
 
 export function simpleSettings(settings) {
     const mode = simpleMode(settings);

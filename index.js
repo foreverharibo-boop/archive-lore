@@ -192,7 +192,7 @@ const consolidationPromptViewSort = createViewSort();
  */
 async function getEffectivePromptAsync(profile, targetKind = "") {
   if (profile?.prompt?.trim()) return profile.prompt;
-  return profile?.preset ? await SummaryPromptManager.getPrompt(profile.preset) : '';
+  return await SummaryPromptManager.getPrompt(profile?.preset || '');
 }
 
 async function snapshotProfilePrompts(profile, context = getCurrentMemoryBooksContext()) {

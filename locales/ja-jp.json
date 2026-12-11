@@ -1641,5 +1641,9 @@
     "ArchiveLore_Side_InvalidFile": "サイドプロンプトファイルの形式が不正です。既存のデータは変更していません。",
     "ArchiveLore_Side_TargetConflict": "統合されたサイドプロンプトで、このチャットの保存先ロアブックが異なります。実行前にサイドプロンプト編集で保存先を選択してください。",
     "ArchiveLore_Side_SelectTarget": "保存先を選択（以前の保存先が異なります）",
-    "ArchiveLore_Consolidation_Chronological": "アーカイブロア · 時系列統合"
+    "ArchiveLore_Consolidation_Chronological": "アーカイブロア · 時系列統合",
+  "ArchiveLore_SimpleMode": "簡単モード",
+  "ArchiveLore_SimpleHelp": "今すぐ収集を押すと、新しい会話を日付別に保存し、選択したサイド記録を更新します。直近5件のメッセージは表示したままにします。",
+  "ArchiveLore_SimpleBook": "チャットのロアブックがなければ自動作成して接続します。",
+  "ArchiveLore_SimpleSides": "収集後に更新するサイド記録"
 }

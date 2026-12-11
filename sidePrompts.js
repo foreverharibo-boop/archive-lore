@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSideItems } from './lore-simple-mode.js';
 import { isRetiredSideIntervalRun } from './lore-retired-side-interval.js';
 import { isArchiveSideRecordFormat, sideRecordChatTarget } from './lore-side-presets.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
@@ -17,7 +18,7 @@ import { toReadableText } from './chatcompile.js';
 import { compileMessageRange } from './messageRange.js';
 import { getCurrentApiInfo, getUIModelSettings, getCurrentMemoryBooksContext, normalizeCompletionSource, resolveEffectiveConnectionFromProfile, createStmbInFlightTask, isStmbStopError, getStmbStopEpoch, throwIfStmbStopped } from './utils.js';
 import { applySelectedRegex, assertProviderDidNotTruncate, requestCompletion } from "./stmemory.js";
-import { findSetByName, getTemplate, listByTrigger, findTemplateByName, resolveSetItemsForRun } from './sidePromptsManager.js';
+import { listTemplates, findSetByName, getTemplate, listByTrigger, findTemplateByName, resolveSetItemsForRun } from './sidePromptsManager.js';
 import { upsertLorebookEntryByTitle, upsertLorebookEntriesBatch } from './addlore.js';
 import { showMemoryPreviewPopup } from './confirmationPopup.js';
 import { t as __st_t_tag, translate } from '../../../i18n.js';
@@ -122,6 +123,7 @@ async function resolveMemoryDefaultLorebook(resolveContext = null, source = 'mem
 }
 
 async function resolveSidePromptLorebook(tpl, resolveContext = null) {
+    if (tpl?.settings?.archiveLoreSimple) return resolveMemoryDefaultLorebook(resolveContext);
     const chatOverrides = getSidePromptChatLorebookOverrides();
     const target = sideRecordChatTarget(tpl, chatOverrides);
     if (target.conflict) throw new Error(translate('Merged side prompts have different chat lorebook targets. Choose a destination in the side prompt editor before running.', 'ArchiveLore_Side_TargetConflict'));
@@ -269,7 +271,7 @@ async function runLLM(prompt, overrides = null, options = {}) {
     const extra = (overrides && typeof overrides.extra === 'object' && overrides.extra)
         ? { ...overrides.extra }
         : {};
-    const stmbMaxTokensRaw = extension_settings?.STMemoryBooks?.moduleSettings?.maxTokens;
+    const stmbMaxTokensRaw = simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.maxTokens;
     const stmbMaxTokens = Number.parseInt(stmbMaxTokensRaw, 10);
     if (extra.max_tokens == null && extra.max_completion_tokens == null) {
         if (Number.isFinite(stmbMaxTokens) && stmbMaxTokens > 0) {
@@ -748,7 +750,7 @@ async function resolveSidePromptPreview({
 }) {
     let textToSave = initialText;
     const settings = extension_settings?.STMemoryBooks;
-    if (!settings?.moduleSettings?.showMemoryPreviews) {
+    if (tpl?.settings?.archiveLoreSimple || !settings?.moduleSettings?.showMemoryPreviews) {
         return { approved: true, text: textToSave };
     }
 
@@ -904,7 +906,7 @@ async function executeQueuedSidePromptJob(job, context) {
     if (!ensureSidePromptTextNotBlank(text, tpl, payload.trigger || 'queued')) {
         throw new Error('Blank side prompt response');
     }
-    if (extension_settings?.STMemoryBooks?.moduleSettings?.showMemoryPreviews) {
+    if (!tpl?.settings?.archiveLoreSimple && extension_settings?.STMemoryBooks?.moduleSettings?.showMemoryPreviews) {
         const approval = await awaitStmbJobApproval(
             context,
             {
@@ -1044,7 +1046,7 @@ async function executeQueuedSidePromptBatchJob(job, context) {
             continue;
         }
 
-        if (extension_settings?.STMemoryBooks?.moduleSettings?.showMemoryPreviews) {
+        if (!tpl?.settings?.archiveLoreSimple && extension_settings?.STMemoryBooks?.moduleSettings?.showMemoryPreviews) {
             const approval = await awaitStmbJobApproval(
                 context,
                 {
@@ -1182,7 +1184,8 @@ function parseManualRange(range) {
  */
 export async function runAfterMemory(compiledScene, profile = null, options = {}) {
     if (globalThis.archiveLoreFork && isGroupChatContext(options.sceneContext || compiledScene?.metadata || getContext())) return;
-    const afterEnabled = sideAutoEnabled(options.sceneMarkers || getSceneMarkers());
+    const simple = simpleMode(options.settings || extension_settings?.STMemoryBooks).enabled;
+    const afterEnabled = simple || sideAutoEnabled(options.sceneMarkers || getSceneMarkers());
     if (!afterEnabled) return 0;
     const parentTask = createStmbInFlightTask('SidePrompts:onAfterMemory');
     const runEpoch = parentTask.epoch;
@@ -1230,7 +1233,9 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
             sceneContext,
         );
         let runItems = [];
-        if (selectedSetKey) {
+        if (simple) {
+            runItems = simpleSideItems(options.settings || extension_settings?.STMemoryBooks, await listTemplates(), translate);
+        } else if (selectedSetKey) {
             const resolvedSet = await resolveSetItemsForRun(selectedSetKey, {}, { allowUnresolved: false });
             const skipped = getAutomaticSetSkippedItems(resolvedSet.skipped, 'onAfterMemory');
             logSkippedSetItems(skipped, 'onAfterMemory');
@@ -1281,6 +1286,13 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
 
         const maxConcurrent = SIDE_PROMPT_CONCURRENCY;
         const lorebookResolveContext = {};
+        if (simple && options.lorebookName) {
+            // Keep side records beside the memory just saved, even if the user
+            // switches chats while templates or the destination are loading.
+            const data = await loadWorldInfo(options.lorebookName);
+            if (!data?.entries) throw new Error('사이드 기록을 저장할 로어북을 불러오지 못했습니다.');
+            lorebookResolveContext.memoryLorebookPromise = Promise.resolve({name: options.lorebookName, data});
+        }
 
         if (areStmbJobsEnabled()) {
             ensureSidePromptJobExecutorRegistered();

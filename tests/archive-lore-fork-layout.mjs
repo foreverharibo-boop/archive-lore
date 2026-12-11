@@ -152,8 +152,7 @@ try{
     assert.equal(await page.locator('#stmb-profile-title-format-select').inputValue(),ARCHIVE_LORE_TITLE_FORMAT);
     assert.equal(await page.locator('#stmb-profile-title-format-select option:checked').textContent(),titleFormatLabel(ARCHIVE_LORE_TITLE_FORMAT));
     assert.equal(await page.locator('#stmb-profile-model').isVisible(),false);
-    await page.locator('.al-legacy-connection summary').click();
-    assert(await page.locator('#stmb-profile-model').isVisible());
+    assert.equal(await page.locator('.al-legacy-connection').count(),0, 'retired manual connection UI stays absent');
     await page.setViewportSize({width:390,height:900});
     await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
     // Reproduce host !important controls overriding only half of a custom palette.
@@ -173,7 +172,7 @@ try{
             document.querySelector('#content').append(footer);
             const sample=document.createElement('div');sample.innerHTML='<div class="al-feature-home"><button class="menu_button al-feature-button" id="al-native-collect">지금 수집</button><button class="menu_button al-feature-button" id="test-text-action">설정</button></div><input class="text_pole" value="입력한 텍스트"><textarea class="text_pole">입력한 본문</textarea><span class="select2-selection"><span class="select2-selection__rendered">선택한 프로필</span></span>';document.querySelector('#content').append(sample);
         },{host,palette});
-        for(const selector of ['#al-preferences-apply','#test-close','#al-native-collect','#al-layout','input.text_pole','textarea','.select2-selection']){
+        for(const selector of ['#al-book-mode','#test-close','#al-native-collect','#al-palette','input.text_pole','textarea','.select2-selection']){
             const style=await page.locator(selector).evaluate(el=>{const s=getComputedStyle(el);return {bg:s.backgroundColor,fg:s.color,fill:s.webkitTextFillColor,shadow:s.textShadow};});
             assert(contrast(style.bg,style.fg)>=4.5,host+' '+palette+' '+selector+' must remain readable');
             assert.equal(style.fg,style.fill);assert.equal(style.shadow,'none');
@@ -194,15 +193,15 @@ try{
     for(const width of [320,1000]){
         await page.setViewportSize({width,height:900});await page.evaluate(()=>mountPreferences());
         await page.locator('#al-book-mode').selectOption('fixed');
-        await page.getByRole('button',{name:'적용',exact:true}).click();
+        assert.equal(await page.getByRole('button',{name:'적용',exact:true}).count(),0);
         assert(await page.getByText('사용할 로어북을 선택해 주세요.',{exact:true}).isVisible());
         await page.locator('#al-fixed-book').selectOption('공용 기억');
         assert.equal(await page.locator('#al-layout').count(),0);
         for(const palette of ['rose','lavender','sage','midnight','default']){
-            await page.locator('#al-palette').selectOption(palette);await page.getByRole('button',{name:'적용',exact:true}).click();
+            await page.locator('#al-palette').selectOption(palette);assert.equal(await page.getByRole('button',{name:'적용',exact:true}).count(),0);
             assert.equal(await page.locator('#content').getAttribute('data-al-palette'),palette);
         }
-        await page.locator('#al-palette').selectOption('rose');await page.getByRole('button',{name:'적용',exact:true}).click();
+        await page.locator('#al-palette').selectOption('rose');assert.equal(await page.getByRole('button',{name:'적용',exact:true}).count(),0);
         await page.evaluate(()=>mountPreferences());assert.equal(await page.locator('#al-fixed-book').inputValue(),'공용 기억');
         assert.equal(await page.locator('#al-palette').inputValue(),'rose');
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -246,7 +245,7 @@ try{
         const buttonRects=await page.locator('dialog[open] .al-range-actions .menu_button').evaluateAll(items=>items.map(el=>{const r=el.getBoundingClientRect();return {top:r.top,right:r.right};}));
         assert.equal(buttonRects.length,3);assert(buttonRects.every(r=>Math.abs(r.top-buttonRects[0].top)<1),'all three actions must share one row');
         assert(buttonRects.every(r=>r.right<=width));
-        assert((await page.locator('dialog[open]').boundingBox()).width<=270,'completion popup must be compact');
+        assert((await page.locator('dialog[open]').boundingBox()).width<=Math.min(440,width-24),'completion popup must fit the viewport with outer margins across installed fonts');
         const actionSpacing=await page.locator('dialog[open]').evaluate(dlg=>{
             const buttons=[...dlg.querySelectorAll('.al-range-actions .menu_button')].map(el=>el.getBoundingClientRect());
             const box=dlg.getBoundingClientRect(),style=getComputedStyle(dlg);

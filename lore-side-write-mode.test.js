@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,7 +33,7 @@ test('unset and invalid modes preserve previous update behavior', () => {
 test('legacy queued append remains compatible; new continue and refresh requests store the complete generated record', async () => {
     let output = 'Later event.';
     const requests = [];
-    const scope = { appendSideRecord, NO_SIDE_CHANGES, validatePlainSideRecord,
+    const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems, appendSideRecord, NO_SIDE_CHANGES, validatePlainSideRecord,
         normalizeCompletionSource:x=>x, extension_settings:{}, oai_settings:{}, MODULE_NAME:'test',
         console:{debug(){},warn(){}}, assertProviderDidNotTruncate(){},
         requestCompletion:async args => { requests.push(args); return { text:output, full:{} }; },

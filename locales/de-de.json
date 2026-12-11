@@ -1641,5 +1641,9 @@
     "ArchiveLore_Side_InvalidFile": "Ungültige Nebenprompt-Datei. Bestehende Daten wurden nicht geändert.",
     "ArchiveLore_Side_TargetConflict": "Zusammengeführte Nebenprompts haben unterschiedliche Lorebook-Ziele für diesen Chat. Wähle vor der Ausführung im Nebenprompt-Editor ein Ziel.",
     "ArchiveLore_Side_SelectTarget": "Ziel auswählen (bisherige Ziele unterscheiden sich)",
-    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Chronologische Zusammenfassung"
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Chronologische Zusammenfassung",
+  "ArchiveLore_SimpleMode": "Einfacher Modus",
+  "ArchiveLore_SimpleHelp": "Jetzt sammeln speichert neue Dialoge nach Datum und aktualisiert die ausgewählten Nebenaufzeichnungen. Die letzten 5 Nachrichten bleiben sichtbar.",
+  "ArchiveLore_SimpleBook": "Ein fehlendes Chat-Lorebook wird automatisch erstellt und verknüpft.",
+  "ArchiveLore_SimpleSides": "Nebenaufzeichnungen nach dem Sammeln"
 }

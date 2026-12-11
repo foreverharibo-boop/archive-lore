@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +13,7 @@ function harness({mode='chat',name='',enabled=true,manual=false,group=false}={})
  if(name){worlds.push(name);if(mode==='character')character.data.extensions.world=name;else ctx.chatMetadata.world_info=name;}
  let active=ctx;
  const settings={moduleSettings:{autoCreateLorebook:enabled,manualModeEnabled:manual}};
- const scope={getContext:()=>active,getCurrentChatId:()=>active===ctx?'chat':'new-chat',name1:'User',name2:'Char',
+ const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,getContext:()=>active,getCurrentChatId:()=>active===ctx?'chat':'new-chat',name1:'User',name2:'Char',
   chat_metadata:ctx.chatMetadata,METADATA_KEY:'world_info',world_names:worlds,
   translate:s=>s,console:{log(){},warn(){},error(){}},toastr:{success(){}},document:{querySelector:()=>null},$:()=>({addClass(){}}),
   createNewWorldInfo:async name=>{calls.push(['create',name]);worlds.push(name);return true;},
@@ -69,4 +70,10 @@ test('failed create or character binding reports failure and never proceeds to m
  const failed=harness();failed.scope.createNewWorldInfo=async()=>false;assert.equal((await failed.scope.validateLorebookRequirement()).valid,false);
  const h=harness({mode:'character'});h.scope.fetch=async()=>({ok:false});assert.equal((await h.scope.validateLorebookRequirement()).valid,false);
  assert.equal(h.character.data.extensions.world,undefined);assert.equal(h.calls.filter(c=>c[0]==='load').length,0);
+});
+
+test('simple mode creates and binds the chat book even when advanced automatic creation is off',async()=>{
+ const h=harness({mode:'chat',enabled:false});h.settings.moduleSettings.archiveLoreSimple={enabled:true};
+ const before=structuredClone(h.settings);const result=await h.scope.validateLorebookRequirement();
+ assert.equal(result.valid,true);assert.equal(h.ctx.chatMetadata.world_info,result.name);assert.equal(h.character.data.extensions.world,undefined);assert.deepEqual(h.settings,before);
 });

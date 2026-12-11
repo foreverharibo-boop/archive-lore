@@ -43,7 +43,7 @@ export function storyDateMarker(message) {
     return distinct.size === 1 ? markers[0] : { date: null, evidence: '한 메시지에 여러 날짜 표기 · 원문 확인 필요', ambiguous: true };
 }
 
-export function planDateCollection(messages, start, end) {
+export function planDateCollection(messages, start, end, { mergeUndatedOpening = false } = {}) {
     if (!Array.isArray(messages) || !Number.isInteger(start) || !Number.isInteger(end)
         || start < 0 || end < start || end >= messages.length) throw Error('수집할 시작·끝 번호를 확인해 주세요.');
     let current = { date: null, evidence: '확인된 날짜 표기 없음' };
@@ -58,6 +58,18 @@ export function planDateCollection(messages, start, end) {
         const last = ranges.at(-1);
         if (last && last.date === current.date && !marker?.ambiguous) last.end = i;
         else ranges.push({ start: i, end: i, ...current });
+    }
+    if (mergeUndatedOpening && ranges[0]?.date === null && !ranges[0]?.ambiguous && ranges[1]?.date) {
+        const datedStart = ranges[1].start;
+        const prefix = messages.slice(0, datedStart + 1);
+        // Only the undated opening can inherit a later date. A labelled unknown,
+        // ambiguous marker or explicit time jump is a barrier, including in the dated message.
+        const shifted = prefix.some(message => /다음\s*날|다음\s*아침|(?:며칠|몇\s*주|몇\s*달|하루|이틀|사흘)\s*(?:후|뒤)|시간이\s*흘러|\b(?:next|following)\s+(?:day|morning|evening)|\b(?:days?|weeks?|months?)\s+later\b/i.test(String(message?.mes || '')));
+        const earlierMarker = prefix.slice(0, -1).some(message => storyDateMarker(message));
+        if (!shifted && !earlierMarker) {
+            ranges[1].start = ranges[0].start;
+            ranges.splice(0, 1);
+        }
     }
     return ranges;
 }
@@ -96,11 +108,11 @@ export async function runDateCollection({ ranges, assertCurrent, collect, onProg
 export function withCollectionDate(prompt, metadata = {}) {
     if (Array.isArray(metadata.archiveLoreDateRanges)) {
         const plan = metadata.archiveLoreDateRanges.map((r,id) => ({id, date:r.date || 'unknown', start:r.start, end:r.end}));
-        return `${prompt}\n\nDATE-GROUPED BULK COLLECTION — OUTPUT FORMAT OVERRIDE\nRead the entire supplied scene once and produce all date groups in one response. Preserve the selected memory instructions, language, and full requested detail. This output schema replaces any earlier single-memory JSON schema: {"memories":[{"id":0,"content":"detailed memory","keywords":["keyword"]}]}. Return exactly one memory for EVERY listed id, in source order, including unknown dates. Do not combine groups or omit any. Each content must cover only its inclusive message-number range; other ranges and previous memories are context only. Dates are user-reviewed story dates, never message timestamps. Do not invent facts or dates. Do not shorten the requested detail merely because multiple entries are requested. Return JSON only.\nGroups: ${JSON.stringify(plan)}`;
+        return `${prompt}\n\nDATE-GROUPED BULK COLLECTION — OUTPUT FORMAT OVERRIDE\nRead the entire supplied scene once and produce all date groups in one response. Preserve the selected memory instructions, language, and full requested detail. This output schema replaces any earlier single-memory JSON schema: {"memories":[{"id":0,"content":"detailed memory","keywords":["keyword"]}]}. Return exactly one memory for EVERY listed id, in source order, including unknown dates. Do not combine groups or omit any. Each content must cover only its inclusive message-number range; other ranges and previous memories are context only. Dates are supplied story dates, never message timestamps. Do not invent facts or dates. Do not shorten the requested detail merely because multiple entries are requested. Return JSON only.\nGroups: ${JSON.stringify(plan)}`;
     }
     if (!Object.hasOwn(metadata, 'archiveLoreCollectionDate')) return prompt;
     const date = metadata.archiveLoreCollectionDate;
-    return `${prompt}\n\nDATE-GROUPED COLLECTION\nThis selected message range has the user-reviewed story-date label: ${date || 'unknown'}. Preserve the full detail of the supplied scene. Do not import events from other dates or from reference memories into this scene. Write the JSON title field as exactly "${date || '날짜 미상'}". This is a story-date label, never a real message timestamp. Do not invent a missing date. Keep every required JSON field and the user's memory instructions.`;
+    return `${prompt}\n\nDATE-GROUPED COLLECTION\nThis selected message range has the supplied story-date label: ${date || 'unknown'}. Preserve the full detail of the supplied scene. Do not import events from other dates or from reference memories into this scene. Write the JSON title field as exactly "${date || '날짜 미상'}". This is a story-date label, never a real message timestamp. Do not invent a missing date. Keep every required JSON field and the user's memory instructions.`;
 }
 
 export const DATE_COLLECTION_JSON_SCHEMA = {

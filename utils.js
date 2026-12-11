@@ -1,3 +1,4 @@
+import { simpleSettings } from './lore-simple-mode.js';
 import { isRetiredStockPrompt } from './lore-retired-prompts.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { resolveBookPreference, applyNativeTheme } from './lore-native-preferences.js';
@@ -338,7 +339,7 @@ export function getCurrentMemoryBooksContext() {
 export function getArchiveLoreBookRoute() {
     if (!globalThis.archiveLoreFork) return null;
     const context = getContext();
-    return resolveBookPreference(extension_settings.STMemoryBooks, {
+    return resolveBookPreference(simpleSettings(extension_settings.STMemoryBooks), {
         chatBook: chat_metadata?.[METADATA_KEY] || '',
         characterBook: characters?.[this_chid]?.data?.extensions?.world || '',
         isGroup: !!context?.groupId,

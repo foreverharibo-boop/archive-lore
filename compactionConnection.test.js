@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,7 +29,7 @@ function harness(profile, { response = { choices: [{ message: { content: 'Compac
         },
     };
     const settings = { defaultProfile: 0, profiles: [{ name: 'Other profile', connection: { api: 'openai', model: 'other-model' } }, profile], moduleSettings: { maxTokens: 1800 } };
-    const scope = {
+    const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,
         console: { error() {}, warn() {} }, Error, MODULE_NAME: 'test',
         extension_settings: { STMemoryBooks: settings }, oai_settings: { stream_openai: false, openai_max_tokens: 900 },
         getContext: () => context, getSelectedConnectionProfile, prepareConnectionProfileRequest,

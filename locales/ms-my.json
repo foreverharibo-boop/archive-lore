@@ -1641,5 +1641,9 @@
     "ArchiveLore_Side_InvalidFile": "Fail prompt sampingan tidak sah. Data sedia ada tidak diubah.",
     "ArchiveLore_Side_TargetConflict": "Prompt sampingan yang digabungkan mempunyai destinasi lorebook berbeza dalam sembang ini. Pilih destinasi dalam penyunting sebelum menjalankannya.",
     "ArchiveLore_Side_SelectTarget": "Pilih destinasi (destinasi terdahulu berbeza)",
-    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Penggabungan Kronologi"
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Penggabungan Kronologi",
+  "ArchiveLore_SimpleMode": "Mod ringkas",
+  "ArchiveLore_SimpleHelp": "Kumpul sekarang menyimpan dialog baharu mengikut tarikh dan mengemas kini catatan sampingan yang dipilih. Lima mesej terkini kekal kelihatan.",
+  "ArchiveLore_SimpleBook": "Lorebook sembang dicipta dan dipautkan secara automatik jika tiada.",
+  "ArchiveLore_SimpleSides": "Catatan sampingan selepas pengumpulan"
 }

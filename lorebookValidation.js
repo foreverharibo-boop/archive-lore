@@ -1,3 +1,4 @@
+import { simpleSettings } from './lore-simple-mode.js';
 import { isGroupChatContext } from './lore-solo-chat.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -182,9 +183,9 @@ export async function validateLorebookRequirement(options = {}) {
   if (route) {
     let name = route.name;
     if (!name && !skipAutoCreate && ['chat', 'character'].includes(route.mode)
-        && extension_settings.STMemoryBooks?.moduleSettings?.autoCreateLorebook) {
+        && simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.autoCreateLorebook) {
       const created = await autoCreateLorebook(
-        extension_settings.STMemoryBooks.moduleSettings.lorebookNameTemplate || 'Archive Lore - {{char}} - {{chat}}',
+        simpleSettings(extension_settings.STMemoryBooks).moduleSettings.lorebookNameTemplate || 'Archive Lore - {{char}} - {{chat}}',
         createContext, { mode: route.mode, canBind: () => {
           const current = getArchiveLoreBookRoute();
           return current?.mode === route.mode && !current.name;

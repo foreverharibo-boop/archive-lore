@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 import {EVENT_FIELD,EVENT_BOOKMARK_PROMPT,withEventSchema,attachEventBookmarks,captureEventSources} from './lore-recent-events.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
@@ -14,7 +15,7 @@ const ranges=[{start:0,end:1,date:'2028-11-12'},{start:2,end:3,date:'2028-11-13'
 const response={memories:[{id:0,content:'Detailed events A.',keywords:['A']},{id:1,content:'Detailed events B.',keywords:['B']}]};
 function harness() {
  const calls=[];
- const scope={EVENT_FIELD,EVENT_BOOKMARK_PROMPT,withEventSchema,attachEventBookmarks,archiveLoreFork:true,console:{debug(){},warn(){}},dirtyJson,
+ const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,EVENT_FIELD,EVENT_BOOKMARK_PROMPT,withEventSchema,attachEventBookmarks,archiveLoreFork:true,console:{debug(){},warn(){}},dirtyJson,
    collectionOptions,withoutCollectionKeywords,collectionSchemaWithoutKeywords,applyCollectionMemoryOptions,
    withCollectionDate,withArchiveLoreTitle,DATE_COLLECTION_JSON_SCHEMA,validateDateCollectionResponse,splitDateMemoryResult,
    AIResponseError:class extends Error{},TokenWarningError:class extends Error{},InvalidProfileError:class extends Error{},
@@ -120,4 +121,13 @@ for(const dated of [false,true]) test(`recent event bookmarks in actual collecti
   assert.equal(item.metadata[EVENT_FIELD].events.length,1);
   assert(item.content.includes('\n\n'));
  }
+});
+
+test('simple collection enforces keyword-free dated JSON, 30000 output tokens and recent-event bookmarks over advanced settings',async()=>{
+ const h=harness();Object.assign(h.scope.extension_settings.STMemoryBooks.moduleSettings,{archiveLoreSimple:{enabled:true},maxTokens:1200,archiveLoreCollectionNoKeywords:false});
+ h.scope.extension_settings.archiveLore={recentEventsEnabled:false};
+ const result=await h.run();assert.equal(h.calls.length,1);assert.equal(h.calls[0].extra.max_tokens,30000);
+ assert.match(h.calls[0].prompt,/Do not generate activation keywords/);assert.equal(h.calls[0].jsonSchema.value.properties.memories.items.properties.keywords.maxItems,0);
+ assert(h.calls[0].jsonSchema.value.properties.memories.items.properties.events);
+ assert(result.dateMemories.every(memory=>memory.suggestedKeys.length===0));
 });

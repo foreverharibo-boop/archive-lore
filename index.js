@@ -1,7 +1,10 @@
+import { simpleMode, simpleSettings } from './lore-simple-mode.js';
+import { createSimpleHome, createSimpleToggle } from './lore-simple-ui.js';
+import { ARCHIVE_CONSOLIDATION_PRESET_KEY, getDefaultArcPrompt } from './templatesArcPrompts.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { retireStockProfilePrompts } from './lore-retired-prompts.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
-import { validateDateRanges, dateCollectionSource, runDateCollection } from './lore-date-collection.js';
+import { planDateCollection, validateDateRanges, dateCollectionSource, runDateCollection } from './lore-date-collection.js';
 import { mountCollectionPreferences } from './lore-collection-options.js';
 import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
 import { mountInjectionPreference } from './lore-injection-view.js';
@@ -679,6 +682,7 @@ async function collectNextArchiveLore() {
   if (isMemoryProcessing()) throw new Error('진행 중인 수집이 끝난 뒤 다시 눌러 주세요.');
   const range=nextCollectionRange(getSceneMarkers(),chat.length);
   if (!range.count) { toastr.info('새로 수집할 메시지가 없습니다.','Archive Lore'); return false; }
+  if (simpleMode(initializeSettings()).enabled) return collectArchiveDates({start:range.start,end:range.end,ranges:planDateCollection(chat,range.start,range.end,{mergeUndatedOpening:true})});
   return runSceneMemoryRange(range.start,range.end);
 }
 
@@ -2207,7 +2211,7 @@ async function showAndGetMemorySettings(
   selectedProfileIndex = null,
   options = {},
 ) {
-  const settings = initializeSettings();
+  const settings = simpleSettings(initializeSettings());
   const tokenThreshold = settings.moduleSettings.tokenWarningThreshold ?? 30000;
 
   let confirmationResult = null;
@@ -4462,7 +4466,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
     throw new Error("저장할 수 있는 압축 결과를 만들지 못했어요.");
   }
 
-  const liveSettings = initializeSettings();
+  const liveSettings = simpleSettings(initializeSettings());
   if (liveSettings.moduleSettings?.showConsolidationPreviews) {
     let latestCommittedLorebookData = null;
     const approval = await awaitStmbJobApproval(
@@ -5190,6 +5194,27 @@ function populateInlineButtons() {
     'al-search-tools': () => globalThis.archiveLoreSearch.openTools(),
     'al-native-clear': () => {clearScene();return refreshPopupContent();},
   };
+  const assertSimpleIdle = () => {
+    if(isMemoryProcessing() || hasActiveStmbJobs() || getStmbInFlightCount()>0 || globalThis.archiveLoreSearch?.busy?.() || (streamingProcessor && !streamingProcessor.isFinished))
+      throw new Error('진행 중인 작업이 끝난 뒤 간편모드 설정을 바꿔 주세요.');
+  };
+  const saveSimple = patch => {
+    assertSimpleIdle();
+    settings.moduleSettings.archiveLoreSimple = {...simpleMode(settings),...patch};
+    saveSettingsDebounced();
+    globalThis.archiveLoreSearch?.modeChanged?.();
+  };
+  actions['al-mode-toggle'] = () => createSimpleToggle({settings,translate,change:async enabled=>{saveSimple({enabled});await refreshPopupContent();}});
+  if(simpleMode(settings).enabled) {
+    const effective = simpleSettings(settings);
+    if(effective.profiles[effective.defaultProfile]) effective.profiles[effective.defaultProfile].archiveLoreConnectionProfileId = simpleMode(settings).connectionId;
+    const connection = createConnectionPicker({settings:effective,profiles:extension_settings.connectionManager?.profiles || [],service:getContext().ConnectionManagerRequestService,compact:true,
+      save:()=>saveSimple({connectionId:effective.profiles[effective.defaultProfile].archiveLoreConnectionProfileId || ''})});
+    connection.querySelector('label').firstChild.textContent = '수집·통합·사이드 AI';
+    actions['al-simple-panel'] = () => createSimpleHome({settings,markers:getSceneMarkers(),length:chat.length,
+      book:getCurrentCanonicalLorebookName(),connection,collectionStatus:collectionStatusPanel?.status,actions,translate,
+      changeSides:(id,value)=>saveSimple({sides:{...simpleMode(settings).sides,[id]:value}})});
+  }
   organizeMemoryBooks(currentPopupInstance.dlg,actions,currentPopupInstance.content);
   refreshRecoveryActions();
   }
@@ -6331,10 +6356,10 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     await ArcPrompts.firstRunInitIfMissing(extension_settings?.STMemoryBooks);
     const presets = (await ArcPrompts.listPresets())
       .filter((preset) => !preset.regenerationOnly && !preset.groupChatOnly);
-    const defaultPresetKey = await ArcPrompts.getDefaultPresetKey();
+    const defaultPresetKey = simpleMode(initializeSettings()).enabled ? ARCHIVE_CONSOLIDATION_PRESET_KEY : await ArcPrompts.getDefaultPresetKey();
 
     // Defaults from settings
-    const settings = initializeSettings();
+    const settings = simpleSettings(initializeSettings());
     const tokenThreshold = settings?.moduleSettings?.tokenWarningThreshold ?? 30000;
     const arcOrderMode = String(settings?.moduleSettings?.summaryOrderMode || "auto");
     const arcOrderValue = Number.isFinite(Number(settings?.moduleSettings?.summaryOrderValue))
@@ -6375,7 +6400,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     content += '<div class="world_entry_form_control">';
     content += `<label><strong>${escapeHtml(translate("Preset", "STMemoryBooks_ConsolidateArcs_Preset"))}:</strong> `;
     content += '<select id="stmb-arc-preset" class="text_pole">';
-    for (const p of presets) {
+    for (const p of presets.filter(p => !simpleMode(settings).enabled || p.key === ARCHIVE_CONSOLIDATION_PRESET_KEY)) {
       const key = String(p.key || "");
       const name = String(p.displayName || key);
       const sel = key === defaultPresetKey ? " selected" : "";
@@ -6474,7 +6499,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
 
     let popup;
     const persistSummaryConsolidationPopupSettings = (popupElement) => {
-      if (!popupElement) {
+      if (!popupElement || simpleMode(settings).enabled) {
         return false;
       }
 
@@ -6892,7 +6917,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       return;
     }
 
-    const selectedPromptText = await ArcPrompts.getPrompt(presetKey);
+    const selectedPromptText = simpleMode(settings).enabled ? getDefaultArcPrompt() : await ArcPrompts.getPrompt(presetKey);
 
     consolidationWorkItems = consolidationWorkItems.map((workItem) => ({
       ...workItem,

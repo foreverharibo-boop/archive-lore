@@ -1,3 +1,4 @@
+import { simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems } from './lore-simple-mode.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ test('disabled actual after-memory entry point starts no job, model request, or 
     const source=fs.readFileSync(new URL('./sidePrompts.js',import.meta.url),'utf8');
     const start=source.indexOf('export async function runAfterMemory('),end=source.indexOf('\n}\n',start)+2;
     let tasks=0;const markers={[SIDE_AUTO_KEY]:false};
-    const scope={sideAutoEnabled,getSceneMarkers:()=>markers,createStmbInFlightTask(){tasks++;throw Error('execution reached');}};
+    const scope={extension_settings:{},simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,sideAutoEnabled,getSceneMarkers:()=>markers,createStmbInFlightTask(){tasks++;throw Error('execution reached');}};
     vm.runInNewContext(source.slice(start,end).replace('export ',''),scope);
     assert.equal(await scope.runAfterMemory({}),0);
     assert.equal(await scope.runAfterMemory({},null,{retryJobSnapshots:[{type:'sidePrompt'}]}),0);assert.equal(tasks,0);

@@ -606,3 +606,11 @@ th > .stmb-sort-button { background: none; border: 0; padding: 0; text-align: in
 .al-side-fields { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: center; }
 .al-side-fields > label { display: block; width: 100%; }
 .al-side-fields select { width: 100%; }
+.al-simple-toggle { margin-block: 8px 18px; flex-wrap: wrap; }
+.al-simple-mode > [hidden] { display: none !important; }
+.al-simple-home { gap: 16px; }
+.al-simple-home .al-simple-sides { display: grid; gap: 12px; padding: 16px; margin: 0; min-width: 0; text-align: left; }
+.al-simple-home .al-simple-sides legend { padding-inline: 6px; }
+.al-simple-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.al-simple-actions .menu_button { width: 100%; margin: 0; white-space: normal; }
+.al-simple-actions #al-native-collect { grid-column: 1 / -1; padding-block: 14px; font-weight: bold; }

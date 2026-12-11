@@ -1640,5 +1640,6 @@
     "ArchiveLore_Side_LoadFailed": "無法載入側邊提示詞。現有資料未被修改。",
     "ArchiveLore_Side_InvalidFile": "側邊提示詞檔案格式無效。現有資料未被修改。",
     "ArchiveLore_Side_TargetConflict": "合併的側邊提示詞在此聊天中使用不同的目標世界書。請先在側邊提示詞編輯器中選擇儲存位置，再執行。",
-    "ArchiveLore_Side_SelectTarget": "選擇儲存位置（原儲存位置不同）"
+    "ArchiveLore_Side_SelectTarget": "選擇儲存位置（原儲存位置不同）",
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · 依時間順序整合"
 }

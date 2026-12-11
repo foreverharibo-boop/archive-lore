@@ -1640,5 +1640,6 @@
     "ArchiveLore_Side_LoadFailed": "Impossible de charger les prompts secondaires. Les données existantes restent inchangées.",
     "ArchiveLore_Side_InvalidFile": "Fichier de prompts secondaires invalide. Les données existantes restent inchangées.",
     "ArchiveLore_Side_TargetConflict": "Les prompts secondaires fusionnés ciblent des lorebooks différents pour cette discussion. Choisissez une destination dans leur éditeur avant de les exécuter.",
-    "ArchiveLore_Side_SelectTarget": "Choisir une destination (anciennes destinations différentes)"
+    "ArchiveLore_Side_SelectTarget": "Choisir une destination (anciennes destinations différentes)",
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · Consolidation chronologique"
 }

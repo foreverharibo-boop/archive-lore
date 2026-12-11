@@ -1640,5 +1640,6 @@
     "ArchiveLore_Side_LoadFailed": "无法加载侧边提示词。现有数据未被修改。",
     "ArchiveLore_Side_InvalidFile": "侧边提示词文件格式无效。现有数据未被修改。",
     "ArchiveLore_Side_TargetConflict": "合并的侧边提示词在此聊天中使用了不同的目标世界书。请先在侧边提示词编辑器中选择保存位置，再运行。",
-    "ArchiveLore_Side_SelectTarget": "选择保存位置（原保存位置不同）"
+    "ArchiveLore_Side_SelectTarget": "选择保存位置（原保存位置不同）",
+    "ArchiveLore_Consolidation_Chronological": "Archive Lore · 按时间顺序整合"
 }

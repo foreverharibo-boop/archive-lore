@@ -5,6 +5,7 @@ import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { retireStockProfilePrompts } from './lore-retired-prompts.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { planDateCollection, validateDateRanges, dateCollectionSource, runDateCollection } from './lore-date-collection.js';
+import { clipCollectionDates, fitCollectionChunk, runCollectionChunks } from './lore-collection-chunks.js';
 import { mountCollectionPreferences } from './lore-collection-options.js';
 import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
 import { mountInjectionPreference } from './lore-injection-view.js';
@@ -58,7 +59,7 @@ import {
   validateCompiledScene,
   getSceneStats,
 } from "./chatcompile.js";
-import { createMemory, parseAIJsonResponse } from "./stmemory.js";
+import { createMemory, prepareMemoryPrompt, parseAIJsonResponse } from "./stmemory.js";
 import {
   addMemoryToLorebook,
   saveSidePromptLorebookChecked,
@@ -682,7 +683,7 @@ async function collectNextArchiveLore() {
   if (isMemoryProcessing()) throw new Error('진행 중인 수집이 끝난 뒤 다시 눌러 주세요.');
   const range=nextCollectionRange(getSceneMarkers(),chat.length);
   if (!range.count) { toastr.info('새로 수집할 메시지가 없습니다.','Archive Lore'); return false; }
-  if (simpleMode(initializeSettings()).enabled) return collectArchiveDates({start:range.start,end:range.end,ranges:planDateCollection(chat,range.start,range.end,{mergeUndatedOpening:true})});
+  if (simpleMode(initializeSettings()).enabled) return collectArchiveDates({start:range.start,end:range.end,ranges:planDateCollection(chat,range.start,range.end,{mergeUndatedOpening:true}),autoSplit:true});
   return runSceneMemoryRange(range.start,range.end);
 }
 
@@ -713,7 +714,7 @@ async function runSceneMemoryRange(startId, endId, options = {}) {
   return (await initiateMemoryCreation(null, options.dateCollection, options)) === true;
 }
 
-async function collectArchiveDates({ start, end, ranges, onProgress }) {
+async function collectArchiveDates({ start, end, ranges, onProgress, autoSplit = false }) {
   if (globalThis.archiveLoreFork) assertSoloChat(getContext());
   if (isMemoryProcessing()) throw Error('진행 중인 수집이 끝난 뒤 다시 눌러 주세요.');
   if (guardPendingProgress()) throw Error('진행·저장 확인을 먼저 완료해 주세요.');
@@ -722,19 +723,31 @@ async function collectArchiveDates({ start, end, ranges, onProgress }) {
   if (!key || !validateSceneMemoryRange(start, end)) throw Error('수집할 채팅과 범위를 확인해 주세요.');
   const source = dateCollectionSource(chat, start, end);
   const task = createStmbInFlightTask('ArchiveDateCollection');
-  const batch = { task }; archiveDateCollection = batch;
-  const assertCurrent = () => {
-    task.throwIfStopped();
+  const batch = { task, start, end, autoSplit, id: globalThis.crypto?.randomUUID?.() || `collection-${Date.now()}-${Math.random().toString(36).slice(2)}`, savedCount: 0 }; archiveDateCollection = batch;
+  const assertOrigin = () => {
     if (batch.book && getCurrentCanonicalLorebookName() !== batch.book) throw Error('저장할 로어북이 변경되어 날짜별 수집을 중단했습니다.');
     if (chat !== sourceChat || getStmbChatKey() !== key || dateCollectionSource(chat,start,end) !== source)
       throw Error('채팅 또는 수집할 메시지가 변경되어 날짜별 수집을 중단했습니다.');
   };
+  const assertCurrent = () => { task.throwIfStopped(); assertOrigin(); };
+  batch.assertOrigin = assertOrigin;
   try {
+    if (autoSplit) return await runCollectionChunks({start,end,assertCurrent,
+      collect: async (chunkStart, chunkEnd, number) => {
+        batch.number = number;
+        const dateCollection = {batch, ranges:clipCollectionDates(plan,chunkStart,chunkEnd),onProgress,assertCurrent};
+        const success = await runSceneMemoryRange(chunkStart,chunkEnd,{showSceneToast:false,dateCollection});
+        return success ? {end:dateCollection.savedEnd,saved:dateCollection.ranges.length} : null;
+      },
+    });
     return await runDateCollection({ ranges: plan, assertCurrent, onProgress,
       collect: async (ranges) => runSceneMemoryRange(start,end, {
         showSceneToast:false, dateCollection:{batch,ranges,onProgress,assertCurrent},
       }),
     });
+  } catch (error) {
+    if (batch.receipt) batch.receipt.interrupted = true;
+    throw error;
   } finally {
     task.finish(); if (archiveDateCollection === batch) archiveDateCollection = null;
     refreshCollectionStatus(); notifyCollectionCompletion();
@@ -757,7 +770,8 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
     const stagedBooks=new Map(states.map(s=>[s.name,s.data]));
     const primary=stagedBooks.get(lorebookValidation.name);
 
-    const batchMetadata={id:globalThis.crypto?.randomUUID?.() || `dates-${Date.now()}-${Math.random().toString(36).slice(2)}`,start:sceneData.sceneStart,end:sceneData.sceneEnd};
+    const splitBatch = dateCollection.batch?.autoSplit ? dateCollection.batch : null;
+    const batchMetadata={id:splitBatch?.id || globalThis.crypto?.randomUUID?.() || `dates-${Date.now()}-${Math.random().toString(36).slice(2)}`,start:splitBatch?.start ?? sceneData.sceneStart,end:sceneData.sceneEnd};
     let copiedCount=0;
     for (let i=0;i<memories.length;i++) {
       dateCollection.assertCurrent();
@@ -773,6 +787,11 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
       });
       if (!result.success) throw Error(result.error || '날짜별 기억을 준비하지 못했습니다.');
       copiedCount+=result.copiedCount || 0;
+    }
+    // A single click remains one undoable collection, including a saved prefix
+    // when a later request fails. Never label unsaved messages as collected.
+    if (splitBatch) for (const entry of Object.values(primary.entries)) {
+      if (entry.STMB_dateCollection?.id === splitBatch.id) entry.STMB_dateCollection = {...batchMetadata};
     }
     dateCollection.onProgress?.({phase:'saving',total:memories.length});
     // All entries are staged before the first write; one checked save per book.
@@ -3272,6 +3291,7 @@ function isRetryableError(error) {
   // Don't retry these error types
   const nonRetryableErrors = [
     "TokenWarningError", // User needs to select smaller range
+    "CollectionChunkSizeError",
     "InvalidProfileError", // Configuration issue
   ];
 
@@ -3504,9 +3524,40 @@ async function executeMemoryGeneration(
       }
     }
 
+    compiledScene.previousSummariesContext = previousMemories;
+    let preparedPrompt;
+    const dateCollection = effectiveSettings.dateCollection;
+    if (dateCollection?.batch.autoSplit) {
+      const batch = dateCollection.batch;
+      // Preserve the full source for the one final side run before auto-hide.
+      batch.sideScene ||= compiledScene;
+      const original = compiledScene, ranges = dateCollection.ranges;
+      const fitted = await fitCollectionChunk({messages:original.messages,end:sceneData.sceneEnd,threshold:tokenThreshold,
+        assertCurrent:dateCollection.assertCurrent,
+        prepare:async end => {
+          const scene = end === original.metadata.sceneEnd ? original : compileScene(createSceneRequest(sceneData.sceneStart,end));
+          scene.metadata = {...scene.metadata,groupName:original.metadata.groupName,stmbPromptTarget:original.metadata.stmbPromptTarget,
+            archiveLoreDateRanges:clipCollectionDates(ranges,sceneData.sceneStart,end)};
+          scene.previousSummariesContext = previousMemories;
+          return {...await prepareMemoryPrompt(scene,profileSettings),scene};
+        },
+      });
+      dateCollection.assertCurrent();
+      compiledScene = fitted.scene;
+      preparedPrompt = fitted;
+      sceneData = {...sceneData,sceneEnd:fitted.end,messageCount:fitted.end-sceneData.sceneStart+1};
+      dateCollection.ranges = compiledScene.metadata.archiveLoreDateRanges;
+      setSceneRange(sceneData.sceneStart,sceneData.sceneEnd);
+      memoryOriginSnapshot.sceneMarkers = {...memoryOriginSnapshot.sceneMarkers,sceneStart:sceneData.sceneStart,sceneEnd:sceneData.sceneEnd};
+      effectiveSettings.collectionChunk = {isLast:fitted.end === batch.end};
+      dateCollection.onProgress?.({phase:'generating',chunk:batch.number,start:sceneData.sceneStart,end:fitted.end});
+    }
+
     // Show working toast with actual memory count after fetching
     let workingToastMessage;
-    if (retryCount > 0) {
+    if (dateCollection?.batch.autoSplit) {
+      workingToastMessage = `나눠 수집 중 · ${dateCollection.batch.number}번째 · #${sceneData.sceneStart}–#${sceneData.sceneEnd}`;
+    } else if (retryCount > 0) {
       workingToastMessage = `Retrying memory creation (attempt ${retryCount + 1}/${maxRetries + 1})...`;
     } else {
       workingToastMessage =
@@ -3527,6 +3578,7 @@ async function executeMemoryGeneration(
     const memoryResult = await createMemory(compiledScene, profileSettings, {
       tokenWarningThreshold: tokenThreshold,
       signal: stmbTask.signal,
+      preparedPrompt,
     });
     stmbTask.throwIfStopped();
     throwIfStmbStopped(runEpoch);
@@ -3660,6 +3712,23 @@ async function executeMemoryGeneration(
       range: {sceneStart:sceneData.sceneStart,sceneEnd:sceneData.sceneEnd}, memoryCount:addResult.memoryCount || 1+(addResult.copiedCount||0),
       hide:addResult.autoHideResult, side:{updated:0,failed:0}, complete:false,
     });
+    if (dateCollection?.batch.autoSplit) {
+      const batch = dateCollection.batch;
+      batch.savedCount += addResult.memoryCount || 1;
+      if (collectionReceipt) {
+        collectionReceipt.range.sceneStart = batch.start;
+        collectionReceipt.memoryCount = batch.savedCount;
+        collectionReceipt.hide = batch.hide || collectionReceipt.hide;
+        batch.receipt = collectionReceipt;
+      }
+      // Commit progress before cancellable side/hide work. A stopped follow-up
+      // must not cause an already saved chunk to be generated a second time.
+      batch.assertOrigin();
+      advanceCollectionCheckpoint(getSceneMarkers(),sceneData.sceneEnd);
+      await saveMetadata();
+      dateCollection.savedEnd = sceneData.sceneEnd;
+      dateCollection.assertCurrent();
+    }
     try {
       const connDbg =
         profileSettings?.effectiveConnection ||
@@ -3670,7 +3739,8 @@ async function executeMemoryGeneration(
         model: connDbg.model,
         temperature: connDbg.temperature,
       });
-      await runAfterMemory(compiledScene, profileSettings, {
+      if (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast) await runAfterMemory(
+        dateCollection?.batch.autoSplit ? dateCollection.batch.sideScene : compiledScene, profileSettings, {
         collectionChunk: effectiveSettings.collectionChunk,
         parentJobId:collectionReceipt?.id || '',
         onSummary:summary=>{if(collectionReceipt)collectionReceipt.side=summary;},
@@ -3678,7 +3748,7 @@ async function executeMemoryGeneration(
         chatKey: memoryOriginSnapshot.chatKey,
         lorebookName: lorebookValidation.name,
         sceneContext: memoryOriginSnapshot.sceneContext,
-        sceneMarkers: memoryOriginSnapshot.sceneMarkers,
+        sceneMarkers: dateCollection?.batch.autoSplit ? {...memoryOriginSnapshot.sceneMarkers,sceneStart:dateCollection.batch.start} : memoryOriginSnapshot.sceneMarkers,
         settings,
       });
     } catch (e) {
@@ -3691,6 +3761,7 @@ async function executeMemoryGeneration(
           ? {...result,changed:collectionReceipt.hide.changed+result.changed} : result;
       });
     }
+    if (dateCollection?.batch.autoSplit && collectionReceipt) dateCollection.batch.hide = collectionReceipt.hide;
     throwIfStmbStopped(runEpoch);
     effectiveSettings.dateCollection?.assertCurrent();
 

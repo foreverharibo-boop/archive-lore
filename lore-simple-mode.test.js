@@ -56,7 +56,7 @@ test('real collect entry point uses the checkpoint and date planner only while s
     const saved=enabled(), dated=[],regular=[];
     const scope={simpleMode,planDateCollection,nextCollectionRange,initializeSettings:()=>saved,isMemoryProcessing:()=>false,getSceneMarkers:()=>({}),chat:[{mes:'Greeting'},{mes:'Date: 2025-08-01'},{mes:'Date: 2025-08-02'}],collectArchiveDates:async arg=>dated.push(arg),runSceneMemoryRange:async(...args)=>regular.push(args),toastr:{info(){}}};
     vm.runInNewContext(extract('collectNextArchiveLore'),scope);
-    await scope.collectNextArchiveLore();assert.equal(dated.length,1);assert.equal(dated[0].ranges.length,2);assert.equal(dated[0].ranges[0].start,0);assert.equal(regular.length,0);
+    await scope.collectNextArchiveLore();assert.equal(dated.length,1);assert.equal(dated[0].autoSplit,true);assert.equal(dated[0].ranges.length,2);assert.equal(dated[0].ranges[0].start,0);assert.equal(regular.length,0);
     saved.moduleSettings.archiveLoreSimple.enabled=false;await scope.collectNextArchiveLore();assert.deepEqual(regular,[[0,2]]);
     scope.getSceneMarkers=()=>({highestMemoryProcessed:2});await scope.collectNextArchiveLore();assert.equal(regular.length,1);
 });

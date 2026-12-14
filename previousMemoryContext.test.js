@@ -8,7 +8,7 @@ const start = popupSource.indexOf('export async function fetchPreviousSummaries(
 const fetchSource = popupSource.slice(start, popupSource.indexOf('\n}\n', start) + 2).replace('export ', '');
 const indexSource = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
 const collectionSource = indexSource.slice(indexSource.indexOf('    // Fetch previous memories if requested'),
-    indexSource.indexOf('    // Show working toast with actual memory count after fetching'));
+    indexSource.indexOf('    compiledScene.previousSummariesContext = previousMemories;', indexSource.indexOf('    // Fetch previous memories if requested')));
 
 function harness({ name = 'book', data = { entries: {} }, entries = [], fail = false, count = 3 } = {}) {
     const state = { warnings: [], loads: 0 };

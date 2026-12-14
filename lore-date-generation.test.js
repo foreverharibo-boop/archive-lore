@@ -21,13 +21,13 @@ function harness() {
    AIResponseError:class extends Error{},TokenWarningError:class extends Error{},InvalidProfileError:class extends Error{},
    extension_settings:{STMemoryBooks:{moduleSettings:{maxTokens:30000}}},oai_settings:{},MODULE_NAME:'test',
    applyGroupMemoryPolicy(){},getGroupMemoryProfile:p=>p,validateInputs(){},getEffectivePrompt:async()=> 'CUSTOM PROMPT: preserve all detailed events.',
-   substituteParams:s=>s,resolveAdditionalContextEntries:async()=>({entries:[]}),appendAdditionalContextSection(){},translate:s=>s,
+   substituteParams:s=>s,resolveAdditionalContextEntries:async()=>({entries:[]}),appendAdditionalContextSection(){},translate:s=>s,tr:(_key,text)=>text,
    estimateTokenUsage:async()=>({total:20}),waitForCharacterData:async()=>true,normalizeCompletionSource:s=>s,getCurrentApiInfo:()=>({api:'openai'}),isStmbStopError:()=>false,
    sendRawCompletionRequest:async(request)=>{calls.push(request);return {text:JSON.stringify(response),full:{choices:[{finish_reason:'stop'}]}};},
  };
  vm.createContext(scope);
  vm.runInContext(source.slice(source.indexOf('const MEMORY_RESPONSE_JSON_SCHEMA'),source.indexOf('// --- ST Regex')),scope);
- for(const name of ['normalizeText','extractFencedBlocks','extractBalancedJson','uniqStrings','hasAnyJsonDelimiter','likelyUnbalanced','endsNicely','makeAIError','extractFromClaudeStructuredFormat','parseAIJsonResponse','assertProviderDidNotTruncate','shouldUseStructuredOutput','shouldFallbackFromStructuredOutput','formatSceneForAI','buildPrompt','generateMemoryWithAI','processJsonResult','createMemory'])vm.runInContext(extract(name),scope);
+ for(const name of ['normalizeText','extractFencedBlocks','extractBalancedJson','uniqStrings','hasAnyJsonDelimiter','likelyUnbalanced','endsNicely','makeAIError','extractFromClaudeStructuredFormat','parseAIJsonResponse','assertProviderDidNotTruncate','shouldUseStructuredOutput','shouldFallbackFromStructuredOutput','formatSceneForAI','buildPrompt','generateMemoryWithAI','processJsonResult','prepareMemoryPrompt','createMemory'])vm.runInContext(extract(name),scope);
  const scene={metadata:{sceneStart:0,sceneEnd:3,messageCount:4,chatId:'chat',archiveLoreDateRanges:ranges},messages:[0,1,2,3].map(id=>({id,name:'Character',mes:`Message ${id}`}))};
  const profile={name:'Custom',titleFormat:ARCHIVE_LORE_TITLE_FORMAT,connection:{api:'openai'}};
  return {scope,calls,scene,profile,run:()=>scope.createMemory(scene,profile)};
@@ -138,4 +138,19 @@ test('simple date memories carry after-character/manual-100/recursion-prevention
  const result=await h.run();assert.equal(result.dateMemories.length,2);
  for(const memory of result.dateMemories)assert.deepEqual([memory.lorebookSettings.position,memory.lorebookSettings.preventRecursion,memory.lorebookSettings.orderMode,memory.lorebookSettings.orderValue],[1,true,'manual',100]);
  assert.deepEqual(saved,before);
+});
+
+test('chunk preflight uses the same full prompt, context, overrides and outgoing text that generation sends',async()=>{
+ const h=harness();h.scope.extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple={enabled:true};
+ h.scene.previousSummariesContext=[{content:'Previously saved memory',title:'Earlier'}];
+ h.scope.estimateTokenUsage=async prompt=>({input:Math.ceil(prompt.length/4),output:300,total:Math.ceil(prompt.length/4)+300});
+ const prepared=await h.scope.prepareMemoryPrompt(h.scene,h.profile);
+ assert.match(prepared.promptString,/Previously saved memory/);assert.match(prepared.promptString,/RECENT EVENT BOOKMARKS/);
+ assert.match(prepared.promptString,/Do not generate activation keywords/);
+ h.scope.getEffectivePrompt=async()=>{throw Error('Must send the measured prompt, not rebuild');};
+ await h.scope.createMemory(h.scene,h.profile,{preparedPrompt:prepared,tokenWarningThreshold:100000});
+ assert.equal(h.calls[0].prompt,prepared.promptString);
+ const tooLarge={...prepared,tokenEstimate:{total:100001}};
+ await assert.rejects(h.scope.createMemory(h.scene,h.profile,{preparedPrompt:tooLarge,tokenWarningThreshold:100000}));
+ assert.equal(h.calls.length,1,'the original threshold guard still runs');
 });

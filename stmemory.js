@@ -1334,14 +1334,21 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
  * @throws {AIResponseError} If the AI fails to generate a valid response
  * @throws {Error} For other general failures
  */
-export async function createMemory(compiledScene, profile, options = {}) {
-
+export async function prepareMemoryPrompt(compiledScene, profile) {
     if (globalThis.archiveLoreFork) profile = { ...profile, archiveLoreCollectionOptions: collectionOptions(simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings, true), archiveLoreRecentEventsEnabled: simpleSearchSettings(extension_settings.archiveLore || {}, extension_settings.STMemoryBooks).recentEventsEnabled === true };
+    validateInputs(compiledScene, profile);
+    const promptString = await buildPrompt(compiledScene, profile);
+    const tokenEstimate = await estimateTokenUsage(promptString);
+    return {profile, promptString, tokenEstimate};
+}
 
+export async function createMemory(compiledScene, profile, options = {}) {
     try {
-        validateInputs(compiledScene, profile);
-        const promptString = await buildPrompt(compiledScene, profile);
-        const tokenEstimate = await estimateTokenUsage(promptString);
+        // The simple-mode splitter sends the very prompt it measured, including
+        // outgoing regex/macros. Do not rebuild it with a different token count.
+        const prepared = options.preparedPrompt || await prepareMemoryPrompt(compiledScene, profile);
+        profile = prepared.profile;
+        const {promptString, tokenEstimate} = prepared;
         const tokenWarningThreshold = options.tokenWarningThreshold ?? 30000;
         if (tokenEstimate.total > tokenWarningThreshold) {
             throw new TokenWarningError(

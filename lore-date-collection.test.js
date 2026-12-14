@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {normalizeStoryDate,storyDateMarker,planDateCollection,validateDateRanges,dateCollectionSource,runDateCollection,withCollectionDate,splitDateMemoryResult,validateDateCollectionResponse} from './lore-date-collection.js';
-import {saveCollectionUndo} from './lore-collection-undo.js';
+import {saveCollectionUndo,planCollectionUndo} from './lore-collection-undo.js';
 import {ARCHIVE_LORE_TITLE_FORMAT} from './lore-native-title.js';
+import {clipCollectionDates,fitCollectionChunk,runCollectionChunks} from './lore-collection-chunks.js';
+import {nextCollectionRange} from './lore-native-progress.js';
 const msg=mes=>({mes,name:'Character'});
 
 test('calendar-valid Korean, ISO and English story dates; never guess missing years',()=>{
@@ -71,7 +73,7 @@ function nativeHarness() {
  const context={chatId:'chat',characterName:'Char',isGroupChat:false};
  const scope={lastFailureToast:null,
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
-   validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,
+   validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,clipCollectionDates,fitCollectionChunk,runCollectionChunks,
    chat:messages,characters:[{}],this_chid:0,chat_metadata:{},structuredClone,
    getCurrentCanonicalLorebookName:()=> 'Book',getStmbChatKey:()=> 'chat',getStmbChatKeySafe:()=> 'chat',guardPendingProgress:()=>false,validateSceneMemoryRange:()=>true,
    isMemoryProcessing:()=>!!scope.archiveDateCollection||scope.isProcessingMemory,
@@ -95,14 +97,14 @@ function nativeHarness() {
    saveSidePromptLorebookChecked:async(_name,data)=>{counts.write++;disk=structuredClone(data);saved.push(...Object.values(data.entries));},
    recordCollectionResult:(_key,r)=>{const receipt={...r,id:'receipt'};receipts.push(receipt);return receipt;},runAfterMemory:async(scene)=>sides.push(structuredClone(scene)),runClipReviewAfterMemory:async()=>{},getMemoryWriteResultLorebookNames:()=>['Book'],
    applySavedMemoryAutoHide:async()=>{for(let i=markers.sceneStart;i<=markers.sceneEnd;i++)messages[i].is_system=true;},
-   advanceCollectionCheckpoint:(m,end)=>m.highestMemoryProcessed=end,saveMetadataForCurrentContext(){},refreshMemoryBoundaryUi(){},clearAutoSummaryState(){},maybePromptSelectedAutoConsolidation:async()=>{},
+   advanceCollectionCheckpoint:(m,end)=>m.highestMemoryProcessed=end,saveMetadata:async()=>{},saveMetadataForCurrentContext(){},refreshMemoryBoundaryUi(){},clearAutoSummaryState(){},maybePromptSelectedAutoConsolidation:async()=>{},
    MEMORY_GENERATION:{MAX_RETRIES:0},isStmbStopError:e=>e.message==='aborted',isRetryableError:()=>false,
    translate:s=>s,__st_t_tag:(strings,...values)=>strings.reduce((s,v,i)=>s+v+(values[i]??''),''),
    toastr:{info(message){const handle={message};notices.push(handle);return handle;},success(){assert.fail("Collection completion must use its receipt");},warning(){},clear(handle){assert(handle,"Never clear unrelated recovery/errors");cleared.push(handle);},error:m=>errors.push(m)},console:{debug(){},log(){},warn(){},error:(...e)=>errors.push(e.map(String).join(' '))},
  };
  vm.createContext(scope);
  for(const name of ['collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration'])vm.runInContext(extract(name),scope);
- return{scope,messages,saved,sides,markers,task,errors,counts,notices,cleared,receipts,run:()=>scope.collectArchiveDates({start:0,end:3,ranges:planDateCollection(messages,0,3)})};
+ return{scope,messages,saved,sides,markers,task,errors,counts,notices,cleared,receipts,readBook:()=>structuredClone(disk),run:()=>scope.collectArchiveDates({start:0,end:3,ranges:planDateCollection(messages,0,3)})};
 }
 test('native date batch saves each day, retains custom profiles, skips queueing, and sends all source messages to sides once',async()=>{
  const h=nativeHarness();const result=await h.run();
@@ -152,4 +154,88 @@ test('an entirely hidden date range stops before generation instead of fabricati
  h.scope.compileScene=(...args)=>{const scene=compile(...args);scene.messages=scene.messages.filter(m=>m.id<2);return scene;};
  await assert.rejects(h.run());assert.equal(h.counts.generate,0);assert.equal(h.counts.write,0);assert.equal(h.sides.length,0);
  assert(h.errors.some(e=>String(e).includes('포함할 본문이 없습니다')));
+});
+
+function splitHarness({cost=40000,overhead=0}={}) {
+ const h=nativeHarness(),s=h.scope,generated=[],estimates=[],checkpoints=[];
+ s.showAndGetMemorySettings=async()=>({profileSettings:{connection:{}},summaryCount:1,tokenThreshold:100000,settings:s.initializeSettings()});
+ s.fetchPreviousSummaries=async()=>({summaries:Object.values(h.readBook().entries).slice(-1),actualCount:h.counts.write?1:0,requestedCount:1});
+ s.prepareMemoryPrompt=async(scene,profile)=>{
+  const tokenEstimate={total:scene.messages.length*cost+(scene.previousSummariesContext.length?overhead:0)};
+  estimates.push({start:scene.metadata.sceneStart,end:scene.metadata.sceneEnd,tokens:tokenEstimate.total});
+  return {profile,tokenEstimate,promptString:JSON.stringify(scene.messages)};
+ };
+ const generate=s.createMemory;
+ s.createMemory=async(scene,profile,options)=>{
+  assert(options.preparedPrompt.tokenEstimate.total<=95000);
+  assert.equal(options.preparedPrompt.promptString,JSON.stringify(scene.messages));
+  generated.push([scene.metadata.sceneStart,scene.metadata.sceneEnd]);
+  return generate(scene,profile,options);
+ };
+ s.saveMetadata=async()=>checkpoints.push(h.markers.highestMemoryProcessed);
+ const run=()=>{const {start,end}=nextCollectionRange(h.markers,h.messages.length);return s.collectArchiveDates({start,end,ranges:planDateCollection(h.messages,start,end),autoSplit:true});};
+ return {...h,generated,estimates,checkpoints,run};
+}
+test('simple auto-split remeasures after saves, covers every message, persists checkpoints and runs sides once with all source',async()=>{
+ const h=splitHarness({overhead:30000}),result=await h.run();
+ assert.equal(result.chunks,3,h.errors.join('\n'));assert.deepEqual(h.generated,[[0,1],[2,2],[3,3]]);
+ assert.deepEqual(h.checkpoints,[1,2,3]);assert.equal(h.markers.highestMemoryProcessed,3);
+ const entries=Object.values(h.readBook().entries);
+ assert.deepEqual(entries.map(e=>e.metadata.sceneRange),['0-1','2-2','3-3']);
+ assert.deepEqual(entries.map(e=>e.extractedTitle),['2028-11-12','2028-11-13','2028-11-13']);
+ assert.equal(new Set(entries.map(e=>e.STMB_dateCollection.id)).size,1);
+ assert(entries.every(e=>e.STMB_dateCollection.start===0&&e.STMB_dateCollection.end===3));
+ assert.equal(h.sides.length,1);assert.deepEqual(h.sides[0].messages.map(m=>m.id),[0,1,2,3]);
+ assert.equal(h.sides[0].metadata.sceneStart,0);assert.equal(h.sides[0].metadata.sceneEnd,3);
+ assert.equal(h.receipts.at(-1).memoryCount,3);assert.equal(h.receipts.at(-1).range.sceneStart,0);
+ assert(h.notices.some(n=>n.message.includes('3번째')));assert(h.notices.every(n=>h.cleared.includes(n)));
+});
+test('simple short scenes keep one generation and one side run',async()=>{
+ const h=splitHarness({cost:1000}),result=await h.run();
+ assert.equal(result.chunks,1);assert.deepEqual(h.generated,[[0,3]]);assert.equal(h.sides.length,1);
+});
+for(const failure of ['generation','storage'])test(`simple split ${failure} failure preserves saved prefix and next click resumes without duplicates`,async()=>{
+ const h=splitHarness(),s=h.scope;
+ const original=s[failure==='generation'?'createMemory':'saveSidePromptLorebookChecked'];
+ const name=failure==='generation'?'createMemory':'saveSidePromptLorebookChecked';
+ s[name]=async(...args)=>{if(h.counts.write===1)throw Error('failed second chunk');return original(...args);};
+ await assert.rejects(h.run(),/중단/);
+ assert.equal(h.markers.highestMemoryProcessed,1);assert.equal(h.sides.length,0);
+ const prefix=Object.values(h.readBook().entries);assert.equal(prefix.length,1);assert.equal(prefix[0].STMB_dateCollection.end,1);
+ assert(h.receipts.at(-1).interrupted);
+ s[name]=original;const resumed=await h.run();assert.equal(resumed.chunks,1);
+ assert.deepEqual(Object.values(h.readBook().entries).map(e=>e.metadata.sceneRange),['0-1','2-3']);
+ assert.equal(h.markers.highestMemoryProcessed,3);assert.equal(h.sides.length,1);
+});
+test('simple split stops on a changed source and retains the committed prefix',async()=>{
+ const h=splitHarness(),hide=h.scope.applySavedMemoryAutoHide;
+ h.scope.applySavedMemoryAutoHide=async(...args)=>{await hide(...args);h.messages[3].mes='Edited during collection';};
+ await assert.rejects(h.run());assert.equal(h.markers.highestMemoryProcessed,1);
+ assert.equal(h.counts.write,1);assert.equal(h.sides.length,0);
+});
+test('stop arriving during a successful save still records its checkpoint and prevents another request',async()=>{
+ const h=splitHarness(),save=h.scope.saveSidePromptLorebookChecked;
+ h.scope.saveSidePromptLorebookChecked=async(...args)=>{await save(...args);h.task.stopped=true;};
+ await assert.rejects(h.run());assert.equal(h.markers.highestMemoryProcessed,1);
+ assert.deepEqual(h.checkpoints,[1]);assert.equal(h.counts.write,1);assert.equal(h.sides.length,0);
+});
+test('oversized single message fails visibly before a provider call or write',async()=>{
+ const h=splitHarness({cost:110000});await assert.rejects(h.run());
+ assert.equal(h.counts.generate,0);assert.equal(h.counts.write,0);assert.equal(h.markers.highestMemoryProcessed,undefined);
+ assert(h.errors.some(e=>String(e).includes('메시지 #0 하나')));assert.equal(h.scope.archiveDateCollection,null);
+});
+test('undo groups the saved chunks from one click and never includes an unsaved suffix',async()=>{
+ for(const partial of [false,true]){
+  const h=splitHarness(),generate=h.scope.createMemory;
+  if(partial)h.scope.createMemory=async(...args)=>{if(h.counts.write)throw Error('second request failed');return generate(...args);};
+  if(partial)await assert.rejects(h.run());else await h.run();
+  const data=h.readBook();
+  for(const entry of Object.values(data.entries)){
+   const [start,end]=entry.metadata.sceneRange.split('-').map(Number);
+   Object.assign(entry,{stmemorybooks:true,STMB_chatId:'chat',STMB_start:start,STMB_end:end});
+  }
+  const undo=planCollectionUndo([{name:'Book',data}],{chatId:'chat',messages:h.messages,checkpoint:h.markers.highestMemoryProcessed});
+  assert.deepEqual(undo.range,{start:0,end:partial?1:3});assert.equal(undo.checkpoint,-1);
+  assert.deepEqual(undo.states[0].data.entries,{});
+ }
 });

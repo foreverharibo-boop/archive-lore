@@ -1,6 +1,8 @@
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { boundConnectionDisplay } from './lore-native-connection.js';
 import { combineDateMemories } from './lore-date-collection.js';
+import { simpleMode } from './lore-simple-mode.js';
+import { simpleDateReferenceContent } from './lore-simple-date-memory.js';
 import { getContext } from '../../../extensions.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -524,6 +526,9 @@ export async function fetchPreviousSummaries(count, settings, chat_metadata) {
     // Use flag-based identification - no titleFormat needed
     const memoryEntries = identifyMemoryEntries(lorebookData);
 
+    const simple = simpleMode(settings).enabled;
+    if (simple) memoryEntries.sort((a,b)=>(a.entry?.STMB_end ?? -1)-(b.entry?.STMB_end ?? -1));
+
     // Return the last N summaries (most recent ones)
     const recentSummaries = memoryEntries.slice(-count);
     const actualCount = recentSummaries.length;
@@ -532,7 +537,7 @@ export async function fetchPreviousSummaries(count, settings, chat_metadata) {
       summaries: recentSummaries.map(entry => ({
         number: entry.number,
         title: entry.title,
-        content: entry.content,
+        content: simple ? simpleDateReferenceContent(entry.entry || entry) : entry.content,
         keywords: entry.keywords
       })),
       actualCount: actualCount,

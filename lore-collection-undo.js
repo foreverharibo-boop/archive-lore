@@ -6,12 +6,15 @@ import {isRollbackBaseMemory, getRollbackEntryRange, collectConsolidationRollbac
     reconcileSidePromptHistoryStates, fingerprintRollbackEntry} from './memoryRollback.js';
 import {getSidePromptHistoryStreamKey} from './sidePromptHistory.js';
 import {maintainArchiveDisplayOrder} from './lore-display-order.js';
+import {simpleDateUndoRange,simpleDateRestorations} from './lore-simple-date-memory.js';
 
 export const COLLECTION_UNDO_PENDING='archiveLorePendingCollectionUndo';
 const same=(a,b)=>a?.start===b?.start && a?.end===b?.end;
 const time=value=>Date.parse(value)||0;
 const sideRange=s=>({start:s.sceneStart,end:s.sceneEnd});
 const collectionRange=entry=>{
+    const appended = simpleDateUndoRange(entry);
+    if (appended) return appended;
     const batch=entry.STMB_dateCollection, own=getRollbackEntryRange(entry);
     return batch?.id && Number.isInteger(batch.start) && Number.isInteger(batch.end)
         && batch.start>=0 && batch.start<=own?.start && batch.end>=own?.end
@@ -67,9 +70,20 @@ export function planCollectionUndo(books,{chatId,messages,checkpoint}) {
         }
         const dependency=collectConsolidationRollbackPlan(data,selected.get(state.name));
         if(dependency.parents.length || dependency.issues.length)throw Error('이 기억을 사용한 아크·통합 기록이 있어. 통합 기록을 먼저 정리한 뒤 되돌려 줘.');
+        const restore = new Map();
+        for (const [key,entry] of Object.entries(data.entries || {})) if (selected.get(state.name).has(String(entry.uid??key))) {
+            const prior = simpleDateRestorations(entry);
+            if (prior === null) continue;
+            for (const row of prior) {
+                const occupied = data.entries[row.key];
+                if (restore.has(row.key) || (occupied && !selected.get(state.name).has(String(occupied.uid??row.key))))
+                    throw Error('이전 기억을 복원할 자리에 다른 항목이 있어 되돌리기를 중단했습니다.');
+                restore.set(row.key,row.entry);
+            }
+        }
         for(const [key,entry] of Object.entries(data.entries || {})) {
             if(selected.get(state.name).has(String(entry.uid??key))) {
-                rows.push({book:state.name,title:entry.comment,action:'삭제'});delete data.entries[key];continue;
+                rows.push({book:state.name,title:entry.comment,action:restore.has(key)?'추가 내용 되돌림':'삭제'});delete data.entries[key];continue;
             }
             const raw=entry.STMB_sidePromptRegeneration;
             if(raw?.chatId===chatId && same(sideRange(raw),range)) {
@@ -93,6 +107,7 @@ export function planCollectionUndo(books,{chatId,messages,checkpoint}) {
                 }
             }
         }
+        for (const [key,entry] of restore) data.entries[key] = entry;
         if(streams.size)reconcileSidePromptHistoryStates({entries:Object.fromEntries(Object.entries(data.entries || {})
             .filter(([,e])=>streams.has(getSidePromptHistoryStreamKey(e.STMB_sidePromptHistory))))});
         if(rows.length>rowsBefore)maintainArchiveDisplayOrder(data);

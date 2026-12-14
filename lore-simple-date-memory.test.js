@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SIMPLE_DATE_MEMORY,appendSimpleDateMemory,finishSimpleDateBatch,simpleDateRestorations,simpleDateMessageIndices} from './lore-simple-date-memory.js';
+import {planCollectionUndo} from './lore-collection-undo.js';
+import {EVENT_FIELD,contentFingerprint,recentEventCandidates,captureEventSources,bookmarkEvents} from './lore-recent-events.js';
+import {simpleSettings,SIMPLE_COLLECTION_PROMPT} from './lore-simple-mode.js';
+
+const date='2028-11-12', other='2028-11-13';
+const batch=(id,start,end)=>({id,start,end});
+const memory=(uid,start,end,content,day=date,chat='chat')=>({uid,content,comment:day,stmemorybooks:true,STMB_chatId:chat,
+    STMB_start:start,STMB_end:end,STMB_memoryNumber:uid+1,STMB_collectedAt:'2026-12-14T01:00:00Z',position:1,order:100,key:[],displayIndex:uid});
+function save(data,entry,run,day=entry.comment) {
+    data.entries[entry.uid]=entry;
+    const uid=appendSimpleDateMemory(data,entry.uid,day,run);
+    finishSimpleDateBatch(data,run);
+    return data.entries[uid];
+}
+const messages=Array.from({length:20},(_,i)=>({mes:`Message ${i}`,name:'Char'}));
+const undo=(data,checkpoint)=>planCollectionUndo([{name:'Book',data}],{chatId:'chat',messages,checkpoint});
+
+test('same date appends exact text to a stable UID across chunks; other dates stay separate',()=>{
+    const data={entries:{}};
+    const first=save(data,memory(0,0,1,'First.\n\nDetails.  '),batch('one',0,1));
+    save(data,memory(1,2,3,'Second.'),batch('one',0,3));
+    const next=save(data,memory(2,4,5,'Next day.',other),batch('one',0,5));
+    assert.equal(Object.keys(data.entries).length,2);assert.equal(data.entries[0],first);
+    assert.equal(first.content,'First.\n\nDetails.  \n\nSecond.');assert.equal(next.comment,other);
+    assert.deepEqual(simpleDateMessageIndices(first),[0,1,2,3]);
+    assert.equal(first.STMB_end,3);assert.equal(first.STMB_dateCollection.end,5);
+    const reversed=undo(data,5);assert.deepEqual(reversed.states[0].data.entries,{});assert.equal(reversed.checkpoint,-1);
+});
+test('later collection click appends and undo restores the exact earlier daily entry, including prior undo',()=>{
+    const data={entries:{}};
+    save(data,memory(0,0,1,'Earlier.'),batch('first',0,1));
+    const before=structuredClone(data.entries[0]);
+    save(data,memory(1,2,3,'New facts.'),batch('second',2,3));
+    save(data,memory(2,4,5,'New outcome.'),batch('second',2,5));
+    assert.equal(Object.keys(data.entries).length,1);
+    assert.equal(data.entries[0].content,'Earlier.\n\nNew facts.\n\nNew outcome.');
+    assert.equal(data.entries[0][SIMPLE_DATE_MEMORY].undo.before[0].state.content,undefined,'prose is not duplicated in undo');
+    const reversed=undo(data,5);assert.deepEqual(reversed.range,{start:2,end:5});assert.equal(reversed.checkpoint,1);
+    assert.deepEqual(reversed.states[0].data.entries[0],before);
+    assert.deepEqual(undo(reversed.states[0].data,1).states[0].data.entries,{});
+});
+test('existing split entries for the same date are retained in source order and can be restored separately',()=>{
+    const old1=memory(0,0,1,'Old first.'),old2=memory(1,2,3,'Old second.');
+    const data={entries:{0:old1,1:old2,9:memory(9,0,3,'Other chat.',date,'other-chat')}};
+    const original=structuredClone(data);
+    save(data,memory(2,4,5,'New.'),batch('new',4,5));
+    assert.deepEqual(Object.keys(data.entries),['0','9']);assert.equal(data.entries[0].content,'Old first.\n\nOld second.\n\nNew.');
+    assert.deepEqual(data.entries[9],original.entries[9]);
+    const restored=undo(data,5).states[0].data;
+    assert.deepEqual(restored.entries,original.entries);
+});
+test('noncontiguous same-date ranges retain only their own sources for regeneration',()=>{
+    const data={entries:{}};
+    save(data,memory(0,0,1,'First date.'),batch('one',0,1));
+    save(data,memory(1,2,3,'Second date.',other),batch('one',0,3));
+    save(data,memory(2,4,5,'Return to first date.'),batch('one',0,5));
+    assert.equal(Object.keys(data.entries).length,2);
+    assert.deepEqual(simpleDateMessageIndices(data.entries[0]),[0,1,4,5]);
+    assert.deepEqual(simpleDateMessageIndices(data.entries[1]),[2,3]);
+});
+test('unknown dates, different chats, multi-day titles and side records are not merged',()=>{
+    const data={entries:{0:memory(0,0,1,'Unknown.','날짜 미상'),1:memory(1,2,3,'Range.',`${date}–${other}`),
+        2:{...memory(2,0,1,'Side.'),stmemorybooks:false,STMB_sidePromptHistory:{templateKey:'side'}},
+        3:memory(3,0,1,'Foreign.',date,'foreign')}};
+    save(data,memory(4,4,5,'Still unknown.','날짜 미상'),batch('new',4,5),null);
+    save(data,memory(5,6,7,'Known.'),batch('new',4,7));
+    assert.equal(Object.keys(data.entries).length,6);
+    assert.equal(data.entries[5].content,'Known.');assert.equal(data.entries[4][SIMPLE_DATE_MEMORY],undefined);
+});
+test('overlapping ranges are rejected instead of appended a second time',()=>{
+    const data={entries:{0:memory(0,0,3,'Already saved.'),1:memory(1,2,4,'Duplicate.')}};
+    const before=structuredClone(data);
+    assert.throws(()=>appendSimpleDateMemory(data,1,date,batch('retry',2,4)),/이미 저장/);
+    assert.deepEqual(data,before);
+});
+test('manual changes after collection block undo; manual edits before a later collection are preserved',()=>{
+    const data={entries:{}};save(data,memory(0,0,1,'First.'),batch('one',0,1));
+    data.entries[0].content='Edited first.';
+    assert.throws(()=>undo(data,1),/수정/);
+    const edited=structuredClone(data.entries[0]);
+    save(data,memory(1,2,3,'Second.'),batch('two',2,3));
+    assert.deepEqual(undo(data,3).states[0].data.entries[0],edited);
+});
+test('existing consolidation and linked-copy dependencies block changes to their sources',()=>{
+    for(const linked of [false,true]){
+        const data={entries:{0:memory(0,0,1,'Source.'),1:memory(1,2,3,'New.')}};
+        if(linked)data.entries[0].STMB_canonicalLorebook='Elsewhere';
+        else data.entries[5]={uid:5,stmemorybooks:true,stmbCompression:true,stmbSourceEntryUids:['0']};
+        const before=structuredClone(data);
+        assert.throws(()=>appendSimpleDateMemory(data,1,date,batch('two',2,3)),linked?/연결/:/압축/);
+        assert.deepEqual(data,before);
+    }
+});
+test('event offsets and source hashes still retrieve the exact old and appended text',()=>{
+    const source=messages.slice(0,4).map(m=>({...m,is_system:true})),key='current-chat';
+    const first=memory(0,0,1,'They made a promise.'),second=memory(1,2,3,'They fulfilled it.');
+    for(const entry of [first,second])entry[EVENT_FIELD]=bookmarkEvents(entry.content,[{start:entry.STMB_start,end:entry.STMB_end,paragraphStart:0,paragraphEnd:0}],
+        captureEventSources(source,key,[0,1,2,3]),entry.STMB_start,entry.STMB_end);
+    const data={entries:{}};save(data,first,batch('one',0,1));save(data,second,batch('one',0,3));
+    const entry=data.entries[0],meta=entry[EVENT_FIELD];
+    assert.equal(meta.contentHash,contentFingerprint(entry.content));
+    const result=recentEventCandidates([{id:'Book:0',book:'Book',entry}],{key,messages:source});
+    assert.deepEqual(result.units.map(e=>e.text),['They fulfilled it.','They made a promise.']);assert.deepEqual(result.skipped,[]);
+});
+test('a missing bookmark in a new fragment does not discard valid earlier provenance',()=>{
+    const first=memory(0,0,1,'Known event.'),data={entries:{}};
+    first[EVENT_FIELD]=bookmarkEvents(first.content,[{start:0,end:1,paragraphStart:0,paragraphEnd:0}],captureEventSources(messages,'chat',[0,1]),0,1);
+    save(data,first,batch('one',0,1));save(data,memory(1,2,3,'No metadata.'),batch('one',0,3));
+    assert.equal(data.entries[0][EVENT_FIELD].events.length,1);assert.equal(data.entries[0][EVENT_FIELD].partial,true);
+});
+test('new-content instructions exist only in the simple runtime overlay',()=>{
+    const native={profiles:[{prompt:'My custom prompt',effectivePrompt:'My custom prompt'}],moduleSettings:{archiveLoreSimple:{enabled:true}}};
+    assert.match(simpleSettings(native).profiles[0].prompt,/Previous memories are reference context only/);
+    assert.match(SIMPLE_COLLECTION_PROMPT,/new consequence, correction, resolution or changed state/);
+    assert.equal(native.profiles[0].prompt,'My custom prompt');native.moduleSettings.archiveLoreSimple.enabled=false;
+    assert.equal(simpleSettings(native).profiles[0].prompt,'My custom prompt');
+});

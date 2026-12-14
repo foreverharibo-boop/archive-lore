@@ -11,7 +11,10 @@ export function simpleMode(settings) {
         sides: Object.fromEntries(ARCHIVE_SIDE_PRESETS.map(({id}) => [id, saved.sides?.[id] !== false])) };
 }
 
-export const SIMPLE_COLLECTION_PROMPT = ARCHIVE_COLLECTION_PROMPT;
+export const SIMPLE_COLLECTION_PROMPT = `${ARCHIVE_COLLECTION_PROMPT}
+
+SIMPLE-MODE APPEND-ONLY MEMORY
+Previous memories are reference context only. Record only new events, actions, dialogue, decisions and state changes supported by the current assigned message range. Do not recap, copy, paraphrase or re-summarize facts already recorded in previous memories merely to introduce this scene. A new consequence, correction, resolution or changed state is new information: preserve it with the minimum context needed to understand it. Do not omit new details simply because the same people or topic appeared earlier. For date-grouped output, apply this rule separately to each assigned range; never repeat another group's events. The application appends this new content to the existing entry for that story date. Do not rewrite the earlier entry or output the combined old and new text.`;
 
 export function simpleSettings(settings) {
     const mode = simpleMode(settings);

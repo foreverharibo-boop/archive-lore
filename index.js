@@ -6,6 +6,7 @@ import { retireStockProfilePrompts } from './lore-retired-prompts.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { planDateCollection, validateDateRanges, dateCollectionSource, runDateCollection } from './lore-date-collection.js';
 import { clipCollectionDates, fitCollectionChunk, runCollectionChunks } from './lore-collection-chunks.js';
+import { SIMPLE_DATE_MEMORY, appendSimpleDateMemory, finishSimpleDateBatch, simpleDateMessageIndices } from './lore-simple-date-memory.js';
 import { mountCollectionPreferences } from './lore-collection-options.js';
 import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
 import { mountInjectionPreference } from './lore-injection-view.js';
@@ -732,14 +733,17 @@ async function collectArchiveDates({ start, end, ranges, onProgress, autoSplit =
   const assertCurrent = () => { task.throwIfStopped(); assertOrigin(); };
   batch.assertOrigin = assertOrigin;
   try {
-    if (autoSplit) return await runCollectionChunks({start,end,assertCurrent,
+    if (autoSplit) {
+      const result = await runCollectionChunks({start,end,assertCurrent,
       collect: async (chunkStart, chunkEnd, number) => {
         batch.number = number;
         const dateCollection = {batch, ranges:clipCollectionDates(plan,chunkStart,chunkEnd),onProgress,assertCurrent};
         const success = await runSceneMemoryRange(chunkStart,chunkEnd,{showSceneToast:false,dateCollection});
         return success ? {end:dateCollection.savedEnd,saved:dateCollection.ranges.length} : null;
       },
-    });
+      });
+      return {...result,saved:batch.savedCount,total:batch.savedCount};
+    }
     return await runDateCollection({ ranges: plan, assertCurrent, onProgress,
       collect: async (ranges) => runSceneMemoryRange(start,end, {
         showSceneToast:false, dateCollection:{batch,ranges,onProgress,assertCurrent},
@@ -771,8 +775,10 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
     const primary=stagedBooks.get(lorebookValidation.name);
 
     const splitBatch = dateCollection.batch?.autoSplit ? dateCollection.batch : null;
+    const appendByDate = !!splitBatch && simpleMode(settings).enabled;
     const batchMetadata={id:splitBatch?.id || globalThis.crypto?.randomUUID?.() || `dates-${Date.now()}-${Math.random().toString(36).slice(2)}`,start:splitBatch?.start ?? sceneData.sceneStart,end:sceneData.sceneEnd};
     let copiedCount=0;
+    const savedEntryIds = new Set();
     for (let i=0;i<memories.length;i++) {
       dateCollection.assertCurrent();
       const range=dateCollection.ranges[i], memory=memories[i];
@@ -786,13 +792,17 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
         entryMetadata:{...automaticGroupAddOptions?.entryMetadata,STMB_dateCollection:batchMetadata},
       });
       if (!result.success) throw Error(result.error || '날짜별 기억을 준비하지 못했습니다.');
+      try {
+        savedEntryIds.add(appendByDate ? appendSimpleDateMemory(primary,result.entryId,range.date,batchMetadata) : String(result.entryId));
+      } catch (error) { error.name = 'SimpleDateAppendError'; throw error; }
       copiedCount+=result.copiedCount || 0;
     }
     // A single click remains one undoable collection, including a saved prefix
     // when a later request fails. Never label unsaved messages as collected.
     if (splitBatch) for (const entry of Object.values(primary.entries)) {
-      if (entry.STMB_dateCollection?.id === splitBatch.id) entry.STMB_dateCollection = {...batchMetadata};
+      if (entry.STMB_dateCollection?.id === splitBatch.id && !entry[SIMPLE_DATE_MEMORY]) entry.STMB_dateCollection = {...batchMetadata};
     }
+    if (appendByDate) finishSimpleDateBatch(primary,batchMetadata);
     dateCollection.onProgress?.({phase:'saving',total:memories.length});
     // All entries are staged before the first write; one checked save per book.
     // Reuse the existing optimistic checks and compensating multi-book writer.
@@ -802,7 +812,7 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
       try { await reloadEditor(name); } catch (error) { console.warn('Archive Lore: saved date memories, editor refresh failed',error); }
     }
     return {success:true,entryTitle:memoryResult.extractedTitle,lorebookName:lorebookValidation.name,
-      memoryCount:memories.length+copiedCount,copiedCount,copiedResults:names.slice(1).map(lorebookName=>({lorebookName}))};
+      memoryCount:savedEntryIds.size+copiedCount,entryIds:[...savedEntryIds],copiedCount,copiedResults:names.slice(1).map(lorebookName=>({lorebookName}))};
   });
 }
 
@@ -2565,7 +2575,7 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
     return null;
   }
 
-  const compiledScene = compileScene(currentSceneRequest);
+  const compiledScene = compileScene(currentSceneRequest,{messageIndices:simpleDateMessageIndices(entry)});
   const sceneValidation = validateCompiledScene(compiledScene);
   if (!sceneValidation.valid) {
     throw new Error(`Scene compilation failed: ${sceneValidation.errors.join(", ")}`);
@@ -3292,6 +3302,7 @@ function isRetryableError(error) {
   const nonRetryableErrors = [
     "TokenWarningError", // User needs to select smaller range
     "CollectionChunkSizeError",
+    "SimpleDateAppendError",
     "InvalidProfileError", // Configuration issue
   ];
 
@@ -3714,7 +3725,9 @@ async function executeMemoryGeneration(
     });
     if (dateCollection?.batch.autoSplit) {
       const batch = dateCollection.batch;
-      batch.savedCount += addResult.memoryCount || 1;
+      batch.savedEntryIds ||= new Set();
+      for (const uid of addResult.entryIds || []) batch.savedEntryIds.add(uid);
+      batch.savedCount = batch.savedEntryIds.size || batch.savedCount + (addResult.memoryCount || 1);
       if (collectionReceipt) {
         collectionReceipt.range.sceneStart = batch.start;
         collectionReceipt.memoryCount = batch.savedCount;

@@ -9,10 +9,12 @@ export function mountLazyDetails(root, {loadPrompt,loadScene,isCurrent,hiddenSce
     const prompt=root.querySelector('#stmb-summary-prompt');
     const tokens=root.querySelector('[data-al-scene-tokens]');
     function mount(node,load,render) {
-        if(!node)return;
+        // Simple mode retains the old selection in a hidden control store.
+        // Loading its token estimate can raise a warning for an unrelated range.
+        if(!node || node.closest('.al-control-store'))return;
         const detail=node.closest('details');let running=false,done=false;
         const run=async()=>{
-            if(done || running || !isCurrent() || (detail && !detail.open))return;
+            if(done || running || !node.isConnected || !isCurrent() || (detail && !detail.open))return;
             running=true;node.textContent='확인 중…';
             try{const value=await load();if(isCurrent() && node.isConnected){render(value);done=true;}}
             catch(e){if(isCurrent() && node.isConnected)node.textContent='불러오기 실패 · 다시 펼치면 재시도합니다.';}

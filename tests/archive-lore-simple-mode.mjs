@@ -49,6 +49,28 @@ try{
  for(const width of [320,390,1000]){
   await page.setViewportSize({width,height:900});await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
   await page.locator('.al-simple-toggle input').check();
+  // A stored, fully hidden selection can trigger a toast as soon as it is compiled.
+  // Render the real layout with that old scene and let both deferred frames run.
+  const previews=await page.evaluate(async()=>{
+   const {mountLazyDetails}=await import('/lore-native-lazy.js');
+   const {organizeMemoryBooks}=await import('/lore-fork-layout.js');
+   const calls=[];
+   for(const mode of ['simple','advanced']){
+    const panel=document.createElement('div');
+    panel.innerHTML='<select id="stmb-profile-select"></select><div id="stmb-scene"><span data-al-scene-tokens></span></div>';
+    document.body.append(panel);
+    organizeMemoryBooks(panel,mode==='simple'?{'al-simple-panel':()=>document.createElement('section')}:{},panel);
+    mountLazyDetails(panel,{isCurrent:()=>true,loadScene:()=>{calls.push(mode);return null;}});
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(mode==='advanced'){
+     const details=panel.querySelector('.al-selected-scene');
+     await new Promise(resolve=>{details.addEventListener('toggle',resolve,{once:true});details.open=true;});
+    }
+    panel.remove();
+   }
+   return calls;
+  });
+  assert.deepEqual(previews,['advanced'],'only expanding the visible selection should load the previous range');
   assert.equal(await page.locator('.al-home-tabs').count(),0);assert.equal(await page.locator('[data-simple-side]:checked').count(),3);
   assert.equal(await page.locator('#stmb-profile-select').isVisible(),false);
   assert.equal(await page.locator('#al-native-books').count(),0);

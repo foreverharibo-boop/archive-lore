@@ -39,7 +39,7 @@ import {
 import { tr } from "./i18nHelpers.js";
 import { DEFAULT_CONSOLIDATION_KEYWORD_PROMPT } from "./consolidationPromptDefaults.js";
 import { collectNarratorSourceMetadata } from "./legacyMemoryMetadata.js";
-import { getCompressionTitle } from "./manualCompressionPolicy.js";
+import { compressionIdResolver, getCompressionTitle, mergeCompressionSummaries } from "./manualCompressionPolicy.js";
 
 /**
  * Arc Analysis pipeline (stateless wrt model; stateful in controller).
@@ -757,6 +757,10 @@ export async function runSummaryAnalysisSequential(
     .map((x) => (x && x.entry ? x.entry : x))
     .filter(Boolean);
   const allBriefs = buildBriefsFromEntries(rawEntries);
+  // Numbered titles already sort by sequence. Date titles otherwise tie on year.
+  if (manualCompression && allBriefs.every(b => /^\d{4}-\d{2}-\d{2}\b/.test(b.title))) {
+    allBriefs.sort((a, b) => a.title.slice(0, 10).localeCompare(b.title.slice(0, 10)));
+  }
   const gapBriefs = allBriefs.filter((b) => b.gapMarker);
   const remainingMap = new Map(
     allBriefs
@@ -764,6 +768,8 @@ export async function runSummaryAnalysisSequential(
       .map((b) => [b.id, b]),
   );
   const acceptedSummaries = [];
+  const sourceIds = [...remainingMap.keys()];
+  let batchIds = [];
   // Keep the latest raw model output for UX/debug (used when no usable arcs are produced).
   let lastRawText = "";
   let lastRetryRawText = "";
@@ -903,6 +909,8 @@ export async function runSummaryAnalysisSequential(
       } catch {}
     }
 
+    // Remember the actual, token-trimmed labels if this response needs repair.
+    batchIds = batch.map(b => b.id);
     // Send request
     let text;
     {
@@ -989,21 +997,24 @@ export async function runSummaryAnalysisSequential(
         err.retryRawText = String(retry?.text ?? "");
         err.prompt = prompt;
         err.repairPrompt = repairPrompt;
+        if (manualCompression) err.compressionContext = { sourceIds, batchIds, acceptedSummaries };
         throw err;
       }
     }
 
-    // Build ID resolver to handle both UIDs and sequential indices (e.g. "001", "1")
-    const idResolver = new Map();
-    batch.forEach((b, idx) => {
-      const uid = String(b.id);
-      idResolver.set(uid, uid);
-      const seq = String(idx + 1).padStart(3, "0");
-      idResolver.set(seq, uid);
-      idResolver.set(String(idx + 1), uid);
-    });
-
-    const resolveId = (raw) => idResolver.get(String(raw).trim());
+    let resolveId;
+    if (manualCompression) {
+      resolveId = compressionIdResolver(batchIds);
+    } else {
+      // Preserve legacy tier assignment for non-manual analyses.
+      const idResolver = new Map();
+      batchIds.forEach((uid, idx) => {
+        idResolver.set(uid, uid);
+        idResolver.set(String(idx + 1).padStart(3, "0"), uid);
+        idResolver.set(String(idx + 1), uid);
+      });
+      resolveId = raw => idResolver.get(String(raw).trim());
+    }
 
     // Compute assigned set = batch - unassigned ids
     const unassignedIds = new Set();
@@ -1015,6 +1026,7 @@ export async function runSummaryAnalysisSequential(
     }
 
     const assigned = batch.filter((b) => !b.gapMarker && !unassignedIds.has(b.id));
+    const assignedIds = new Set(assigned.map(b => b.id));
 
     // Parse/assignment debug
     try {
@@ -1054,7 +1066,8 @@ export async function runSummaryAnalysisSequential(
         memberIdsClear =
           aobj.member_ids.length > 0 &&
           resolvedMemberIds.every((id) => id !== undefined);
-        memberIds = resolvedMemberIds.filter((id) => id !== undefined);
+        memberIds = resolvedMemberIds.filter((id) => id !== undefined && (!manualCompression || assignedIds.has(id)));
+        if (manualCompression && aobj.member_ids.length && !memberIds.length) continue;
       }
 
       if (memberIds && memberIds.length > 0) {
@@ -1121,7 +1134,8 @@ export async function runSummaryAnalysisSequential(
 
   const leftovers = Array.from(remainingMap.values()).map((b) => b.id);
   return {
-    summaryCandidates: acceptedSummaries,
+    summaryCandidates: manualCompression ? mergeCompressionSummaries(acceptedSummaries, sourceIds) : acceptedSummaries,
+    ...(manualCompression && !acceptedSummaries.length ? { compressionContext: {sourceIds, batchIds, acceptedSummaries} } : {}),
     leftovers,
     rawText: String(lastRawText ?? ""),
     retryRawText: String(lastRetryRawText ?? ""),

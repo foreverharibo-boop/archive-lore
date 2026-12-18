@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { isEligibleManualCompressionEntry, getCompressionTitle, selectNonOverlappingCompressionEntries } from './manualCompressionPolicy.js';
+import { compressionIdResolver, mergeCompressionSummaries, isEligibleManualCompressionEntry, getCompressionTitle, selectNonOverlappingCompressionEntries } from './manualCompressionPolicy.js';
 import { getEntrySummaryTier, getSummaryTierLabel, getSourceTierForTarget, isEligibleSummarySourceEntry } from './summaryTiers.js';
 
 const entry = (uid, extra = {}) => ({uid, content: `Memory ${uid}`, ...extra});
@@ -53,25 +53,64 @@ test('manual prompts identify mixed input as source entries while automatic prom
   assert.equal(scope.resolveSummaryPromptPlaceholders(template,{targetTier:3}),'Combine Chapter into Book before Legend');
 });
 
-function runner({manualCompression=true,maxPasses=10,noProgress=false}={}) {
+function runner({manualCompression=true,maxPasses=10,noProgress=false,entries=[entry(1),entry(2),entry(3)],maxItemsPerPass=2,tokenTarget=30000,respond}={}) {
   const calls=[];
   const scope={simpleSettings,isRetiredStockPrompt,console:{debug(){},info(){}},createStmbInFlightTask:()=>({epoch:1,finish(){},throwIfStopped(){}}),
     throwIfStmbStopped(){},extension_settings:{},ArcPrompts:{isValid:async()=>true,getPrompt:async()=> 'Preset'},
     getDefaultArcPrompt:()=> 'Default',resolveConnection:()=>({}),
-    buildBriefsFromEntries:entries=>entries.map((e,i)=>({id:String(e.uid),order:i,content:e.content})),
+    compressionIdResolver,mergeCompressionSummaries,translate:text=>text,
     buildSummaryAnalysisPrompt:args=>{assert.equal(args.manualCompression,manualCompression);return JSON.stringify(args.briefs)},
-    estimateTokens:async()=>({total:100}),CONSOLIDATION_REGENERATION_PRESET_KEY:'regeneration',
-    sendRawCompletionRequest:async({prompt})=>{const batch=JSON.parse(prompt);calls.push(batch);return {text:JSON.stringify({summaries:noProgress?[]:[{title:'Combined',summary:'Text',member_ids:batch.map(e=>e.id)}],unassigned_items:[]})}},
+    estimateTokens:async prompt=>({total:100*JSON.parse(prompt).length}),CONSOLIDATION_REGENERATION_PRESET_KEY:'regeneration',
+    sendRawCompletionRequest:async({prompt})=>{
+      const batch=JSON.parse(prompt);calls.push(batch);
+      return {text:JSON.stringify(respond ? respond(batch,calls.length) : {
+        summaries:noProgress?[]:[{title:'Combined',summary:'Text '+calls.length,member_ids:batch.map(e=>e.id)}],unassigned_items:[]})};
+    },
     parseSummaryJsonResponse:JSON.parse};
-  vm.createContext(scope);vm.runInContext(extract('runSummaryAnalysisSequential',true),scope);
-  return {calls,run:()=>scope.runSummaryAnalysisSequential([entry(1),entry(2),entry(3)],{presetKey:'chosen',manualCompression,minAssigned:5,maxItemsPerPass:2,maxPasses})};
+  const order=source.slice(source.indexOf('function extractNumberFromTitle('),source.indexOf('\n}\n',source.indexOf('function extractNumberFromTitle('))+2);
+  vm.createContext(scope);vm.runInContext([order,extract('buildBriefsFromEntries'),extract('runSummaryAnalysisSequential',true)].join('\n'),scope);
+  return {calls,run:()=>scope.runSummaryAnalysisSequential(entries,{presetKey:'chosen',manualCompression,minAssigned:5,maxItemsPerPass,maxPasses,tokenTarget})};
 }
 
 test('manual compression processes the final one-item batch despite the saved automatic minimum',async()=>{
   const h=runner(),result=await h.run();
-  assert.equal(h.calls.length,2);assert.equal(result.summaryCandidates.length,2);assert.equal(result.leftovers.length,0);
+  assert.equal(h.calls.length,2);assert.equal(result.summaryCandidates.length,1);assert.equal(result.leftovers.length,0);
+  assert.equal(result.summaryCandidates[0].summary,'Text 1\n\nText 2');
+  assert.deepEqual([...result.summaryCandidates[0].memberIds],['1','2','3']);
   const automatic=runner({manualCompression:false}),old=await automatic.run();
   assert.equal(old.summaryCandidates.length,1);assert.equal(old.leftovers.length,1);
+});
+
+test('40 sources split by count or budget produce one ordered entry with all source links and no extra model call',async()=>{
+  const entries=Array.from({length:40},(_,i)=>entry(80-i,{comment:'['+String(40-i).padStart(3,'0')+'] Event'}));
+  for(const [maxItemsPerPass,tokenTarget] of [[15,30000],[100,1500]]) {
+    const h=runner({entries,maxItemsPerPass,tokenTarget,respond:(batch,n)=>({
+      summaries:[{title:'Part '+n,summary:batch.map(b=>b.order).join(','),keywords:['shared','key '+n],
+        member_ids:batch.map((_,i)=>String(i+1).padStart(3,'0'))}],unassigned_items:[],
+    })});
+    const result=await h.run();
+    assert.deepEqual(h.calls.map(b=>b.length),[15,15,10]);
+    assert.equal(result.summaryCandidates.length,1);
+    const [merged]=result.summaryCandidates;
+    assert.equal(merged.title,'Part 1 → Part 3');
+    assert.equal(merged.summary,h.calls.map(batch=>batch.map(b=>b.order).join(',')).join('\n\n'));
+    assert.deepEqual([...merged.memberIds],entries.map(e=>String(e.uid)).reverse());
+    assert.deepEqual(merged.keywords,['shared','key 1','key 2','key 3']);
+    assert.equal(result.leftovers.length,0);
+  }
+});
+
+test('date titles, reversed model parts and omitted sources keep their correct order and membership',async()=>{
+  const entries=[entry(2,{comment:'2026-11-20'}),entry(19,{comment:'2026-01-05'}),entry(3,{comment:'2026-09-14'})];
+  const h=runner({entries,maxItemsPerPass:3,maxPasses:1,respond:()=>({
+    summaries:[{title:'Late',summary:'November',member_ids:['003']},{title:'Early',summary:'January',member_ids:['001','002']}],
+    unassigned_items:[{id:'002',reason:'unusable'}],
+  })});
+  const result=await h.run();
+  assert.equal(result.summaryCandidates.length,1);
+  assert.equal(result.summaryCandidates[0].summary,'January\n\nNovember');
+  assert.deepEqual([...result.summaryCandidates[0].memberIds],['19','2']);
+  assert.deepEqual([...result.leftovers],['3']);
 });
 
 test('manual compression still stops at the requested pass limit and when there is no progress',async()=>{
@@ -79,6 +118,52 @@ test('manual compression still stops at the requested pass limit and when there 
   assert.equal(limited.calls.length,1);assert.equal(result.leftovers.length,1);
   const idle=runner({noProgress:true}),unchanged=await idle.run();
   assert.equal(idle.calls.length,1);assert.equal(unchanged.leftovers.length,3);
+});
+
+test('manual preview retries the whole draft but saves only once even with leftover sources', async()=>{
+  const text=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
+  const analysis=await runner({maxPasses:1}).run();
+  const commits=[];
+  let prompts=0, retries=0;
+  const scope={showConsolidationPreviewPopup:async({summaryCandidates,pendingCount})=>{
+    assert.equal(summaryCandidates.length,1);
+    assert.equal(pendingCount,1);
+    if (++prompts===1) return {action:'retryAll'};
+    return {action:'apply',acceptedCandidates:[{...summaryCandidates[0],summary:'Edited draft'}]};
+  }};
+  vm.runInNewContext(text.slice(text.indexOf('function getEntryUid('),text.indexOf('async function executeQueuedConsolidationJob(')),scope);
+  const result=await scope.runConsolidationPreviewWorkflow({
+    initialAnalysis:analysis,selectedEntries:[entry(1),entry(2),entry(3)],manualCompression:true,
+    generateAnalysis:async()=>{assert.equal(++retries,1);return analysis;},
+    commitCandidates:async candidates=>{commits.push(...candidates);return {results:[{summaryEntryId:4}]};},
+  });
+  assert.equal(result.created,1);
+  assert.deepEqual([...result.leftovers],['3']);
+  assert.equal(commits.length,1);
+  assert.equal(commits[0].summary,'Edited draft');
+  assert.deepEqual([...commits[0].memberIds],['1','2']);
+});
+
+test('correcting a later response retains earlier paragraphs and resolves only this batch’s source labels',async()=>{
+  const text=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
+  const start=text.indexOf('async function applyManualFixedSummaryJson(');
+  const saved=[];
+  const scope={compressionIdResolver,mergeCompressionSummaries,isProcessingArc:false,
+    lastFailedArcContext:{lorebookName:'book',lorebookData:{},options:{},selectedEntries:[entry(21),entry(4),entry(9),entry(17)],
+      compressionContext:{sourceIds:['21','4','9','17'],batchIds:['9','17'],
+        acceptedSummaries:[{title:'Start',summary:'First',memberIds:['21','4'],keywords:['one']}]},
+    },
+    parseSummaryJsonResponse:JSON.parse,initializeSettings:()=>({}),clampInt:v=>v,normalizeLorebookEntrySettings:v=>v,
+    DEFAULT_LOREBOOK_ENTRY_SETTINGS:{},withStmbWriteLane:(_key,fn)=>fn(),
+    commitSummaryEntries:async options=>{saved.push(...options.summaryCandidates);return {results:[{}]};},
+    formatCompressionResult:(count,remaining)=>{assert.equal(count,1);assert.equal(remaining,1);},
+    toastr:{success(){}},runPostConsolidationCommitFlow:async()=>{},isStmbStopError:()=>false,
+    lastFailedArcError:null,lastArcFailureToast:null};
+  vm.runInNewContext(text.slice(start,text.indexOf('\n}\n',start)+2),scope);
+  await scope.applyManualFixedSummaryJson(JSON.stringify({summaries:[{title:'Later',summary:'Second',member_ids:['001']}],unassigned_items:[]}));
+  assert.equal(saved.length,1);
+  assert.deepEqual([...saved[0].memberIds],['21','4','9']);
+  assert.equal(saved[0].summary,'First\n\nSecond');
 });
 
 
@@ -122,6 +207,21 @@ test('manual saves keep plain titles and source links, without tier metadata eve
     assert.equal(writes.at(-1).createNew,true);
     assert.equal(book.entries[1].content,'source');assert.equal(book.entries[1].disabledBySummaryId,saved.uid);
   }
+  const {summaryCandidates,leftovers}=await runner({
+    entries:[entry(1),entry(2),entry(3),entry(4)],maxPasses:2,
+    respond:(batch,n)=>({summaries:[{title:'Combined',summary:'Text '+n,member_ids:n===1?['001','002']:['001']}],
+      unassigned_items:n===1?[]:[{id:'002',reason:'not used'}]}),
+  }).run();
+  assert.deepEqual([...leftovers],['4']);
+  const splitBook={entries:{1:entry(1),2:entry(2),3:entry(3),4:entry(4)}};
+  const result=await scope.commitSummaryEntries({lorebookName:'book',lorebookData:splitBook,manualCompression:true,
+    summaryCandidates,disableOriginals:true,skipKeywordGeneration:true,entryMetadata:{STMB_consolidationCommitId:'one'}});
+  assert.equal(result.results.length,1);
+  const combined=splitBook.entries[5];
+  assert.equal(combined.content,'Text 1\n\nText 2');
+  assert.deepEqual([...combined.stmbSourceEntryUids],['1','2','3']);
+  for (const id of [1,2,3]) assert.equal(splitBook.entries[id].disabledBySummaryId,combined.uid);
+  assert.equal(splitBook.entries[4].disable,undefined);
 });
 
 test('manual post-save completes recovery records without promoting the result or prompting for a next tier',async()=>{

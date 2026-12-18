@@ -133,7 +133,7 @@ import {
   getDefaultSummaryTitleFormat,
   migrateLorebookSummarySchema,
 } from "./summaryTiers.js";
-import { isEligibleManualCompressionEntry, getCompressionTitle, formatCompressionResult, selectNonOverlappingCompressionEntries } from "./manualCompressionPolicy.js";
+import { compressionIdResolver, mergeCompressionSummaries, isEligibleManualCompressionEntry, getCompressionTitle, formatCompressionResult, selectNonOverlappingCompressionEntries } from "./manualCompressionPolicy.js";
 import {
   applyRegenerationReplacement,
   buildRegenerationIndexes,
@@ -4397,6 +4397,7 @@ function hasAmbiguousMultiSummaryAssignments(summaryCandidates, selectedEntries)
 async function runConsolidationPreviewWorkflow({
   initialAnalysis,
   selectedEntries,
+  manualCompression = false,
   targetTier,
   sourceLabel,
   targetLabel,
@@ -4474,6 +4475,9 @@ async function runConsolidationPreviewWorkflow({
       for (const id of collectSummaryMemberIds(acceptedCandidates)) {
         pendingIds.delete(String(id));
       }
+      // The preview is the final combined entry. Report leftovers without
+      // starting a second save for unassigned or over-limit sources.
+      if (manualCompression) break;
     }
 
     if (pendingIds.size === 0) break;
@@ -4693,6 +4697,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
       lorebookName,
       ...compressionOptions,
       created,
+      leftovers: analysis.leftovers?.length || 0,
     });
   });
   await runPostConsolidationCommitFlow({
@@ -7240,6 +7245,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       } catch (e2) {}
       lastFailedArcError = e;
       lastFailedArcContext = {
+        compressionContext: e.compressionContext,
         lorebookName,
         lorebookData,
         selectedEntries: primarySelectedEntries,
@@ -7298,6 +7304,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       };
       lastFailedArcError = syntheticError;
       lastFailedArcContext = {
+        compressionContext: analysis?.compressionContext,
         lorebookName,
         lorebookData,
         selectedEntries: primarySelectedEntries,
@@ -9354,14 +9361,9 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       .map((e) => String(e?.uid))
       .filter(Boolean);
 
-    const idResolver = new Map();
-    selectedUids.forEach((uid, idx) => {
-      idResolver.set(uid, uid);
-      const seq = String(idx + 1).padStart(3, "0");
-      idResolver.set(seq, uid);
-      idResolver.set(String(idx + 1), uid);
-    });
-    const resolveId = (raw) => idResolver.get(String(raw).trim());
+    // Corrected labels belong to the failed request, not the full selection.
+    const { sourceIds = selectedUids, batchIds = selectedUids, acceptedSummaries = [] } = context.compressionContext || {};
+    const resolveId = compressionIdResolver(batchIds);
 
     const unassignedIds = new Set();
     const unassigned = Array.isArray(parsed?.unassigned_items)
@@ -9371,9 +9373,9 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       const rid = resolveId(u?.id);
       if (rid) unassignedIds.add(rid);
     });
-    const assignedIds = selectedUids.filter((id) => !unassignedIds.has(id));
+    const assignedIds = batchIds.filter(id => sourceIds.includes(id) && !unassignedIds.has(id));
 
-    const summaryCandidates = summaries.map((a) => {
+    const repaired = summaries.map((a) => {
       const title = String(a?.title || "").trim();
       const summary = String(a?.summary || "").trim();
       let keywords = Array.isArray(a?.keywords) ? a.keywords : [];
@@ -9385,7 +9387,8 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       if (Array.isArray(a?.member_ids)) {
         memberIds = a.member_ids
           .map(resolveId)
-          .filter((id) => id !== undefined);
+          .filter(id => assignedIds.includes(id));
+        if (a.member_ids.length && !memberIds.length) return null;
       }
       if (!memberIds || memberIds.length === 0) {
         memberIds = assignedIds;
@@ -9393,7 +9396,9 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       memberIds = Array.from(new Set(memberIds)).filter(Boolean);
 
       return { title, summary, keywords, memberIds };
-    });
+    }).filter(part => part?.memberIds.length);
+    if (!repaired.length) throw new Error('수정한 응답에서 압축할 원본 항목 번호를 확인해 주세요.');
+    const summaryCandidates = mergeCompressionSummaries([...acceptedSummaries, ...repaired], sourceIds);
 
     const arcOrderFallback = initializeSettings();
     const fallbackMode = String(
@@ -9458,7 +9463,7 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       ? res.results.length
       : summaryCandidates.length;
     toastr.success(
-      `수정한 응답으로 압축 결과 ${created}개를 저장했어요.`,
+      formatCompressionResult(created, selectedUids.length - summaryCandidates[0].memberIds.length),
       "STMemoryBooks",
     );
 

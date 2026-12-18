@@ -3,6 +3,41 @@ export function getCompressionTitle(title) {
     .replace(/^\[(?:ARC|CHAPTER|BOOK|LEGEND|SERIES|EPIC)\s+\d+\]\s*(?:[-–—]\s*)?/i, '').trim();
 }
 
+// The model sees pass-local labels (001, 002, ...). Keep literal UID support
+// for older prompts without letting a later UID overwrite a numbered label.
+export function compressionIdResolver(sourceIds) {
+  const ids = sourceIds.map(String);
+  const lookup = new Map(ids.map(id => [id, id]));
+  ids.forEach((id, index) => {
+    const number = String(index + 1);
+    lookup.set(number.padStart(3, '0'), id);
+    if (!lookup.has(number)) lookup.set(number, id);
+  });
+  return raw => lookup.get(String(raw).trim());
+}
+
+// Joining the text locally preserves the paragraphs even when their combined
+// size exceeds the model's context. Only represented sources may be disabled.
+export function mergeCompressionSummaries(parts, sourceIds) {
+  if (parts.length < 2) return parts;
+  const positions = new Map(sourceIds.map((id, index) => [String(id), index]));
+  const firstSource = part => part.memberIds.reduce((first, id) =>
+    Math.min(first, positions.get(String(id)) ?? Infinity), Infinity);
+  const ordered = [...parts].sort((a, b) => firstSource(a) - firstSource(b));
+  const used = new Set(ordered.flatMap(part => part.memberIds.map(String)));
+  const titles = [ordered[0], ordered.at(-1)].map(part => getCompressionTitle(part.title)).filter(Boolean);
+  const keywords = ordered.flatMap(part => part.keywords || [])
+    .filter(word => typeof word === 'string' && word.trim()).map(word => word.trim());
+  return [{
+    order: ordered[0].order,
+    title: [...new Set(titles)].join(' → ') || ordered[0].title,
+    summary: ordered.map(part => part.summary.trim()).join('\n\n'),
+    keywords: [...new Set(keywords)],
+    memberIds: [...positions.keys()].filter(id => used.has(id)),
+    memberIdsClear: ordered.every(part => part.memberIdsClear),
+  }];
+}
+
 // Manual selection accepts active lorebook text, including older summaries.
 export function isEligibleManualCompressionEntry(entry) {
   return !!entry && entry.uid != null && !entry.disable

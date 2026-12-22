@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STATE_KEY, blankState, evidenceFor, applyStateResponse, currentStates,
+import { STATE_KEY, blankState, evidenceFor, applyStateResponse, currentStates, isIndexedState,
     linkStates, pruneState, rebindStateBooks, validEvidence, formatStates } from './lore-state-index.js';
 import { createStateManager } from './lore-state-manager.js';
 import { fitWithStates } from './lore-state-recall.js';
@@ -171,4 +171,15 @@ test('person and event groups are retained and saving English updates title, inj
     assert.equal(edited.ko.subject,'궁정의 마렌');
     assert.match(formatStates([edited]),/Departed/);
     assert.doesNotMatch(formatStates([edited]),/떠남/);
+});
+
+test('makeshift guard bedding is suppressed without removing stable character facts or major events',()=>{
+    const watch={type:'person',facet:'Residence and guard assignment',status:'Guarding inside the bedchamber',
+        description:'He put a bedroll on the floor to guard her.'};
+    assert.equal(isIndexedState(watch),false);
+    assert.equal(isIndexedState({type:'person',facet:'Occupation',status:'Palace guard',description:'Appointed to the guard.'}),true);
+    assert.equal(isIndexedState({...watch,type:'event'}),true);
+    const doc=applyStateResponse(blankState(),{changes:[{...watch,confirmed:true,temporal:'current',source:0,subject:'Osric',quote:messages[0].mes}]},
+        [input(0)],{indexedOnly:true});
+    assert.equal(doc.changes.length,0);
 });

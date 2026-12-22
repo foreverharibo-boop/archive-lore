@@ -34,9 +34,18 @@ window.paint=()=>{
   const {createStatePanel}=await import('/lore-state-ui.js');
   const states=Array.from({length:18},(_,i)=>({id:String(i),type:i<12?'person':'event',subject:'Person '+i,facet:'Job',status:'Left',description:'Moved away',
     aliases:[],evidence:{source:{end:i}},history:[]}));
-  const manager={enabled:()=>false,busy:()=>!!window.fixtureStateProgress,document:()=>({}),resolve:async()=>({doc:{},states}),
+  const manager={enabled:()=>false,busy:()=>!!window.fixtureStateProgress,document:()=>window.fixtureStateDoc || {},
+    resolve:async()=>({doc:window.fixtureStateDoc || {},states}),applyDraft:async(_task,ids)=>{window.fixtureSelected=ids;window.fixtureStateDoc={};return ids.length;},
     subscribeProgress:listener=>{listener(window.fixtureStateProgress || null);return ()=>{};}};
-  const panel=createStatePanel(manager,{types:{person:'인물'},confirm:async()=>false});
+  const review=async content=>{
+     content.id='fixture-draft';
+     root.append(content);
+     return new Promise(resolve=>{
+        const apply=document.createElement('button');apply.textContent='선택한 항목 적용';content.append(apply);
+        apply.onclick=()=>{content.remove();resolve(true);};
+     });
+  };
+  const panel=createStatePanel(manager,{types:{person:'인물'},confirm:async()=>false,review});
   panel.id='fixture-state';root.append(panel);
  };
  actions['al-mode-toggle']=()=>createSimpleToggle({settings,change:enabled=>{save({enabled});paint();}});
@@ -73,6 +82,20 @@ try{
   await page.evaluate(()=>{window.fixtureStateProgress={done:39,total:160};});
   await page.locator('#al-state-index').click();
   await page.locator('#fixture-state').getByText('상태 분석 39 / 160').waitFor();
+  await page.locator('#fixture-state').evaluate(node=>{node.dispose?.();node.remove();});
+  await page.evaluate(()=>{window.fixtureStateProgress=null;window.fixtureStateDoc={task:{ready:true}};});
+  await page.locator('#al-state-index').click();
+  const draft=page.locator('#fixture-draft');
+  await draft.getByRole('heading',{name:'상태 갱신 초안'}).waitFor();
+  assert.equal(await draft.locator('input:checked').count(),18);
+  await draft.getByRole('button',{name:'전체 해제'}).click();
+  assert.equal(await draft.locator('input:checked').count(),0);
+  await draft.getByRole('button',{name:'전체 선택'}).click();
+  assert.equal(await draft.locator('input:checked').count(),18);
+  await draft.getByRole('button',{name:'전체 해제'}).click();
+  await draft.locator('input').last().check();
+  await draft.getByRole('button',{name:'선택한 항목 적용'}).click();
+  await page.waitForFunction(()=>window.fixtureSelected?.[0]==='17');
   await page.locator('#fixture-state').evaluate(node=>{node.dispose?.();node.remove();});
   // A stored, fully hidden selection can trigger a toast as soon as it is compiled.
   // Render the real layout with that old scene and let both deferred frames run.

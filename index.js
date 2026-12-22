@@ -5324,7 +5324,14 @@ function populateInlineButtons() {
         markStmbPopup(dialog);
         return await dialog.show()===POPUP_RESULT.AFFIRMATIVE;
       };
-      const node=createStatePanel(manager,{confirm,types:STATE_TYPES,assertCurrent});
+      const review=async content=>{
+        const dialog=new Popup(content,POPUP_TYPE.CONFIRM,'',{
+          okButton:'선택한 항목 적용',cancelButton:'닫기',wide:true,large:true,allowVerticalScrolling:true,
+        });
+        markStmbPopup(dialog);
+        return await dialog.show()===POPUP_RESULT.AFFIRMATIVE;
+      };
+      const node=createStatePanel(manager,{confirm,review,types:STATE_TYPES,assertCurrent});
       const popup=new Popup(node,POPUP_TYPE.TEXT,'',{cancelButton:'닫기',wide:true,large:true,allowVerticalScrolling:true,okButton:false});
       markStmbPopup(popup);
       try {await popup.show();}

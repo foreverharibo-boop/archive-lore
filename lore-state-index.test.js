@@ -154,7 +154,7 @@ test('person and event groups are retained and saving English updates title, inj
     const metadata={[STATE_KEY]:doc};
     const manager=createStateManager({
         context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
-        bookExists:()=>true,loadBook:async()=>({entries}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries}),
         ask:async(_prompt,{subject,status})=>{
             assert.equal(subject,'Maren of the Palace');
             assert.equal(status,'Departed');
@@ -197,4 +197,40 @@ test('explicit ending suppresses a known state and undo restores it',()=>{
     assert.equal(latest(pruneState(stopped,messages,{start:2,end:2}))[0].status,'Employed');
     const stranger=update(start,2,{...person,id,subject:'Other Person',scope:'ended',status:'Ended',description:'Unrelated departure'});
     assert.equal(latest(stranger)[0].status,'Employed');
+});
+
+test('full analysis splits all linked lorebook text without a message range and validates book-only evidence',async()=>{
+    const long='abc'.repeat(8400);
+    const bookEntries=[{uid:71,comment:'1487-01-01',content:long},
+        {uid:72,comment:'1487-01-02',content:'Maren was appointed head librarian.',constant:true},
+        {uid:73,comment:'1487-01-03',content:'Follow-up',STMB_chatId:'older-chat',STMB_start:99,STMB_end:102,stmbCompression:true}];
+    const metadata={};let key='one',requests=0;
+    const offered=[];
+    const manager=createStateManager({
+        context:()=>({key,chatId:key,messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:bookEntries}),tokenThreshold:()=>3200,
+        ask:async(_system,{sources})=>{
+            requests++;
+            offered.push(...sources);
+            return {changes:sources.flatMap(({text,source})=>text===bookEntries[1].content?[{
+                ...person,status:'Head librarian',description:'Appointed to an ongoing role',
+                source,confirmed:true,temporal:'current',scope:'durable',quote:text,
+            }]:[])};
+        },
+    });
+    const events=[];
+    const stop=manager.subscribeProgress(progress=>events.push(progress));
+    await manager.run({rebuild:true});
+    stop();
+    assert.ok(requests>1);
+    assert.equal(offered.filter(source=>source.title==='1487-01-01').map(source=>source.text).join(''),long);
+    assert.ok(offered.some(source=>source.text==='Follow-up'));
+    assert.equal((await manager.resolve()).states.length,1);
+    assert.ok(events.some(progress=>progress?.total>4));
+    assert.equal(events.at(-1),null);
+    key='branch';
+    assert.equal((await manager.resolve()).states.length,0);
+    key='one';
+    bookEntries[1].content+=' Edited.';
+    assert.equal((await manager.resolve()).states.length,0);
 });

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { entryId, estimateTokens, isCore, matchesRange, parseJson } from './lore-core.js';
 import { normalizeStoryDate } from './lore-date-collection.js';
-import { STATE_KEY, STATE_PROMPT, blankState, readState, evidenceFor, validEvidence,
+import { STATE_KEY, STATE_PROMPT, blankState, readState, evidenceFor, bookEvidenceFor, validEvidence,
     currentStates, isIndexedState, isVerifiedState, applyStateResponse, linkStates, pruneState } from './lore-state-index.js';
 
 export function createStateManager(host) {
     let active = null;
     let saving = false;
+    let progress = null;
+    const listeners=new Set();
+    const announce=()=>{for(const listener of listeners){try{listener(progress);}catch(error){console.warn(error);}}};
     function snapshot() {
         const {key,chatId,messages,metadata,save} = host.context();
         if (!key || !metadata) throw Error('채팅방을 먼저 열어 주세요.');
@@ -50,7 +53,10 @@ export function createStateManager(host) {
         const ctx = snapshot();
         const doc = readState(ctx.metadata);
         if (!doc.enabled && !includeDisabled) return {doc,states:[],books:new Map()};
-        const candidates = doc.changes.filter(change=>validEvidence(change.evidence,ctx.messages));
+        const bound=new Set(host.books());
+        const candidates = doc.changes.filter(change=>validEvidence(change.evidence,ctx.messages) &&
+            (!change.evidence.owner || (change.evidence.owner===ctx.key &&
+                change.evidence.anchors.every(anchor=>bound.has(JSON.parse(anchor.id)[0])))));
         const names = [...new Set(candidates.flatMap(change=>change.evidence.anchors.map(anchor=>JSON.parse(anchor.id)[0])))];
         const mappings = ctx.metadata.STMemoryBooks?.branchLorebookCopies?.mappings || [];
         const rows = await loadBooks(ctx,[...names,...mappings.map(mapping=>mapping.copyName)].filter(name=>host.bookExists(name)));
@@ -61,23 +67,24 @@ export function createStateManager(host) {
             if(book===mapping.copyName)rows.set(entryId(mapping.sourceName,uid),entry);
         }
         ctx.check();
-        const candidatesForRecall=currentStates(doc,ctx.messages,rows).filter(isIndexedState);
+        const candidatesForRecall=currentStates({...doc,changes:candidates},ctx.messages,rows,ctx.key).filter(isIndexedState);
         const states=candidatesForRecall.filter(isVerifiedState);
         return {doc,states,reviewCount:candidatesForRecall.length-states.length,books:rows};
     }
-    const compare = (a,b) => a.evidence.source.start-b.evidence.source.start || a.evidence.source.end-b.evidence.source.end;
-    function inputsFor(rows,ctx,{range,ids,book,messageIds}={}) {
+    function inputsFor(rows,ctx,{range,ids,book,messageIds,sourceBudget}={}) {
         const inputs = [];
+        let ordinal=0;
         for (const [id,entry] of rows) {
             const [name,uid] = JSON.parse(id);
-            if (book && name!==book || ids && !ids.has(uid) || isCore(entry) || (!entry.stmemorybooks && !entry.archiveLore?.source) ||
-                entry.stmbCompression || entry.stmbSummary || entry.STMB_sidePromptHistory) continue;
-            if (!range && !entry.archiveLore?.source && String(entry.STMB_chatId || '') !== String(ctx.chatId)) continue;
-            if (entry.archiveLore?.source && !matchesRange(entry.archiveLore.source,ctx.messages)) continue;
+            if ((book && name!==book) || (ids && !ids.has(uid)) || !entry.content?.trim())continue;
+            if(range && (isCore(entry) || entry.stmbCompression || entry.stmbSummary || entry.STMB_sidePromptHistory))continue;
             const owner=entry.archiveLoreRecentEvents?.key;
-            if (!range && owner && owner!==ctx.key && !entry.archiveLoreRecentEvents.events?.some(event=>matchesRange(event,ctx.messages))) continue;
-            const evidence = evidenceFor(name,entry,ctx.messages);
+            const sameChat = (!owner || owner===ctx.key || entry.archiveLoreRecentEvents.events?.some(event=>matchesRange(event,ctx.messages))) &&
+                (entry.archiveLore?.source ? matchesRange(entry.archiveLore.source,ctx.messages) : String(entry.STMB_chatId || '')===String(ctx.chatId));
+            const evidence = ((range || sameChat) && evidenceFor(name,entry,ctx.messages)) ||
+                (!range && bookEvidenceFor(name,entry,ctx.key,ordinal));
             if (!evidence) continue;
+            if(!range) evidence.order=ordinal++;
             let text = entry.content;
             if (range) {
                 const start = Math.max(range.start,evidence.source.start), end = Math.min(range.end,evidence.source.end);
@@ -89,14 +96,21 @@ export function createStateManager(host) {
                 const part = evidenceFor(name,{...entry,STMB_start:start,STMB_end:end},ctx.messages);
                 Object.assign(evidence,part);
             }
-            const title = entry.comment || '';
+            const title = String(entry.comment || '').slice(0,240);
             const date = normalizeStoryDate(title);
-            for (let offset=0; offset<text.length; offset+=3500) {
-                const value = text.slice(offset,offset+3500).trim();
+            for (let offset=0; offset<text.length;) {
+                let end=Math.min(text.length,offset+3500);
+                while(end>offset+1 && estimateTokens(JSON.stringify({source:0,title,date,text:text.slice(offset,end)}))>sourceBudget)
+                    end=offset+Math.floor((end-offset)/2);
+                const value = text.slice(offset,end).trim();
                 if (value) inputs.push({text:value,title,date,evidence:{...evidence,key:evidence.key+':'+offset}});
+                offset=end;
             }
         }
-        return inputs.sort(compare);
+        return inputs.sort((a,b)=>{
+            if(a.date && b.date && a.date!==b.date)return a.date.localeCompare(b.date);
+            return (a.evidence.order ?? a.evidence.source.start)-(b.evidence.order ?? b.evidence.source.start);
+        });
     }
     async function run(options={}) {
         if (active || saving) throw Error('상태 분석 작업이 이미 진행 중이에요.');
@@ -104,12 +118,19 @@ export function createStateManager(host) {
         if (!options.range && host.canBuild && !host.canBuild()) throw Error('수집이나 기억 검색이 끝난 뒤 분석해 주세요.');
         const controller = new AbortController();
         active = controller;
+        const update=(done,total)=>{progress={key:ctx.key,done,total};announce();options.progress?.(done,total);};
+        update(0,0);
         const original=readState(ctx.metadata);
         const check=()=>{controller.signal.throwIfAborted();ctx.check();};
         try {
             const names = options.book ? [options.book] : host.books();
             const rows = await loadBooks(ctx,names);
-            const inputs = inputsFor(rows,ctx,options);
+            const threshold = Number(host.tokenThreshold?.()) || 30000;
+            const promptTokens=estimateTokens(STATE_PROMPT)+128;
+            const outputBudget=Math.min(5500,Math.floor(threshold*.3));
+            const payloadBudget=threshold-outputBudget-promptTokens;
+            if(payloadBudget<350)throw Error('토큰 경고 임계값이 상태 분석 프롬프트보다 낮아요.');
+            const inputs = inputsFor(rows,ctx,{...options,sourceBudget:Math.min(3000,payloadBudget-220)});
             check();
             const saved = options.resume ? original.task : null;
             const rebuild = options.rebuild || saved?.rebuild === true;
@@ -122,7 +143,7 @@ export function createStateManager(host) {
             const done = new Set(doc.processed.map(e=>e.key));
             const pending = inputs.filter(input=>!done.has(input.evidence.key));
             if(!pending.length && !saved && !rebuild) {
-                options.progress?.(0,0);
+                update(0,0);
                 return 0;
             }
             let completed=0;
@@ -131,11 +152,11 @@ export function createStateManager(host) {
                 const batch=[];
                 let size=0;
                 while (cursor<pending.length && batch.length<4) {
-                    const next=pending[cursor], tokens=estimateTokens(next.text);
-                    if (batch.length && size+tokens>3000) break;
+                    const next=pending[cursor], tokens=estimateTokens(JSON.stringify({text:next.text,title:next.title,date:next.date,source:batch.length}));
+                    if (batch.length && size+tokens>Math.min(3000,payloadBudget-45)) break;
                     cursor++; batch.push(next); size+=tokens;
                 }
-                const current=currentStates(doc,ctx.messages).filter(isIndexedState);
+                const current=currentStates(doc,ctx.messages,undefined,ctx.key).filter(isIndexedState);
                 const matched = linkStates(current,batch.map(input=>({
                     text:input.text,title:input.title,entryId:input.evidence.anchors[0].id,
                 })));
@@ -143,11 +164,14 @@ export function createStateManager(host) {
                 const matchingPeople=current.filter(state=>[...state.aliases,...(state.relatedPeople || [])].some(alias=>
                     alias.length>=2 && haystack.includes(alias.normalize('NFKC').toLowerCase())));
                 const recentPeople=current
-                    .sort((a,b)=>b.evidence.source.end-a.evidence.source.end).slice(0,16);
+                    .sort((a,b)=>(b.evidence.order ?? b.evidence.source?.end ?? 0)-(a.evidence.order ?? a.evidence.source?.end ?? 0)).slice(0,16);
                 const related=[...new Set([...matched,...matchingPeople.slice(0,15),...recentPeople])].slice(0,35);
-                options.progress?.(completed,pending.length);
-                const response=await host.ask(STATE_PROMPT,{known:related.map(({id,type,subject,facet,aliases,relatedPeople,status,description,scope,date})=>({id,type,subject,facet,aliases,relatedPeople,status,description,scope,date})),
-                    sources:batch.map(({title,text,date},source)=>({source,title,text,date}))},controller.signal);
+                update(completed,pending.length);
+                const payload={known:related.map(({id,type,subject,facet,aliases,relatedPeople,status,description,scope,date})=>({id,type,subject,facet,aliases,relatedPeople,status,description,scope,date})),
+                    sources:batch.map(({title,text,date},source)=>({source,title,text,date}))};
+                while(payload.known.length && estimateTokens(JSON.stringify(payload))>payloadBudget)payload.known.pop();
+                if(estimateTokens(JSON.stringify(payload))>payloadBudget)throw Error('현재 토큰 경고 임계값으로 분석 요청을 구성하지 못했어요.');
+                const response=await host.ask(STATE_PROMPT,payload,controller.signal,outputBudget);
                 check();
                 doc=applyStateResponse(doc,response,batch,{indexedOnly:true});
                 completed+=batch.length;
@@ -169,13 +193,13 @@ export function createStateManager(host) {
                 throw Error(error);
             }
             await save(ctx,{...doc,enabled:original.enabled,overrides,task:null,error});
-            options.progress?.(pending.length,pending.length);
+            update(pending.length,pending.length);
             return pending.length;
         } catch (error) {
             try { ctx.check(); if (error.name!=='AbortError') await save(ctx,{...readState(ctx.metadata),error:String(error.message).slice(0,500)}); }
             catch (saveError) { console.warn('[Archive Lore] State Index checkpoint',saveError); }
             throw error;
-        } finally { active=null; }
+        } finally { active=null;progress=null;announce(); }
     }
     async function mutate(fn) {
         if (active) throw Error('상태 분석을 끝낸 뒤 변경해 주세요.');
@@ -186,7 +210,7 @@ export function createStateManager(host) {
     async function editEnglish(id,{subject,status,description}) {
         if (active || saving || (host.canBuild && !host.canBuild())) throw Error('진행 중인 작업이 끝난 뒤 수정해 주세요.');
         const ctx=snapshot(),doc=readState(ctx.metadata);
-        const state=currentStates(doc,ctx.messages).find(row=>row.id===id && isVerifiedState(row));
+        const state=currentStates(doc,ctx.messages,undefined,ctx.key).find(row=>row.id===id && isVerifiedState(row));
         if (!state) throw Error('해당 기록을 찾지 못했어요.');
         subject ??= state.subject;
         if(!subject || !status || !description || /[가-힣ㄱ-ㅎㅏ-ㅣ]/u.test(subject+' '+status+' '+description))
@@ -207,6 +231,7 @@ export function createStateManager(host) {
     }
     return {
         run,resolve,editEnglish,busy:()=>!!active||saving,cancel:()=>active?.abort(),
+        subscribeProgress:listener=>{listeners.add(listener);listener(progress);return ()=>listeners.delete(listener);},
         document:()=>readState(host.context().metadata),
         enabled:()=>readState(host.context().metadata).enabled,
         toggle:enabled=>mutate(doc=>({...doc,enabled})),

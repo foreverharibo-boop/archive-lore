@@ -5314,7 +5314,6 @@ function populateInlineButtons() {
     'al-state-index': async () => {
       const manager=globalThis.archiveLoreStateIndex;
       if(!manager)return;
-      if(isMemoryProcessing())throw Error('수집이나 복구를 끝낸 뒤 상태 인덱스를 열어 주세요.');
       const key=getStmbChatKeySafe();
       const assertCurrent=()=>{
         if(!key || key!==getStmbChatKeySafe())throw Error('현재 채팅에서 상태 인덱스를 다시 열어 주세요.');
@@ -5328,7 +5327,8 @@ function populateInlineButtons() {
       const node=createStatePanel(manager,{confirm,types:STATE_TYPES,assertCurrent});
       const popup=new Popup(node,POPUP_TYPE.TEXT,'',{cancelButton:'닫기',wide:true,large:true,allowVerticalScrolling:true,okButton:false});
       markStmbPopup(popup);
-      await popup.show();
+      try {await popup.show();}
+      finally {node.dispose?.();}
     },
     'al-search-tools': () => globalThis.archiveLoreSearch.openTools(),
     'al-native-clear': () => {clearScene();return refreshPopupContent();},

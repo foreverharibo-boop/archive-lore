@@ -6,12 +6,17 @@ import { STATE_KEY, STATE_PROMPT, blankState, readState, evidenceFor, bookEviden
 
 export function createStateManager(host) {
     let active = null;
+    let background = false;
     let saving = false;
     let progress = null;
     const listeners=new Set();
+    const readyListeners=new Set();
+    const offeredTasks=new WeakSet();
+    const pendingWrites=new Map();
+    const pendingSelections=new Map();
     const announce=()=>{for(const listener of listeners){try{listener(progress);}catch(error){console.warn(error);}}};
     function snapshot() {
-        const {key,chatId,messages,metadata,save} = host.context();
+        const {key,chatId,name,messages,metadata,save} = host.context();
         if (!key || !metadata) throw Error('채팅방을 먼저 열어 주세요.');
         const ref = metadata;
         const check = () => {
@@ -19,10 +24,45 @@ export function createStateManager(host) {
             if (current.key !== key || current.metadata !== ref || current.messages !== messages)
                 throw Error('채팅방이 바뀌어 상태 인덱스 작업을 중단했어요.');
         };
-        return {key,messages,metadata,save,check,chatId};
+        return {key,name,messages,metadata,save,check,chatId};
+    }
+    async function flushBackground() {
+        const live=host.context();
+        const pending=pendingWrites.get(live.key);
+        if(pending && !saving){
+            const ctx=snapshot();
+            const previous=JSON.stringify(ctx.metadata[STATE_KEY]);
+            const next=JSON.stringify(pending.next);
+            if(previous!==next){
+                if(previous!==pending.previous)
+                    throw Error('원래 채팅의 상태가 바뀌어서 백그라운드 초안을 적용하지 않았어요.');
+                await save(ctx,pending.next);
+            }
+            const latest=pendingWrites.get(live.key);
+            if(latest===pending)pendingWrites.delete(live.key);
+            else if(latest)latest.previous=next;
+        }
+        const selection=pendingSelections.get(live.key);
+        if(selection && !active && !saving && !pendingWrites.has(live.key)){
+            const task=readState(host.context().metadata).task;
+            if(JSON.stringify(task)!==selection.task)throw Error('원래 채팅의 초안이 변경됐어요.');
+            await applyDraft(task,selection.ids);
+            pendingSelections.delete(live.key);
+        }
     }
     async function save(ctx,next) {
         ctx.check();
+        if(ctx.detached){
+            const existing=pendingWrites.get(ctx.key);
+            const previous=existing?existing.previous:JSON.stringify(ctx.metadata[STATE_KEY]);
+            ctx.metadata[STATE_KEY]=next;
+            pendingWrites.set(ctx.key,{previous,next});
+            if(host.context().key===ctx.key){
+                try {await flushBackground();}
+                catch(error){if(host.context().key===ctx.key)throw error;}
+            }
+            return;
+        }
         if(saving)throw Error('상태 인덱스 저장이 진행 중이에요.');
         const old = ctx.metadata[STATE_KEY];
         if (old && old.version!==1) throw Error('이 상태 인덱스는 다른 데이터 버전을 사용하고 있어요.');
@@ -116,22 +156,30 @@ export function createStateManager(host) {
     }
     async function run(options={}) {
         if (active || saving) throw Error('상태 분석 작업이 이미 진행 중이에요.');
-        const ctx = snapshot();
+        await flushBackground();
+        if (active || saving) throw Error('상태 분석 작업이 이미 진행 중이에요.');
+        const live=snapshot();
         if (!options.range && host.canBuild && !host.canBuild()) throw Error('수집이나 기억 검색이 끝난 뒤 분석해 주세요.');
+        const detached=options.stage===true && !options.range && !!host.snapshotAsk;
+        const ctx=detached?{...live,detached:true,messages:structuredClone(live.messages),
+            metadata:{[STATE_KEY]:live.metadata[STATE_KEY]},check:()=>{}}:live;
+        const request=detached?host.snapshotAsk():host.ask;
         const controller = new AbortController();
         active = controller;
+        background=detached;
+        let ready=null;
         const update=(done,total)=>{progress={key:ctx.key,done,total};announce();options.progress?.(done,total);};
         update(0,0);
         const original=readState(ctx.metadata);
         const check=()=>{controller.signal.throwIfAborted();ctx.check();};
         try {
             const names = options.book ? [options.book] : host.books();
+            const threshold = Number(host.tokenThreshold?.()) || 30000;
             const rows = await loadBooks(ctx,names);
             const saved = options.resume ? original.task : null;
             const stage = !options.range && (options.stage === true || saved?.stage === true);
             const findMissing = options.findMissing || saved?.findMissing === true;
             const reviewRule='\nMissing-record review: make a cast pass over each source before checking events. Start with supporting characters outside the protagonist and persona. Look for named or uniquely identifiable relatives, companions, staff, investigators, specialists and other people whose confirmed role, knowledge or responsibility can matter later. They need not have changed recently or appear often. Give each distinct omitted person their own story role, even if they are mentioned in someone else’s entry. Allow medium-importance NPCs and omitted incidents that affect a later scene or secondary storyline. Skip only background extras and events without a useful later consequence. Check the two categories independently. Never edit, end or repeat a saved record or create one for an incidental mention.';
-            const threshold = Number(host.tokenThreshold?.()) || 30000;
             const promptTokens=estimateTokens(STATE_PROMPT+(findMissing?reviewRule:''))+128;
             const outputBudget=Math.min(5500,Math.floor(threshold*.3));
             const payloadBudget=threshold-outputBudget-promptTokens;
@@ -182,7 +230,7 @@ export function createStateManager(host) {
                     sources:batch.map(({title,text,date},source)=>({source,title,text,date,...(missingOnly?{missingOnly:true}:{})}))};
                 while(payload.known.length && estimateTokens(JSON.stringify(payload))>payloadBudget)payload.known.pop();
                 if(estimateTokens(JSON.stringify(payload))>payloadBudget)throw Error('현재 토큰 경고 임계값으로 분석 요청을 구성하지 못했어요.');
-                const response=await host.ask(STATE_PROMPT+(missingOnly?reviewRule:''),payload,controller.signal,outputBudget);
+                const response=await request(STATE_PROMPT+(missingOnly?reviewRule:''),payload,controller.signal,outputBudget);
                 check();
                 if(missingOnly){
                     const result=applyStateResponse({...doc,processed:[]},response,batch,{indexedOnly:true,protectedIds});
@@ -213,8 +261,10 @@ export function createStateManager(host) {
             }
             const changes=doc.changes.slice(base.changes.length);
             if(stage && changes.length){
-                await save(ctx,{...original,error,task:{rebuild,stage,ready:true,
-                    draft:{changes,processed:doc.processed.slice(base.processed.length)}}});
+                const task={rebuild,stage,ready:true,draft:{changes,processed:doc.processed.slice(base.processed.length)}};
+                await save(ctx,{...original,error,task});
+                if(detached)ready={key:ctx.key,name:ctx.name || ctx.chatId,chatId:ctx.chatId,task,states:
+                    currentStates({...original,changes},ctx.messages,fresh,ctx.key).filter(isVerifiedState)};
                 update(pending.length,pending.length);
                 return pending.length;
             }
@@ -231,7 +281,14 @@ export function createStateManager(host) {
             try { ctx.check(); if (error.name!=='AbortError') await save(ctx,{...readState(ctx.metadata),error:String(error.message).slice(0,500)}); }
             catch (saveError) { console.warn('[Archive Lore] State Index checkpoint',saveError); }
             throw error;
-        } finally { active=null;progress=null;announce(); }
+        } finally {
+            active=null;background=false;progress=null;
+            if(ready && readyListeners.size)offeredTasks.add(ready.task);
+            announce();
+            if(ready)for(const listener of readyListeners){
+                try{listener(ready);}catch(error){console.warn(error);}
+            }
+        }
     }
     async function mutate(fn) {
         if (active) throw Error('상태 분석을 끝낸 뒤 변경해 주세요.');
@@ -257,6 +314,13 @@ export function createStateManager(host) {
         await save(ctx,{...doc,task:null,changes:[...doc.changes,...appended],processed:[...processed.values()]});
         return selected.size;
     }
+    async function selectBackground(draft,ids) {
+        if(!ids.length)return false;
+        pendingSelections.set(draft.key,{task:JSON.stringify(draft.task),ids:[...ids]});
+        if(host.context().key!==draft.key)return false;
+        await flushBackground();
+        return !pendingSelections.has(draft.key);
+    }
     async function editEnglish(id,{subject,status,description}) {
         if (active || saving || (host.canBuild && !host.canBuild())) throw Error('진행 중인 작업이 끝난 뒤 수정해 주세요.');
         const ctx=snapshot(),doc=readState(ctx.metadata);
@@ -281,6 +345,12 @@ export function createStateManager(host) {
     }
     return {
         run,resolve,editEnglish,applyDraft,busy:()=>!!active||saving,cancel:()=>active?.abort(),
+        cancelForeground:()=>{if(!background)active?.abort();},
+        selectBackground,flushBackground,
+        isCurrentProgress:progress=>progress.key===host.context().key,
+        wasOffered:task=>offeredTasks.has(task),
+        finishReview:task=>offeredTasks.delete(task),
+        subscribeReady:listener=>{readyListeners.add(listener);return ()=>readyListeners.delete(listener);},
         subscribeProgress:listener=>{listeners.add(listener);listener(progress);return ()=>listeners.delete(listener);},
         document:()=>readState(host.context().metadata),
         enabled:()=>readState(host.context().metadata).enabled,

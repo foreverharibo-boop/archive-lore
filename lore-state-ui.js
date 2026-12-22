@@ -68,34 +68,14 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     async function offerDraft(task) {
         if(disposed || !review || !task?.ready || offered===task || manager.busy()) return false;
         offered=task;
+        if(manager.wasOffered?.(task))return false;
         const draft=await manager.resolve({includeDisabled:true,previewRebuild:true});
         if(disposed || draft.doc.task!==task || !draft.states.length)return false;
         assertCurrent();
-        const content=add(document.createDocumentFragment(),'section');
-        content.style.cssText='text-align:left;overflow-wrap:anywhere';
-        add(content,'h3','상태 갱신 초안');
-        const selectors=[];
-        const controls=add(content,'div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:.5em';
-        for(const [label,checked] of [['전체 선택',true],['전체 해제',false]]){
-            const control=add(controls,'button',label);control.type='button';control.className='menu_button';
-            control.onclick=()=>{for(const {checkbox} of selectors)checkbox.checked=checked;};
-        }
-        for(const [label,event] of [['인물',false],['주요 사건',true]]){
-            const records=draft.states.filter(state=>(state.type==='event')===event);
-            if(!records.length)continue;
-            add(content,'h4',label);
-            for(const state of records){
-                const row=add(content,'label');row.className='checkbox_label';row.style.cssText='display:flex;align-items:flex-start;gap:.5em;margin:.5em 0';
-                const checkbox=add(row,'input');checkbox.type='checkbox';checkbox.checked=true;
-                const copy=add(row,'span');
-                add(copy,'strong',(state.ko?.subject||state.subject)+' · '+(state.ko?.status||state.status));
-                add(copy,'div',state.ko?.description||state.description);
-                selectors.push({id:state.id,checkbox});
-            }
-        }
+        const {content,checked}=createStateDraftSelection(draft.states);
         if(!await review(content) || disposed)return false;
         assertCurrent();
-        const ids=selectors.filter(({checkbox})=>checkbox.checked).map(({id})=>id);
+        const ids=checked();
         if(!ids.length)return false;
         const count=await manager.applyDraft(task,ids);
         status.textContent=`선택한 상태 ${count}개를 적용했어요.`;
@@ -163,7 +143,7 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     search.oninput=()=>{editing=null;void paint().catch(error=>{status.textContent=error.message;});};
     let tracking=false;
     const unsubscribe=manager.subscribeProgress?.(progress=>{
-        if(progress){
+        if(progress && manager.isCurrentProgress?.(progress)!==false){
             tracking=true;
             status.textContent=progress.total?`상태 분석 ${progress.done} / ${progress.total}`:'분석할 로어북 읽는 중…';
         }else if(tracking){
@@ -176,4 +156,32 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     root.dispose=()=>{disposed=true;unsubscribe?.();};
     sync();void paint().catch(error=>{status.textContent=error.message;});
     return root;
+}
+
+export function createStateDraftSelection(states,name='') {
+    const add=(parent,tag,text='')=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
+    const content=add(document.createDocumentFragment(),'section');
+    content.style.cssText='text-align:left;overflow-wrap:anywhere';
+    add(content,'h3','상태 갱신 초안');
+    if(name)add(content,'p',name);
+    const selectors=[];
+    const controls=add(content,'div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:.5em';
+    for(const [label,checked] of [['전체 선택',true],['전체 해제',false]]){
+        const control=add(controls,'button',label);control.type='button';control.className='menu_button';
+        control.onclick=()=>{for(const {checkbox} of selectors)checkbox.checked=checked;};
+    }
+    for(const [label,event] of [['인물',false],['주요 사건',true]]){
+        const records=states.filter(state=>(state.type==='event')===event);
+        if(!records.length)continue;
+        add(content,'h4',label);
+        for(const state of records){
+            const row=add(content,'label');row.className='checkbox_label';row.style.cssText='display:flex;align-items:flex-start;gap:.5em;margin:.5em 0';
+            const checkbox=add(row,'input');checkbox.type='checkbox';checkbox.checked=true;
+            const copy=add(row,'span');
+            add(copy,'strong',(state.ko?.subject||state.subject)+' · '+(state.ko?.status||state.status));
+            add(copy,'div',state.ko?.description||state.description);
+            selectors.push({id:state.id,checkbox});
+        }
+    }
+    return {content,checked:()=>selectors.filter(({checkbox})=>checkbox.checked).map(({id})=>id)};
 }

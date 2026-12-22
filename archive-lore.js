@@ -1,5 +1,6 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { createStateManager } from './lore-state-manager.js';
+import { createStateDraftSelection } from './lore-state-ui.js';
 import { STATE_TYPES } from './lore-state-index.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { recallMentionMessages } from './lore-mention-context.js';
@@ -70,6 +71,12 @@ function chatContext() {
         name: c.groupId ? c.name2 || '그룹 대화' : `${c.name2 || ''} × ${c.name1 || ''}`, messages: c.chat || [] };
 }
 function chatSettings() { return getContext().chatMetadata?.[NS] || {}; }
+function stateProfile(){
+    const native=extension_settings.STMemoryBooks;
+    return native?.moduleSettings?.archiveLoreSimple?.enabled
+        ? native.moduleSettings.archiveLoreSimple.connectionId
+        : native?.profiles?.[native.defaultProfile]?.archiveLoreConnectionProfileId || settings().profile;
+}
 const stateIndex=createStateManager({
     context:()=>{
         const c=getContext();
@@ -78,14 +85,27 @@ const stateIndex=createStateManager({
     books:()=>baseBooks(),loadBook,bookExists:name=>world_names.includes(name),
     tokenThreshold:()=>simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold,
     canBuild:()=>!globalThis.archiveLoreMemoryBooks?.busy?.() && !controller.state().busy && !generationInFlight && !writing,
-    ask:(system,data,signal,maxTokens=5500)=>ask(getContext(),
-        extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled
-            ? extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple.connectionId
-            : extension_settings.STMemoryBooks?.profiles?.[extension_settings.STMemoryBooks.defaultProfile]?.archiveLoreConnectionProfileId || settings().profile,
-        system,data,signal,maxTokens),
+    ask:(system,data,signal,maxTokens=5500)=>ask(getContext(),stateProfile(),system,data,signal,maxTokens),
+    snapshotAsk:()=>{
+        const c=getContext(),connectionManager=structuredClone(c.extensionSettings?.connectionManager || {});
+        const profile=stateProfile() || connectionManager.selectedProfile;
+        const frozen={...c,extensionSettings:{...c.extensionSettings,connectionManager}};
+        return (system,data,signal,maxTokens)=>ask(frozen,profile,system,data,signal,maxTokens);
+    },
     changed:()=>{controller.clearRecall();backgroundRecall.cancel();},
 });
 globalThis.archiveLoreStateIndex=stateIndex;
+stateIndex.subscribeReady(draft=>void (async()=>{
+    if(!draft.states.length){toastr.info('추가할 상태가 없어요.','Archive Lore');return;}
+    const chatLabel=draft.chatId && draft.chatId!==draft.name ? `${draft.name} · ${draft.chatId}` : draft.name;
+    const {content,checked}=createStateDraftSelection(draft.states,chatLabel);
+    if(!await globalThis.archiveLoreMemoryBooks?.reviewStateDraft(content))return;
+    const ids=checked();
+    if(!ids.length)return;
+    const applied=await stateIndex.selectBackground(draft,ids);
+    if(applied)toastr.success('선택한 상태를 적용했어요.','Archive Lore');
+    else toastr.info('선택을 보관했어요. 원래 채팅을 다시 열면 적용돼요.','Archive Lore');
+})().catch(error).finally(()=>stateIndex.finishReview(draft.task)));
 async function lookupStates() {
     if(!stateIndex.enabled())return null;
     const started=Date.now();
@@ -538,7 +558,7 @@ function init() {
     });
     eventSource.on(event_types.WORLDINFO_UPDATED,()=>controller.invalidateEmbeddingCounts());
     for(const event of [event_types.CHAT_CHANGED,event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED,event_types.MESSAGE_RECEIVED])if(event)eventSource.on(event,()=>controller.invalidateEmbeddingCounts());
-    eventSource.on(event_types.CHAT_CHANGED,()=>{stateIndex.cancel();simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
+    eventSource.on(event_types.CHAT_CHANGED,()=>{stateIndex.cancelForeground();void stateIndex.flushBackground().catch(error);simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
     for(const event of [event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED])if(event)eventSource.on(event,()=>{injectionRecorder.invalidate();backgroundRecall.cancel();controller.cancel();clearPrompts();});
     if(event_types.GENERATION_STARTED)eventSource.on(event_types.GENERATION_STARTED,(_type,_options,dryRun)=>{simulationCapture.capture({type:_type,options:_options,dryRun,prompts:getContext().extensionPrompts,chat:getContext().chat});if(dryRun)return;generationStopped=false;generationInFlight=true;});
     if(event_types.MESSAGE_RECEIVED)eventSource.on(event_types.MESSAGE_RECEIVED,async index=>{

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { entryId, estimateTokens, isCore, matchesRange, parseJson } from './lore-core.js';
 import { normalizeStoryDate } from './lore-date-collection.js';
+import { groupIncidentChanges, reviewIncidents } from './lore-state-event-review.js';
 import { STATE_KEY, STATE_PROMPT, blankState, readState, evidenceFor, bookEvidenceFor, validEvidence,
     currentStates, isIndexedState, isVerifiedState, applyStateResponse, linkStates, pruneState } from './lore-state-index.js';
 
@@ -118,7 +119,7 @@ export function createStateManager(host) {
         const doc = readState(ctx.metadata);
         if (!doc.enabled && !includeDisabled) return {doc,states:[],books:new Map()};
         const preview=previewRebuild && (doc.task?.ready || doc.task?.rebuild) && doc.task.draft.changes.length>0;
-        const visible=preview?{...doc,changes:doc.task.draft.changes}:doc;
+        const visible=preview?{...doc,changes:draftChanges(doc,doc.task)}:doc;
         const bound=new Set(ctx.books ?? host.books());
         const candidates = visible.changes.filter(change=>validEvidence(change.evidence,ctx.messages) &&
             (!change.evidence.owner || (change.evidence.owner===ctx.key &&
@@ -136,6 +137,11 @@ export function createStateManager(host) {
         const candidatesForRecall=currentStates({...visible,changes:candidates},ctx.messages,rows,ctx.key).filter(isIndexedState);
         const states=candidatesForRecall.filter(isVerifiedState);
         return {doc,states,preview,reviewCount:candidatesForRecall.length-states.length,books:rows};
+    }
+    function draftChanges(doc,task){
+        if(!task.incidentGroups?.length)return task.draft.changes;
+        const ids=new Set(task.incidentGroups.flatMap(group=>group.ids));
+        return groupIncidentChanges([...doc.changes.filter(change=>ids.has(change.id)),...task.draft.changes],task.incidentGroups);
     }
     function inputsFor(rows,ctx,{range,ids,book,messageIds,sourceBudget}={}) {
         const inputs = [];
@@ -309,10 +315,22 @@ export function createStateManager(host) {
             }
             const changes=doc.changes.slice(base.changes.length);
             if(stage && changes.length){
-                const task={...taskMode,ready:true,draft:{changes,processed:doc.processed.slice(base.processed.length)}};
+                const task={...taskMode,draft:{changes,processed:doc.processed.slice(base.processed.length)}};
+                const touched=new Set(changes.filter(change=>change.type==='event').map(change=>change.id));
+                if(touched.size){
+                    const previous=original.changes.filter(change=>change.type==='event');
+                    const events=currentStates({...original,changes:[...previous,...changes.filter(change=>change.type==='event')]},
+                        ctx.messages,fresh,ctx.key).filter(isVerifiedState);
+                    if(events.length>1){
+                        update(pending.length,pending.length+1);
+                        const incidentGroups=await reviewIncidents(events,touched,{request,signal:controller.signal,threshold,check});
+                        if(incidentGroups.length)task.incidentGroups=incidentGroups;
+                    }
+                }
+                task.ready=true;
                 await save(ctx,{...original,error,task});
                 if(detached)ready={key:ctx.key,name:ctx.name || ctx.chatId,chatId:ctx.chatId,context:ctx,task,states:
-                    currentStates({...original,changes},ctx.messages,fresh,ctx.key).filter(isVerifiedState)};
+                    currentStates({...original,changes:draftChanges(original,task)},ctx.messages,fresh,ctx.key).filter(isVerifiedState)};
                 update(pending.length,pending.length);
                 return pending.length;
             }
@@ -364,6 +382,7 @@ export function createStateManager(host) {
         if(readState(ctx.metadata)!==doc || [...selected].some(id=>!view.states.some(state=>state.id===id)))
             throw Error('초안의 원본이나 상태가 바뀌었어요. 다시 확인해 주세요.');
         const historyIds=new Set(view.states.filter(state=>selected.has(state.id)).flatMap(state=>state.history.map(change=>change.id)));
+        const incidentGroups=task.incidentGroups?.filter(group=>group.ids.some(id=>historyIds.has(id)));
         const changes=task.draft.changes.filter(change=>historyIds.has(change.id) &&
             (!change.evidence.owner || change.evidence.owner===ctx.key) && validEvidence(change.evidence,ctx.messages,view.books));
         const known=new Set(doc.changes.map(change=>JSON.stringify([change.id,change.evidence.key,change.quote])));
@@ -375,7 +394,7 @@ export function createStateManager(host) {
                 .map(change=>[change.id,doc.overrides[change.id]]));
             return {...doc,task:null,changes:[...events,...changes],overrides};
         }
-        return {...doc,task:null,changes:[...doc.changes,...appended],processed:[...processed.values()]};
+        return {...doc,task:null,changes:groupIncidentChanges([...doc.changes,...appended],incidentGroups),processed:[...processed.values()]};
     }
     async function selectBackground(draft,ids) {
         if(!ids.length)return false;

@@ -110,6 +110,54 @@ test('existing duplicate incident IDs share the latest verified outcome and reta
     assert.equal(latest(pruneState(legacy,messages,{start:1,end:1}))[0].status,'A letter was found');
 });
 
+test('manual review groups differently titled stages of one case before preview and keeps a separate incident',async()=>{
+    const seeds=[
+        ['Blackmail letter','The threat triggered an inquiry.'],
+        ['Maintenance ledger','The investigators traced tampering.'],
+        ['Clerk detained','The clerk identified a suspect.'],
+        ['Letter forensics','The material tied the letter to the case.'],
+        ['Gawen convicted','Gawen was convicted.'],
+        ['Archive petition','The emperor approved research.'],
+    ];
+    const entryRows=entries.slice(0,seeds.length);
+    const initial=update(blankState(),0,{type:'event',subject:'Original staircase lead',facet:'first lead',
+        status:'Inquiry opened',description:'Confirmed in the previous analysis.'});
+    const metadata={[STATE_KEY]:initial};
+    let reviews=0;
+    const manager=createStateManager({
+        context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entryRows}),
+        ask:async(_prompt,payload)=>{
+            if(payload.incidents){
+                reviews++;
+                const members=payload.incidents.filter(item=>item.subject!=='Archive petition').map(item=>item.record);
+                assert.equal(members.length,6);
+                return {groups:[{records:members,title:'East Stair Fall Investigation',titleKo:'동쪽 계단 추락 사건 수사'}]};
+            }
+            return {changes:payload.sources.map(({text,source})=>{
+                const i=messages.findIndex(message=>message.mes===text);
+                return {type:'event',source,subject:seeds[i][0],facet:seeds[i][0],status:seeds[i][1],
+                    description:seeds[i][1],quote:text,scope:'major',temporal:'current',confirmed:true};
+            })};
+        },
+    });
+    await manager.run({rebuild:true,stage:true});
+    assert.equal(reviews,1);
+    const task=manager.document().task;
+    const draft=await manager.resolve({previewRebuild:true});
+    const caseState=draft.states.find(state=>state.ko.subject==='동쪽 계단 추락 사건 수사');
+    assert.equal(caseState.history.length,6);
+    assert.equal(caseState.status,'Gawen was convicted.');
+    assert.equal(draft.states.length,2);
+    assert.equal((await manager.resolve()).states[0].subject,'Original staircase lead');
+    await manager.applyDraft(task,[caseState.id]);
+    const saved=await manager.resolve();
+    assert.equal(saved.states.length,1);
+    assert.equal(saved.states[0].history.length,6);
+    assert.equal(saved.states[0].status,'Gawen was convicted.');
+    assert.equal(linkStates(saved.states,[unit(0)])[0].id,saved.states[0].id);
+});
+
 test('background state analysis offers its draft in another chat and only applies it to the source chat',async()=>{
     const origin={key:'one',chatId:'original',name:'Original',messages,metadata:{}};
     const other={key:'two',chatId:'other',messages:[],metadata:{}};

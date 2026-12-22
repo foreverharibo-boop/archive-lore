@@ -183,3 +183,15 @@ test('rollback follows tierless compression ancestry without inventing tiers',()
     assert.deepEqual([...plan.parentUids],['2','3']);assert.deepEqual(plan.issues,[]);
     for(const parent of plan.parents){assert.equal(parent.manualCompression,true);assert.equal(Object.hasOwn(parent,'tier'),false)}
 });
+
+test('side rollback accepts inactive host default normalization but rejects changed content or active settings',async()=>{
+ const {fingerprintRollbackEntry,sideRollbackFingerprintMatches,applySidePromptRestoration}=await import('./memoryRollback.js');
+ const entry={uid:1,position:1,role:0,content:'current',comment:'Side'};
+ entry.STMB_sidePromptRegeneration={version:2,priorEntryExisted:true,priorEntryState:{uid:1,content:'prior'},writtenFingerprint:fingerprintRollbackEntry(entry)};
+ const written=structuredClone(entry);Object.assign(entry,{role:null,outletName:'',characterFilter:[]});
+ assert(sideRollbackFingerprintMatches(entry));
+ const data={entries:{1:entry}};assert(applySidePromptRestoration(data,{entryKey:'1'}).changed);assert.equal(data.entries[1].content,'prior');
+ for(const change of [e=>e.content='edit',e=>e.position=4,e=>e.role=2,e=>e.characterFilter={names:['A']},e=>e.outletName='named']){
+  const altered=structuredClone(written);Object.assign(altered,{role:null,outletName:'',characterFilter:[]});change(altered);assert(!sideRollbackFingerprintMatches(altered));
+ }
+});

@@ -71,6 +71,37 @@ export function fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot = fa
     return JSON.stringify(stableValue(copy));
 }
 
+/**
+ * SillyTavern's editor can serialize unused native fields differently even when
+ * the entry has not been edited. Try only known, semantically inactive defaults.
+ * Every candidate must still match the complete original fingerprint exactly.
+ */
+export function* rollbackEntryVariants(entry) {
+    yield entry;
+    const position = entry?.position;
+    const knownPosition = [0, 1, 2, 3, 4, 5, 6, 7].includes(position);
+    if (!knownPosition) return;
+    const roles = position !== 4 && (entry.role === 0 || entry.role == null)
+        ? [...new Set([entry.role, 0, null, undefined])] : [entry.role];
+    const outlets = position !== 7 && (entry.outletName === '' || entry.outletName == null)
+        ? [...new Set([entry.outletName, '', null, undefined])] : [entry.outletName];
+    const filters = entry.characterFilter === undefined || (Array.isArray(entry.characterFilter) && entry.characterFilter.length === 0)
+        ? [...new Set([entry.characterFilter, undefined, []])] : [entry.characterFilter];
+    for (const role of roles) for (const outletName of outlets) for (const characterFilter of filters) {
+        if (role === entry.role && outletName === entry.outletName && characterFilter === entry.characterFilter) continue;
+        yield {...entry, role, outletName, characterFilter};
+    }
+}
+
+export function sideRollbackFingerprintMatches(entry) {
+    const snapshot = entry?.[SIDE_PROMPT_SNAPSHOT_KEY];
+    if (snapshot?.version !== 2 || typeof snapshot.writtenFingerprint !== 'string') return false;
+    for (const candidate of rollbackEntryVariants(entry)) {
+        if (fingerprintRollbackEntry(candidate, { excludeSidePromptSnapshot: true }) === snapshot.writtenFingerprint) return true;
+    }
+    return false;
+}
+
 /** Remap copied Side Prompt history and rollback snapshots to the child chat. */
 export function remapSidePromptChatIdentity(entry, parentChatId, childChatId, options = {}) {
     const parent = String(parentChatId || '').trim();
@@ -78,9 +109,7 @@ export function remapSidePromptChatIdentity(entry, parentChatId, childChatId, op
     if (!entry || !parent || !child || parent === child) return entry;
     const snapshotKey = SIDE_PROMPT_SNAPSHOT_KEY;
     const historyKey = SIDE_PROMPT_HISTORY_KEY;
-    const snapshotWasCurrent = options.snapshotWasCurrent ?? (entry[snapshotKey]?.version === 2
-        && fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true })
-            === entry[snapshotKey].writtenFingerprint);
+    const snapshotWasCurrent = options.snapshotWasCurrent ?? sideRollbackFingerprintMatches(entry);
     const remapHistory = history => {
         if (!history || typeof history !== 'object') return;
         if (String(history.chatId || '') === parent) history.chatId = child;
@@ -343,7 +372,7 @@ export function applySidePromptRestoration(lorebookData, item) {
     if (!current) return { changed: false, reason: 'missing-entry' };
     const snapshot = current[SIDE_PROMPT_SNAPSHOT_KEY];
     if (!snapshot || snapshot.version !== 2) return { changed: false, reason: 'invalid-snapshot' };
-    if (fingerprintRollbackEntry(current, { excludeSidePromptSnapshot: true }) !== snapshot.writtenFingerprint) {
+    if (!sideRollbackFingerprintMatches(current)) {
         return { changed: false, reason: 'entry-changed' };
     }
     if (snapshot.priorEntryExisted !== true) {

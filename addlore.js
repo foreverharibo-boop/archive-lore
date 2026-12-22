@@ -31,7 +31,7 @@ import {
 } from './memoryRegeneration.js';
 import { getRequestHeaders, eventSource, event_types } from '../../../../script.js';
 import { SIDE_PROMPT_HISTORY_KEY, formatSidePromptVersionTitle, resolveSidePromptHistory, validateSidePromptHistoryRequest } from './sidePromptHistory.js';
-import { fingerprintRollbackEntry } from './memoryRollback.js';
+import { fingerprintRollbackEntry, sideRollbackFingerprintMatches } from './memoryRollback.js';
 
 const MODULE_NAME = 'STMemoryBooks-AddLore';
 
@@ -73,8 +73,7 @@ function applySidePromptHistory(data, title, history, entry, createEntry) {
     };
     const updateVersion = (old, disable) => {
         const snapshot = old.STMB_sidePromptRegeneration;
-        const wasCurrent = snapshot?.version === 2
-            && fingerprintRollbackEntry(old, { excludeSidePromptSnapshot: true }) === snapshot.writtenFingerprint;
+        const wasCurrent = sideRollbackFingerprintMatches(old);
         old.disable = disable;
         old.group = group;
         if (wasCurrent) snapshot.writtenFingerprint = fingerprintRollbackEntry(old, { excludeSidePromptSnapshot: true });

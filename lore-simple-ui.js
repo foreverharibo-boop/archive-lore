@@ -1,3 +1,4 @@
+import { archiveToast as toastr } from './lore-scoped-toast.js';
 // Archive Lore — AGPL-3.0-only.
 import { simpleMode } from './lore-simple-mode.js';
 import { ARCHIVE_SIDE_PRESETS } from './lore-side-presets.js';
@@ -14,6 +15,26 @@ export function createSimpleToggle({settings, change, translate = text => text})
         finally { input.disabled = false; }
     };
     row.append(input, text, status); return row;
+}
+
+export async function runSimpleHomeAction({id, action, button, status, toast = toastr}) {
+    if (button.disabled) return;
+    button.disabled = true; status.textContent = '';
+    const checking = id === 'al-native-undo' || id === 'al-native-recover';
+    let notice;
+    try {
+        if (checking) notice = toast.info('저장된 수집 기록 확인 중…', 'Archive Lore', {timeOut:0});
+        if (typeof action !== 'function') throw Error('기능이 준비되지 않았습니다. 새로고침해 주세요.');
+        await action();
+    } catch (error) {
+        const message = error?.message || String(error);
+        status.textContent = message;
+        // The action can rebuild the home before rejecting, detaching this status element.
+        toast.error(message, 'Archive Lore', {timeOut:10000});
+    } finally {
+        if (notice) toast.clear(notice);
+        button.disabled = false;
+    }
 }
 
 export function createSimpleHome({settings, markers, length, book, connection, collectionStatus, actions, changeSides, translate = text => text}) {
@@ -44,7 +65,7 @@ export function createSimpleHome({settings, markers, length, book, connection, c
     const buttons = document.createElement('div'); buttons.className = 'al-simple-actions';
     for (const [id, label] of [['al-native-collect','지금 수집'],['al-native-consolidate','여러 기억 압축'],['al-native-undo','직전 수집 되돌리기'],['al-native-recover','수집 복구·초기화'],['al-search-settings','검색·임베딩 연결']]) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'menu_button'; button.id = id; button.textContent = label;
-        button.onclick = async () => { button.disabled = true; try { await actions[id]?.(); } catch (error) { status.textContent = error.message; } finally { button.disabled = false; } };
+        button.onclick = () => runSimpleHomeAction({id, action:actions[id], button, status});
         buttons.append(button);
     }
     box.append(buttons, status); return box;

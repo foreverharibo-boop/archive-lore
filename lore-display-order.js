@@ -1,5 +1,5 @@
 // Archive Lore — AGPL-3.0-only. Saved editor placement, independent of injection order.
-import { fingerprintRollbackEntry } from './memoryRollback.js';
+import { fingerprintRollbackEntry, sideRollbackFingerprintMatches } from './memoryRollback.js';
 
 export function isArchiveSideEntry(entry) {
     return Boolean(entry?.STMB_sidePromptHistory?.templateKey
@@ -21,8 +21,7 @@ export function maintainArchiveDisplayOrder(data, newEntry = null) {
     const update = (entry, index) => {
         if (entry.displayIndex === index) return;
         const snapshot = entry.STMB_sidePromptRegeneration;
-        const valid = snapshot?.version === 2
-            && snapshot.writtenFingerprint === fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true });
+        const valid = sideRollbackFingerprintMatches(entry);
         entry.displayIndex = index;
         // Refresh only a snapshot that was already valid; never bless unrelated edits.
         if (valid) snapshot.writtenFingerprint = fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true });

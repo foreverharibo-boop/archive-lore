@@ -94,3 +94,12 @@ test('simple mode blocks existing keyword activation and restores either saved p
         assert.deepEqual(saved,before);
     }
 });
+
+test('simple undo reports errors even when the previous menu status node is detached',async()=>{
+ const {runSimpleHomeAction}=await import('./lore-simple-ui.js');
+ const calls=[],button={disabled:false},status={textContent:'old'},handle={};
+ const toast={info:(message)=>{calls.push(['info',message]);return handle;},error:(message)=>calls.push(['error',message]),clear:h=>calls.push(['clear',h])};
+ await runSimpleHomeAction({id:'al-native-undo',action:async()=>{assert(button.disabled);throw Error('Actual undo failure');},button,status,toast});
+ assert.deepEqual(calls,[['info','저장된 수집 기록 확인 중…'],['error','Actual undo failure'],['clear',handle]]);
+ assert.equal(status.textContent,'Actual undo failure');assert(!button.disabled);
+});

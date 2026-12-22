@@ -1,7 +1,7 @@
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { fingerprintRollbackEntry, remapSidePromptChatIdentity } from './memoryRollback.js';
+import { sideRollbackFingerprintMatches, remapSidePromptChatIdentity } from './memoryRollback.js';
 
 export const BRANCH_LOREBOOK_METADATA_KEY = 'branchLorebookCopies';
 export const BRANCH_LOREBOOK_METADATA_VERSION = 1;
@@ -116,9 +116,7 @@ export function planBranchLorebookCopies(sourceNames, marker, existingNames) {
 export function cloneLorebookForBranch(data, { parentChatId, branchChatId, copyNameBySource }) {
     const copy = cloneValue(data);
     for (const entry of Object.values(copy?.entries || {})) {
-        const snapshotWasCurrent = entry?.STMB_sidePromptRegeneration?.version === 2
-            && fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true })
-                === entry.STMB_sidePromptRegeneration.writtenFingerprint;
+        const snapshotWasCurrent = sideRollbackFingerprintMatches(entry);
         if (
             entry?.STMB_chatId !== undefined &&
             entry?.STMB_chatId !== null &&

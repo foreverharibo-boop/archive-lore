@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { normalizeStoryDate } from './lore-date-collection.js';
 import { EVENT_FIELD, contentFingerprint } from './lore-recent-events.js';
-import { isRollbackBaseMemory, getRollbackEntryRange, collectConsolidationRollbackPlan, fingerprintRollbackEntry } from './memoryRollback.js';
+import { isRollbackBaseMemory, getRollbackEntryRange, collectConsolidationRollbackPlan, fingerprintRollbackEntry, rollbackEntryVariants } from './memoryRollback.js';
 import { sha256Bytes } from './lore-sha256.js';
 
 export const SIMPLE_DATE_MEMORY = 'STMB_simpleDateMemory';
@@ -11,6 +11,15 @@ function digest(entry) {
     delete value[SIMPLE_DATE_MEMORY];
     delete value.displayIndex; // Editor ordering may move independently.
     return sha256Bytes(new TextEncoder().encode(fingerprintRollbackEntry(value)));
+}
+
+function matchesDigest(entry) {
+    const expected = entry?.[SIMPLE_DATE_MEMORY]?.undo?.afterHash;
+    if (typeof expected !== 'string' || !expected) return false;
+    for (const candidate of rollbackEntryVariants(entry)) {
+        if (digest(candidate) === expected) return true;
+    }
+    return false;
 }
 
 function savedDate(entry) {
@@ -71,7 +80,7 @@ export function appendSimpleDateMemory(data, freshUid, date, batch) {
     const [targetKey,target] = matches[0] || freshPair;
     const existingState = target[SIMPLE_DATE_MEMORY];
     const continuing = existingState?.undo?.batch.id === batch.id;
-    if (continuing && (matches.length !== 1 || existingState.undo.afterHash !== digest(target)))
+    if (continuing && (matches.length !== 1 || !matchesDigest(target)))
         throw Error('수집 도중 같은 날짜의 기억이 변경되어 이어 붙이기를 중단했습니다.');
     const sources = [...matches.map(([,e])=>e),fresh];
     const offsets = []; let content = '';
@@ -103,7 +112,7 @@ export function finishSimpleDateBatch(data,batch) {
     for (const entry of Object.values(data.entries)) {
         if (entry[SIMPLE_DATE_MEMORY]?.undo?.batch.id !== batch.id) continue;
         const undo = entry[SIMPLE_DATE_MEMORY].undo;
-        if (undo.afterHash !== digest(entry)) throw Error('저장 직전에 날짜별 기억이 변경되었습니다.');
+        if (!matchesDigest(entry)) throw Error('저장 직전에 날짜별 기억이 변경되었습니다.');
         undo.batch = {...batch}; entry.STMB_dateCollection = {...batch};
         undo.afterHash = digest(entry);
     }
@@ -113,7 +122,7 @@ export function finishSimpleDateBatch(data,batch) {
 export function simpleDateRestorations(entry) {
     const state = entry?.[SIMPLE_DATE_MEMORY];
     if (!state) return null;
-    if (!simpleDateUndoRange(entry) || !Array.isArray(state.undo.before) || state.undo.afterHash !== digest(entry))
+    if (!simpleDateUndoRange(entry) || !Array.isArray(state.undo.before) || !matchesDigest(entry))
         throw Error('이어 붙인 기억이 수집 후 수정되어 자동으로 되돌리지 않았습니다.');
     return state.undo.before.map(row=>{
         if (!row.state || row.state.STMB_chatId !== entry.STMB_chatId || !Number.isInteger(row.from) || !Number.isInteger(row.to)
@@ -136,6 +145,6 @@ export function simpleDateReferenceContent(entry) {
     const state = entry?.[SIMPLE_DATE_MEMORY], fragment = state?.lastFragment;
     if (fragment && Number.isInteger(fragment.from) && Number.isInteger(fragment.to)
         && fragment.from >= 0 && fragment.to > fragment.from && fragment.to <= entry.content?.length
-        && state.undo?.afterHash === digest(entry)) return entry.content.slice(fragment.from,fragment.to);
+        && matchesDigest(entry)) return entry.content.slice(fragment.from,fragment.to);
     return entry?.content || '';
 }

@@ -119,3 +119,26 @@ test('new-content instructions exist only in the simple runtime overlay',()=>{
     assert.equal(native.profiles[0].prompt,'My custom prompt');native.moduleSettings.archiveLoreSimple.enabled=false;
     assert.equal(simpleSettings(native).profiles[0].prompt,'My custom prompt');
 });
+
+test('host-added inactive native defaults do not invalidate a same-day append or delete newly collected dates',()=>{
+ const data={entries:{}};
+ const before=save(data,{...memory(0,0,1,'Earlier.'),role:0},batch('first',0,1));
+ // SillyTavern adds these defaults when opening/exporting a lorebook.
+ Object.assign(before,{role:null,outletName:'',characterFilter:[]});
+ const previous=structuredClone(before);
+ save(data,{...memory(1,2,3,'Append.'),role:0},batch('second',2,3));
+ save(data,{...memory(2,4,5,'New day.',other),role:0},batch('second',2,5));
+ for(const e of Object.values(data.entries))Object.assign(e,{role:null,outletName:'',characterFilter:[]});
+ const result=undo(data,5);
+ assert.equal(result.checkpoint,1);assert.deepEqual(result.states[0].data.entries,{0:previous});
+ const original=structuredClone(data);
+ for(const edit of [e=>e.content+=' edit',e=>e.order=200,e=>e.characterFilter={names:['Other'],isExclude:false},e=>e.role=1,e=>e.outletName='custom']){
+  const altered=structuredClone(original);edit(altered.entries[0]);assert.throws(()=>undo(altered,5),/수정/);
+ }
+});
+test('role and outlet normalization never ignores changes in an active slot',()=>{
+ for(const [position,field,initial,next] of [[4,'role',0,null],[7,'outletName',undefined,'']]){
+  const data={entries:{}};save(data,{...memory(0,0,1,'Text.'),position,[field]:initial},batch('first',0,1));
+  data.entries[0][field]=next;assert.throws(()=>undo(data,1),/수정/);
+ }
+});

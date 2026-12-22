@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {buildSidePromptHistoryRequest,resolveSidePromptHistory,validateSidePromptHistoryRequest,
     formatSidePromptVersionTitle,SIDE_PROMPT_HISTORY_KEY} from './sidePromptHistory.js';
-import {fingerprintRollbackEntry,applySidePromptRestoration} from './memoryRollback.js';
+import {fingerprintRollbackEntry,sideRollbackFingerprintMatches,applySidePromptRestoration} from './memoryRollback.js';
 import {buildSidePromptRegenerationSnapshot} from './memoryRegeneration.js';
 import {isArchiveLoreDateFormat, ARCHIVE_LORE_TITLE_FORMAT} from './lore-native-title.js';
 import {maintainArchiveDisplayOrder} from './lore-display-order.js';
@@ -18,7 +18,7 @@ function harness() {
     const state={disk:{entries:{}},cache:new Map(),writes:0,notifications:0,progress:0,fail:false};
     const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,getContext:()=>({chat:[]}),applySavedMemoryAutoHide:async()=>true,structuredClone,console:{warn(){},error(){}},Date,archiveLoreFork:true,
         collectionOptions,applyCollectionEntryOptions,
-        SIDE_PROMPT_HISTORY_KEY,resolveSidePromptHistory,validateSidePromptHistoryRequest,formatSidePromptVersionTitle,fingerprintRollbackEntry,
+        SIDE_PROMPT_HISTORY_KEY,resolveSidePromptHistory,validateSidePromptHistoryRequest,formatSidePromptVersionTitle,fingerprintRollbackEntry,sideRollbackFingerprintMatches,
         getRequestHeaders:()=>({}),worldInfoCache:state.cache,eventSource:{emit:async()=>{}},event_types:{WORLDINFO_UPDATED:'update'},
         fetch:async(_url,options)=>{state.writes++;if(state.fail)return {ok:false,status:500,statusText:'failed'};state.disk=JSON.parse(options.body).data;return {ok:true};},
         saveWorldInfo:async(_name,data)=>{state.disk=structuredClone(data);state.writes++;},

@@ -87,6 +87,29 @@ test('a story role keeps the same person and Korean name when a confirmed status
     assert.equal(latest(changed)[0].ko.subject,'마렌');
 });
 
+test('the same incident title and facet reuse its ID when a later batch omits the ID',()=>{
+    const incident={type:'event',subject:'East Stair Fall Investigation',facet:'discovery of foul play'};
+    const first=update(blankState(),0,{...incident,status:'A letter was found',description:'The inquiry began.'});
+    const changed=update(first,1,{...incident,status:'A verdict was reached',description:'The inquiry ended.'});
+    const fresh=update(changed,2,{...incident,subject:'West Stair Fall Investigation',status:'Reported',description:'A separate incident.'});
+    assert.equal(changed.changes[1].id,first.changes[0].id);
+    assert.equal(latest(fresh).length,2);
+});
+
+test('existing duplicate incident IDs share the latest verified outcome and retain earlier evidence for recall',()=>{
+    const incident={type:'event',subject:'East Stair Fall Investigation',facet:'discovery of foul play'};
+    const first=update(blankState(),0,{...incident,status:'A letter was found',description:'The inquiry began.'});
+    const second=update(blankState(),1,{...incident,status:'A verdict was reached',description:'The inquiry ended.'});
+    const legacy={...first,changes:[...first.changes,...second.changes]};
+    assert.notEqual(first.changes[0].id,second.changes[0].id);
+    const view=latest(legacy);
+    assert.equal(view.length,1);
+    assert.equal(view[0].status,'A verdict was reached');
+    assert.equal(view[0].history.length,2);
+    assert.equal(linkStates(view,[unit(0)])[0].id,view[0].id);
+    assert.equal(latest(pruneState(legacy,messages,{start:1,end:1}))[0].status,'A letter was found');
+});
+
 test('background state analysis offers its draft in another chat and only applies it to the source chat',async()=>{
     const origin={key:'one',chatId:'original',name:'Original',messages,metadata:{}};
     const other={key:'two',chatId:'other',messages:[],metadata:{}};

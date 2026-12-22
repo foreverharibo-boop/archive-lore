@@ -21,6 +21,28 @@ const person={subject:'Maren',facet:'whereabouts',type:'person'};
 const latest=(doc,chat=messages,books=rows)=>currentStates(doc,chat,books);
 const unit=(i,index=0)=>({entryId:entryId(book,i),index,text:entries[i].content,title:entries[i].comment,source:{start:i,end:i}});
 
+test('a completed incident remains visible even if it was previously saved with ended scope',()=>{
+    const incident={type:'event',subject:'Case',facet:'Outcome'};
+    let doc=update(blankState(),7,{...incident,status:'Open',description:'The case was open.'});
+    const id=latest(doc)[0].id;
+    doc=update(doc,8,{...incident,id,scope:'ended',status:'Resolved',description:'The case was resolved.'});
+    assert.equal(latest(doc)[0].scope,'major');
+    assert.equal(latest(doc)[0].status,'Resolved');
+    doc.changes.at(-1).scope='ended';
+    assert.equal(latest(doc)[0].scope,'major');
+    assert.equal(latest(doc)[0].status,'Resolved');
+});
+
+test('a supporting person can keep an independent story role and a verified nickname',()=>{
+    const fields={type:'person',facet:'story role',status:'Daughter',description:'A member of the family.'};
+    let doc=update(blankState(),0,{...fields,subject:'Named child',aliases:['Nickname']});
+    const id=latest(doc)[0].id;
+    doc=update(doc,1,{...fields,id,subject:'Nickname'});
+    doc=update(doc,2,{type:'person',subject:'Family representative',facet:'story role',
+        status:'Representative',description:'Handles ongoing family affairs.'});
+    assert.deepEqual(latest(doc).map(state=>state.subject),['Named child','Family representative']);
+});
+
 test('historical major events are recalled but recollected person states and older event versions do not replace current facts',()=>{
     const incident={type:'event',subject:'Incident',facet:'Outcome'};
     let doc=update(blankState(),0,{...incident,temporal:'past',status:'Resolved',description:'The incident had ended.'});

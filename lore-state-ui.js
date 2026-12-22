@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
+export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=>{}}) {
     const root=document.createElement('section');
     root.style.cssText='text-align:left;overflow-wrap:anywhere;min-width:0';
     const add=(parent,tag,text='')=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
@@ -13,10 +13,11 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
     add(management,'summary','분석·백업 관리');
     const tools=add(management,'div');tools.style.cssText='display:flex;flex-wrap:wrap;gap:.5em;margin:.75em 0';
     const status=add(root,'p');status.setAttribute('role','status');
+    const draftActions=add(root,'div');
     const search=add(root,'input');search.type='search';search.placeholder='이름·상태 검색';search.className='text_pole';
     const results=add(root,'div');
     const cancel=add(tools,'button','분석 중단');cancel.className='menu_button';cancel.onclick=()=>manager.cancel();
-    let busy=false, paintEpoch=0, editing=null;
+    let busy=false, disposed=false, paintEpoch=0, editing=null, offered=null;
     function button(parent,label,action) {
         const node=add(parent,'button',label);node.className='menu_button';node.type='button';
         node.onclick=()=>void perform(action);return node;
@@ -29,12 +30,13 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
         finally{busy=false;toggle.checked=manager.enabled();sync();}
     }
     async function build(options) {
-        if (!await confirm(options.rebuild?
+        if (!await confirm(options.resume?
+            '중단된 작업에서 아직 확인하지 못한 원문 구간을 다시 분석할까요?':options.rebuild?
             '현재 상태 인덱스를 다시 분석해 바꿀까요? AI 호출 비용이 발생할 수 있어요.':options.findMissing?
             '이미 분석한 원문도 다시 읽고 빠진 인물과 주요 사건을 추가할까요? AI 호출 비용이 발생할 수 있어요.':
             '연결된 로어북을 상태 분석할까요? AI 호출 비용이 발생할 수 있어요.')) return;
         assertCurrent();
-        const result=await manager.run({...options,progress:(done,total)=>{status.textContent='상태 분석 '+done+' / '+total;sync();}});
+        const result=await manager.run({...options,stage:true,progress:(done,total)=>{status.textContent='상태 분석 '+done+' / '+total;sync();}});
         status.textContent=manager.document().error || '상태 분석 완료 · '+result+'개 원문 구간';
     }
     button(tools,'기존 로어북으로 상태 인덱스 생성',()=>build({}));
@@ -60,15 +62,40 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
     toggle.onchange=()=>void perform(()=>manager.toggle(toggle.checked));
     function sync(){
         cancel.style.display=manager.busy()?'':'none';
-        resume.style.display=manager.document().task?'':'none';
+        const task=manager.document().task;
+        resume.style.display=task&&!task.ready?'':'none';
+    }
+    async function offerDraft(task) {
+        if(disposed || !review || !task?.ready || offered===task || manager.busy()) return false;
+        offered=task;
+        if(manager.wasOffered?.(task))return false;
+        const draft=await manager.resolve({includeDisabled:true,previewRebuild:true});
+        if(disposed || draft.doc.task!==task || !draft.states.length)return false;
+        assertCurrent();
+        const {content,checked}=createStateDraftSelection(draft.states);
+        if(!await review(content) || disposed)return false;
+        assertCurrent();
+        const ids=checked();
+        if(!ids.length)return false;
+        const count=await manager.applyDraft(task,ids);
+        status.textContent=`선택한 상태 ${count}개를 적용했어요.`;
+        return true;
     }
     async function paint(){
+        if(disposed)return;
         assertCurrent();
         const epoch=++paintEpoch;
         const view=await manager.resolve({includeDisabled:true});
         if(epoch!==paintEpoch)return;
+        if(await offerDraft(view.doc.task))return paint();
+        if(disposed || epoch!==paintEpoch)return;
         results.replaceChildren();
+        draftActions.replaceChildren();
         if(view.doc.error&&!status.textContent)status.textContent=view.doc.error;
+        if(view.doc.task?.rebuild && !view.doc.task.ready){
+            add(draftActions,'p','아래는 현재 저장된 상태예요. 분석이 끝나면 적용할 항목을 선택할 수 있어요.');
+            if(!manager.busy())button(draftActions,'남은 구간 이어하기',()=>build({resume:true}));
+        }
         if(view.reviewCount) {
             add(results,'p',`지속 여부를 다시 확인할 이전 기록 ${view.reviewCount}개가 있어요. 현재 상태에서 보류 중이에요.`);
             button(results,'새 기준으로 전체 상태 갱신',()=>build({rebuild:true}));
@@ -115,8 +142,8 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
     }
     search.oninput=()=>{editing=null;void paint().catch(error=>{status.textContent=error.message;});};
     let tracking=false;
-    root.dispose=manager.subscribeProgress?.(progress=>{
-        if(progress){
+    const unsubscribe=manager.subscribeProgress?.(progress=>{
+        if(progress && manager.isCurrentProgress?.(progress)!==false){
             tracking=true;
             status.textContent=progress.total?`상태 분석 ${progress.done} / ${progress.total}`:'분석할 로어북 읽는 중…';
         }else if(tracking){
@@ -126,6 +153,35 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
         }
         sync();
     });
+    root.dispose=()=>{disposed=true;unsubscribe?.();};
     sync();void paint().catch(error=>{status.textContent=error.message;});
     return root;
+}
+
+export function createStateDraftSelection(states,name='') {
+    const add=(parent,tag,text='')=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
+    const content=add(document.createDocumentFragment(),'section');
+    content.style.cssText='text-align:left;overflow-wrap:anywhere';
+    add(content,'h3','상태 갱신 초안');
+    if(name)add(content,'p',name);
+    const selectors=[];
+    const controls=add(content,'div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:.5em';
+    for(const [label,checked] of [['전체 선택',true],['전체 해제',false]]){
+        const control=add(controls,'button',label);control.type='button';control.className='menu_button';
+        control.onclick=()=>{for(const {checkbox} of selectors)checkbox.checked=checked;};
+    }
+    for(const [label,event] of [['인물',false],['주요 사건',true]]){
+        const records=states.filter(state=>(state.type==='event')===event);
+        if(!records.length)continue;
+        add(content,'h4',label);
+        for(const state of records){
+            const row=add(content,'label');row.className='checkbox_label';row.style.cssText='display:flex;align-items:flex-start;gap:.5em;margin:.5em 0';
+            const checkbox=add(row,'input');checkbox.type='checkbox';checkbox.checked=true;
+            const copy=add(row,'span');
+            add(copy,'strong',(state.ko?.subject||state.subject)+' · '+(state.ko?.status||state.status));
+            add(copy,'div',state.ko?.description||state.description);
+            selectors.push({id:state.id,checkbox});
+        }
+    }
+    return {content,checked:()=>selectors.filter(({checkbox})=>checkbox.checked).map(({id})=>id)};
 }

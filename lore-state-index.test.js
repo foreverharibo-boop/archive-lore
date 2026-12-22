@@ -21,6 +21,105 @@ const person={subject:'Maren',facet:'whereabouts',type:'person'};
 const latest=(doc,chat=messages,books=rows)=>currentStates(doc,chat,books);
 const unit=(i,index=0)=>({entryId:entryId(book,i),index,text:entries[i].content,title:entries[i].comment,source:{start:i,end:i}});
 
+test('manual analyses stage a draft and apply only selected records without removing existing states',async()=>{
+    const old=update(blankState(),0,{...person,status:'Old status',description:'Previously saved'});
+    const metadata={[STATE_KEY]:old};
+    const manager=createStateManager({context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entries.slice(0,2)}),
+        ask:async(_prompt,{sources})=>({changes:sources.map(({text,source})=>({...person,subject:'Candidate '+source,
+            status:'Verified',description:'A confirmed fact',scope:'durable',temporal:'current',confirmed:true,source,quote:text}))})});
+    await manager.run({rebuild:true,stage:true});
+    const task=manager.document().task;
+    assert.equal(task.ready,true);
+    const preview=await manager.resolve({previewRebuild:true});
+    assert.equal(preview.states.length,2);
+    assert.deepEqual((await manager.resolve()).states.map(state=>state.subject),['Maren']);
+    assert.equal(await manager.applyDraft(task,[]),0);
+    await manager.applyDraft(task,[preview.states[1].id]);
+    assert.deepEqual((await manager.resolve()).states.map(state=>state.subject),['Maren','Candidate 1']);
+    assert.equal(manager.document().task,null);
+});
+
+test('background state analysis offers its draft in another chat and only applies it to the source chat',async()=>{
+    const origin={key:'one',chatId:'original',name:'Original',messages,metadata:{}};
+    const other={key:'two',chatId:'other',messages:[],metadata:{}};
+    const writes=[];
+    let current=origin;
+    let profile='original-profile';
+    let resumeRequest;
+    let requestStarted;
+    const started=new Promise(resolve=>{requestStarted=resolve;});
+    const paused=new Promise(resolve=>{resumeRequest=resolve;});
+    let ready;
+    const manager=createStateManager({
+        context:()=>{
+            const captured=current;
+            return {...captured,save:async()=>{writes.push(captured.key);}};
+        },
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entries.slice(0,2)}),
+        ask:()=>assert.fail('Expected the captured request'),
+        snapshotAsk:()=>{
+            const captured=profile;
+            return async(_prompt,{sources},signal)=>{
+                requestStarted();
+                await paused;
+                assert.equal(captured,'original-profile');
+                assert.equal(signal.aborted,false);
+                return {changes:sources.map(({text,source})=>({...person,subject:'Candidate '+source,
+                    status:'Verified',description:'A confirmed fact',scope:'durable',temporal:'current',confirmed:true,source,quote:text}))};
+            };
+        },
+    });
+    const offered=new Promise(resolve=>manager.subscribeReady(resolve));
+    const run=manager.run({rebuild:true,stage:true});
+    await started;
+    current=other;
+    profile='other-profile';
+    manager.cancelForeground();
+    await manager.flushBackground();
+    resumeRequest();
+    await run;
+    ready=await offered;
+    assert.equal(ready.name,'Original');
+    assert.equal(ready.states.length,2);
+    assert.ok(manager.wasOffered(ready.task));
+    manager.finishReview(ready.task);
+    assert.equal(manager.wasOffered(ready.task),false);
+    assert.equal(await manager.selectBackground(ready,[ready.states[1].id]),false);
+    assert.deepEqual(other.metadata,{});
+    assert.ok(writes.every(key=>key==='one'));
+    current=origin;
+    await manager.flushBackground();
+    assert.equal(manager.document().task,null);
+    assert.deepEqual((await manager.resolve()).states.map(state=>state.id),[ready.states[1].id]);
+    assert.ok(writes.every(key=>key==='one'));
+});
+
+test('a partially verified rebuild has a separate preview and resumes only the unresolved source',async()=>{
+    const old=update(blankState(),0,{...person,status:'Old status',description:'Previously saved'});
+    const metadata={[STATE_KEY]:old};
+    let attempts=0;
+    const manager=createStateManager({context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entries.slice(0,2)}),
+        ask:async(_prompt,{sources})=>{
+            attempts++;
+            if(attempts===2)assert.deepEqual(sources.map(source=>source.text),[messages[1].mes]);
+            return {changes:sources.map(({text,source})=>({...person,
+                subject:text===messages[0].mes?'Maren':'A supporting person',
+                status:'New verified status',description:'New details',scope:'durable',temporal:'current',confirmed:true,
+                source,quote:attempts===1 && source===1?'Unverifiable citation':text}))};
+        }});
+    await assert.rejects(manager.run({rebuild:true}),/구간 1개/);
+    assert.equal((await manager.resolve()).states[0].status,'Old status');
+    const draft=await manager.resolve({previewRebuild:true});
+    assert.ok(draft.preview);
+    assert.equal(draft.states[0].status,'New verified status');
+    assert.equal(draft.states.length,1);
+    await manager.run({resume:true});
+    assert.equal((await manager.resolve()).states.length,2);
+    assert.equal(manager.document().task,null);
+});
+
 test('missing-state review revisits analyzed text and protects existing current states',async()=>{
     const first=input(0),second=input(1);
     first.evidence.key+=':0';

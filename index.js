@@ -5324,7 +5324,7 @@ function populateInlineButtons() {
         markStmbPopup(dialog);
         return await dialog.show()===POPUP_RESULT.AFFIRMATIVE;
       };
-      const node=createStatePanel(manager,{confirm,types:STATE_TYPES,assertCurrent});
+      const node=createStatePanel(manager,{confirm,review:reviewArchiveStateDraft,types:STATE_TYPES,assertCurrent});
       const popup=new Popup(node,POPUP_TYPE.TEXT,'',{cancelButton:'닫기',wide:true,large:true,allowVerticalScrolling:true,okButton:false});
       markStmbPopup(popup);
       try {await popup.show();}
@@ -10192,7 +10192,16 @@ $(document).ready(() => {
 });
 
 // Narrow bridge: the fork uses the original workflows rather than reimplementing them.
+async function reviewArchiveStateDraft(content) {
+  const dialog=new Popup(content,POPUP_TYPE.CONFIRM,'',{
+    okButton:'선택한 항목 적용',cancelButton:'닫기',wide:true,large:true,allowVerticalScrolling:true,
+  });
+  markStmbPopup(dialog);
+  return await dialog.show()===POPUP_RESULT.AFFIRMATIVE;
+}
+
 if (globalThis.archiveLoreFork) globalThis.archiveLoreMemoryBooks = {
+  reviewStateDraft:reviewArchiveStateDraft,
   sideTemplates: listTemplates, sideSearchExclusions: getSideSearchExclusions,
   initialize: init, open: showSettingsPopup, settings: initializeSettings, busy: isMemoryProcessing,
   collect: collectNextArchiveLore, collectRange: runSceneMemoryRange, collectDates: collectArchiveDates, catchup: handleStmbCatchupCommand, undo: undoLastArchiveCollection, stop: stmbStopAllInFlight,

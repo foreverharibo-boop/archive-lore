@@ -10,7 +10,8 @@ const hash = text => sha256Bytes(new TextEncoder().encode(text));
 const clean = (value, size) => typeof value === 'string' ? value.trim().replace(/[<>\r\n]/g,' ').slice(0,size) : '';
 const normalize = text => text.normalize('NFKC').toLowerCase().trim();
 const present = change => change.temporal === 'current' || change.temporal === 'dated';
-export const blankState = () => ({version:1, enabled:false, changes:[], processed:[], overrides:{}, task:null, error:''});
+export const blankState = () => ({version:1, enabled:true, changes:[], processed:[], overrides:{}, task:null, error:''});
+const quoteKey = text => text.normalize('NFKC').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\s+/g,' ').trim();
 export function readState(metadata) {
     const value = metadata?.[STATE_KEY];
     return value?.version === 1 && Array.isArray(value.changes) ? value : blankState();
@@ -89,10 +90,15 @@ export function applyStateResponse(doc, raw, inputs) {
     if (!Array.isArray(parsed?.changes) || parsed.changes.length > 120) throw Error('상태 분석 응답 형식이 올바르지 않아요.');
     const changes = [...doc.changes], known = new Map(changes.map(change=>[change.id,change]));
     const references=new Map();
+    const unresolved=new Set();
+    const textKeys=inputs.map(input=>quoteKey(input.text));
     for (const item of parsed.changes) {
         if (!item || !Object.hasOwn(STATE_TYPES,item.type) || item.confirmed !== true) continue;
-        const input = inputs[item.source];
-        const quote = clean(item.quote,240), facet = clean(item.facet,100), subject = clean(item.subject,120);
+        const requested = /^\d+$/.test(String(item.source)) ? Number(item.source) : -1;
+        const quote = clean(quoteKey(typeof item.quote==='string'?item.quote:''),240), facet = clean(item.facet,100), subject = clean(item.subject,120);
+        const candidates=quote?textKeys.flatMap((text,i)=>text.includes(quote)?[i]:[]):[];
+        const index=candidates.includes(requested)?requested:candidates.length===1?candidates[0]:-1;
+        const input=inputs[index];
         const status = clean(item.status,140), description = clean(item.description,340);
         const parsedDate = normalizeStoryDate(item.date);
         const suppliedDate = parsedDate && (input?.date === parsedDate ||
@@ -100,9 +106,11 @@ export function applyStateResponse(doc, raw, inputs) {
         const date = suppliedDate ? parsedDate : item.temporal==='current' ? input?.date : null;
         const temporal = item.temporal==='dated'&&!date ? 'past' : item.temporal;
         if (!input || !quote || !facet || !subject || !status || !description ||
-            !clean(input.text, input.text.length).includes(quote) ||
             !['current','dated','past'].includes(temporal) || temporal === 'dated' && !date)
-            throw Error('상태 분석 응답의 인용문이나 원본 번호를 확인할 수 없어요.');
+        {
+            for(const i of index>=0?[index]:inputs[requested]?[requested]:inputs.keys())unresolved.add(i);
+            continue;
+        }
         const aliases = [...new Set([subject,...(Array.isArray(item.aliases)?item.aliases:[]).slice(0,8).map(alias=>clean(alias,120)).filter(Boolean)])];
         const proposed = known.get(item.id);
         const same = proposed && proposed.type === item.type && normalize(proposed.facet) === normalize(facet)
@@ -118,7 +126,7 @@ export function applyStateResponse(doc, raw, inputs) {
         changes.push(change);
         known.set(id,change);
     }
-    return {...doc,changes,processed:[...doc.processed,...inputs.map(input=>input.evidence)]};
+    return {...doc,changes,processed:[...doc.processed,...inputs.filter((_,i)=>!unresolved.has(i)).map(input=>input.evidence)]};
 }
 
 const terms = state => [state.facet,...(state.type==='person'?state.aliases:[])].map(normalize).filter(term=>term.length>=2);

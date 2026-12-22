@@ -103,7 +103,7 @@ test('durable chat metadata isolates chats, resumes a stopped analysis, and rest
     assert.equal(await manager.run(),0);
     const backup=manager.backup();
     key='two';
-    assert.equal(manager.enabled(),false);
+    assert.equal(manager.enabled(),true);
     assert.equal((await manager.resolve()).states.length,0);
     key='one';
     await manager.reset();
@@ -115,4 +115,17 @@ test('durable chat metadata isolates chats, resumes a stopped analysis, and rest
     const broken=createStateManager({...host,context:()=>({...host.context(),save:async()=>{throw Error('disk');}})});
     await assert.rejects(broken.reset(),/disk/);
     assert.equal((await manager.resolve()).states.length,1);
+});
+
+test('a malformed citation does not discard a verified state and leaves its source eligible for retry',()=>{
+    const a=input(0), b=input(1);
+    a.text='Maren\nworked at the palace.';
+    const shared={...person,status:'Employed',description:'Works at the palace',confirmed:true,temporal:'current'};
+    const result=applyStateResponse(blankState(),{changes:[
+        {...shared,source:1,quote:'Maren worked at the palace.'},
+        {...shared,source:1,quote:'A line absent from the source.'},
+    ]},[a,b]);
+    assert.equal(result.changes.length,1);
+    assert.equal(result.changes[0].evidence.key,a.evidence.key);
+    assert.deepEqual(result.processed.map(e=>e.key),[a.evidence.key]);
 });

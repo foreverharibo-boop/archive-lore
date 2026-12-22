@@ -142,7 +142,7 @@ export function createStateManager(host) {
                     alias.length>=2 && haystack.includes(alias.normalize('NFKC').toLowerCase())))])].slice(0,35);
                 options.progress?.(completed,pending.length);
                 const response=await host.ask(STATE_PROMPT,{known:related.map(({id,type,subject,facet,aliases,status})=>({id,type,subject,facet,aliases,status})),
-                    sources:batch.map(({title,text,date})=>({title,text,date}))},controller.signal);
+                    sources:batch.map(({title,text,date},source)=>({source,title,text,date}))},controller.signal);
                 check();
                 doc=applyStateResponse(doc,response,batch);
                 completed+=batch.length;
@@ -156,7 +156,14 @@ export function createStateManager(host) {
             const keys = new Set(inputs.map(input=>input.evidence.key));
             if (doc.processed.some(e=>keys.has(e.key) && !validEvidence(e,ctx.messages,fresh))) throw Error('분석 중 원본이 바뀌었어요. 다시 확인해 주세요.');
             const overrides = rebuild ? Object.fromEntries(Object.entries(original.overrides).filter(([id])=>doc.changes.some(change=>change.id===id))) : original.overrides;
-            await save(ctx,{...doc,enabled:original.enabled,overrides,task:null,error:''});
+            const completedKeys=new Set(doc.processed.map(e=>e.key));
+            const unresolved=pending.filter(input=>!completedKeys.has(input.evidence.key)).length;
+            const error=unresolved?`원본 근거를 확인하지 못한 구간 ${unresolved}개를 남겼어요. 누락된 상태 갱신으로 재시도할 수 있어요.`:'';
+            if(rebuild && unresolved){
+                await save(ctx,{...original,error,task:{rebuild:true,draft:{changes:doc.changes,processed:doc.processed}}});
+                throw Error(error);
+            }
+            await save(ctx,{...doc,enabled:original.enabled,overrides,task:null,error});
             options.progress?.(pending.length,pending.length);
             return pending.length;
         } catch (error) {

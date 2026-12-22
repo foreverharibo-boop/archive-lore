@@ -20,9 +20,9 @@ import { createInjectionView, mountInjectionMenu } from './lore-injection-view.j
 
 globalThis.archiveLoreFork=true;
 configureArchiveToastTheme(() => nativePreferences(extension_settings.STMemoryBooks));
-await import('./index.build.js?v=state-draft-save-0514');
+await import('./index.build.js?v=state-person-profiles-0515');
 await globalThis.archiveLoreMemoryBooks.initialize();
-await import('./archive-lore.js?v=state-draft-save-0514');
+await import('./archive-lore.js?v=state-person-profiles-0515');
 const native=globalThis.archiveLoreMemoryBooks;
 const search=()=>globalThis.archiveLoreSearch;
 installSettingsHelp({

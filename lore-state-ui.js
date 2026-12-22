@@ -73,7 +73,7 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
         if(view.doc.error&&!status.textContent)status.textContent=view.doc.error;
         const needle=search.value.trim().toLowerCase();
         const rows=view.states.filter(state=>(!filter.value||state.type===filter.value) &&
-            (!needle||[state.subject,state.facet,state.description,state.status,...state.aliases].join(' ').toLowerCase().includes(needle)));
+            (!needle||[state.subject,state.facet,state.description,state.status,...state.aliases,...Object.values(state.ko || {})].join(' ').toLowerCase().includes(needle)));
         if(!rows.length)add(results,'p','표시할 상태가 없어요.');
         page=Math.min(page,Math.max(0,Math.ceil(rows.length/pageSize)-1));
         add(results,'small',rows.length+'개 상태');
@@ -81,7 +81,8 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
             const card=add(results,'details');
             card.name='archive-lore-state-record';
             card.style.cssText='padding:.6em .25em;border-bottom:1px solid var(--SmartThemeBorderColor)';
-            const headline=add(card,'summary',state.subject+' · '+state.status);
+            const view={...state,...Object.fromEntries(Object.entries(state.ko || {}).filter(([,text])=>text))};
+            const headline=add(card,'summary',view.subject+' · '+view.status);
             headline.style.cursor='pointer';
             card.open=opened===state.id;
             card.addEventListener('toggle',()=>{
@@ -90,31 +91,30 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
                     for(const other of results.children)if(other!==card && other.tagName==='DETAILS')other.open=false;
                 }else if(opened===state.id)opened=null;
             });
-            add(card,'small',types[state.type]+' · '+state.facet+' · '+(state.date||'메시지 #'+state.evidence.source.end));
-            add(card,'p',state.description);
+            add(card,'small',types[state.type]+' · '+view.facet+' · '+(state.date||'메시지 #'+state.evidence.source.end));
+            add(card,'p',view.description);
             const evidence=add(card,'details');
-            add(evidence,'summary','변경 이력·원본 근거 ('+state.history.length+')');
+            add(evidence,'summary','변경 이력 ('+state.history.length+')');
             const history=add(evidence,'ul');
             const items=[...state.history].reverse();
             function appendEvidence(start){
               for(const change of items.slice(start,start+8)){
-                const [book,uid]=JSON.parse(change.evidence.anchors[0].id);
-                add(history,'li',(change.date||'#'+change.evidence.source.end)+' · '+change.status+' · '+book+' #'+uid+' · '+change.quote);
+                add(history,'li',(change.date||'메시지 #'+change.evidence.source.end)+' · '+(change.ko?.status||change.status));
               }
             }
             appendEvidence(0);
             if(items.length>8){
                 let next=8;
-                const more=add(evidence,'button','근거 더 보기');more.className='menu_button';more.type='button';
+                const more=add(evidence,'button','이력 더 보기');more.className='menu_button';more.type='button';
                 more.onclick=()=>{appendEvidence(next);next+=8;if(next>=items.length)more.remove();};
             }
             const editor=add(card,'details');
-            add(editor,'summary',state.manual?'수동 수정됨 · 편집':'상태 편집');
-            const label=add(editor,'label','현재 상태');
-            const input=add(label,'input');input.className='text_pole';input.value=state.status;input.maxLength=140;
-            const description=add(editor,'textarea');description.className='text_pole';description.value=state.description;description.maxLength=340;description.setAttribute('aria-label','상태 설명');
-            button(editor,'수정 저장',()=>manager.edit(state.id,{status:input.value.trim().replace(/[<>\r\n]/g,' ')||state.status,
-                description:description.value.trim().replace(/[<>]/g,' '),manual:true}));
+            add(editor,'summary','한국어 표시 편집');
+            const label=add(editor,'label','화면에 표시할 상태');
+            const input=add(label,'input');input.className='text_pole';input.value=view.status;input.maxLength=140;
+            const description=add(editor,'textarea');description.className='text_pole';description.value=view.description;description.maxLength=340;description.setAttribute('aria-label','상태 설명');
+            button(editor,'수정 저장',()=>manager.edit(state.id,{ko:{status:input.value.trim().replace(/[<>\r\n]/g,' ')||view.status,
+                description:description.value.trim().replace(/[<>]/g,' ')},manual:true}));
             button(editor,'상태 삭제',async()=>{if(await confirm('이 상태를 삭제할까요?')){assertCurrent();await manager.edit(state.id,{deleted:true});}});
         }
         if(rows.length>pageSize){

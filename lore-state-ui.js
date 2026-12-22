@@ -181,6 +181,8 @@ export function createStateDraftSelection(states,name='',personOnly=false) {
             const row=add(content,'label');row.className='checkbox_label';row.style.cssText='display:flex;align-items:flex-start;gap:.5em;margin:.5em 0';
             const checkbox=add(row,'input');checkbox.type='checkbox';checkbox.checked=true;
             const copy=add(row,'span');
+            copy.style.setProperty('color','var(--SmartThemeBodyColor, inherit)','important');
+            copy.style.setProperty('-webkit-text-fill-color','currentColor','important');
             add(copy,'strong',(state.ko?.subject||state.subject)+' · '+(state.ko?.status||state.status));
             add(copy,'div',state.ko?.description||state.description);
             selectors.push({id:state.id,checkbox});

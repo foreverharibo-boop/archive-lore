@@ -17,6 +17,7 @@ export const FEATURE_GROUPS = [
     ]],
     ['검색·주입', '저장된 기억을 찾아 다음 답변에 전달합니다. 수집과 별도로 설정할 수 있습니다.', [
         ['al-search-settings','검색·임베딩 설정','임베딩 키, 검색 방식, 참고 대화 수와 주입 상한을 설정합니다.'],
+        ['al-state-index','상태 인덱스','이 채팅의 최신 상태와 원본 근거를 관리합니다.'],
         ['al-search-tools','임베딩·주입 확인','남은 임베딩, 검색 미리보기, 최근 주입과 턴별 TXT 기록을 확인합니다.'],
     ]],
     ['화면·연결', '', [['al-preferences','로어북 연결·테마','기억을 저장할 로어북과 아카이브 로어 색상을 선택합니다.']]],
@@ -31,7 +32,7 @@ export const FEATURE_GROUPS = [
 const PANES = [
     ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover']],
     ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-consolidation-recovery','stmb-pending-progress']],
-    ['settings','설정','연결과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-general-settings']],
+    ['settings','설정','연결과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','al-state-index','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-general-settings']],
 ];
 
 export function restoreFeatureButtons(root) {

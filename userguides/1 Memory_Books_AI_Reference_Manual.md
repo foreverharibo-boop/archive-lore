@@ -4008,6 +4008,14 @@ The Consolidation Prompt Manager provides one Archive Lore default, **아카이�
 
 Built-ins appear without copying their text into user storage. Editing saves an override that survives reloads; a valid custom default selection remains selected. When no usable custom default remains, the Archive preset is the fallback. Existing fingerprint-based migration removes only unchanged retired Memory Books prompt text, preserving edited/custom prompts and saved lorebook entries. The new built-in selection survives save/reload and JSON export/import. This does not restore legacy built-ins, add automatic execution, or change the ordinary collection or side prompts.
 
+## Archive Lore State Index
+
+Open State Index from advanced settings or the simple-mode home. The setting is per chat and starts off. Generate from the linked lorebook or update missing sources when ready to make analysis requests. Each analysis processes a bounded group of source excerpts. The rebuild drafts and their verified checkpoints live in the chat metadata until the run finishes. After a stop or failure, resume to continue from the saved checkpoint. No migration makes analysis requests automatically.
+
+The SillyTavern chat file stores the versioned index, change history, evidence, and manual edits. A state can link to original text or to a specific collected entry. The index drops invalid evidence from recall each time it is read. Chat branch copies reuse verified evidence retained in the child and follow copied lorebook names. Collection undo and reset trim changes in the affected range. JSON backup and restore are available in the management panel. Restore checks the source ranges against the current chat. Entries without a verifiable association to the current chat are skipped during historical analysis.
+
+State-enabled collection updates after the original memory has saved. Analysis has a separate request on this path because collection formats and presets can use different response schemas. Failed analysis leaves saved memories intact. During generation, State Index uses existing selection requests and local lookup only. The selected memories and their linked state are budgeted together. Use the existing full injection view to inspect the state block. Server recall requires the matching updated Archive Lore server plugin.
+
 ## Archive Lore simple mode
 
 Opening or refreshing simple mode skips the hidden preview of the previously selected scene. Choosing Collect now still validates the new range and warns if it contains no visible messages.

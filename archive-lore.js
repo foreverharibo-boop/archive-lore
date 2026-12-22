@@ -1,4 +1,6 @@
 import { simpleSearchSettings } from './lore-simple-mode.js';
+import { createStateManager } from './lore-state-manager.js';
+import { STATE_TYPES } from './lore-state-index.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { recallMentionMessages } from './lore-mention-context.js';
 import { createSearchPolicyStore } from './lore-search-policy-store.js';
@@ -44,6 +46,7 @@ import { translate } from '../../../i18n.js';
 // Native reader support: installers must not patch this source for Weave Kit.
 export const WEAVE_KIT_ARCHIVE_PROTOCOL = 2;
 const PROMPT = 'archive-lore-recalled', CORE_PROMPT = 'archive-lore-core', GUIDANCE_PROMPT = 'archive-lore-guidance';
+const STATE_PROMPT_SLOT = 'archive-lore-state-index';
 let ui, recalled = new Set(), activeBooks = [], writing = false, generationInFlight=false;
 let nativeInjection=null;
 const simulationCapture=createSimulationCapture();
@@ -67,6 +70,31 @@ function chatContext() {
         name: c.groupId ? c.name2 || '그룹 대화' : `${c.name2 || ''} × ${c.name1 || ''}`, messages: c.chat || [] };
 }
 function chatSettings() { return getContext().chatMetadata?.[NS] || {}; }
+const stateIndex=createStateManager({
+    context:()=>{
+        const c=getContext();
+        return {...chatContext(),chatId:c.getCurrentChatId?.() || c.chatId,metadata:c.chatMetadata,save:()=>c.saveMetadata()};
+    },
+    books:()=>baseBooks(),loadBook,bookExists:name=>world_names.includes(name),
+    canBuild:()=>!globalThis.archiveLoreMemoryBooks?.busy?.() && !controller.state().busy && !generationInFlight && !writing,
+    ask:(system,data,signal)=>ask(getContext(),
+        extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled
+            ? extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple.connectionId
+            : extension_settings.STMemoryBooks?.profiles?.[extension_settings.STMemoryBooks.defaultProfile]?.archiveLoreConnectionProfileId || settings().profile,
+        system,data,signal,5500),
+    changed:()=>{controller.clearRecall();backgroundRecall.cancel();},
+});
+globalThis.archiveLoreStateIndex=stateIndex;
+async function lookupStates() {
+    if(!stateIndex.enabled())return null;
+    const started=Date.now();
+    try {
+        const view=await stateIndex.resolve();
+        return {states:view.states,books:view.books,lookupMs:Date.now()-started,error:view.doc.error,types:STATE_TYPES};
+    } catch(error) {
+        return {states:[],books:new Map(),lookupMs:Date.now()-started,error:error.message};
+    }
+}
 const searchPolicy=createSearchPolicyStore({
     context:()=>{const c=getContext();return {key:chatContext().key,avatar:c.characters?.[c.characterId]?.avatar,groupId:c.groupId,
         characterName:c.name2,chatName:c.getCurrentChatId?.() || c.chatId};},
@@ -181,6 +209,7 @@ async function ensureBook() {
     await c.saveMetadata(); return name;
 }
 function clearPrompts() {
+    getContext().setExtensionPrompt(STATE_PROMPT_SLOT,'',extension_prompt_types.IN_CHAT,1,false);
     getContext().setExtensionPrompt(PROMPT,'',extension_prompt_types.IN_CHAT,1,false);
     getContext().setExtensionPrompt(CORE_PROMPT,'',extension_prompt_types.IN_CHAT,1,false);
     getContext().setExtensionPrompt(GUIDANCE_PROMPT,'',extension_prompt_types.IN_CHAT,1,false);
@@ -206,6 +235,7 @@ const vectorStore=sharedVectorStore({local:createVectorStore(),call:serverCall,
 const searchViewListeners=new Set();
 function notifySearchViews(){for(const listener of searchViewListeners){try{listener();}catch(e){console.warn('[Archive Lore] View refresh failed',e);}}}
 const localController = createLoreController({
+    lookupStates,
     diagnostics,profileInfo:()=>{const profiles=getContext().extensionSettings?.connectionManager?.profiles || [];return profiles.filter(p=>[settings().profile,settings().searchProfile,getContext().extensionSettings?.connectionManager?.selectedProfile].includes(p.id)).map(p=>({id:p.id,name:p.name,model:p.model}));},
     settings, context:chatContext, books, target, initialStart:()=>chatSettings().initialStart || 0,
     ensureBook, loadBook, saveBook,
@@ -255,7 +285,10 @@ const serverInput=async(kind,options,report=async()=>{})=>{
             const status=await step('weave-kit-capability',()=>serverCall('/status'));
             if(!status.capabilities?.includes('weaveKitArchiveV2'))throw Error('Weave Kit 슬롯을 검색하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
         }
-        return {context,weaveKit:kit,chat:{group:!!c.groupId,id:c.getCurrentChatId?.()||c.chatId,avatar:c.characters?.[c.characterId]?.avatar},settings:config,templates,books:kit?[...storedSearchBooks(),kit.name]:storedSearchBooks(),target:target(),initialStart:chatSettings().initialStart||0,options,entryTemplate};
+        const stateView=kind==='recall'?await lookupStates():null;
+        if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 접수하지 않았어.');
+        return {context,weaveKit:kit,chat:{group:!!c.groupId,id:c.getCurrentChatId?.()||c.chatId,avatar:c.characters?.[c.characterId]?.avatar},settings:config,templates,books:kit?[...storedSearchBooks(),kit.name]:storedSearchBooks(),target:target(),initialStart:chatSettings().initialStart||0,options,entryTemplate,
+            ...(stateView?{stateView:{states:stateView.states,lookupMs:stateView.lookupMs,error:stateView.error}}:{})};
 };
 const controller=createServerController({local:localController,enabled:()=>!!settings()?.serverEnabled,settings,context:chatContext,call:serverCall,
     cancelBackground:()=>backgroundRecall.cancel(),
@@ -434,6 +467,10 @@ async function intercept(_chat,_contextSize,abort,type) {
             getContext().setExtensionPrompt(GUIDANCE_PROMPT,result.guidance||'',extension_prompt_types.IN_CHAT,1,false);
             slots=[{name:PROMPT,text:result.text,position:'IN_CHAT',depth:1},{name:CORE_PROMPT,text:result.core,position:'IN_CHAT',depth:1},{name:GUIDANCE_PROMPT,text:result.guidance||'',position:'IN_CHAT',depth:1}];
         }
+        if(native && result.stateText){
+            getContext().setExtensionPrompt(STATE_PROMPT_SLOT,result.stateText,extension_prompt_types.IN_CHAT,1,false);
+            slots.push({name:STATE_PROMPT_SLOT,text:result.stateText,position:'IN_CHAT',depth:1});
+        }
         await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,route:native?'world-info':'relay-slots',slots,selected:[...result.selected]});
         if(epoch===generationEpoch && !generationStopped){
             pendingGeneration={trace,key:context.key,messageCount:context.messages.length,simulation:!!simulation,mentionMessages:recallMentionMessages(context.messages,{generationType:type,simulationContext})};
@@ -500,7 +537,7 @@ function init() {
     });
     eventSource.on(event_types.WORLDINFO_UPDATED,()=>controller.invalidateEmbeddingCounts());
     for(const event of [event_types.CHAT_CHANGED,event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED,event_types.MESSAGE_RECEIVED])if(event)eventSource.on(event,()=>controller.invalidateEmbeddingCounts());
-    eventSource.on(event_types.CHAT_CHANGED,()=>{simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
+    eventSource.on(event_types.CHAT_CHANGED,()=>{stateIndex.cancel();simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
     for(const event of [event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED])if(event)eventSource.on(event,()=>{injectionRecorder.invalidate();backgroundRecall.cancel();controller.cancel();clearPrompts();});
     if(event_types.GENERATION_STARTED)eventSource.on(event_types.GENERATION_STARTED,(_type,_options,dryRun)=>{simulationCapture.capture({type:_type,options:_options,dryRun,prompts:getContext().extensionPrompts,chat:getContext().chat});if(dryRun)return;generationStopped=false;generationInFlight=true;});
     if(event_types.MESSAGE_RECEIVED)eventSource.on(event_types.MESSAGE_RECEIVED,async index=>{

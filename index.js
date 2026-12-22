@@ -1,5 +1,7 @@
 import { simpleMode, simpleSettings, SIMPLE_CONSOLIDATION_ENTRY_SETTINGS } from './lore-simple-mode.js';
 import { createSimpleHome, createSimpleToggle } from './lore-simple-ui.js';
+import { createStatePanel } from './lore-state-ui.js';
+import { STATE_KEY, STATE_TYPES, pruneState, readState, rebindStateBooks } from './lore-state-index.js';
 import { ARCHIVE_CONSOLIDATION_PRESET_KEY, getDefaultArcPrompt } from './templatesArcPrompts.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { retireStockProfilePrompts } from './lore-retired-prompts.js';
@@ -313,7 +315,7 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
  */
 let archiveDateCollection = null;
 export function isMemoryProcessing() {
-  return !!archiveDateCollection || !!globalThis.archiveLoreUndoing || isProcessingMemory || hasActiveStmbJobs(getStmbChatKey());
+  return !!archiveDateCollection || !!globalThis.archiveLoreUndoing || !!globalThis.archiveLoreStateIndex?.busy() || isProcessingMemory || hasActiveStmbJobs(getStmbChatKey());
 }
 
 export { currentProfile };
@@ -472,7 +474,16 @@ function getBranchLorebookController() {
       return method(message, translate("STMemoryBooks", "index.toast.title"), options);
     },
     clearNotification: notification => toastr.clear(notification),
-    afterSuccess: () => eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT),
+    afterSuccess: async () => {
+      if(chat_metadata?.[STATE_KEY]){
+        const old=chat_metadata[STATE_KEY],metadata=chat_metadata;
+        const mappings=metadata.STMemoryBooks?.branchLorebookCopies?.mappings || [];
+        metadata[STATE_KEY]=rebindStateBooks(pruneState(readState(metadata),chat),mappings);
+        try {await saveMetadata();}
+        catch(error){metadata[STATE_KEY]=old;throw error;}
+      }
+      await eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT);
+    },
 
     logger: console,
   });
@@ -550,6 +561,10 @@ async function handleChatChanged(chatId) {
   }
   progressChatLoaded();
   await getBranchLorebookController().handleChatChanged(chatId);
+  if(chat_metadata?.[STATE_KEY] && getCurrentChatId()===chatId && !globalThis.archiveLoreStateIndex?.busy()) {
+    try {await globalThis.archiveLoreStateIndex?.prune();}
+    catch (error) {console.warn('[Archive Lore] State Index chat validation',error);}
+  }
   console.log(
     translate(
       "STMemoryBooks: Chat changed - updating scene state",
@@ -3742,6 +3757,9 @@ async function executeMemoryGeneration(
       dateCollection.savedEnd = sceneData.sceneEnd;
       dateCollection.assertCurrent();
     }
+    if (globalThis.archiveLoreStateIndex?.enabled() && savedMemoryChat === chat && getStmbChatKeySafe() === memoryOriginSnapshot.chatKey) {
+      await updateStateAfterCollection(addResult,lorebookValidation.name,sceneData,compiledScene);
+    }
     try {
       const connDbg =
         profileSettings?.effectiveConnection ||
@@ -4166,6 +4184,17 @@ async function completeQueuedMemoryPostSave({
   }
 }
 
+async function updateStateAfterCollection(result,book,scene,compiled) {
+  const manager=globalThis.archiveLoreStateIndex;
+  const ids=new Set((result.entryIds || [result.entryId]).filter(id=>id!=null).map(String));
+  if(!manager?.enabled() || !ids.size)return;
+  try {
+    await manager.run({book,ids,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
+  } catch(error) {
+    if(error.name!=='AbortError')toastr.warning('기억을 저장했지만 상태 인덱스를 갱신하지 못했어요. 관리 화면에서 누락된 상태를 갱신해 주세요.','Archive Lore');
+  }
+}
+
 async function executeQueuedMemoryJob(job, jobContext) {
   const payload = job?.payload || {};
   const sceneData = payload.sceneData;
@@ -4293,6 +4322,9 @@ async function executeQueuedMemoryJob(job, jobContext) {
   });
   jobContext.patch({ result: { ...job.result, progressStatus: progressResult.status } });
   jobContext.throwIfCancelled();
+  if(globalThis.archiveLoreStateIndex?.enabled() && getStmbChatKey(job.chatRef)===getStmbChatKey()) {
+    await updateStateAfterCollection(addResult,lorebookName,sceneData,compiledScene);
+  }
   await applyQueuedMemoryAutoHide(job, finalMemoryResult, settings);
   jobContext.throwIfCancelled();
 
@@ -5279,6 +5311,25 @@ function populateInlineButtons() {
     'al-native-consolidate': () => showSummaryConsolidationPopup({ showGoBack: true }),
     'al-preferences': () => showArchiveLorePreferences(),
     'al-search-settings': () => globalThis.archiveLoreSearch.openSettings(),
+    'al-state-index': async () => {
+      const manager=globalThis.archiveLoreStateIndex;
+      if(!manager)return;
+      if(isMemoryProcessing())throw Error('수집이나 복구를 끝낸 뒤 상태 인덱스를 열어 주세요.');
+      const key=getStmbChatKeySafe();
+      const assertCurrent=()=>{
+        if(!key || key!==getStmbChatKeySafe())throw Error('현재 채팅에서 상태 인덱스를 다시 열어 주세요.');
+      };
+      assertCurrent();
+      const confirm=async text=>{
+        const dialog=new Popup(text,POPUP_TYPE.CONFIRM,'',{okButton:'확인',cancelButton:'취소'});
+        markStmbPopup(dialog);
+        return await dialog.show()===POPUP_RESULT.AFFIRMATIVE;
+      };
+      const node=createStatePanel(manager,{confirm,types:STATE_TYPES,assertCurrent});
+      const popup=new Popup(node,POPUP_TYPE.TEXT,'',{cancelButton:'닫기',wide:true,large:true,allowVerticalScrolling:true,okButton:false});
+      markStmbPopup(popup);
+      await popup.show();
+    },
     'al-search-tools': () => globalThis.archiveLoreSearch.openTools(),
     'al-native-clear': () => {clearScene();return refreshPopupContent();},
   };
@@ -8701,10 +8752,13 @@ async function finishArchiveCollectionReset(receipt,search,context,markers,asser
     invalidatePendingProgress();
     if(options.start===0)delete markers.highestMemoryProcessed;else markers.highestMemoryProcessed=options.start-1;
     delete markers.highestMemoryProcessedManuallySet;
+    const oldState=context.chatMetadata?.[STATE_KEY];
+    if(oldState) context.chatMetadata[STATE_KEY]=pruneState(readState(context.chatMetadata),chat,{start:options.start,end:receipt.source.end});
     try {await context.saveMetadata();}
     catch(error) {
       if(previous===undefined)delete markers.highestMemoryProcessed;else markers.highestMemoryProcessed=previous;
       if(previousManual===undefined)delete markers.highestMemoryProcessedManuallySet;else markers.highestMemoryProcessedManuallySet=previousManual;
+      if(oldState)context.chatMetadata[STATE_KEY]=oldState;
       throw error;
     }
     check();
@@ -8848,7 +8902,11 @@ async function undoLastArchiveCollection() {
     invalidatePendingProgress();
     if(receipt.checkpoint<0)delete markers.highestMemoryProcessed;else markers.highestMemoryProcessed=receipt.checkpoint;
     delete markers.highestMemoryProcessedManuallySet;
-    await context.saveMetadata();assertCurrent();
+    const oldState=context.chatMetadata?.[STATE_KEY];
+    if(oldState) context.chatMetadata[STATE_KEY]=pruneState(readState(context.chatMetadata),chat,receipt.source);
+    try {await context.saveMetadata();}
+    catch(error){if(oldState)context.chatMetadata[STATE_KEY]=oldState;throw error;}
+    assertCurrent();
     await executeSlashCommands(`/unhide ${receipt.source.start}-${receipt.source.end}`);assertCurrent();
     if(chat.slice(receipt.source.start,receipt.source.end+1).some(message=>message.is_system))throw Error('메시지 숨김 해제를 완료하지 못했어. 직전 수집 되돌리기를 다시 눌러 이어서 완료해 줘.');
     await context.saveChat();assertCurrent();

@@ -52,6 +52,8 @@ export async function injectionSnapshot({key,result,recall,settings,countTokens,
             rows.push({title:row?.entry.comment || units[0].title || '제목 없음',kind:units[0].lane==='recent'?'최근 사건':'검색 기억',parts:units.slice().sort((a,b)=>a.index-b.index).map(unit=>display(row,unit.text))});
         }
     }else if(text)rows.push({title:'검색 기억',kind:'검색 기억',parts:[display(null,text)]});
+    if(result?.stateText && (recall?.units?.length || !text.includes(result.stateText)))
+        rows.push({title:'상태 인덱스',kind:'최신 상태',parts:[display(null,result.stateText)]});
     const tokens={};
     for(const [name,value] of Object.entries({core,memory:text,guidance}))tokens[name]=value?await countTokens(value):0;
     tokens.total=tokens.core+tokens.memory+tokens.guidance;

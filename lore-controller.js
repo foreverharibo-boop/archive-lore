@@ -2,6 +2,8 @@ import { blockedMemoryWords, availableNarrativeNotes, availableStorySubjects, st
 import { recallMentionMessages } from './lore-mention-context.js';
 import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEventSources, bookmarkEvents, contentFingerprint } from './lore-recent-events.js';
 import { fitRecentInjection } from './lore-recent-injection.js';
+import { linkStates, formatStates } from './lore-state-index.js';
+import { fitWithStates } from './lore-state-recall.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
 import { validateSimulationContext, SIMULATION_SEARCH_RULE } from './lore-simulation.js';
@@ -285,22 +287,53 @@ export function createLoreController(host) {
             const narrativeNotes=availableNarrativeNotes(config,blockedWords);
             const subjects=availableStorySubjects(config,blockedWords);
             const selectionConfig={...config,narrativeNotes,storySubjects:subjects};
-            const core = rows.filter(r => isCore(r.entry)).map(r => r.entry.content).join('\n\n');
+            const coreRows = rows.filter(r => isCore(r.entry));
+            const coreUnits = coreRows.map(r=>({entryId:r.id,text:r.entry.content,title:r.entry.comment}));
+            const view=await host.lookupStates?.();
+            if(view) {
+                for(const row of sourceRows)view.books.set(row.id,row.entry);
+                view.states=view.states.filter(state=>!hasExcludedWord([state.subject,state.facet,state.status,state.description].join(' '),blockedWords));
+            }
+            const coreFor = fitted => (fitted.activeCores || coreUnits).map(unit=>unit.text).join('\n\n');
+            const keptRecords = fitted => rows.filter(r=>isCore(r.entry)
+                ? (fitted.activeCores || coreUnits).some(unit=>unit.entryId===r.id)
+                : fitted.units.some(unit=>unit.entryId===r.id));
             const recentEvents=config.recentEventsEnabled ? recentEventCandidates(sourceRows,{...snapshot,messages:history}) : {units:[],skipped:[]};
             if(blockedWords.length)recentEvents.units=recentEvents.units.map(unit=>({...unit,text:filterMemoryText(unit.text,blockedWords),title:hasExcludedWord(unit.title,blockedWords)?'Memory':unit.title})).filter(unit=>unit.text.trim());
-            const fit=units=>fitRecentInjection(attachStorySubjects(units,subjects),attachStorySubjects(recentEvents.units,subjects),config,host.countTokens);
+            const fit=units=>{
+                const search=attachStorySubjects(units,subjects), recent=attachStorySubjects(recentEvents.units,subjects);
+                const pack=(selected,limit)=>fitRecentInjection(selected,recent,{...config,injectionTokens:limit},host.countTokens);
+                return view?.states.length?fitWithStates({units:search,cores:coreUnits,view,budget:config.injectionTokens,fit:pack,
+                    count:host.countTokens || estimateTokens}):pack(search,config.injectionTokens);
+            };
+            const observedStates=new Map();
+            let stateMatches=0;
+            const stateHints=batch=>{
+                if (!view?.states.length) return {};
+                const states=linkStates(view.states,batch,view.books);
+                stateMatches+=states.length;
+                for (const state of states) observedStates.set(state.id,state);
+                const linkedStates=formatStates(states.slice(0,20));
+                return linkedStates?{linkedStates}:{};
+            };
+            const stateDiagnostics=fitted=>view ? {enabled:true,total:view.states.length,lookupMs:view.lookupMs,
+                error:view.error,candidates:observedStates.size,linked:[...observedStates.values()].map(({id,subject,status,history})=>({id,subject,status,sources:history.flatMap(c=>c.evidence.anchors.map(a=>a.id))})),
+                prepared:fitted.stateText || '',stateTokens:fitted.stateTokens || 0,fitMs:fitted.stateFitMs || 0,duplicateCandidateLinks:stateMatches-observedStates.size,
+                budgetDropped:(fitted.stateDropped || []).filter(item=>!fitted.units.some(unit=>unit.entryId===item.entryId && unit.index===item.index) &&
+                    !fitted.activeCores?.some(unit=>unit.entryId===item.entryId))} : {enabled:false};
             const recent = recentDialogue(messages, referenceCount);
             const focus = retrievalFocus(messages, referenceCount);
             await log('dialogue.context', {requested:referenceCount,source:simulation?'simulation':'chat',simulationKind:simulation?.kind,generationType:options.generationType,excludedTail:simulation?0:snapshot.messages.length-messages.length, recent, sourceMessages:messages.map((m,index)=>({index,name:m.name,is_user:m.is_user,is_system:m.is_system,text:m.mes})).filter(m=>!m.is_system&&String(m.text||'').trim()).slice(-referenceCount)});
-            await log('core.records',{records:rows.filter(r=>isCore(r.entry)),text:core});
+            await log('core.records',{records:coreRows,text:coreUnits.map(unit=>unit.text).join('\n\n')});
             if (!recent.text) {
                 const fitted=await fit([]);
                 assertCurrent(snapshot,signal);
                 if(JSON.stringify(snapshot.messages)!==JSON.stringify(host.context().messages))throw Error('검색 중 대화가 바뀌었어. 다시 시도해 줘.');
                 const current=settings();
                 if(searchPolicySignature(current)!==searchPolicySignature(config) || current.recentEventsEnabled!==config.recentEventsEnabled || current.recentEventsPercent!==config.recentEventsPercent || current.injectionTokens!==config.injectionTokens)throw Error('검색 중 최근 사건 설정이 바뀌어서 주입하지 않았어.');
-                lastRecall={...fitted,recentSkipped:[...recentEvents.skipped,...(fitted.recentSkipped||[])],core,questions:[],pending:0,candidateTotal:0,mode:config.mode,records:rows.filter(r=>isCore(r.entry)||fitted.units.some(u=>u.entryId===r.id))};
-                await log('retrieval.empty',{reason:'no dialogue'});return {...fitted,core,selected:new Set(fitted.units.map(u=>u.entryId)),books:host.books()};
+                const core=coreFor(fitted);
+                lastRecall={...fitted,recentSkipped:[...recentEvents.skipped,...(fitted.recentSkipped||[])],core,questions:[],pending:0,candidateTotal:0,mode:config.mode,records:keptRecords(fitted)};
+                await log('retrieval.empty',{reason:'no dialogue',stateIndex:stateDiagnostics(fitted)});return {...fitted,core,selected:new Set(fitted.units.map(u=>u.entryId)),books:host.books()};
             }
             const chunks = [], reviewChunks = [], cacheStatus=[]; let pending = 0;
             const cacheStarted=Date.now();
@@ -383,7 +416,7 @@ export function createLoreController(host) {
                     const result=await generousRecall({candidates,
                         chunks:reviewChunks,config:selectionConfig,latestUser:focus.latestUser,dialogue:recent.text,questions,
                         ask:(system,data,signal,maxTokens)=>askRecall(config.searchProfile || config.profile,system,data,signal,maxTokens),
-                        countTokens:host.countTokens,signal,log,notify,fit});
+                        countTokens:host.countTokens,signal,log,notify,fit,stateHints});
                     fitted=result;candidateTotal=result.candidateTotal;
                     timings.selectionRequestMs=timings.selectionMs;
                     timings.selectionMs=Date.now()-selectionStarted;
@@ -400,6 +433,7 @@ export function createLoreController(host) {
                             response = await askRecall(config.searchProfile || config.profile,
                                 selectionRequestPrompt(selectionConfig,!!repair),
                                 { ...selectionTask(selectionConfig,focus.latestUser,recent.text,questions), selectionFormat:'ranked', selectionLimits:SELECTION_REFERENCE_LIMITS, memories: selectorMemories(batch),
+                                    ...stateHints(batch),
                                     batch:index+1,batchCount:batches.length,maxSelections:MAX_EVENT_SELECTIONS,injectionBudgetTokens:config.injectionTokens,
                                     ...(repair?{selectionRepair:repair}:{}),
                                     ...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{}) }, signal, 6000);
@@ -434,9 +468,10 @@ export function createLoreController(host) {
             assertCurrent(snapshot, signal);
             fitted.recentSkipped=[...recentEvents.skipped,...(fitted.recentSkipped||[])];
             if(config.recentEventsEnabled)await log('injection.recent',{limit:fitted.recentLimit,tokens:fitted.recentTokens,kept:fitted.units.filter(u=>u.lane==='recent'),skipped:fitted.recentSkipped});
+            const core=coreFor(fitted);
             lastRecall = { ...fitted, timings:{...timings}, questions: config.mode === 'questions' ? questions : [], pending,
-                candidateTotal, core, selectionFocus:config.selectionFocus, emphasisQueries, records:rows.filter(r=>isCore(r.entry)||fitted.units.some(u=>u.entryId===r.id)),shortened: recent.shortened, mode: config.mode, time: new Date().toISOString() };
-            await log('injection.prepared',{core,recalled:fitted.text,guidance:fitted.guidance||'',guidanceTokens:fitted.guidanceTokens||0,guidanceOmitted:fitted.guidanceOmitted,tokens:fitted.tokens,selected:fitted.units,pending,candidateTotal});
+                candidateTotal, core, selectionFocus:config.selectionFocus, emphasisQueries, records:keptRecords(fitted),shortened: recent.shortened, mode: config.mode, time: new Date().toISOString() };
+            await log('injection.prepared',{core,recalled:fitted.text,guidance:fitted.guidance||'',guidanceTokens:fitted.guidanceTokens||0,guidanceOmitted:fitted.guidanceOmitted,tokens:fitted.tokens,selected:fitted.units,pending,candidateTotal,stateIndex:stateDiagnostics(fitted)});
             notify(`회상 완료 · ${(timings.totalMs/1000).toFixed(1)}초 · ${fitted.tokens}토큰${pending ? ` · 미임베딩 ${pending}구간` : ''}`);
             return { ...fitted, core, selected: new Set(fitted.units.map(u => u.entryId)), books: host.books() };
         }, options.kind || 'preview', options.trace);

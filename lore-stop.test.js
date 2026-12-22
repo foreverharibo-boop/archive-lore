@@ -46,7 +46,7 @@ test('real prompt hook installs native entries, clears stale slots and blocks mi
         settings:()=>current,books:()=>['book'],chatContext:()=>({key:'chat',messages:[]}),
         diagnostics:{begin:()=>({finish:async()=>{},event:async(stage,data)=>events.push({stage,data})})},
         getContext:()=>({setExtensionPrompt:(key,text)=>slots.set(key,text)}),extension_prompt_types:{IN_CHAT:1},
-        PROMPT:'recalled',GUIDANCE_PROMPT:'guidance',CORE_PROMPT:'core',error:e=>errors.push(e),
+        PROMPT:'recalled',GUIDANCE_PROMPT:'guidance',CORE_PROMPT:'core',STATE_PROMPT_SLOT:'state',error:e=>errors.push(e),
         controller:{recall:async()=>result,markInjected(){},state:()=>({})}};
     vm.createContext(scope);
     vm.runInContext(source.slice(source.indexOf('function clearPrompts('),source.indexOf('\nfunction error(')),scope);

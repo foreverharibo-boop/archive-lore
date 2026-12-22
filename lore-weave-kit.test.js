@@ -31,7 +31,7 @@ test('actual browser bindings read active slots without persisting virtual books
 
 test('server requests include slots only for recall/index and explain missing server support',async()=>{
     let active=kit(),capabilities=['weaveKitArchiveV2'];const routes=[];
-    const scope={Date,normalizeSettings,availableNarrativeNotes:()=>[],
+    const scope={Date,normalizeSettings,availableNarrativeNotes:()=>[],lookupStates:async()=>null,
         vectorStore:{ready:async()=>{}},chatContext:()=>({key:'chat',messages:[]}),
         getContext:()=>({saveChat:async()=>{},getCurrentChatId:()=> 'chat',characters:[{avatar:'char.png'}],characterId:0}),
         settings:()=>({mode:'embedding'}),profileTemplate:async()=>({}),proxies:[],

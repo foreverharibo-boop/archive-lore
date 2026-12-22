@@ -41,7 +41,7 @@ export function parseGenerousSelections(response, offered, selectionFocus = []) 
 }
 
 export async function generousRecall({candidates, chunks, config, latestUser, dialogue, questions,
-    ask, countTokens, signal, log=async()=>{}, notify=()=>{}, fit=units=>fitFocusedInjection(units,config,countTokens)}) {
+    ask, countTokens, signal, log=async()=>{}, notify=()=>{}, fit=units=>fitFocusedInjection(units,config,countTokens), stateHints=()=>({})}) {
     // Use the same candidates and input batching as normal selection. A smaller
     // final injection never triggers more candidates, reviews or explanations.
     const plan=prepareReview(candidates,chunks,config.reviewTokens,questions?.length?questions:[latestUser]),{offered,batches,...reviewStats}=plan;
@@ -53,7 +53,7 @@ export async function generousRecall({candidates, chunks, config, latestUser, di
         for(let attempt=0;attempt<2;attempt++){
             signal.throwIfAborted();
             const response=await ask(selectionRequestPrompt(config,!!repair),
-                {...selectionTask(config,latestUser,dialogue,questions),selectionFormat:'generous',selectionLimits:SELECTION_REFERENCE_LIMITS,memories:selectorMemories(batch),batch:index+1,batchCount:batches.length,
+                {...selectionTask(config,latestUser,dialogue,questions),selectionFormat:'generous',selectionLimits:SELECTION_REFERENCE_LIMITS,memories:selectorMemories(batch),batch:index+1,batchCount:batches.length,...stateHints(batch),
                     ...(repair?{selectionRepair:repair}:{}),
                     injectionBudgetTokens:config.injectionTokens,...(config.selectionFocus.length?{selectionFocus:config.selectionFocus}:{})},signal,6000);
             try {

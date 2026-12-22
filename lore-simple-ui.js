@@ -68,5 +68,11 @@ export function createSimpleHome({settings, markers, length, book, connection, c
         button.onclick = () => runSimpleHomeAction({id, action:actions[id], button, status});
         buttons.append(button);
     }
+    if (actions['al-state-index']) {
+        const button = document.createElement('button');
+        button.type='button';button.className='menu_button';button.id='al-state-index';button.textContent='상태 인덱스';
+        button.onclick=()=>runSimpleHomeAction({id:button.id,action:actions[button.id],button,status});
+        buttons.append(button);
+    }
     box.append(buttons, status); return box;
 }

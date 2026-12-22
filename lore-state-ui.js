@@ -4,8 +4,10 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
     root.style.cssText='text-align:left;overflow-wrap:anywhere;min-width:0';
     const add=(parent,tag,text='')=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
     add(root,'h3','상태 인덱스');
-    const enable=add(root,'label','이 채팅에서 사용 ');
+    const enable=add(root,'label');enable.className='checkbox_label';
+    enable.style.cssText='display:flex;align-items:center;gap:.5em';
     const toggle=add(enable,'input');toggle.type='checkbox';toggle.checked=manager.enabled();
+    add(enable,'span','이 채팅에서 사용');
     const tools=add(root,'div');tools.style.cssText='display:flex;flex-wrap:wrap;gap:.5em;margin:1em 0';
     const status=add(root,'p');status.setAttribute('role','status');
     const filter=add(root,'select');filter.setAttribute('aria-label','상태 유형');filter.className='text_pole';
@@ -31,7 +33,7 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
             '연결된 로어북을 상태 분석할까요? AI 호출 비용이 발생할 수 있어요.')) return;
         assertCurrent();
         const result=await manager.run({...options,progress:(done,total)=>{status.textContent='상태 분석 '+done+' / '+total;sync();}});
-        status.textContent='상태 분석 완료 · '+result+'개 원문 구간';
+        status.textContent=manager.document().error || '상태 분석 완료 · '+result+'개 원문 구간';
     }
     button(tools,'기존 로어북으로 상태 인덱스 생성',()=>build({}));
     button(tools,'누락된 상태 갱신',()=>build({}));
@@ -54,7 +56,10 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
         }
     });
     toggle.onchange=()=>void perform(()=>manager.toggle(toggle.checked));
-    function sync(){cancel.hidden=!manager.busy();resume.hidden=!manager.document().task;}
+    function sync(){
+        cancel.style.display=manager.busy()?'':'none';
+        resume.style.display=manager.document().task?'':'none';
+    }
     async function paint(){
         assertCurrent();
         const epoch=++paintEpoch;

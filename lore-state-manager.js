@@ -138,10 +138,13 @@ export function createStateManager(host) {
                     text:input.text,title:input.title,entryId:input.evidence.anchors[0].id,
                 })));
                 const haystack=batch.map(input=>input.text).join('\n').normalize('NFKC').toLowerCase();
-                const related=[...new Set([...matched,...current.filter(state=>state.aliases.some(alias=>
-                    alias.length>=2 && haystack.includes(alias.normalize('NFKC').toLowerCase())))])].slice(0,35);
+                const matchingPeople=current.filter(state=>[...state.aliases,...(state.relatedPeople || [])].some(alias=>
+                    alias.length>=2 && haystack.includes(alias.normalize('NFKC').toLowerCase())));
+                const recentEvents=current.filter(state=>state.type==='event')
+                    .sort((a,b)=>b.evidence.source.end-a.evidence.source.end).slice(0,16);
+                const related=[...new Set([...matched,...matchingPeople.slice(0,15),...recentEvents])].slice(0,35);
                 options.progress?.(completed,pending.length);
-                const response=await host.ask(STATE_PROMPT,{known:related.map(({id,type,subject,facet,aliases,status})=>({id,type,subject,facet,aliases,status})),
+                const response=await host.ask(STATE_PROMPT,{known:related.map(({id,type,subject,facet,aliases,relatedPeople,status,description})=>({id,type,subject,facet,aliases,relatedPeople,status,description})),
                     sources:batch.map(({title,text,date},source)=>({source,title,text,date}))},controller.signal);
                 check();
                 doc=applyStateResponse(doc,response,batch);

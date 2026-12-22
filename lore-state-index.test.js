@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STATE_KEY, blankState, evidenceFor, applyStateResponse, currentStates,
-    linkStates, pruneState, rebindStateBooks, validEvidence } from './lore-state-index.js';
+    linkStates, pruneState, rebindStateBooks, validEvidence, formatStates } from './lore-state-index.js';
 import { createStateManager } from './lore-state-manager.js';
 import { fitWithStates } from './lore-state-recall.js';
 import { fitInjection, entryId } from './lore-core.js';
@@ -20,6 +20,23 @@ const update=(doc,i,options)=>applyStateResponse(doc,{changes:[{source:0,confirm
 const person={subject:'Maren',facet:'whereabouts',type:'person'};
 const latest=(doc,chat=messages,books=rows)=>currentStates(doc,chat,books);
 const unit=(i,index=0)=>({entryId:entryId(book,i),index,text:entries[i].content,title:entries[i].comment,source:{start:i,end:i}});
+
+test('an investigation, named culprit and verdict stay one incident with Korean display and English injection',()=>{
+    const fields={type:'event',facet:'stair sabotage',subject:'Staircase sabotage case'};
+    let doc=update(blankState(),5,{...fields,status:'Culprit unknown',description:'The investigation is open.'});
+    const id=latest(doc)[0].id;
+    doc=update(doc,6,{...fields,id,subject:'Gawen',status:'Culprit identified',description:'The inquiry identified Gawen.'});
+    doc=update(doc,7,{...fields,id,subject:'The Emperor',status:'Resolved',description:'Gawen was convicted.',
+        ko:{subject:'계단 함정 사건',facet:'수사',status:'해결',description:'가웬이 유죄 판결을 받았다.'}});
+    const states=latest(doc);
+    assert.equal(states.length,1);
+    assert.equal(states[0].history.length,3);
+    assert.equal(states[0].subject,'Staircase sabotage case');
+    assert.equal(states[0].ko.status,'해결');
+    const recalled=formatStates(linkStates(states,[unit(5)],rows));
+    assert.match(recalled,/Gawen was convicted/);
+    assert.doesNotMatch(recalled,/가웬|해결/);
+});
 
 test('live states link to selected historical sources, distinguish commitments, and recover on undo or branch cutoff',()=>{
     let doc=update(blankState(),0,{...person,status:'At palace',description:'Works at the palace'});

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { STATE_KEY, blankState, evidenceFor, applyStateResponse, currentStates, isVerifiedState,
     linkStates, pruneState, rebindStateBooks, validEvidence, formatStates } from './lore-state-index.js';
 import { createStateManager } from './lore-state-manager.js';
+import { createStateSaveStore } from './lore-state-save-store.js';
+import { createHash } from 'node:crypto';
 import { fitWithStates } from './lore-state-recall.js';
 import { fitInjection, entryId } from './lore-core.js';
 import { prepareNativeInjection } from './lore-native-injection.js';
@@ -50,8 +52,23 @@ test('background state analysis offers its draft in another chat and only applie
     let requestStarted;
     const started=new Promise(resolve=>{requestStarted=resolve;});
     const paused=new Promise(resolve=>{resumeRequest=resolve;});
-    let ready;
-    const manager=createStateManager({
+    const stored=new Map();
+    const stateSaves=createStateSaveStore({headers:()=>({}),hash:value=>createHash('sha256').update(value).digest('hex'),
+        request:async(url,{body})=>{
+            if(url==='/api/files/upload'){
+                const {name,data}=JSON.parse(body);
+                const path='user/files/'+name;
+                stored.set('/'+path,Buffer.from(data,'base64').toString('utf8'));
+                return Response.json({path:'/'+path});
+            }
+            if(url==='/api/files/delete'){
+                stored.delete('/'+JSON.parse(body).path);
+                return new Response();
+            }
+            return new Response(stored.get(url),{status:stored.has(url)?200:404});
+        }});
+    const host={
+        stateSaves,onSaveError:error=>assert.fail(error),
         context:()=>{
             const captured=current;
             return {...captured,save:async()=>{writes.push(captured.key);}};
@@ -69,7 +86,8 @@ test('background state analysis offers its draft in another chat and only applie
                     status:'Verified',description:'A confirmed fact',scope:'durable',temporal:'current',confirmed:true,source,quote:text}))};
             };
         },
-    });
+    };
+    const manager=createStateManager(host);
     const offered=new Promise(resolve=>manager.subscribeReady(resolve));
     const run=manager.run({rebuild:true,stage:true});
     await started;
@@ -79,20 +97,56 @@ test('background state analysis offers its draft in another chat and only applie
     await manager.flushBackground();
     resumeRequest();
     await run;
-    ready=await offered;
+    const ready=await offered;
     assert.equal(ready.name,'Original');
     assert.equal(ready.states.length,2);
     assert.ok(manager.wasOffered(ready.task));
     manager.finishReview(ready.task);
     assert.equal(manager.wasOffered(ready.task),false);
-    assert.equal(await manager.selectBackground(ready,[ready.states[1].id]),false);
+    assert.equal(await manager.selectBackground(ready,[ready.states[1].id]),true);
     assert.deepEqual(other.metadata,{});
-    assert.ok(writes.every(key=>key==='one'));
+    assert.deepEqual(writes,[]);
+    assert.equal(stored.size,1);
+    assert.deepEqual(JSON.parse([...stored.values()][0]).doc.changes.map(state=>state.id),[ready.states[1].id]);
+    const restarted=createStateManager(host);
+    await restarted.restoreSaved();
+    assert.deepEqual(other.metadata,{});
     current=origin;
-    await manager.flushBackground();
-    assert.equal(manager.document().task,null);
-    assert.deepEqual((await manager.resolve()).states.map(state=>state.id),[ready.states[1].id]);
-    assert.ok(writes.every(key=>key==='one'));
+    await restarted.restoreSaved();
+    assert.equal(restarted.document().task,null);
+    assert.deepEqual((await restarted.resolve()).states.map(state=>state.id),[ready.states[1].id]);
+    assert.deepEqual(writes,['one']);
+    assert.equal(stored.size,0);
+});
+
+test('state analysis retries malformed JSON in a smaller batch without losing source coverage',async()=>{
+    const metadata={};
+    const calls=[];
+    const manager=createStateManager({context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entries.slice(0,2)}),
+        ask:async(_prompt,{sources})=>{
+            calls.push(sources.map(source=>source.text));
+            if(calls.length===1)return 'The analysis is completed.';
+            return 'State changes follow.\n'+JSON.stringify({changes:sources.map(({text,source})=>({...person,source,quote:text,
+                subject:text===messages[0].mes?'Maren':'Supporting NPC',status:'Confirmed',description:'A verified change.',
+                confirmed:true,temporal:'current',scope:'durable'}))});
+        }});
+    assert.equal(await manager.run({stage:true}),2);
+    assert.deepEqual(calls,[[messages[0].mes,messages[1].mes],[messages[0].mes],[messages[1].mes]]);
+    assert.equal((await manager.resolve({previewRebuild:true})).states.length,2);
+});
+
+test('a repeatedly malformed response leaves earlier source analysis available to resume',async()=>{
+    const metadata={};
+    let failing=true;
+    const manager=createStateManager({context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entries.slice(0,5)}),
+        ask:async(_prompt,{sources})=>failing && sources.some(source=>source.text===messages[4].mes) ? 'bad answer' : {changes:[]}});
+    await assert.rejects(manager.run({stage:true}),/중단된 작업 이어하기/);
+    assert.equal(manager.document().task.draft.processed.length,4);
+    failing=false;
+    assert.equal(await manager.run({resume:true,stage:true}),1);
+    assert.equal(manager.document().processed.length,5);
 });
 
 test('a partially verified rebuild has a separate preview and resumes only the unresolved source',async()=>{

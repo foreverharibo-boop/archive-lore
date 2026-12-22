@@ -205,15 +205,19 @@ export function createStateManager(host) {
             const rows = await loadBooks(ctx,names);
             const saved = options.resume ? original.task : null;
             const stage = !options.range && (options.stage === true || saved?.stage === true);
+            const personOnly=stage && (options.personOnly===true || saved?.personOnly===true);
             const findMissing = options.findMissing || saved?.findMissing === true;
             const reviewRule='\nMissing-record review: make a cast pass over each source before checking events. Start with supporting characters outside the protagonist and persona. Look for named or uniquely identifiable relatives, companions, staff, investigators, specialists and other people whose confirmed role, knowledge or responsibility can matter later. They need not have changed recently or appear often. Give each distinct omitted person their own story role, even if they are mentioned in someone else’s entry. Allow medium-importance NPCs and omitted incidents that affect a later scene or secondary storyline. Skip only background extras and events without a useful later consequence. Check the two categories independently. Never edit, end or repeat a saved record or create one for an incidental mention.';
-            const promptTokens=estimateTokens(STATE_PROMPT+(findMissing?reviewRule:''))+128;
+            const prompt=STATE_PROMPT+(findMissing?reviewRule:'')+
+                (personOnly?'\nThis run refreshes only the cast. Return only type person entries. Omit every incident.':'');
+            const promptTokens=estimateTokens(prompt)+128;
             const outputBudget=Math.min(5500,Math.floor(threshold*.3));
             const payloadBudget=threshold-outputBudget-promptTokens;
             if(payloadBudget<350)throw Error('토큰 경고 임계값이 상태 분석 프롬프트보다 낮아요.');
             const inputs = inputsFor(rows,ctx,{...options,sourceBudget:Math.min(3000,payloadBudget-220)});
             check();
             const rebuild = options.rebuild || saved?.rebuild === true;
+            const taskMode={rebuild,stage,...(personOnly?{personOnly}:{}),...(findMissing?{findMissing}:{})};
             const base = rebuild ? {...blankState(),enabled:original.enabled} : {...original,task:null};
             let doc = saved ? {...base,changes:[...base.changes,...saved.draft.changes],
                 processed:[...base.processed,...saved.draft.processed]} : base;
@@ -260,14 +264,14 @@ export function createStateManager(host) {
                 if(estimateTokens(JSON.stringify(payload))>payloadBudget)throw Error('현재 토큰 경고 임계값으로 분석 요청을 구성하지 못했어요.');
                 try{
                     const formatRetry=retrySingle?'\nReturn exactly one complete JSON object with a changes array. Use short fields and no prose outside JSON.':'';
-                    const response=await request(STATE_PROMPT+(missingOnly?reviewRule:'')+formatRetry,payload,controller.signal,outputBudget);
+                    const response=await request(prompt+formatRetry,payload,controller.signal,outputBudget);
                     check();
                     if(missingOnly){
                         const result=applyStateResponse({...doc,processed:[]},response,batch,{indexedOnly:true,protectedIds});
                         for(const evidence of result.processed)reviewed.add(evidence.key);
                         const processedKeys=new Set(doc.processed.map(e=>e.key));
                         doc={...doc,changes:result.changes,processed:[...doc.processed,...result.processed.filter(e=>!processedKeys.has(e.key))]};
-                    }else doc=applyStateResponse(doc,response,batch,{indexedOnly:true});
+                    }else doc=applyStateResponse(doc,response,batch,{indexedOnly:true,personOnly});
                 }catch(error){
                     check();
                     if(!['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','STATE_RESPONSE_SHAPE'].includes(error.code))throw error;
@@ -285,7 +289,7 @@ export function createStateManager(host) {
                 completed+=batch.length;
                 if (!options.range) {
                     const draft={changes:doc.changes.slice(base.changes.length),processed:doc.processed.slice(base.processed.length)};
-                    await save(ctx,{...original,error:'',task:{rebuild,draft,stage,...(findMissing?{findMissing,reviewed:[...reviewed]}:{})}});
+                    await save(ctx,{...original,error:'',task:{...taskMode,draft,...(findMissing?{reviewed:[...reviewed]}:{})}});
                 }
             }
             check();
@@ -297,15 +301,15 @@ export function createStateManager(host) {
             const unresolved=pending.filter(input=>findMissing
                 ? !reviewed.has(input.evidence.key) : !completedKeys.has(input.evidence.key)).length;
             const error=unresolved?(rebuild
-                ? `근거를 확인하지 못한 구간 ${unresolved}개가 있어 전체 상태 갱신을 보류했어요. 확인된 결과는 초안에 있고, 이어하기로 남은 구간만 다시 분석할 수 있어요.`
+                ? `근거를 확인하지 못한 구간 ${unresolved}개가 있어 갱신을 보류했어요. 확인된 결과는 초안에 있고, 이어하기로 남은 구간만 다시 분석할 수 있어요.`
                 : `원본 근거를 확인하지 못한 구간 ${unresolved}개를 남겼어요. 누락된 상태 갱신으로 재시도할 수 있어요.`):'';
             if(rebuild && unresolved){
-                await save(ctx,{...original,error,task:{rebuild:true,stage,draft:{changes:doc.changes,processed:doc.processed}}});
+                await save(ctx,{...original,error,task:{...taskMode,draft:{changes:doc.changes,processed:doc.processed}}});
                 throw Error(error);
             }
             const changes=doc.changes.slice(base.changes.length);
             if(stage && changes.length){
-                const task={rebuild,stage,ready:true,draft:{changes,processed:doc.processed.slice(base.processed.length)}};
+                const task={...taskMode,ready:true,draft:{changes,processed:doc.processed.slice(base.processed.length)}};
                 await save(ctx,{...original,error,task});
                 if(detached)ready={key:ctx.key,name:ctx.name || ctx.chatId,chatId:ctx.chatId,context:ctx,task,states:
                     currentStates({...original,changes},ctx.messages,fresh,ctx.key).filter(isVerifiedState)};
@@ -314,7 +318,7 @@ export function createStateManager(host) {
             }
             if(stage){
                 const processed=new Map([...original.processed,...doc.processed].map(e=>[e.key,e]));
-                await save(ctx,{...original,processed:[...processed.values()],task:null,error});
+                await save(ctx,{...original,processed:personOnly?original.processed:[...processed.values()],task:null,error});
                 update(pending.length,pending.length);
                 return pending.length;
             }
@@ -364,6 +368,12 @@ export function createStateManager(host) {
         const known=new Set(doc.changes.map(change=>JSON.stringify([change.id,change.evidence.key,change.quote])));
         const appended=changes.filter(change=>!known.has(JSON.stringify([change.id,change.evidence.key,change.quote])));
         const processed=new Map([...doc.processed,...task.draft.processed].map(e=>[e.key,e]));
+        if(task.personOnly){
+            const events=doc.changes.filter(change=>change.type==='event');
+            const overrides=Object.fromEntries(events.filter(change=>Object.hasOwn(doc.overrides,change.id))
+                .map(change=>[change.id,doc.overrides[change.id]]));
+            return {...doc,task:null,changes:[...events,...changes],overrides};
+        }
         return {...doc,task:null,changes:[...doc.changes,...appended],processed:[...processed.values()]};
     }
     async function selectBackground(draft,ids) {

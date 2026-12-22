@@ -101,7 +101,7 @@ globalThis.archiveLoreStateIndex=stateIndex;
 stateIndex.subscribeReady(draft=>void (async()=>{
     if(!draft.states.length){toastr.info('추가할 상태가 없어요.','Archive Lore');return;}
     const chatLabel=draft.chatId && draft.chatId!==draft.name ? `${draft.name} · ${draft.chatId}` : draft.name;
-    const {content,checked}=createStateDraftSelection(draft.states,chatLabel);
+    const {content,checked}=createStateDraftSelection(draft.states,chatLabel,draft.task.personOnly);
     while(await globalThis.archiveLoreMemoryBooks?.reviewStateDraft(content)){
         const ids=checked();
         if(!ids.length)return;

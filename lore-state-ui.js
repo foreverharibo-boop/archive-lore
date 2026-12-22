@@ -31,7 +31,8 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     }
     async function build(options) {
         if (!await confirm(options.resume?
-            '중단된 작업에서 아직 확인하지 못한 원문 구간을 다시 분석할까요?':options.rebuild?
+            '중단된 작업에서 아직 확인하지 못한 원문 구간을 다시 분석할까요?':options.personOnly?
+            '인물만 다시 분석할까요? 초안을 적용하면 기존 인물 목록이 선택한 항목으로 교체돼요. 주요 사건은 그대로 유지돼요.':options.rebuild?
             '현재 상태 인덱스를 다시 분석해 바꿀까요? AI 호출 비용이 발생할 수 있어요.':options.findMissing?
             '이미 분석한 원문도 다시 읽고 빠진 인물과 주요 사건을 추가할까요? AI 호출 비용이 발생할 수 있어요.':
             '연결된 로어북을 상태 분석할까요? AI 호출 비용이 발생할 수 있어요.')) return;
@@ -43,6 +44,7 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     button(tools,'누락된 상태 갱신',()=>build({findMissing:true}));
     const resume=button(tools,'중단된 작업 이어하기',()=>build({resume:true}));
     button(tools,'전체 상태 갱신',()=>build({rebuild:true}));
+    button(tools,'인물만 다시 분석',()=>build({rebuild:true,personOnly:true}));
     button(tools,'초기화',async()=>{if(await confirm('이 채팅의 상태 인덱스를 초기화할까요?')){assertCurrent();await manager.reset();}});
     button(tools,'백업 내보내기',()=>{
         const url=URL.createObjectURL(new Blob([manager.backup()],{type:'application/json'}));
@@ -72,7 +74,7 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
         const draft=await manager.resolve({includeDisabled:true,previewRebuild:true});
         if(disposed || draft.doc.task!==task || !draft.states.length)return false;
         assertCurrent();
-        const {content,checked}=createStateDraftSelection(draft.states);
+        const {content,checked}=createStateDraftSelection(draft.states,'',task.personOnly);
         if(!await review(content) || disposed)return false;
         assertCurrent();
         const ids=checked();
@@ -158,12 +160,13 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     return root;
 }
 
-export function createStateDraftSelection(states,name='') {
+export function createStateDraftSelection(states,name='',personOnly=false) {
     const add=(parent,tag,text='')=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
     const content=add(document.createDocumentFragment(),'section');
     content.style.cssText='text-align:left;overflow-wrap:anywhere';
     add(content,'h3','상태 갱신 초안');
     if(name)add(content,'p',name);
+    if(personOnly)add(content,'p','기존 인물 목록을 선택한 항목으로 교체해요. 주요 사건은 그대로 유지돼요.');
     const selectors=[];
     const controls=add(content,'div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:.5em';
     for(const [label,checked] of [['전체 선택',true],['전체 해제',false]]){

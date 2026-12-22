@@ -42,6 +42,51 @@ test('manual analyses stage a draft and apply only selected records without remo
     assert.equal(manager.document().task,null);
 });
 
+test('reviewing only people replaces the selected cast without changing stored events or event overrides',async()=>{
+    const old=update(update(blankState(),0,{...person,status:'Brought dinner',description:'A passing detail'}),7,
+        {type:'event',subject:'Old case',facet:'case',status:'Resolved',description:'A saved incident'});
+    const event=old.changes.at(-1);
+    old.overrides[event.id]={description:'Manually edited incident'};
+    const metadata={[STATE_KEY]:old};
+    const manager=createStateManager({
+        context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entries.slice(0,8)}),
+        ask:async(prompt,{sources})=>{
+            assert.match(prompt,/only the cast/);
+            const source=sources.find(({text})=>text===messages[0].mes);
+            if(!source)return {changes:[]};
+            const cited={source:source.source,quote:source.text,confirmed:true,temporal:'current',scope:'durable'};
+            return {changes:[
+                {...cited,type:'person',facet:'story role',subject:'Maren',status:'Palace attendant',description:'Works at the palace.'},
+                {...cited,type:'relation',facet:'trust',subject:'Maren and the court',status:'Trusted',description:'Close to the court.'},
+                {...cited,type:'condition',facet:'identity condition',subject:'Maren',status:'Believes a claim',description:'Unfounded separate condition.'},
+                {...cited,type:'event',facet:'case',subject:'New event',status:'Discovered',description:'An unrelated incident.',scope:'major'},
+            ]};
+        },
+    });
+    await manager.run({stage:true,rebuild:true,personOnly:true});
+    const task=manager.document().task;
+    const draft=await manager.resolve({previewRebuild:true});
+    assert.deepEqual(draft.states.map(state=>state.status),['Palace attendant']);
+    assert.equal((await manager.resolve()).states[0].status,'Brought dinner');
+    await manager.applyDraft(task,[draft.states[0].id]);
+    assert.deepEqual(manager.document().changes.filter(change=>change.type==='event'),[event]);
+    assert.deepEqual(manager.document().processed,old.processed);
+    const states=await manager.resolve();
+    assert.equal(states.states.find(state=>state.type==='event').description,'Manually edited incident');
+    assert.deepEqual(states.states.filter(state=>state.type==='person').map(state=>state.status),['Palace attendant']);
+});
+
+test('a story role keeps the same person and Korean name when a confirmed status changes',()=>{
+    const profile={type:'person',subject:'Maren',facet:'story role',scope:'durable'};
+    const first=update(blankState(),0,{...profile,status:'Palace attendant',description:'Works at the palace.',ko:{subject:'마렌'}});
+    const repeat=update(first,1,{...profile,status:'Palace attendant',description:'Works at the palace.',ko:{subject:'마린'}});
+    assert.equal(repeat.changes.length,1);
+    const changed=update(repeat,2,{...profile,status:'Palace attendant, returned',description:'Back at the palace.',ko:{subject:'마린'}});
+    assert.equal(changed.changes[1].id,first.changes[0].id);
+    assert.equal(latest(changed)[0].ko.subject,'마렌');
+});
+
 test('background state analysis offers its draft in another chat and only applies it to the source chat',async()=>{
     const origin={key:'one',chatId:'original',name:'Original',messages,metadata:{}};
     const other={key:'two',chatId:'other',messages:[],metadata:{}};

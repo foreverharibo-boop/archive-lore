@@ -4010,6 +4010,8 @@ Built-ins appear without copying their text into user storage. Editing saves an 
 
 ## Archive Lore State Index
 
+The current view and recall cover durable person states, including health, identity and established relationships. Historical event and object records in older indexes are filtered from the view and recall. The panel shows the latest Korean display text per state. Editing opens the English text used for injection. Saving a changed English state makes one translation request to refresh the Korean display. Older changes remain available to the internal evidence and collection undo code.
+
 Open State Index from advanced settings or the simple-mode home. The setting defaults to on per chat, and previously saved choices take precedence. Generate from the linked lorebook or update missing sources when ready to make analysis requests. Each analysis processes a bounded group of source excerpts. The rebuild drafts and their verified checkpoints live in the chat metadata until the run finishes. After a stop or failure, resume to continue from the saved checkpoint. No migration makes analysis requests automatically.
 
 The SillyTavern chat file stores the versioned index, change history, evidence, and manual edits. A state can link to original text or to a specific collected entry. The index drops invalid evidence from recall each time it is read. Chat branch copies reuse verified evidence retained in the child and follow copied lorebook names. Collection undo and reset trim changes in the affected range. JSON backup and restore are available in the management panel. Restore checks the source ranges against the current chat. Entries without a verifiable association to the current chat are skipped during historical analysis.

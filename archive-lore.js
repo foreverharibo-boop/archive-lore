@@ -1,4 +1,4 @@
-import { simpleSearchSettings } from './lore-simple-mode.js';
+import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { createStateManager } from './lore-state-manager.js';
 import { STATE_TYPES } from './lore-state-index.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
@@ -76,12 +76,13 @@ const stateIndex=createStateManager({
         return {...chatContext(),chatId:c.getCurrentChatId?.() || c.chatId,metadata:c.chatMetadata,save:()=>c.saveMetadata()};
     },
     books:()=>baseBooks(),loadBook,bookExists:name=>world_names.includes(name),
+    tokenThreshold:()=>simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold,
     canBuild:()=>!globalThis.archiveLoreMemoryBooks?.busy?.() && !controller.state().busy && !generationInFlight && !writing,
-    ask:(system,data,signal)=>ask(getContext(),
+    ask:(system,data,signal,maxTokens=5500)=>ask(getContext(),
         extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled
             ? extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple.connectionId
             : extension_settings.STMemoryBooks?.profiles?.[extension_settings.STMemoryBooks.defaultProfile]?.archiveLoreConnectionProfileId || settings().profile,
-        system,data,signal,5500),
+        system,data,signal,maxTokens),
     changed:()=>{controller.clearRecall();backgroundRecall.cancel();},
 });
 globalThis.archiveLoreStateIndex=stateIndex;

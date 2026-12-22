@@ -34,7 +34,8 @@ window.paint=()=>{
   const {createStatePanel}=await import('/lore-state-ui.js');
   const states=Array.from({length:18},(_,i)=>({id:String(i),type:i<12?'person':'event',subject:'Person '+i,facet:'Job',status:'Left',description:'Moved away',
     aliases:[],evidence:{source:{end:i}},history:[]}));
-  const manager={enabled:()=>false,busy:()=>false,document:()=>({}),resolve:async()=>({doc:{},states})};
+  const manager={enabled:()=>false,busy:()=>!!window.fixtureStateProgress,document:()=>({}),resolve:async()=>({doc:{},states}),
+    subscribeProgress:listener=>{listener(window.fixtureStateProgress || null);return ()=>{};}};
   const panel=createStatePanel(manager,{types:{person:'인물'},confirm:async()=>false});
   panel.id='fixture-state';root.append(panel);
  };
@@ -68,7 +69,11 @@ try{
   await stateList.getByRole('button',{name:'수정',exact:true}).first().click();
   assert.equal(await stateList.getByRole('textbox',{name:'영어 제목'}).inputValue(),'Person 0');
   assert.equal(await stateList.getByRole('textbox',{name:'영어 내용'}).inputValue(),'Moved away');
-  await page.locator('#fixture-state').evaluate(node=>node.remove());
+  await page.locator('#fixture-state').evaluate(node=>{node.dispose?.();node.remove();});
+  await page.evaluate(()=>{window.fixtureStateProgress={done:39,total:160};});
+  await page.locator('#al-state-index').click();
+  await page.locator('#fixture-state').getByText('상태 분석 39 / 160').waitFor();
+  await page.locator('#fixture-state').evaluate(node=>{node.dispose?.();node.remove();});
   // A stored, fully hidden selection can trigger a toast as soon as it is compiled.
   // Render the real layout with that old scene and let both deferred frames run.
   const previews=await page.evaluate(async()=>{

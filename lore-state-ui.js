@@ -85,7 +85,7 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
                 card.style.cssText='padding:.7em .25em;border-bottom:1px solid var(--SmartThemeBorderColor)';
                 const display={...state,...Object.fromEntries(Object.entries(state.ko || {}).filter(([,text])=>text))};
                 add(card,'strong',display.subject+' · '+display.status);
-                add(card,'div',display.facet+' · '+(state.date||'메시지 #'+state.evidence.source.end));
+                add(card,'div',display.facet+' · '+(state.date||(state.evidence.source?'메시지 #'+state.evidence.source.end:'로어북 기록')));
                 add(card,'p',display.description);
                 if(editing!==state.id){
                     button(card,'수정',()=>{editing=state.id;});
@@ -113,6 +113,18 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
         sync();
     }
     search.oninput=()=>{editing=null;void paint().catch(error=>{status.textContent=error.message;});};
+    let tracking=false;
+    root.dispose=manager.subscribeProgress?.(progress=>{
+        if(progress){
+            tracking=true;
+            status.textContent=progress.total?`상태 분석 ${progress.done} / ${progress.total}`:'분석할 로어북 읽는 중…';
+        }else if(tracking){
+            tracking=false;
+            status.textContent='';
+            if(!busy)void paint().catch(error=>{status.textContent=error.message;});
+        }
+        sync();
+    });
     sync();void paint().catch(error=>{status.textContent=error.message;});
     return root;
 }

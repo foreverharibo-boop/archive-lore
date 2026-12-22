@@ -28,17 +28,26 @@ export function evidenceFor(book, entry, messages) {
     return {source,anchors:[anchor],key:JSON.stringify([source.start,source.end,anchor.id,anchor.digest])};
 }
 
+export function bookEvidenceFor(book,entry,owner,order) {
+    const anchor={id:entryId(book,entry.uid),length:entry.content.length,digest:hash(entry.content),
+        titleDigest:hash(String(entry.comment || ''))};
+    return {source:null,owner,order,anchors:[anchor],key:JSON.stringify([owner,anchor.id,anchor.digest,anchor.titleDigest])};
+}
+
 export function validEvidence(evidence, messages, books) {
-    if (!evidence || !matchesRange(evidence.source,messages)) return false;
+    if (!evidence || (!evidence.owner && !matchesRange(evidence.source,messages))) return false;
     if (!books) return true;
     return evidence.anchors.some(anchor => {
-        const content = books.get(anchor.id)?.content;
-        return typeof content === 'string' && hash(content.slice(0,anchor.length)) === anchor.digest;
+        const entry = books.get(anchor.id);
+        const content = entry?.content;
+        return typeof content === 'string' && (!evidence.owner || (content.length===anchor.length &&
+                hash(String(entry.comment || ''))===anchor.titleDigest)) &&
+            hash(content.slice(0,anchor.length)) === anchor.digest;
     });
 }
 
 export function pruneState(doc, messages, removed = null) {
-    const survives = evidence => validEvidence(evidence,messages) && (!removed ||
+    const survives = evidence => validEvidence(evidence,messages) && (!removed || !evidence.source ||
         evidence.source.end < removed.start || evidence.source.start > removed.end);
     const changes = doc.changes.filter(change => survives(change.evidence));
     const processed = doc.processed.filter(survives);
@@ -62,6 +71,8 @@ export function rebindStateBooks(doc,mappings) {
 
 function compare(a,b) {
     if (a.date && b.date && a.date !== b.date) return a.date.localeCompare(b.date);
+    if(a.evidence.order!=null && b.evidence.order!=null) return a.evidence.order-b.evidence.order;
+    if(!a.evidence.source || !b.evidence.source) return Number(!b.evidence.source)-Number(!a.evidence.source);
     if (a.date && b.date) return a.evidence.source.end-b.evidence.source.end || a.evidence.source.start-b.evidence.source.start;
     if (a.temporal !== b.temporal && (a.temporal === 'dated' || b.temporal === 'dated')) {
         return a.temporal === 'dated' ? -1 : 1;
@@ -69,11 +80,12 @@ function compare(a,b) {
     return a.evidence.source.end-b.evidence.source.end || a.evidence.source.start-b.evidence.source.start;
 }
 
-export function currentStates(doc, messages, books) {
+export function currentStates(doc, messages, books, owner) {
     const histories = new Map();
     const validations = new Map();
     for (const change of doc.changes) {
         const evidence=change.evidence;
+        if(evidence.owner && evidence.owner!==owner)continue;
         if (!validations.has(evidence.key)) validations.set(evidence.key,validEvidence(evidence,messages,books));
         if (!validations.get(evidence.key)) continue;
         if (!histories.has(change.id)) histories.set(change.id,[]);

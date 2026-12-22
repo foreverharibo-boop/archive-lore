@@ -509,6 +509,43 @@ test('person and event groups are retained and saving English updates title, inj
     assert.doesNotMatch(formatStates([edited]),/떠남/);
 });
 
+test('Korean edits keep the exact display text and translate only changed fields for injection',async()=>{
+    const old=update(blankState(),0,{type:'person',facet:'story role',subject:'Vincent',
+        status:'Dana’s adopted brother',description:'Vincent is Dana’s adopted brother.',
+        ko:{subject:'빈센트',status:'다나의 양형제',description:'빈센트는 다나의 양형제다.'}});
+    const metadata={[STATE_KEY]:old};
+    const corrected={subject:'빈센트',status:'앤서니의 형',
+        description:'빈센트는 그 집안에서 먼저 태어난 아들이다.\n앤서니는 나중에 그 집에 입양된 동생이다.'};
+    let reply={status:'Anthony’s older brother',
+        description:'Vincent is the family’s elder son. Anthony was adopted into the family and is his younger brother.'};
+    let writes=0;
+    const manager=createStateManager({
+        context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{writes++;}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries}),
+        ask:async(prompt,{fields,nameSpellingReference})=>{
+            assert.match(prompt,/relationship direction/);
+            assert.equal(nameSpellingReference.subject,'Vincent');
+            if(!writes)assert.deepEqual(fields,{status:corrected.status,description:corrected.description});
+            return reply;
+        },
+    });
+    const id=old.changes[0].id;
+    await manager.editKorean(id,corrected);
+    const edited=(await manager.resolve()).states[0];
+    assert.equal(edited.ko.subject,corrected.subject);
+    assert.equal(edited.ko.status,corrected.status);
+    assert.equal(edited.ko.description,corrected.description);
+    assert.equal(edited.subject,'Vincent');
+    assert.match(formatStates([edited]),/Anthony was adopted into the family/);
+    assert.doesNotMatch(formatStates([edited]),/Dana|앤서니/);
+    assert.equal(writes,1);
+    const saved=manager.document();
+    reply={status:'잘못된 응답'};
+    await assert.rejects(manager.editKorean(id,{subject:'빈센트',status:'다나의 양형제',description:'빈센트는 다나의 양형제다.'}),/영어 번역을 완성하지 못했어요/);
+    assert.equal(manager.document(),saved);
+    assert.equal(writes,1);
+});
+
 
 test('scene-bound and uncertain claims do not become current states in any genre',()=>{
     for (const [facet,status] of [['Location','Waiting at the station'],['Equipment','Using the spare device'],['Duties','Covering the evening shift']]){

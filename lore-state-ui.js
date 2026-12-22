@@ -116,22 +116,55 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
                 const display={...state,...Object.fromEntries(Object.entries(state.ko || {}).filter(([,text])=>text))};
                 add(card,'strong',display.subject+' · '+display.status);
                 add(card,'div',display.facet+' · '+(state.date||(state.evidence.source?'메시지 #'+state.evidence.source.end:'로어북 기록')));
-                add(card,'p',display.description);
+                add(card,'p',display.description).style.whiteSpace='pre-wrap';
                 if(editing!==state.id){
                     button(card,'수정',()=>{editing=state.id;});
                     continue;
                 }
                 const editor=add(card,'section');
-                const titleLabel=add(editor,'label','영어 제목');
-                const title=add(titleLabel,'input');title.className='text_pole';title.value=state.subject;title.maxLength=120;
-                const statusLabel=add(editor,'label','영어 상태');
-                const input=add(statusLabel,'input');input.className='text_pole';input.value=state.status;input.maxLength=140;
-                const descriptionLabel=add(editor,'label','영어 내용');
-                const description=add(descriptionLabel,'textarea');description.className='text_pole';description.value=state.description;description.maxLength=340;
-                add(editor,'small','저장하면 한국어 표시도 갱신됩니다. 번역에 AI 요청이 한 번 실행됩니다.');
-                const plain=text=>text.trim().replace(/[<>]/g,' ');
+                const switchLanguage=add(editor,'button','영어 원문 수정');
+                switchLanguage.type='button';switchLanguage.className='menu_button';
+                const labels={subject:'제목',status:'상태',description:'내용'};
+                const fields=Object.fromEntries(Object.entries({subject:120,status:140,description:340}).map(([key,max])=>{
+                    const label=add(editor,'label');
+                    const caption=add(label,'span');
+                    const field=add(label,key==='description'?'textarea':'input');
+                    field.className='text_pole';field.maxLength=max;
+                    return [key,{caption,field}];
+                }));
+                const hint=add(editor,'small');
+                hint.style.display='block';
+                let language='ko';
+                const drafts={ko:{...display},en:{...state}};
+                const readFields=()=>Object.fromEntries(Object.entries(fields).map(([key,{field}])=>[key,field.value]));
+                const showFields=()=>{
+                    const isKorean=language==='ko';
+                    for(const [key,{caption,field}] of Object.entries(fields)){
+                        caption.textContent=(isKorean?'한국어 ':'영어 ')+labels[key];
+                        field.value=drafts[language][key];
+                    }
+                    switchLanguage.textContent=isKorean?'영어 원문 수정':'한국어로 수정';
+                    hint.textContent=isKorean?'입력한 한국어는 화면에 그대로 표시하고, 바꾼 부분은 영어로 번역해 주입에 사용해요.':
+                        '저장하면 입력한 영어로 주입하고 한국어 표시를 새로 번역해요.';
+                };
+                switchLanguage.onclick=()=>{
+                    if(busy)return;
+                    drafts[language]=readFields();
+                    language=language==='ko'?'en':'ko';
+                    showFields();
+                };
+                showFields();
                 button(editor,'수정 저장',async()=>{
-                    await manager.editEnglish(state.id,{subject:plain(title.value),status:plain(input.value),description:plain(description.value)});
+                    const values=readFields();
+                    hint.textContent='번역하는 중…';
+                    try{
+                        if(language==='ko')await manager.editKorean(state.id,values);
+                        else await manager.editEnglish(state.id,Object.fromEntries(Object.entries(values)
+                            .map(([key,text])=>[key,text.trim().replace(/[<>]/g,' ')])));
+                    }catch(error){
+                        hint.textContent=error.message;
+                        throw error;
+                    }
                     editing=null;
                 });
                 button(editor,'취소',()=>{editing=null;});

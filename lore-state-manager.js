@@ -125,23 +125,28 @@ export function createStateManager(host) {
         try {
             const names = options.book ? [options.book] : host.books();
             const rows = await loadBooks(ctx,names);
+            const saved = options.resume ? original.task : null;
+            const findMissing = options.findMissing || saved?.findMissing === true;
+            const reviewRule='\nMissing-record review: make a cast pass over each source before checking events. Start with supporting characters outside the protagonist and persona. Look for named or uniquely identifiable relatives, companions, staff, investigators, specialists and other people whose confirmed role, knowledge or responsibility can matter later. They need not have changed recently or appear often. Give each distinct omitted person their own story role, even if they are mentioned in someone else’s entry. Allow medium-importance NPCs and omitted incidents that affect a later scene or secondary storyline. Skip only background extras and events without a useful later consequence. Check the two categories independently. Never edit, end or repeat a saved record or create one for an incidental mention.';
             const threshold = Number(host.tokenThreshold?.()) || 30000;
-            const promptTokens=estimateTokens(STATE_PROMPT)+128;
+            const promptTokens=estimateTokens(STATE_PROMPT+(findMissing?reviewRule:''))+128;
             const outputBudget=Math.min(5500,Math.floor(threshold*.3));
             const payloadBudget=threshold-outputBudget-promptTokens;
             if(payloadBudget<350)throw Error('토큰 경고 임계값이 상태 분석 프롬프트보다 낮아요.');
             const inputs = inputsFor(rows,ctx,{...options,sourceBudget:Math.min(3000,payloadBudget-220)});
             check();
-            const saved = options.resume ? original.task : null;
             const rebuild = options.rebuild || saved?.rebuild === true;
             const base = rebuild ? {...blankState(),enabled:original.enabled} : {...original,task:null};
             let doc = saved ? {...base,changes:[...base.changes,...saved.draft.changes],
                 processed:[...base.processed,...saved.draft.processed]} : base;
             const confirmed = new Set(inputs.map(input=>input.evidence.key));
             if (saved && saved.draft.processed.some(e=>!original.processed.some(old=>old.key===e.key) && !confirmed.has(e.key)))
-                throw Error('중단된 작업의 원본이 변경됐어요. 누락된 상태 갱신이나 전체 재구축을 실행해 주세요.');
+                throw Error('중단된 작업의 원본이 변경됐어요. 누락된 상태 갱신이나 전체 상태 갱신을 실행해 주세요.');
             const done = new Set(doc.processed.map(e=>e.key));
-            const pending = inputs.filter(input=>!done.has(input.evidence.key));
+            const reviewed=new Set(saved?.reviewed || []);
+            const protectedIds=new Set(original.changes.map(change=>change.id));
+            const pending = inputs.filter(input=>findMissing
+                ? !reviewed.has(input.evidence.key) : !done.has(input.evidence.key));
             if(!pending.length && !saved && !rebuild) {
                 update(0,0);
                 return 0;
@@ -150,6 +155,7 @@ export function createStateManager(host) {
             for (let cursor=0;cursor<pending.length;) {
                 check();
                 const batch=[];
+                const missingOnly=findMissing;
                 let size=0;
                 while (cursor<pending.length && batch.length<4) {
                     const next=pending[cursor], tokens=estimateTokens(JSON.stringify({text:next.text,title:next.title,date:next.date,source:batch.length}));
@@ -165,19 +171,26 @@ export function createStateManager(host) {
                     alias.length>=2 && haystack.includes(alias.normalize('NFKC').toLowerCase())));
                 const recentPeople=current
                     .sort((a,b)=>(b.evidence.order ?? b.evidence.source?.end ?? 0)-(a.evidence.order ?? a.evidence.source?.end ?? 0)).slice(0,16);
-                const related=[...new Set([...matched,...matchingPeople.slice(0,15),...recentPeople])].slice(0,35);
+                const related=[...new Set(missingOnly
+                    ? [...matchingPeople,...matched]
+                    : [...matched,...matchingPeople.slice(0,15),...recentPeople])].slice(0,35);
                 update(completed,pending.length);
                 const payload={known:related.map(({id,type,subject,facet,aliases,relatedPeople,status,description,scope,date})=>({id,type,subject,facet,aliases,relatedPeople,status,description,scope,date})),
-                    sources:batch.map(({title,text,date},source)=>({source,title,text,date}))};
+                    sources:batch.map(({title,text,date},source)=>({source,title,text,date,...(missingOnly?{missingOnly:true}:{})}))};
                 while(payload.known.length && estimateTokens(JSON.stringify(payload))>payloadBudget)payload.known.pop();
                 if(estimateTokens(JSON.stringify(payload))>payloadBudget)throw Error('현재 토큰 경고 임계값으로 분석 요청을 구성하지 못했어요.');
-                const response=await host.ask(STATE_PROMPT,payload,controller.signal,outputBudget);
+                const response=await host.ask(STATE_PROMPT+(missingOnly?reviewRule:''),payload,controller.signal,outputBudget);
                 check();
-                doc=applyStateResponse(doc,response,batch,{indexedOnly:true});
+                if(missingOnly){
+                    const result=applyStateResponse({...doc,processed:[]},response,batch,{indexedOnly:true,protectedIds});
+                    for(const evidence of result.processed)reviewed.add(evidence.key);
+                    const processedKeys=new Set(doc.processed.map(e=>e.key));
+                    doc={...doc,changes:result.changes,processed:[...doc.processed,...result.processed.filter(e=>!processedKeys.has(e.key))]};
+                }else doc=applyStateResponse(doc,response,batch,{indexedOnly:true});
                 completed+=batch.length;
                 if (!options.range) {
                     const draft={changes:doc.changes.slice(base.changes.length),processed:doc.processed.slice(base.processed.length)};
-                    await save(ctx,{...original,error:'',task:{rebuild,draft}});
+                    await save(ctx,{...original,error:'',task:{rebuild,draft,...(findMissing?{findMissing,reviewed:[...reviewed]}:{})}});
                 }
             }
             check();
@@ -186,7 +199,8 @@ export function createStateManager(host) {
             if (doc.processed.some(e=>keys.has(e.key) && !validEvidence(e,ctx.messages,fresh))) throw Error('분석 중 원본이 바뀌었어요. 다시 확인해 주세요.');
             const overrides = rebuild ? Object.fromEntries(Object.entries(original.overrides).filter(([id])=>doc.changes.some(change=>change.id===id))) : original.overrides;
             const completedKeys=new Set(doc.processed.map(e=>e.key));
-            const unresolved=pending.filter(input=>!completedKeys.has(input.evidence.key)).length;
+            const unresolved=pending.filter(input=>findMissing
+                ? !reviewed.has(input.evidence.key) : !completedKeys.has(input.evidence.key)).length;
             const error=unresolved?`원본 근거를 확인하지 못한 구간 ${unresolved}개를 남겼어요. 누락된 상태 갱신으로 재시도할 수 있어요.`:'';
             if(rebuild && unresolved){
                 await save(ctx,{...original,error,task:{rebuild:true,draft:{changes:doc.changes,processed:doc.processed}}});

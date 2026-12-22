@@ -64,7 +64,7 @@ try{
   assert.equal(await stateList.getByText(/^Person \d+ · Left$/).count(),12);
   await stateList.getByText('Person 0 · Left',{exact:true}).click();
   await stateList.getByText('Person 1 · Left',{exact:true}).click();
-  assert.equal(await stateList.getByText('변경 이력 (0)',{exact:true}).filter({visible:true}).count(),1);
+  assert.equal(await stateList.getByText('영어 주입 원문 편집',{exact:true}).filter({visible:true}).count(),1);
   assert.equal(await stateList.getByRole('textbox',{name:'상태 설명'}).count(),0);
   await stateList.getByRole('button',{name:'다음',exact:true}).click();
   assert.equal(await stateList.getByText(/^Person \d+ · Left$/).count(),6);

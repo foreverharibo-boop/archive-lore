@@ -1,6 +1,6 @@
 import { simpleMode, simpleSettings, simpleSideItems } from './lore-simple-mode.js';
 import { isRetiredSideIntervalRun } from './lore-retired-side-interval.js';
-import { isArchiveSideRecordFormat, sideRecordChatTarget } from './lore-side-presets.js';
+import { isArchiveSideRecordFormat, sideRecordChatTarget, sidePresetInstructions } from './lore-side-presets.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { isRetiredMemoryAssistanceTemplate } from './retiredMemoryAssistance.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
@@ -622,7 +622,8 @@ async function prepareSidePromptRun({
 
     // Side generation reads only the prior side record and this run's source dialogue.
     const writeMode = sideWriteMode(tpl.settings);
-    const finalPrompt = buildPrompt(tpl.prompt, prior, compiledScene, tpl.responseFormat, [], runtimeMacros, writeMode);
+    const instructions = sidePresetInstructions(tpl, writeMode);
+    const finalPrompt = buildPrompt(instructions.prompt, prior, compiledScene, instructions.responseFormat, [], runtimeMacros, writeMode);
     const conn = { ...(defaultOverrides || resolveSidePromptConnection(null)) };
     conn.archiveLorePlainRecord = tpl.settings?.archiveLorePlainRecord === true && (tpl.responseFormat === PLAIN_SIDE_FORMAT || isArchiveSideRecordFormat(tpl));
     conn.sideWriteMode = writeMode;
@@ -662,11 +663,20 @@ function createSidePromptRegenerationMetadataFactory(tpl, priorContent, compiled
  * Resolve a persisted side-prompt run into queue-safe generation inputs.
  */
 export async function prepareSidePromptRegenerationRun({ snapshot, compiledScene } = {}) {
-    const tpl = await getTemplate(snapshot?.templateKey);
+    let tpl = await getTemplate(snapshot?.templateKey);
     if (!tpl) {
         const error = new Error('The side-prompt template used for this run no longer exists.');
         error.code = 'STMB_SIDE_PROMPT_TEMPLATE_MISSING';
         throw error;
+    }
+    const settings = extension_settings?.STMemoryBooks;
+    const mode = simpleMode(settings);
+    if (mode.enabled && tpl.archiveLoreBuiltin?.id) {
+        const runtimeSettings = {...settings, moduleSettings: {...settings.moduleSettings,
+            archiveLoreSimple: {...mode, sides: {...mode.sides, [tpl.archiveLoreBuiltin.id]: true}},
+        }};
+        tpl = simpleSideItems(runtimeSettings, [tpl], translate)
+            .find(item => item.tpl.archiveLoreBuiltin.id === tpl.archiveLoreBuiltin.id)?.tpl || tpl;
     }
     const prepared = await prepareSidePromptRun({
         tpl,

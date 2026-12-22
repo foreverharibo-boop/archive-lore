@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import {normalizeStoryDate,storyDateMarker,planDateCollection,validateDateRanges,dateCollectionSource,runDateCollection,withCollectionDate,splitDateMemoryResult,validateDateCollectionResponse} from './lore-date-collection.js';
 import {saveCollectionUndo,planCollectionUndo} from './lore-collection-undo.js';
 import {ARCHIVE_LORE_TITLE_FORMAT} from './lore-native-title.js';
-import {clipCollectionDates,fitCollectionChunk,runCollectionChunks} from './lore-collection-chunks.js';
+import {clipCollectionDates,fitCollectionChunk,runCollectionChunks,isSplitCollectionChunk} from './lore-collection-chunks.js';
 import {nextCollectionRange} from './lore-native-progress.js';
 import {simpleMode} from './lore-simple-mode.js';
 import {SIMPLE_DATE_MEMORY,appendSimpleDateMemory,finishSimpleDateBatch} from './lore-simple-date-memory.js';
@@ -75,7 +75,7 @@ function nativeHarness() {
  const context={chatId:'chat',characterName:'Char',isGroupChat:false};
  const scope={lastFailureToast:null,
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
-   validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,clipCollectionDates,fitCollectionChunk,runCollectionChunks,
+   validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,clipCollectionDates,fitCollectionChunk,runCollectionChunks,isSplitCollectionChunk,
    simpleMode,SIMPLE_DATE_MEMORY,appendSimpleDateMemory,finishSimpleDateBatch,
    chat:messages,characters:[{}],this_chid:0,chat_metadata:{},structuredClone,
    getCurrentCanonicalLorebookName:()=> 'Book',getStmbChatKey:()=> 'chat',getStmbChatKeySafe:()=> 'chat',guardPendingProgress:()=>false,validateSceneMemoryRange:()=>true,
@@ -258,4 +258,15 @@ test('ordinary mode keeps repeated visits to the same date in separate entries',
  const entries=Object.values(h.readBook().entries);
  assert.deepEqual(entries.map(e=>e.comment),['2028-11-12','2028-11-13','2028-11-12']);
  assert(entries.every(e=>!e[SIMPLE_DATE_MEMORY]));
+});
+
+test('native working notices say split collection only for actual token-based splits',async()=>{
+ const short=splitHarness({cost:1000});
+ await short.run();
+ assert.equal(short.notices.filter(n=>n.message.includes('나눠 수집 중')).length,0);
+ const split=splitHarness({overhead:30000});
+ await split.run();
+ const notices=split.notices.filter(n=>n.message.includes('나눠 수집 중'));
+ assert.equal(notices.length,3);
+ assert(notices[0].message.includes('1번째'));assert(notices[2].message.includes('3번째'));
 });

@@ -5,7 +5,7 @@ import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 import { retireStockProfilePrompts } from './lore-retired-prompts.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { planDateCollection, validateDateRanges, dateCollectionSource, runDateCollection } from './lore-date-collection.js';
-import { clipCollectionDates, fitCollectionChunk, runCollectionChunks } from './lore-collection-chunks.js';
+import { clipCollectionDates, fitCollectionChunk, runCollectionChunks, isSplitCollectionChunk } from './lore-collection-chunks.js';
 import { SIMPLE_DATE_MEMORY, appendSimpleDateMemory, finishSimpleDateBatch, simpleDateMessageIndices } from './lore-simple-date-memory.js';
 import { mountCollectionPreferences } from './lore-collection-options.js';
 import { ARCHIVE_LORE_TITLE_FORMAT } from './lore-native-title.js';
@@ -3566,7 +3566,7 @@ async function executeMemoryGeneration(
 
     // Show working toast with actual memory count after fetching
     let workingToastMessage;
-    if (dateCollection?.batch.autoSplit) {
+    if (isSplitCollectionChunk(dateCollection?.batch, sceneData.sceneEnd)) {
       workingToastMessage = `나눠 수집 중 · ${dateCollection.batch.number}번째 · #${sceneData.sceneStart}–#${sceneData.sceneEnd}`;
     } else if (retryCount > 0) {
       workingToastMessage = `Retrying memory creation (attempt ${retryCount + 1}/${maxRetries + 1})...`;

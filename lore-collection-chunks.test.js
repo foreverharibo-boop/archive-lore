@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {clipCollectionDates,fitCollectionChunk,runCollectionChunks} from './lore-collection-chunks.js';
+import {clipCollectionDates,fitCollectionChunk,runCollectionChunks,isSplitCollectionChunk} from './lore-collection-chunks.js';
 
 const messages = Array.from({length:7},(_,id)=>({id}));
 test('packs the largest measured prefix including overhead and safety margin',async()=>{
@@ -48,4 +48,16 @@ test('failed or non-advancing writes stop without running later chunks',async()=
         }}),/중단/);
         assert.deepEqual(calls,[0,2]);
     }
+});
+
+test('split notice appears only when fitting truly shortens the first range or a later split is running',async()=>{
+ const batch={autoSplit:true,number:1,start:0,end:6};
+ for(const [threshold,expected] of [[100000,false],[60000,true]]){
+  const fitted=await fitCollectionChunk({messages,end:6,threshold,assertCurrent(){},
+   prepare:async end=>({tokenEstimate:{total:(end+1)*10000}})});
+  assert.equal(isSplitCollectionChunk(batch,fitted.end),expected);
+ }
+ assert.equal(isSplitCollectionChunk({...batch,number:2},6),true);
+ assert.equal(isSplitCollectionChunk({...batch,autoSplit:false},3),false);
+ assert.equal(isSplitCollectionChunk(undefined,6),false);
 });

@@ -1,5 +1,5 @@
 import { simpleSideItems } from './lore-simple-mode.js';
-import { archiveSideTemplates, isArchiveSideRecordFormat } from './lore-side-presets.js';
+import { archiveSideTemplates, isArchiveSideRecordFormat, sidePresetInstructions, ARCHIVE_SIDE_PRESETS } from './lore-side-presets.js';
 import { isRetiredMemoryAssistanceTemplate } from './retiredMemoryAssistance.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ test('manual refresh with no new dialogue keeps an empty scene without widening 
 });
 function preparationHarness(fork=true) {
  const calls=[];const memories=Array.from({length:12},(_,i)=>({title:`memory ${i}`,content:`established fact ${i}`,entry:{STMB_end:i,STMB_chatId:'origin'}}));
- const scope={isArchiveSideRecordFormat,isRetiredMemoryAssistanceTemplate,archiveLoreFork:fork, SIDE_UPDATE_RULES, sideWriteMode, SIDE_CURRENT_RULES,
+ const scope={sidePresetInstructions,isArchiveSideRecordFormat,isRetiredMemoryAssistanceTemplate,archiveLoreFork:fork, SIDE_UPDATE_RULES, sideWriteMode, SIDE_CURRENT_RULES,
   getUnifiedSidePromptTitle:()=> 'Side',getCurrentStmbChatRef:()=>({chatId:'wrong-open-chat'}),
   getSidePromptHistory:(_tpl,_macros,_kinds,ref)=>({chatId:ref.chatId}),
   resolveSidePromptHistory:(_data,h)=>(calls.push(['history',h.chatId]),{latest:{content:'prior side facts'}}),
@@ -124,4 +124,61 @@ test('all simple-mode side categories send current-state replacement rules while
   assert(!result.finalPrompt.includes('=== INCREMENTAL SIDE UPDATE ==='));
  }
  assert.deepEqual(templates,before);
+});
+
+test('built-in legacy and fresh templates send mutually exclusive mode policies without editing template or headings', async () => {
+ const legacy=ARCHIVE_SIDE_PRESETS.map(p=>({...archiveSideTemplates()[p.key],prompt:p.prompt,responseFormat:p.responseFormat}));
+ for (const tpl of [...legacy,...Object.values(archiveSideTemplates())]) {
+  const id=tpl.archiveLoreBuiltin.id;
+  for(const mode of ['refresh','continue']){
+   const t={...tpl,settings:{...tpl.settings,sideWriteMode:mode}};
+   const before=structuredClone(t);
+   const h=preparationHarness();
+   const result=await h.scope.prepareSidePromptRun({tpl:t,loreData:{},compiledScene:{metadata:{sceneEnd:19},messages:[]}});
+   const p=result.finalPrompt;
+   assert.equal(result.conn.sideWriteMode,mode);
+   assert(!p.includes('중요한 과거 변화는 이후 관계가 달라져도 보존하라'));
+   assert(!p.includes('중요한 관계 변화는 별도의 이력으로 보존한다'));
+   assert(!p.includes('종료된 사안은 핵심 결과와 이후에도 유효한 조건을 짧게 보존하라'));
+   assert(!p.includes('새로운 사실이 없으면 기존 기록을 유지하라'));
+   if(id==='feelings'){
+    assert(p.includes('## Feelings and reasons'));assert(p.includes('## Relationship changes'));
+    assert.equal(p.includes('인물 쌍마다 현재 확인되는 관계 상태 하나만'),mode==='refresh');
+    assert.equal(p.includes('중요한 관계 변화 이력을 시간순으로'),mode==='continue');
+   } else if(id==='commitments'){
+    assert(p.includes('- [상태]'));
+    assert.equal(p.includes('종료된 사안 구역은 만들지 마라'),mode==='refresh');
+    assert.equal(p.includes('이력을 계속 보존하라'),mode==='continue');
+   } else {
+    assert(p.includes('- Preference:'));assert(p.includes('- Habit:'));
+    assert.equal(p.includes('이미 바뀌거나 중단된 취향'),mode==='refresh');
+    assert.equal(p.includes('중요한 변경 이력은 과거 상태로'),mode==='continue');
+   }
+   assert.deepEqual(t,before);assert(isArchiveSideRecordFormat(t));
+  }
+ }
+});
+test('custom template content and edited default additions remain intact',()=>{
+ const custom={prompt:'Custom prompt',responseFormat:'Custom format',settings:{sideWriteMode:'refresh'}};
+ assert.deepEqual(sidePresetInstructions(custom,'refresh'),{prompt:custom.prompt,responseFormat:custom.responseFormat});
+ const tpl=archiveSideTemplates()['archive-lore-feelings'];
+ tpl.prompt+='\nMy own preference.';tpl.responseFormat+='\nMy own format.';
+ const r=sidePresetInstructions(tpl,'refresh');
+ assert(r.prompt.includes('My own preference.'));assert(r.responseFormat.includes('My own format.'));
+});
+test('regeneration uses the current simple-mode runtime override instead of advanced stored mode',async()=>{
+ const h=preparationHarness();
+ const tpl=archiveSideTemplates()['archive-lore-feelings'];
+ h.scope.getTemplate=async()=>tpl;
+ h.scope.simpleMode=(await import('./lore-simple-mode.js')).simpleMode;
+ h.scope.simpleSideItems=simpleSideItems;
+ vm.runInContext(extract('prepareSidePromptRegenerationRun',true),h.scope);
+ const args={snapshot:{templateKey:tpl.key,runtimeMacros:{},priorContent:'prior'},compiledScene:{metadata:{sceneEnd:19},messages:[]}};
+ h.scope.extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple={enabled:true,sides:{feelings:false}};
+ const refresh=await h.scope.prepareSidePromptRegenerationRun(args);
+ assert.equal(refresh.conn.sideWriteMode,'refresh');
+ assert.equal(tpl.settings.sideWriteMode,'continue');
+ h.scope.extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple.enabled=false;
+ const history=await h.scope.prepareSidePromptRegenerationRun(args);
+ assert.equal(history.conn.sideWriteMode,'continue');
 });

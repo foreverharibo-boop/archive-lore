@@ -51,3 +51,8 @@ export async function runCollectionChunks({start, end, collect, assertCurrent}) 
     }
     return {saved, total: saved, chunks};
 }
+
+/** Automatic splitting being enabled does not imply a split actually occurred. */
+export function isSplitCollectionChunk(batch, fittedEnd) {
+    return batch?.autoSplit === true && (batch.number > 1 || fittedEnd < batch.end);
+}

@@ -363,7 +363,8 @@ export function createStateManager(host) {
         ctx.check();
         if(readState(ctx.metadata)!==doc || [...selected].some(id=>!view.states.some(state=>state.id===id)))
             throw Error('초안의 원본이나 상태가 바뀌었어요. 다시 확인해 주세요.');
-        const changes=task.draft.changes.filter(change=>selected.has(change.id) &&
+        const historyIds=new Set(view.states.filter(state=>selected.has(state.id)).flatMap(state=>state.history.map(change=>change.id)));
+        const changes=task.draft.changes.filter(change=>historyIds.has(change.id) &&
             (!change.evidence.owner || change.evidence.owner===ctx.key) && validEvidence(change.evidence,ctx.messages,view.books));
         const known=new Set(doc.changes.map(change=>JSON.stringify([change.id,change.evidence.key,change.quote])));
         const appended=changes.filter(change=>!known.has(JSON.stringify([change.id,change.evidence.key,change.quote])));

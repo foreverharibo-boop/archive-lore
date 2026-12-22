@@ -12,6 +12,8 @@ export const isVerifiedState = state => isIndexedState(state) && (state.scope ==
 const hash = text => sha256Bytes(new TextEncoder().encode(text));
 const clean = (value, size) => typeof value === 'string' ? value.trim().replace(/[<>\r\n]/g,' ').slice(0,size) : '';
 const normalize = text => text.normalize('NFKC').toLowerCase().trim();
+const eventIdentity = ({type,subject,facet}) => type==='event' && subject && facet ?
+    JSON.stringify(['event',normalize(subject),normalize(facet)]) : null;
 const present = change => change.temporal === 'current' || change.temporal === 'dated';
 export const blankState = () => ({version:1, enabled:true, changes:[], processed:[], overrides:{}, task:null, error:''});
 const quoteKey = text => text.normalize('NFKC').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\s+/g,' ').trim();
@@ -88,26 +90,38 @@ export function currentStates(doc, messages, books, owner) {
         if(evidence.owner && evidence.owner!==owner)continue;
         if (!validations.has(evidence.key)) validations.set(evidence.key,validEvidence(evidence,messages,books));
         if (!validations.get(evidence.key)) continue;
-        if (!histories.has(change.id)) histories.set(change.id,[]);
-        histories.get(change.id).push(change);
+        const key=eventIdentity(change) ?? change.id;
+        if (!histories.has(key)) histories.set(key,[]);
+        histories.get(key).push(change);
     }
-    return [...histories].flatMap(([id,history])=>{
-        const override = doc.overrides[id];
+    return [...histories.values()].flatMap(history=>{
         const recorded = history.filter(present).sort(compare).at(-1) ??
             history.filter(change=>change.type==='event' && ['major','ended'].includes(change.scope) && change.temporal==='past').sort(compare).at(-1);
         const latest=recorded?.type==='event' && recorded.scope==='ended' ? {...recorded,scope:'major'} : recorded;
-        if (!latest || latest.scope==='ended' || override?.deleted) return [];
+        if (!latest || latest.scope==='ended') return [];
+        const override=doc.overrides[latest.id] ?? (latest.type==='event'?
+            [...history].sort((a,b)=>compare(b,a)).map(change=>doc.overrides[change.id])
+                .find(value=>value?.manual && !value.deleted):undefined);
+        if (override?.deleted) return [];
         return [{...latest,...override,ko:{...latest.ko,...override?.ko},history, aliases:[...new Set(history.flatMap(change=>change.aliases))]}];
     });
 }
 
-// Only reuse a known ID if the model explicitly identifies it as the same state
-// and its category, target and facet agree. Uncertain matches remain separate.
+// Exact incident identities survive separate analysis batches. Similar titles
+// alone are insufficient to connect two incidents.
 export function applyStateResponse(doc, raw, inputs, {indexedOnly=false,protectedIds=null,personOnly=false}={}) {
     const parsed = typeof raw === 'string' ? parseJson(raw,{allowSurroundingText:true}) : raw;
     if (!Array.isArray(parsed?.changes) || parsed.changes.length > 120)
         throw Object.assign(Error('상태 분석 응답 형식이 올바르지 않아요.'),{code:'STATE_RESPONSE_SHAPE'});
     const changes = [...doc.changes], known = new Map(changes.map(change=>[change.id,change]));
+    const incidentIds=new Map();
+    function rememberIncident(change){
+        const identity=eventIdentity(change);
+        if(!identity)return;
+        const existing=incidentIds.get(identity);
+        if(!existing || compare(change,existing)>=0)incidentIds.set(identity,change);
+    }
+    for(const change of changes)rememberIncident(change);
     const references=new Map();
     const unresolved=new Set();
     const textKeys=inputs.map(input=>quoteKey(input.text));
@@ -150,7 +164,9 @@ export function applyStateResponse(doc, raw, inputs, {indexedOnly=false,protecte
         const sameProfile=!item.id && item.type==='person' && normalize(facet)==='story role' ?
             [...known.values()].filter(old=>old.type==='person' && normalize(old.facet)==='story role' &&
                 normalize(old.subject)===normalize(subject)) : [];
-        const canonical=same?proposed:(reference && references.get(localKey)) || (sameProfile.length===1?sameProfile[0]:null);
+        const exactIncident=incidentIds.get(eventIdentity({type:item.type,subject,facet}));
+        const canonical=exactIncident || (same?proposed:(reference && references.get(localKey)) ||
+            (sameProfile.length===1?sameProfile[0]:null));
         if(scope==='ended' && (!same || !present({temporal})))continue;
         const id = canonical?.id || hash(JSON.stringify([item.type,facet,subject,input.evidence.key,quote])).slice(0,24);
         const relatedPeople=(Array.isArray(item.relatedPeople)?item.relatedPeople:[]).slice(0,8).map(name=>clean(name,120)).filter(Boolean);
@@ -165,6 +181,7 @@ export function applyStateResponse(doc, raw, inputs, {indexedOnly=false,protecte
         changes.push(change);
         if(reference)references.set(localKey,change);
         known.set(id,change);
+        rememberIncident(change);
     }
     return {...doc,changes,processed:[...doc.processed,...inputs.filter((_,i)=>!unresolved.has(i)).map(input=>input.evidence)]};
 }
@@ -215,5 +232,5 @@ export const STATE_PROMPT = `Track individual person profiles and the latest out
 Write one type person profile per distinct individual with facet "story role". Include protagonists and identifiable supporting people of medium or greater relevance, including children, staff, specialists and other people who have an established role. Skip incidental names and background extras. Use status for their current role, office, responsibility or place in the story. Use description for one concise sentence about who they are and any explicitly confirmed lasting condition that affects that role or whether they can appear. Keep conditions such as departure, return or recovery in that same profile. Do not create separate condition records or entries describing a relationship between people. A title such as someone's personal attendant may identify one person's role. Do not record trust, romance, cooperation, disputes or reconciliation in a person profile.
 Preserve the established role when reading later sources. Update it only for a material, confirmed change to that person's profile. A recent action, an exchange, a mood or a single scene cannot replace a role. Do not repeat a known profile when nothing changed. Reuse the ID for the confirmed same person and use a distinct subject label for different people with the same name. An alias must identify the same individual. Never treat a disguise, borrowed body, title used in public, or person being impersonated as proof of shared identity.
 Distinguish what the narrative confirms from what each character says, thinks or suspects. For example, if the story confirms that one individual's consciousness inhabits another's body, describe that as confirmed and distinguish the two identities. If only a character claims this, do not label it a fact or reinterpret it as a delusion. Keep a confirmed fact when later dialogue only voices uncertainty about it. Use scope durable for profiles and scope ended only if a prior profile was explicitly invalidated with no valid successor. Past person states must never restore an obsolete fact.
-Assess incidents independently from people’s current states. Include medium-impact as well as high-impact incidents: a verified outcome that matters to a later scene, decision, relationship, duty, or local storyline qualifies even if it does not change the main plot. Include meaningful local resolutions, secondary arcs and milestones. Skip low-impact moments with no later relevance. Combine related choices, discoveries and outcomes under one stable incident name, facet and ID. Retain the latest verified outcome, including completion, resolution, failure, cancellation or a verdict, with scope major. Completed events remain relevant history. Skip isolated gestures, repeated facts and routine intermediate steps. Do not turn a plan into an outcome or invent effects the source does not establish.
+Assess incidents independently from people’s current states. Include medium-impact as well as high-impact incidents: a verified outcome that matters to a later scene, decision, relationship, duty, or local storyline qualifies even if it does not change the main plot. Include meaningful local resolutions, secondary arcs and milestones. Skip low-impact moments with no later relevance. Combine related choices, discoveries and outcomes under one stable incident name, facet and ID. Use exactly the same subject and facet for later evidence or outcomes of that incident. Give distinct episodes distinct subject labels using facts such as their date, location or target, even if the episodes have the same kind of outcome. Retain the latest verified outcome, including completion, resolution, failure, cancellation or a verdict, with scope major. Completed events remain relevant history. Skip isolated gestures, repeated facts and routine intermediate steps. Do not turn a plan into an outcome or invent effects the source does not establish.
 Return JSON {"changes":[{"source":0,"id":null,"ref":null,"relatedPeople":[],"type":"person|event","subject":"one individual or a named incident","facet":"story role for a person, stable incident label for an event","status":"current role or incident outcome","description":"one concise confirmed sentence","aliases":[],"ko":{"subject":"한국어 이름","facet":"한국어 분류","status":"한국어 현재 역할 또는 사건 결과","description":"한국어 설명"},"date":null,"temporal":"current|dated|past","confirmed":true,"scope":"durable|major|ended|scene|uncertain","quote":"exact short excerpt supporting the role, change, or outcome itself"}]}. Write the four top-level display fields in English and their ko equivalents in Korean. Give the actual source index and an exact quote. Use current for a confirmed change in the narrative present, dated for explicitly dated history and past for undated recollections. Within a batch use one nonempty ref for a new state of the same identity and facet. Keep the first established Korean rendering of a person's name unless the source supplies a confirmed correction.`;

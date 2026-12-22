@@ -30,6 +30,12 @@ function save(patch){if(busy)throw Error('작업이 끝난 뒤 변경해 주세�
 window.paint=()=>{
  restoreFeatureButtons(root);
  const actions=Object.fromEntries(['al-native-collect','al-native-consolidate','al-native-undo','al-native-recover','al-search-settings'].map(id=>[id,()=>calls.push(id)]));
+ actions['al-state-index']=async()=>{
+  const {createStatePanel}=await import('/lore-state-ui.js');
+  const manager={enabled:()=>false,busy:()=>false,document:()=>({}),resolve:async()=>({doc:{},states:[]})};
+  const panel=createStatePanel(manager,{types:{person:'인물'},confirm:async()=>false});
+  panel.id='fixture-state';root.append(panel);
+ };
  actions['al-mode-toggle']=()=>createSimpleToggle({settings,change:enabled=>{save({enabled});paint();}});
  if(simpleMode(settings).enabled){
   const effective=simpleSettings(settings);effective.profiles[0].archiveLoreConnectionProfileId=simpleMode(settings).connectionId;
@@ -49,6 +55,10 @@ try{
  for(const width of [320,390,1000]){
   await page.setViewportSize({width,height:900});await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
   await page.locator('.al-simple-toggle input').check();
+  await page.locator('#al-state-index').click();
+  await page.locator('#fixture-state').getByText('기존 로어북으로 상태 인덱스 생성').waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.locator('#fixture-state').evaluate(node=>node.remove());
   // A stored, fully hidden selection can trigger a toast as soon as it is compiled.
   // Render the real layout with that old scene and let both deferred frames run.
   const previews=await page.evaluate(async()=>{

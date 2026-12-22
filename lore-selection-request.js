@@ -64,6 +64,7 @@ export function selectionInputStats(system, data) {
         units:data.memories.length,entries:wire.memories.length,
         source:{...size(source),estimatedTokens:data.memories.reduce((sum,u)=>sum+estimateTokens(u.text),0)},memoryPayload:size(memories),
         flatMemoryPayload:size(JSON.stringify(data.memories)),instructions:size(system),
+        ...(wire.linkedStates?{linkedStates:size(wire.linkedStates)}:{}),
         task:size(JSON.stringify(wire.questions?.length&&!wire.dialogue?{questions:wire.questions}:{latestUser:wire.latestUser,dialogue:wire.dialogue})),
         total:size(system+'\n'+payload)};
 }

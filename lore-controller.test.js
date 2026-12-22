@@ -5,6 +5,30 @@ import { createLoreController } from './lore-controller.js';
 import { DEFAULTS, NS, sourceRange } from './lore-core.js';
 import { createDiagnostics } from './lore-diagnostics.js';
 import { completionText } from './lore-api.js';
+for (const mode of ['dialogue','questions','embedding']) {
+    test('State Index accompanies the selected fact without another AI request in '+mode,async()=>{
+        const f=fixture();
+        f.config={mode,injectionTokens:3000};
+        f.book={entries:{0:{uid:0,comment:'Maren’s pie',content:'Maren made an apple pie at the palace.'}}};
+        const state={id:'maren',type:'person',subject:'Maren',facet:'whereabouts',status:'Departed',
+            description:'Last confirmed at her hometown.',aliases:['Maren'],history:[]};
+        f.host.lookupStates=async()=>({states:[state],books:new Map()});
+        await f.controller.index();
+        let asks=0;
+        f.host.ask=async(_p,_system,data)=>{
+            asks++;
+            if(!data.memories)return '{"questions":["What did Maren bake at the palace?"]}';
+            assert.match(data.linkedStates,/Last confirmed at her hometown/);
+            return JSON.stringify({selections:[{id:data.memories[0].id,priority:3}]});
+        };
+        const result=await f.controller.recall();
+        assert.equal(asks,{dialogue:1,questions:2,embedding:0}[mode]);
+        assert.match(result.text,/apple pie/);
+        assert.match(result.text,/<ARCHIVE_LORE_STATE_INDEX>/);
+        assert.match(result.stateText,/Departed/);
+        assert.equal(result.stateText.match(/Maren/g).length,1);
+    });
+}
 function fixture() {
     let book={entries:{}}, key='chat-a', failSave=false, failEmbed=false;
     let config={...DEFAULTS,cacheNamespace:'test'}, replies=[], calls=[], cache=new Map();

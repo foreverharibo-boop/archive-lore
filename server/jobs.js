@@ -115,6 +115,7 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
         const session=diagnosticSession(s.user);
         const diagnostics={begin:meta=>session.begin(meta,{enabled:()=>config.diagnosticsDetailed,secrets:()=>secrets})};
         const host={
+            lookupStates:()=>input.stateView ? {...input.stateView,books:new Map()} : null,
             contextKey:()=>input.context.key,yieldControl:()=>new Promise(resolve=>setImmediate(resolve)),
             settings:()=>config,context:()=>({...input.context,messages:readChat(s,input).messages}),books:()=>input.books,target:()=>input.target,initialStart:()=>input.initialStart||0,
             ensureBook:async()=>input.target,

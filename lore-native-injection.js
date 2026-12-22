@@ -2,6 +2,7 @@
 import { entryId, formatInjection, isCore } from './lore-core.js';
 import { fitRecentInjection, formatRecentEvents } from './lore-recent-injection.js';
 import { MEMORY_WRAPPERS } from './lore-memory-wrappers.js';
+import { projectedText } from './lore-state-recall.js';
 
 function groups(units) {
     const result=new Map();
@@ -39,7 +40,7 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
     const originalUnits=result.units || [];
     if(originalUnits.some(unit=>!byId.has(unit.entryId)) || (result.text && !originalUnits.length))
         throw Error('검색 기억의 원본 항목을 확인할 수 없어 주입을 중단했어.');
-    const cores=rows.filter(row=>isCore(row.entry));
+    let cores=rows.filter(row=>isCore(row.entry));
     if(cores.map(row=>row.entry.content).join('\n\n')!==(result.core || ''))
         throw Error('코어 기억의 원본 항목을 확인할 수 없어 주입을 중단했어.');
     const counts=new Map();
@@ -93,14 +94,26 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
         // Preserve the hard cap for both combined and separately placed text.
         const separate=(await Promise.all(entries.map(e=>count(e.content)))).reduce((a,b)=>a+b,0);
         const memoryTokens=await count(fitted.text),guidanceTokens=await count(fitted.guidance);
-        const total=Math.max(memoryTokens+guidanceTokens,separate,await count(entries.map(e=>e.content).join('\n\n')));
+        const coreUnits=cores.map(row=>({entryId:row.id,text:row.entry.content,title:row.entry.comment}));
+        const stateText=projectedText(result.stateProjection,[...fitted.units,...coreUnits]);
+        const stateTokens=await count(stateText);
+        const linkedCore=coreUnits.filter(unit=>projectedText(result.stateProjection,[unit])).map(unit=>unit.text);
+        const coreTokens=await count(linkedCore.join('\n\n'));
+        const total=Math.max(memoryTokens+guidanceTokens+stateTokens+coreTokens,separate+stateTokens+coreTokens,
+            await count([...linkedCore,...entries.map(e=>e.content),stateText].filter(Boolean).join('\n\n')));
         if(total<=config.injectionTokens){
             const selected=new Set(fitted.units.map(u=>u.entryId));
             return {entries:[...cores.map(row=>scanEntry(row,row.entry.content)),...entries],
-                result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,
+                result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,
+                    core:cores.map(row=>row.entry.content).join('\n\n'),
+                    text:[fitted.text,stateText].filter(Boolean).join('\n\n'),
                     recentSkipped:[...(result.recentSkipped || []),...(fitted.recentSkipped || [])]}};
         }
         // Repack only already selected facts, preserving atomic dependencies.
+        if(allowance===0 && stateText){
+            const index=coreUnits.findLastIndex(unit=>Boolean(projectedText(result.stateProjection,[unit])));
+            if(index>=0)cores=cores.filter((_,i)=>i!==index);
+        }
         allowance=Math.max(0,allowance-Math.max(1,total-config.injectionTokens));
         fitted=await fitRecentInjection(search,recent,{...config,injectionTokens:allowance},count,formats);
     }

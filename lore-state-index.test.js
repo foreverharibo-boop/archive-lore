@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STATE_KEY, blankState, evidenceFor, applyStateResponse, currentStates,
+    linkStates, pruneState, rebindStateBooks, validEvidence } from './lore-state-index.js';
+import { createStateManager } from './lore-state-manager.js';
+import { fitWithStates } from './lore-state-recall.js';
+import { fitInjection, entryId } from './lore-core.js';
+import { prepareNativeInjection } from './lore-native-injection.js';
+
+const messages=['Maren worked at the palace.','Maren left for home.','Maren came back.',
+    'Osric injured his knee.','Osric recovered.','A trip was promised.','The trip was canceled.',
+    'The case was open.','The case was resolved.','She had the ring.','She returned the ring.',
+    'Earlier, Maren had left.','Maren died.'].map((mes,i)=>({mes,send_date:String(i),name:'Narrator'}));
+const entries=messages.map((m,i)=>({uid:i,comment:'Memory '+i,content:m.mes,stmemorybooks:true,STMB_start:i,STMB_end:i,STMB_chatId:'one'}));
+const book='book';
+const rows=new Map(entries.map(e=>[entryId(book,e.uid),e]));
+const input=i=>({text:messages[i].mes,evidence:evidenceFor(book,entries[i],messages)});
+const update=(doc,i,options)=>applyStateResponse(doc,{changes:[{source:0,confirmed:true,temporal:'current',quote:messages[i].mes,...options}]},[input(i)]);
+const person={subject:'Maren',facet:'whereabouts',type:'person'};
+const latest=(doc,chat=messages,books=rows)=>currentStates(doc,chat,books);
+const unit=(i,index=0)=>({entryId:entryId(book,i),index,text:entries[i].content,title:entries[i].comment,source:{start:i,end:i}});
+
+test('live states link to selected historical sources, distinguish commitments, and recover on undo or branch cutoff',()=>{
+    let doc=update(blankState(),0,{...person,status:'At palace',description:'Works at the palace'});
+    const id=latest(doc)[0].id;
+    doc=update(doc,1,{...person,id,status:'Departed',description:'Last verified at home'});
+    assert.equal(linkStates(latest(doc),[unit(0)],rows)[0].status,'Departed');
+    doc=update(doc,2,{...person,id,status:'Returned',description:'Back at the palace'});
+    doc=update(doc,11,{...person,id,temporal:'past',status:'Departed in flashback',description:'Earlier left'});
+    doc=update(doc,12,{...person,id,status:'Deceased',description:'Death confirmed'});
+    assert.equal(latest(doc)[0].status,'Deceased');
+    assert.equal(linkStates(latest(doc),[unit(0),unit(1),unit(2)],rows).length,1);
+    const branch=pruneState(doc,messages.slice(0,3));
+    assert.equal(latest(branch,messages.slice(0,3))[0].status,'Returned');
+    assert.equal(latest(pruneState(doc,messages,{start:12,end:12}))[0].status,'Returned');
+    assert.equal(latest(pruneState(doc,messages,{start:0,end:12})).length,0);
+    const copied=rebindStateBooks(branch,[{sourceName:book,copyName:'branch book'}]);
+    assert.equal(latest(copied,messages.slice(0,3),new Map(entries.map(e=>[entryId('branch book',e.uid),e])))[0].status,'Returned');
+});
+
+test('completed, cancelled, recovered and returned states update only their own episodes',()=>{
+    let doc=blankState();
+    for(const [start,end,type,subject,facet,prior,status] of [
+        [3,4,'condition','Osric','knee injury','Injured','Recovered'],
+        [5,6,'event','Trip','summer trip','Promised','Cancelled'],
+        [7,8,'event','Case','missing letter','Open','Resolved'],
+        [9,10,'object','Ring','ring loan','Possessed','Returned'],
+    ]){
+        const fields={type,subject,facet};
+        doc=update(doc,start,{...fields,status:prior,description:prior});
+        const id=latest(doc).find(s=>s.facet===facet).id;
+        doc=update(doc,end,{...fields,id,status,description:status});
+        assert.deepEqual(linkStates(latest(doc),[unit(start)],rows).map(s=>s.status),[status]);
+    }
+    const id=latest(doc).find(s=>s.type==='condition').id;
+    doc=update(doc,11,{type:'condition',subject:'Osric',facet:'second knee injury',id,status:'Injured',description:'Separate episode'});
+    assert.equal(latest(doc).filter(s=>s.type==='condition').length,2);
+    const unconfirmed=update(doc,12,{...person,confirmed:false,status:'Dead',description:'Speculation'});
+    assert.equal(latest(unconfirmed).length,latest(doc).length);
+    const edited=messages.map((message,i)=>i===4?{...message,mes:'Recovery uncertain'}:message);
+    assert.equal(linkStates(latest(doc,edited),[unit(3)],rows)[0].status,'Injured');
+    const missing=new Map(rows);missing.delete(entryId(book,4));
+    assert.equal(linkStates(latest(doc,messages,missing),[unit(3)],missing)[0].status,'Injured');
+});
+
+test('state and old memory are budgeted together and native injection keeps deduplicated state',async()=>{
+    let doc=update(blankState(),0,{...person,status:'At palace',description:'Works at the palace'});
+    doc=update(doc,1,{...person,id:latest(doc)[0].id,status:'Departed',description:'Last verified at home'});
+    const view={states:latest(doc),books:rows};
+    const count=text=>text.length;
+    const units=[unit(0),unit(1)];
+    const fit=(u,limit)=>fitInjection(u,limit,count);
+    const fitted=await fitWithStates({units,cores:[],view,budget:1500,fit,count});
+    assert.match(fitted.text,/Last verified at home/);
+    assert.equal(fitted.stateText.match(/Maren/g).length,1);
+    const small=await fitWithStates({units,cores:[],view,budget:170,fit,count});
+    assert.equal(small.units.length,0);
+    const native=await prepareNativeInjection({...fitted,core:''},{records:entries.slice(0,2).map(entry=>({id:entryId(book,entry.uid),entry,book}))},
+        {injectionTokens:1500,mode:'embedding'},count);
+    assert.match(native.result.stateText,/Departed/);
+    assert.ok(native.result.tokens<=1500);
+});
+
+test('durable chat metadata isolates chats, resumes a stopped analysis, and restores a checked backup',async()=>{
+    const chats={one:{},two:{}};
+    let key='one',calls=0,saves=0,manager;
+    const host={context:()=>({key,chatId:key,messages,metadata:chats[key],save:async()=>{saves++;}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries}),ask:async(_system,data)=>{
+            calls++;
+            if(calls===2)manager.cancel();
+            return {changes:data.sources.flatMap(({text},source)=>text===messages[0].mes?[{
+                source,...person,status:'At palace',description:'Working',quote:text,confirmed:true,temporal:'current',
+            }]:[])};
+        }};
+    manager=createStateManager(host);
+    await manager.toggle(true);
+    await assert.rejects(manager.run(),{name:'AbortError'});
+    assert.equal(chats.one[STATE_KEY].changes.length,0);
+    assert.ok(chats.one[STATE_KEY].task.draft.processed.length);
+    await manager.run({resume:true});
+    assert.equal((await manager.resolve()).states.length,1);
+    assert.equal(await manager.run(),0);
+    const backup=manager.backup();
+    key='two';
+    assert.equal(manager.enabled(),false);
+    assert.equal((await manager.resolve()).states.length,0);
+    key='one';
+    await manager.reset();
+    assert.equal((await manager.resolve()).states.length,0);
+    await createStateManager(host).restore(backup);
+    assert.equal((await manager.resolve()).states.length,1);
+    assert.ok(saves>4);
+    assert.equal(validEvidence(input(0).evidence,messages,rows),true);
+    const broken=createStateManager({...host,context:()=>({...host.context(),save:async()=>{throw Error('disk');}})});
+    await assert.rejects(broken.reset(),/disk/);
+    assert.equal((await manager.resolve()).states.length,1);
+});

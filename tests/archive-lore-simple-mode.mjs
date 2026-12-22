@@ -32,7 +32,9 @@ window.paint=()=>{
  const actions=Object.fromEntries(['al-native-collect','al-native-consolidate','al-native-undo','al-native-recover','al-search-settings'].map(id=>[id,()=>calls.push(id)]));
  actions['al-state-index']=async()=>{
   const {createStatePanel}=await import('/lore-state-ui.js');
-  const manager={enabled:()=>false,busy:()=>false,document:()=>({}),resolve:async()=>({doc:{},states:[]})};
+  const states=Array.from({length:18},(_,i)=>({id:String(i),type:'person',subject:'Person '+i,facet:'Job',status:'Left',description:'Moved away',
+    aliases:[],evidence:{source:{end:i}},history:[]}));
+  const manager={enabled:()=>false,busy:()=>false,document:()=>({}),resolve:async()=>({doc:{},states})};
   const panel=createStatePanel(manager,{types:{person:'인물'},confirm:async()=>false});
   panel.id='fixture-state';root.append(panel);
  };
@@ -56,7 +58,16 @@ try{
   await page.setViewportSize({width,height:900});await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
   await page.locator('.al-simple-toggle input').check();
   await page.locator('#al-state-index').click();
+  await page.locator('#fixture-state summary').first().click();
   await page.locator('#fixture-state').getByText('기존 로어북으로 상태 인덱스 생성').waitFor();
+  const stateList=page.locator('#fixture-state');
+  assert.equal(await stateList.getByText(/^Person \d+ · Left$/).count(),12);
+  await stateList.getByText('Person 0 · Left',{exact:true}).click();
+  await stateList.getByText('Person 1 · Left',{exact:true}).click();
+  assert.equal(await stateList.getByText('변경 이력·원본 근거 (0)',{exact:true}).filter({visible:true}).count(),1);
+  assert.equal(await stateList.getByRole('textbox',{name:'상태 설명'}).count(),0);
+  await stateList.getByRole('button',{name:'다음',exact:true}).click();
+  assert.equal(await stateList.getByText(/^Person \d+ · Left$/).count(),6);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator('#fixture-state').evaluate(node=>node.remove());
   // A stored, fully hidden selection can trigger a toast as soon as it is compiled.

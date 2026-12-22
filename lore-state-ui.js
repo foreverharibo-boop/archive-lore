@@ -68,6 +68,10 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
         if(epoch!==paintEpoch)return;
         results.replaceChildren();
         if(view.doc.error&&!status.textContent)status.textContent=view.doc.error;
+        if(view.reviewCount) {
+            add(results,'p',`지속 여부를 다시 확인할 이전 기록 ${view.reviewCount}개가 있어요. 현재 상태에서 보류 중이에요.`);
+            button(results,'새 기준으로 전체 재구축',()=>build({rebuild:true}));
+        }
         const needle=search.value.trim().toLowerCase();
         const rows=view.states.filter(state=>!needle||[state.subject,state.facet,state.description,state.status,...state.aliases,...Object.values(state.ko || {})].join(' ').toLowerCase().includes(needle));
         if(!rows.length)add(results,'p','표시할 상태가 없어요.');

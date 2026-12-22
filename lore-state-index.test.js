@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STATE_KEY, blankState, evidenceFor, applyStateResponse, currentStates, isIndexedState,
+import { STATE_KEY, blankState, evidenceFor, applyStateResponse, currentStates, isVerifiedState,
     linkStates, pruneState, rebindStateBooks, validEvidence, formatStates } from './lore-state-index.js';
 import { createStateManager } from './lore-state-manager.js';
 import { fitWithStates } from './lore-state-recall.js';
@@ -16,7 +16,7 @@ const entries=messages.map((m,i)=>({uid:i,comment:'Memory '+i,content:m.mes,stme
 const book='book';
 const rows=new Map(entries.map(e=>[entryId(book,e.uid),e]));
 const input=i=>({text:messages[i].mes,evidence:evidenceFor(book,entries[i],messages)});
-const update=(doc,i,options)=>applyStateResponse(doc,{changes:[{source:0,confirmed:true,temporal:'current',quote:messages[i].mes,...options}]},[input(i)]);
+const update=(doc,i,options)=>applyStateResponse(doc,{changes:[{source:0,confirmed:true,temporal:'current',scope:options.type==='event'?'major':'durable',quote:messages[i].mes,...options}]},[input(i)]);
 const person={subject:'Maren',facet:'whereabouts',type:'person'};
 const latest=(doc,chat=messages,books=rows)=>currentStates(doc,chat,books);
 const unit=(i,index=0)=>({entryId:entryId(book,i),index,text:entries[i].content,title:entries[i].comment,source:{start:i,end:i}});
@@ -107,7 +107,7 @@ test('durable chat metadata isolates chats, resumes a stopped analysis, and rest
             calls++;
             if(calls===2)manager.cancel();
             return {changes:data.sources.flatMap(({text},source)=>text===messages[0].mes?[{
-                source,...person,status:'At palace',description:'Working',quote:text,confirmed:true,temporal:'current',
+                source,...person,status:'At palace',description:'Working',quote:text,confirmed:true,temporal:'current',scope:'durable',
             }]:[])};
         }};
     manager=createStateManager(host);
@@ -173,13 +173,28 @@ test('person and event groups are retained and saving English updates title, inj
     assert.doesNotMatch(formatStates([edited]),/떠남/);
 });
 
-test('makeshift guard bedding is suppressed without removing stable character facts or major events',()=>{
-    const watch={type:'person',facet:'Residence and guard assignment',status:'Guarding inside the bedchamber',
-        description:'He put a bedroll on the floor to guard her.'};
-    assert.equal(isIndexedState(watch),false);
-    assert.equal(isIndexedState({type:'person',facet:'Occupation',status:'Palace guard',description:'Appointed to the guard.'}),true);
-    assert.equal(isIndexedState({...watch,type:'event'}),true);
-    const doc=applyStateResponse(blankState(),{changes:[{...watch,confirmed:true,temporal:'current',source:0,subject:'Osric',quote:messages[0].mes}]},
-        [input(0)],{indexedOnly:true});
-    assert.equal(doc.changes.length,0);
+
+test('scene-bound and uncertain claims do not become current states in any genre',()=>{
+    for (const [facet,status] of [['Location','Waiting at the station'],['Equipment','Using the spare device'],['Duties','Covering the evening shift']]){
+        for(const scope of ['scene','uncertain']) {
+            const doc=applyStateResponse(blankState(),{changes:[{...person,facet,status,description:status,scope,
+                confirmed:true,temporal:'current',source:0,quote:messages[0].mes}]},[input(0)],{indexedOnly:true});
+            assert.equal(doc.changes.length,0);
+            assert.equal(doc.processed.length,1);
+        }
+    }
+    assert.equal(isVerifiedState({...person}),false);
+    assert.equal(isVerifiedState({...person,scope:'durable'}),true);
+});
+test('explicit ending suppresses a known state and undo restores it',()=>{
+    const start=update(blankState(),0,{...person,status:'Employed',description:'Working at the palace',date:'2025-02-01'});
+    const id=latest(start)[0].id;
+    const earlier=update(start,1,{...person,id,scope:'ended',temporal:'past',status:'Ended',description:'Earlier departure'});
+    assert.equal(latest(earlier).length,1);
+    const stopped=applyStateResponse(start,{changes:[{...person,id,scope:'ended',confirmed:true,temporal:'current',
+        status:'Ended',description:'The position ended',source:0,quote:messages[2].mes}]},[input(2)],{indexedOnly:true});
+    assert.equal(latest(stopped).length,0);
+    assert.equal(latest(pruneState(stopped,messages,{start:2,end:2}))[0].status,'Employed');
+    const stranger=update(start,2,{...person,id,subject:'Other Person',scope:'ended',status:'Ended',description:'Unrelated departure'});
+    assert.equal(latest(stranger)[0].status,'Employed');
 });

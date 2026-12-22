@@ -21,6 +21,19 @@ const person={subject:'Maren',facet:'whereabouts',type:'person'};
 const latest=(doc,chat=messages,books=rows)=>currentStates(doc,chat,books);
 const unit=(i,index=0)=>({entryId:entryId(book,i),index,text:entries[i].content,title:entries[i].comment,source:{start:i,end:i}});
 
+test('historical major events are recalled but recollected person states and older event versions do not replace current facts',()=>{
+    const incident={type:'event',subject:'Incident',facet:'Outcome'};
+    let doc=update(blankState(),0,{...incident,temporal:'past',status:'Resolved',description:'The incident had ended.'});
+    doc=update(doc,1,{...person,temporal:'past',status:'Away',description:'A past absence.'});
+    const [event]=latest(doc);
+    assert.equal(latest(doc).length,1);
+    assert.equal(event.scope,'major');
+    assert.equal(linkStates(latest(doc),[unit(0)],rows).length,1);
+    doc=update(doc,2,{...incident,id:event.id,status:'Appeal rejected',description:'The outcome stands.'});
+    doc=update(doc,3,{...incident,id:event.id,temporal:'past',status:'Appeal filed',description:'Earlier filing.'});
+    assert.equal(latest(doc)[0].status,'Appeal rejected');
+});
+
 test('an investigation, named culprit and verdict stay one incident with Korean display and English injection',()=>{
     const fields={type:'event',facet:'stair sabotage',subject:'Staircase sabotage case'};
     let doc=update(blankState(),5,{...fields,status:'Culprit unknown',description:'The investigation is open.'});

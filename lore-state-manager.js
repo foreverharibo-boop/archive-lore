@@ -13,7 +13,7 @@ export function createStateManager(host) {
     const readyListeners=new Set();
     const offeredTasks=new WeakSet();
     const pendingWrites=new Map();
-    const pendingSelections=new Map();
+    const restored=new WeakMap();
     const announce=()=>{for(const listener of listeners){try{listener(progress);}catch(error){console.warn(error);}}};
     function snapshot() {
         const {key,chatId,name,messages,metadata,save} = host.context();
@@ -42,13 +42,32 @@ export function createStateManager(host) {
             if(latest===pending)pendingWrites.delete(live.key);
             else if(latest)latest.previous=next;
         }
-        const selection=pendingSelections.get(live.key);
-        if(selection && !active && !saving && !pendingWrites.has(live.key)){
-            const task=readState(host.context().metadata).task;
-            if(JSON.stringify(task)!==selection.task)throw Error('원래 채팅의 초안이 변경됐어요.');
-            await applyDraft(task,selection.ids);
-            pendingSelections.delete(live.key);
-        }
+    }
+    async function restoreSaved({refresh=false}={}) {
+        const live=host.context();
+        if(!host.stateSaves || !live.key || !live.metadata || active || saving)return;
+        if(restored.has(live.metadata) && !refresh)return await restored.get(live.metadata);
+        const ctx=snapshot();
+        const work=(async()=>{
+            const record=await host.stateSaves.read(ctx.key);
+            if(!record)return;
+            const expected=JSON.stringify(record.doc);
+            const current=JSON.stringify(ctx.metadata[STATE_KEY]);
+            const base=await host.stateSaves.digest(current);
+            ctx.check();
+            if(current!==JSON.stringify(ctx.metadata[STATE_KEY]))
+                throw Error('저장 중 채팅의 상태가 바뀌었어요. 따로 저장한 상태는 유지했어요.');
+            if(current!==expected){
+                if(!record.bases.includes(base))
+                    throw Error('원래 채팅의 상태가 바뀌었어요. 따로 저장한 상태는 유지했어요.');
+                await save(ctx,record.doc);
+            }
+            await host.stateSaves.remove(ctx.key,record);
+        })().catch(error=>{
+            if(host.context().metadata===ctx.metadata)host.onSaveError?.(error);
+        });
+        restored.set(ctx.metadata,work);
+        await work;
     }
     async function save(ctx,next) {
         ctx.check();
@@ -90,12 +109,17 @@ export function createStateManager(host) {
         return rows;
     }
     async function resolve({includeDisabled=false,previewRebuild=false}={}) {
-        const ctx = snapshot();
+        const ctx=snapshot();
+        await restoreSaved();
+        ctx.check();
+        return await resolveFor(ctx,{includeDisabled,previewRebuild});
+    }
+    async function resolveFor(ctx,{includeDisabled=false,previewRebuild=false}={}) {
         const doc = readState(ctx.metadata);
         if (!doc.enabled && !includeDisabled) return {doc,states:[],books:new Map()};
         const preview=previewRebuild && (doc.task?.ready || doc.task?.rebuild) && doc.task.draft.changes.length>0;
         const visible=preview?{...doc,changes:doc.task.draft.changes}:doc;
-        const bound=new Set(host.books());
+        const bound=new Set(ctx.books ?? host.books());
         const candidates = visible.changes.filter(change=>validEvidence(change.evidence,ctx.messages) &&
             (!change.evidence.owner || (change.evidence.owner===ctx.key &&
                 change.evidence.anchors.every(anchor=>bound.has(JSON.parse(anchor.id)[0])))));
@@ -156,13 +180,16 @@ export function createStateManager(host) {
     }
     async function run(options={}) {
         if (active || saving) throw Error('상태 분석 작업이 이미 진행 중이에요.');
-        await flushBackground();
-        if (active || saving) throw Error('상태 분석 작업이 이미 진행 중이에요.');
         const live=snapshot();
+        await flushBackground();
+        await restoreSaved();
+        live.check();
+        if (active || saving) throw Error('상태 분석 작업이 이미 진행 중이에요.');
         if (!options.range && host.canBuild && !host.canBuild()) throw Error('수집이나 기억 검색이 끝난 뒤 분석해 주세요.');
         const detached=options.stage===true && !options.range && !!host.snapshotAsk;
         const ctx=detached?{...live,detached:true,messages:structuredClone(live.messages),
-            metadata:{[STATE_KEY]:live.metadata[STATE_KEY]},check:()=>{}}:live;
+            books:options.book?[options.book]:host.books(),metadata:{[STATE_KEY]:live.metadata[STATE_KEY],
+                STMemoryBooks:structuredClone(live.metadata.STMemoryBooks)},check:()=>{}}:live;
         const request=detached?host.snapshotAsk():host.ask;
         const controller = new AbortController();
         active = controller;
@@ -173,7 +200,7 @@ export function createStateManager(host) {
         const original=readState(ctx.metadata);
         const check=()=>{controller.signal.throwIfAborted();ctx.check();};
         try {
-            const names = options.book ? [options.book] : host.books();
+            const names = ctx.books ?? (options.book ? [options.book] : host.books());
             const threshold = Number(host.tokenThreshold?.()) || 30000;
             const rows = await loadBooks(ctx,names);
             const saved = options.resume ? original.task : null;
@@ -202,13 +229,14 @@ export function createStateManager(host) {
                 update(0,0);
                 return 0;
             }
-            let completed=0;
+            let completed=0, batchLimit=4, retrySingle=false;
             for (let cursor=0;cursor<pending.length;) {
                 check();
+                const start=cursor;
                 const batch=[];
                 const missingOnly=findMissing;
                 let size=0;
-                while (cursor<pending.length && batch.length<4) {
+                while (cursor<pending.length && batch.length<batchLimit) {
                     const next=pending[cursor], tokens=estimateTokens(JSON.stringify({text:next.text,title:next.title,date:next.date,source:batch.length}));
                     if (batch.length && size+tokens>Math.min(3000,payloadBudget-45)) break;
                     cursor++; batch.push(next); size+=tokens;
@@ -230,14 +258,30 @@ export function createStateManager(host) {
                     sources:batch.map(({title,text,date},source)=>({source,title,text,date,...(missingOnly?{missingOnly:true}:{})}))};
                 while(payload.known.length && estimateTokens(JSON.stringify(payload))>payloadBudget)payload.known.pop();
                 if(estimateTokens(JSON.stringify(payload))>payloadBudget)throw Error('현재 토큰 경고 임계값으로 분석 요청을 구성하지 못했어요.');
-                const response=await request(STATE_PROMPT+(missingOnly?reviewRule:''),payload,controller.signal,outputBudget);
-                check();
-                if(missingOnly){
-                    const result=applyStateResponse({...doc,processed:[]},response,batch,{indexedOnly:true,protectedIds});
-                    for(const evidence of result.processed)reviewed.add(evidence.key);
-                    const processedKeys=new Set(doc.processed.map(e=>e.key));
-                    doc={...doc,changes:result.changes,processed:[...doc.processed,...result.processed.filter(e=>!processedKeys.has(e.key))]};
-                }else doc=applyStateResponse(doc,response,batch,{indexedOnly:true});
+                try{
+                    const formatRetry=retrySingle?'\nReturn exactly one complete JSON object with a changes array. Use short fields and no prose outside JSON.':'';
+                    const response=await request(STATE_PROMPT+(missingOnly?reviewRule:'')+formatRetry,payload,controller.signal,outputBudget);
+                    check();
+                    if(missingOnly){
+                        const result=applyStateResponse({...doc,processed:[]},response,batch,{indexedOnly:true,protectedIds});
+                        for(const evidence of result.processed)reviewed.add(evidence.key);
+                        const processedKeys=new Set(doc.processed.map(e=>e.key));
+                        doc={...doc,changes:result.changes,processed:[...doc.processed,...result.processed.filter(e=>!processedKeys.has(e.key))]};
+                    }else doc=applyStateResponse(doc,response,batch,{indexedOnly:true});
+                }catch(error){
+                    check();
+                    if(!['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','STATE_RESPONSE_SHAPE'].includes(error.code))throw error;
+                    if(batch.length===1 && retrySingle){
+                        const detail=error.code==='OUTPUT_TRUNCATED'?'AI 응답이 출력 한도에서 잘렸어요.':'AI가 상태 분석용 JSON 형식으로 응답하지 않았어요.';
+                        const resume=completed || saved?' 확인된 구간은 저장했어요. 중단된 작업 이어하기로 남은 구간을 다시 분석할 수 있어요.':' 첫 구간을 읽지 못했어요.';
+                        throw Error(detail+resume,{cause:error});
+                    }
+                    cursor=start;
+                    retrySingle=batch.length===1;
+                    batchLimit=Math.max(1,Math.floor(batch.length/2));
+                    continue;
+                }
+                retrySingle=false;
                 completed+=batch.length;
                 if (!options.range) {
                     const draft={changes:doc.changes.slice(base.changes.length),processed:doc.processed.slice(base.processed.length)};
@@ -263,7 +307,7 @@ export function createStateManager(host) {
             if(stage && changes.length){
                 const task={rebuild,stage,ready:true,draft:{changes,processed:doc.processed.slice(base.processed.length)}};
                 await save(ctx,{...original,error,task});
-                if(detached)ready={key:ctx.key,name:ctx.name || ctx.chatId,chatId:ctx.chatId,task,states:
+                if(detached)ready={key:ctx.key,name:ctx.name || ctx.chatId,chatId:ctx.chatId,context:ctx,task,states:
                     currentStates({...original,changes},ctx.messages,fresh,ctx.key).filter(isVerifiedState)};
                 update(pending.length,pending.length);
                 return pending.length;
@@ -291,18 +335,27 @@ export function createStateManager(host) {
         }
     }
     async function mutate(fn) {
+        const ctx=snapshot();
+        await restoreSaved();
+        ctx.check();
         if (active) throw Error('상태 분석을 끝낸 뒤 변경해 주세요.');
-        const ctx=snapshot(),old=readState(ctx.metadata);
+        const old=readState(ctx.metadata);
         const next=fn(old,ctx);
         if(next!==old)await save(ctx,next);
     }
     async function applyDraft(task,ids) {
         if(active || saving)throw Error('상태 분석이 끝난 뒤 선택해 주세요.');
-        const ctx=snapshot(),doc=readState(ctx.metadata);
+        if(!ids.length)return 0;
+        const ctx=snapshot();
+        const next=await selectedDraft(ctx,task,ids);
+        await save(ctx,next);
+        return new Set(ids).size;
+    }
+    async function selectedDraft(ctx,task,ids) {
+        const doc=readState(ctx.metadata);
         if(!task?.ready || doc.task!==task)throw Error('초안이 바뀌었어요. 상태 인덱스를 다시 열어 주세요.');
         const selected=new Set(ids);
-        if(!selected.size)return 0;
-        const view=await resolve({includeDisabled:true,previewRebuild:true});
+        const view=await resolveFor(ctx,{includeDisabled:true,previewRebuild:true});
         ctx.check();
         if(readState(ctx.metadata)!==doc || [...selected].some(id=>!view.states.some(state=>state.id===id)))
             throw Error('초안의 원본이나 상태가 바뀌었어요. 다시 확인해 주세요.');
@@ -311,19 +364,40 @@ export function createStateManager(host) {
         const known=new Set(doc.changes.map(change=>JSON.stringify([change.id,change.evidence.key,change.quote])));
         const appended=changes.filter(change=>!known.has(JSON.stringify([change.id,change.evidence.key,change.quote])));
         const processed=new Map([...doc.processed,...task.draft.processed].map(e=>[e.key,e]));
-        await save(ctx,{...doc,task:null,changes:[...doc.changes,...appended],processed:[...processed.values()]});
-        return selected.size;
+        return {...doc,task:null,changes:[...doc.changes,...appended],processed:[...processed.values()]};
     }
     async function selectBackground(draft,ids) {
         if(!ids.length)return false;
-        pendingSelections.set(draft.key,{task:JSON.stringify(draft.task),ids:[...ids]});
-        if(host.context().key!==draft.key)return false;
-        await flushBackground();
-        return !pendingSelections.has(draft.key);
+        if(active || saving)throw Error('상태 분석이 끝난 뒤 선택해 주세요.');
+        if(host.context().key===draft.key){
+            try{
+                await flushBackground();
+                if(host.context().key===draft.key){
+                    await applyDraft(matchingTask(draft),ids);
+                    return true;
+                }
+            }catch(error){if(host.context().key===draft.key)throw error;}
+        }
+        if(!host.stateSaves)throw Error('이 환경에서는 다른 채팅의 상태를 저장할 수 없어요.');
+        const next=await selectedDraft(draft.context,draft.task,ids);
+        const pending=pendingWrites.get(draft.key);
+        const staged=JSON.stringify(draft.context.metadata[STATE_KEY]);
+        const bases=pending?[pending.previous,staged]:[staged];
+        await host.stateSaves.write(draft.key,bases,next);
+        if(pendingWrites.get(draft.key)===pending)pendingWrites.delete(draft.key);
+        if(host.context().key===draft.key)await restoreSaved({refresh:true});
+        return true;
+    }
+    function matchingTask(draft){
+        const task=readState(host.context().metadata).task;
+        return JSON.stringify(task)===JSON.stringify(draft.task)?task:null;
     }
     async function editEnglish(id,{subject,status,description}) {
+        const ctx=snapshot();
+        await restoreSaved();
+        ctx.check();
         if (active || saving || (host.canBuild && !host.canBuild())) throw Error('진행 중인 작업이 끝난 뒤 수정해 주세요.');
-        const ctx=snapshot(),doc=readState(ctx.metadata);
+        const doc=readState(ctx.metadata);
         const state=currentStates(doc,ctx.messages,undefined,ctx.key).find(row=>row.id===id && isVerifiedState(row));
         if (!state) throw Error('해당 기록을 찾지 못했어요.');
         subject ??= state.subject;
@@ -346,7 +420,7 @@ export function createStateManager(host) {
     return {
         run,resolve,editEnglish,applyDraft,busy:()=>!!active||saving,cancel:()=>active?.abort(),
         cancelForeground:()=>{if(!background)active?.abort();},
-        selectBackground,flushBackground,
+        selectBackground,flushBackground,restoreSaved,
         isCurrentProgress:progress=>progress.key===host.context().key,
         wasOffered:task=>offeredTasks.has(task),
         finishReview:task=>offeredTasks.delete(task),

@@ -104,8 +104,9 @@ export function currentStates(doc, messages, books, owner) {
 // Only reuse a known ID if the model explicitly identifies it as the same state
 // and its category, target and facet agree. Uncertain matches remain separate.
 export function applyStateResponse(doc, raw, inputs, {indexedOnly=false,protectedIds=null}={}) {
-    const parsed = typeof raw === 'string' ? parseJson(raw) : raw;
-    if (!Array.isArray(parsed?.changes) || parsed.changes.length > 120) throw Error('상태 분석 응답 형식이 올바르지 않아요.');
+    const parsed = typeof raw === 'string' ? parseJson(raw,{allowSurroundingText:true}) : raw;
+    if (!Array.isArray(parsed?.changes) || parsed.changes.length > 120)
+        throw Object.assign(Error('상태 분석 응답 형식이 올바르지 않아요.'),{code:'STATE_RESPONSE_SHAPE'});
     const changes = [...doc.changes], known = new Map(changes.map(change=>[change.id,change]));
     const references=new Map();
     const unresolved=new Set();

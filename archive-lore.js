@@ -1,5 +1,6 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { createStateManager } from './lore-state-manager.js';
+import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
 import { STATE_TYPES } from './lore-state-index.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
@@ -78,6 +79,8 @@ function stateProfile(){
         : native?.profiles?.[native.defaultProfile]?.archiveLoreConnectionProfileId || settings().profile;
 }
 const stateIndex=createStateManager({
+    stateSaves:createStateSaveStore({headers:getRequestHeaders,hash:sha256}),
+    onSaveError:error,
     context:()=>{
         const c=getContext();
         return {...chatContext(),chatId:c.getCurrentChatId?.() || c.chatId,metadata:c.chatMetadata,save:()=>c.saveMetadata()};
@@ -99,12 +102,15 @@ stateIndex.subscribeReady(draft=>void (async()=>{
     if(!draft.states.length){toastr.info('추가할 상태가 없어요.','Archive Lore');return;}
     const chatLabel=draft.chatId && draft.chatId!==draft.name ? `${draft.name} · ${draft.chatId}` : draft.name;
     const {content,checked}=createStateDraftSelection(draft.states,chatLabel);
-    if(!await globalThis.archiveLoreMemoryBooks?.reviewStateDraft(content))return;
-    const ids=checked();
-    if(!ids.length)return;
-    const applied=await stateIndex.selectBackground(draft,ids);
-    if(applied)toastr.success('선택한 상태를 적용했어요.','Archive Lore');
-    else toastr.info('선택을 보관했어요. 원래 채팅을 다시 열면 적용돼요.','Archive Lore');
+    while(await globalThis.archiveLoreMemoryBooks?.reviewStateDraft(content)){
+        const ids=checked();
+        if(!ids.length)return;
+        try{
+            await stateIndex.selectBackground(draft,ids);
+            toastr.success('선택한 상태를 원래 채팅에 저장했어요.','Archive Lore');
+            return;
+        }catch(saveError){error(saveError);}
+    }
 })().catch(error).finally(()=>stateIndex.finishReview(draft.task)));
 async function lookupStates() {
     if(!stateIndex.enabled())return null;
@@ -558,7 +564,7 @@ function init() {
     });
     eventSource.on(event_types.WORLDINFO_UPDATED,()=>controller.invalidateEmbeddingCounts());
     for(const event of [event_types.CHAT_CHANGED,event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED,event_types.MESSAGE_RECEIVED])if(event)eventSource.on(event,()=>controller.invalidateEmbeddingCounts());
-    eventSource.on(event_types.CHAT_CHANGED,()=>{stateIndex.cancelForeground();void stateIndex.flushBackground().catch(error);simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
+    eventSource.on(event_types.CHAT_CHANGED,()=>{stateIndex.cancelForeground();void stateIndex.flushBackground().then(()=>stateIndex.restoreSaved()).catch(error);simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
     for(const event of [event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED])if(event)eventSource.on(event,()=>{injectionRecorder.invalidate();backgroundRecall.cancel();controller.cancel();clearPrompts();});
     if(event_types.GENERATION_STARTED)eventSource.on(event_types.GENERATION_STARTED,(_type,_options,dryRun)=>{simulationCapture.capture({type:_type,options:_options,dryRun,prompts:getContext().extensionPrompts,chat:getContext().chat});if(dryRun)return;generationStopped=false;generationInFlight=true;});
     if(event_types.MESSAGE_RECEIVED)eventSource.on(event_types.MESSAGE_RECEIVED,async index=>{

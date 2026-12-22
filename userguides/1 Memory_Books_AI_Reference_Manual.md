@@ -4010,7 +4010,7 @@ Built-ins appear without copying their text into user storage. Editing saves an 
 
 ## Archive Lore State Index
 
-The current view and recall cover durable person states, including health, identity and established relationships. Historical event and object records in older indexes are filtered from the view and recall. The panel shows the latest Korean display text per state. Editing opens the English text used for injection. Saving a changed English state makes one translation request to refresh the Korean display. Older changes remain available to the internal evidence and collection undo code.
+The current view and recall cover durable person states and major event outcomes. The collection tab shows both groups with their latest Korean display text and all records expanded. Editing opens the English title, status, and description used for injection. Saving a changed English state makes one translation request to refresh the Korean display. Older changes remain available to the internal evidence and collection undo code.
 
 Open State Index from advanced settings or the simple-mode home. The setting defaults to on per chat, and previously saved choices take precedence. Generate from the linked lorebook or update missing sources when ready to make analysis requests. Each analysis processes a bounded group of source excerpts. The rebuild drafts and their verified checkpoints live in the chat metadata until the run finishes. After a stop or failure, resume to continue from the saved checkpoint. No migration makes analysis requests automatically.
 

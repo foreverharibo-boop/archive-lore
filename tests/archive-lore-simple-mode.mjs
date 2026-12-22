@@ -32,7 +32,7 @@ window.paint=()=>{
  const actions=Object.fromEntries(['al-native-collect','al-native-consolidate','al-native-undo','al-native-recover','al-search-settings'].map(id=>[id,()=>calls.push(id)]));
  actions['al-state-index']=async()=>{
   const {createStatePanel}=await import('/lore-state-ui.js');
-  const states=Array.from({length:18},(_,i)=>({id:String(i),type:'person',subject:'Person '+i,facet:'Job',status:'Left',description:'Moved away',
+  const states=Array.from({length:18},(_,i)=>({id:String(i),type:i<12?'person':'event',subject:'Person '+i,facet:'Job',status:'Left',description:'Moved away',
     aliases:[],evidence:{source:{end:i}},history:[]}));
   const manager={enabled:()=>false,busy:()=>false,document:()=>({}),resolve:async()=>({doc:{},states})};
   const panel=createStatePanel(manager,{types:{person:'인물'},confirm:async()=>false});
@@ -61,14 +61,13 @@ try{
   await page.locator('#fixture-state summary').first().click();
   await page.locator('#fixture-state').getByText('기존 로어북으로 상태 인덱스 생성').waitFor();
   const stateList=page.locator('#fixture-state');
-  assert.equal(await stateList.getByText(/^Person \d+ · Left$/).count(),12);
-  await stateList.getByText('Person 0 · Left',{exact:true}).click();
-  await stateList.getByText('Person 1 · Left',{exact:true}).click();
-  assert.equal(await stateList.getByText('영어 주입 원문 편집',{exact:true}).filter({visible:true}).count(),1);
-  assert.equal(await stateList.getByRole('textbox',{name:'상태 설명'}).count(),0);
-  await stateList.getByRole('button',{name:'다음',exact:true}).click();
-  assert.equal(await stateList.getByText(/^Person \d+ · Left$/).count(),6);
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await stateList.getByText(/^Person \d+ · Left$/).count(),18);
+  assert.equal(await stateList.getByRole('heading',{name:'인물',exact:true}).count(),1);
+  assert.equal(await stateList.getByRole('heading',{name:'주요 사건',exact:true}).count(),1);
+  assert.equal(await stateList.getByRole('textbox',{name:'영어 제목'}).count(),0);
+  await stateList.getByRole('button',{name:'수정',exact:true}).first().click();
+  assert.equal(await stateList.getByRole('textbox',{name:'영어 제목'}).inputValue(),'Person 0');
+  assert.equal(await stateList.getByRole('textbox',{name:'영어 내용'}).inputValue(),'Moved away');
   await page.locator('#fixture-state').evaluate(node=>node.remove());
   // A stored, fully hidden selection can trigger a toast as soon as it is compiled.
   // Render the real layout with that old scene and let both deferred frames run.

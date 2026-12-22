@@ -147,7 +147,7 @@ test('a malformed citation does not discard a verified state and leaves its sour
     assert.deepEqual(result.processed.map(e=>e.key),[a.evidence.key]);
 });
 
-test('people-only mode hides old event states and saving English updates both injection and Korean display',async()=>{
+test('person and event groups are retained and saving English updates title, injection and Korean display',async()=>{
     const doc=update(update(blankState(),0,{...person,status:'Available',description:'Works at the palace'}),1,{
         type:'event',subject:'Staircase investigation',facet:'investigation',status:'Resolved',description:'The case concluded',
     });
@@ -155,17 +155,20 @@ test('people-only mode hides old event states and saving English updates both in
     const manager=createStateManager({
         context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
         bookExists:()=>true,loadBook:async()=>({entries}),
-        ask:async(_prompt,{status})=>{
+        ask:async(_prompt,{subject,status})=>{
+            assert.equal(subject,'Maren of the Palace');
             assert.equal(status,'Departed');
-            return {status:'떠남',description:'마지막으로 고향에 있는 것이 확인됐다.'};
+            return {subject:'궁정의 마렌',status:'떠남',description:'마지막으로 고향에 있는 것이 확인됐다.'};
         },
     });
     const view=await manager.resolve();
-    assert.equal(view.states.length,1);
+    assert.equal(view.states.length,2);
     assert.equal(metadata[STATE_KEY].changes.length,2);
-    await manager.editEnglish(view.states[0].id,{status:'Departed',description:'Last confirmed at her hometown.'});
+    await manager.editEnglish(view.states[0].id,{subject:'Maren of the Palace',status:'Departed',description:'Last confirmed at her hometown.'});
     const edited=(await manager.resolve()).states[0];
     assert.equal(edited.ko.status,'떠남');
+    assert.equal(edited.subject,'Maren of the Palace');
+    assert.equal(edited.ko.subject,'궁정의 마렌');
     assert.match(formatStates([edited]),/Departed/);
     assert.doesNotMatch(formatStates([edited]),/떠남/);
 });

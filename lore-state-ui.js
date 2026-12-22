@@ -16,8 +16,7 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
     const search=add(root,'input');search.type='search';search.placeholder='이름·상태 검색';search.className='text_pole';
     const results=add(root,'div');
     const cancel=add(tools,'button','분석 중단');cancel.className='menu_button';cancel.onclick=()=>manager.cancel();
-    let busy=false, paintEpoch=0, page=0, opened=null;
-    const pageSize=12;
+    let busy=false, paintEpoch=0, editing=null;
     function button(parent,label,action) {
         const node=add(parent,'button',label);node.className='menu_button';node.type='button';
         node.onclick=()=>void perform(action);return node;
@@ -72,44 +71,44 @@ export function createStatePanel(manager,{confirm,types,assertCurrent=()=>{}}) {
         const needle=search.value.trim().toLowerCase();
         const rows=view.states.filter(state=>!needle||[state.subject,state.facet,state.description,state.status,...state.aliases,...Object.values(state.ko || {})].join(' ').toLowerCase().includes(needle));
         if(!rows.length)add(results,'p','표시할 상태가 없어요.');
-        page=Math.min(page,Math.max(0,Math.ceil(rows.length/pageSize)-1));
-        add(results,'small',rows.length+'개 상태');
-        for(const state of rows.slice(page*pageSize,(page+1)*pageSize)){
-            const card=add(results,'details');
-            card.name='archive-lore-state-record';
-            card.style.cssText='padding:.6em .25em;border-bottom:1px solid var(--SmartThemeBorderColor)';
-            const view={...state,...Object.fromEntries(Object.entries(state.ko || {}).filter(([,text])=>text))};
-            const headline=add(card,'summary',view.subject+' · '+view.status);
-            headline.style.cursor='pointer';
-            card.open=opened===state.id;
-            card.addEventListener('toggle',()=>{
-                if(card.open){
-                    opened=state.id;
-                    for(const other of results.children)if(other!==card && other.tagName==='DETAILS')other.open=false;
-                }else if(opened===state.id)opened=null;
-            });
-            add(card,'small',types[state.type]+' · '+view.facet+' · '+(state.date||'메시지 #'+state.evidence.source.end));
-            add(card,'p',view.description);
-            const editor=add(card,'details');
-            add(editor,'summary','영어 주입 원문 편집');
-            const label=add(editor,'label','영어 상태');
-            const input=add(label,'input');input.className='text_pole';input.value=state.status;input.maxLength=140;
-            const description=add(editor,'textarea');description.className='text_pole';description.value=state.description;description.maxLength=340;description.setAttribute('aria-label','상태 설명');
-            add(editor,'small','저장 시 한국어 표시를 갱신하는 AI 요청이 한 번 실행됩니다.');
-            button(editor,'수정 저장',()=>manager.editEnglish(state.id,{status:input.value.trim().replace(/[<>\r\n]/g,' '),
-                description:description.value.trim().replace(/[<>]/g,' ')}));
-            button(editor,'상태 삭제',async()=>{if(await confirm('이 상태를 삭제할까요?')){assertCurrent();await manager.edit(state.id,{deleted:true});}});
-        }
-        if(rows.length>pageSize){
-            const navigation=add(results,'div');
-            navigation.style.cssText='display:flex;gap:.5em;align-items:center;margin-top:.75em';
-            button(navigation,'이전',()=>{page--;opened=null;}).disabled=page===0;
-            add(navigation,'small',(page+1)+' / '+Math.ceil(rows.length/pageSize));
-            button(navigation,'다음',()=>{page++;opened=null;}).disabled=(page+1)*pageSize>=rows.length;
+        for(const [label,isEvent] of [['인물',false],['주요 사건',true]]){
+            const group=add(results,'section');
+            add(group,'h4',label);
+            const records=rows.filter(state=>(state.type==='event')===isEvent);
+            if(!records.length && rows.length)add(group,'small','기록 없음');
+            for(const state of records){
+                const card=add(group,'article');
+                card.style.cssText='padding:.7em .25em;border-bottom:1px solid var(--SmartThemeBorderColor)';
+                const display={...state,...Object.fromEntries(Object.entries(state.ko || {}).filter(([,text])=>text))};
+                add(card,'strong',display.subject+' · '+display.status);
+                add(card,'div',display.facet+' · '+(state.date||'메시지 #'+state.evidence.source.end));
+                add(card,'p',display.description);
+                if(editing!==state.id){
+                    button(card,'수정',()=>{editing=state.id;});
+                    continue;
+                }
+                const editor=add(card,'section');
+                const titleLabel=add(editor,'label','영어 제목');
+                const title=add(titleLabel,'input');title.className='text_pole';title.value=state.subject;title.maxLength=120;
+                const statusLabel=add(editor,'label','영어 상태');
+                const input=add(statusLabel,'input');input.className='text_pole';input.value=state.status;input.maxLength=140;
+                const descriptionLabel=add(editor,'label','영어 내용');
+                const description=add(descriptionLabel,'textarea');description.className='text_pole';description.value=state.description;description.maxLength=340;
+                add(editor,'small','저장하면 한국어 표시도 갱신됩니다. 번역에 AI 요청이 한 번 실행됩니다.');
+                const plain=text=>text.trim().replace(/[<>]/g,' ');
+                button(editor,'수정 저장',async()=>{
+                    await manager.editEnglish(state.id,{subject:plain(title.value),status:plain(input.value),description:plain(description.value)});
+                    editing=null;
+                });
+                button(editor,'취소',()=>{editing=null;});
+                button(editor,'상태 삭제',async()=>{
+                    if(await confirm('이 상태를 삭제할까요?')){assertCurrent();await manager.edit(state.id,{deleted:true});editing=null;}
+                });
+            }
         }
         sync();
     }
-    search.oninput=()=>{page=0;opened=null;void paint().catch(error=>{status.textContent=error.message;});};
+    search.oninput=()=>{editing=null;void paint().catch(error=>{status.textContent=error.message;});};
     sync();void paint().catch(error=>{status.textContent=error.message;});
     return root;
 }

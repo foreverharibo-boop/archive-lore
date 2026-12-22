@@ -21,6 +21,38 @@ const person={subject:'Maren',facet:'whereabouts',type:'person'};
 const latest=(doc,chat=messages,books=rows)=>currentStates(doc,chat,books);
 const unit=(i,index=0)=>({entryId:entryId(book,i),index,text:entries[i].content,title:entries[i].comment,source:{start:i,end:i}});
 
+test('missing-state review revisits analyzed text and protects existing current states',async()=>{
+    const first=input(0),second=input(1);
+    first.evidence.key+=':0';
+    second.evidence.key+=':0';
+    const present=applyStateResponse(blankState(),{changes:[{...person,source:0,status:'Employed',
+        description:'Lives at the palace',quote:first.text,confirmed:true,temporal:'current',scope:'durable'}]},[first,second]);
+    present.overrides[present.changes[0].id]={description:'Manual note',manual:true};
+    const metadata={[STATE_KEY]:present};
+    let looked=0;
+    const manager=createStateManager({context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entries.slice(0,2)}),
+        ask:async(_system,{sources})=>{
+            looked+=sources.length;
+            assert.ok(sources.every(source=>source.missingOnly));
+            return {changes:[
+                {...person,id:present.changes[0].id,source:0,status:'Rewritten',description:'Do not replace current state.',
+                    quote:first.text,confirmed:true,temporal:'current',scope:'durable'},
+                {...person,source:0,status:'Duplicate',description:'Do not add a second Maren.',
+                    quote:first.text,confirmed:true,temporal:'current',scope:'durable'},
+                {type:'person',subject:'Supporting child',facet:'story role',source:1,status:'Family member',description:'A confirmed relationship.',
+                    quote:second.text,confirmed:true,temporal:'current',scope:'durable'},
+            ]};
+        }});
+    await manager.run({findMissing:true});
+    assert.equal(looked,2);
+    assert.deepEqual(metadata[STATE_KEY].changes[0],present.changes[0]);
+    assert.deepEqual(metadata[STATE_KEY].overrides,present.overrides);
+    assert.equal(metadata[STATE_KEY].processed.length,2);
+    assert.equal(metadata[STATE_KEY].changes[1].subject,'Supporting child');
+    assert.equal(metadata[STATE_KEY].changes.length,2);
+});
+
 test('a completed incident remains visible even if it was previously saved with ended scope',()=>{
     const incident={type:'event',subject:'Case',facet:'Outcome'};
     let doc=update(blankState(),7,{...incident,status:'Open',description:'The case was open.'});

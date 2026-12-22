@@ -2,7 +2,7 @@
 import { entryId, estimateTokens, isCore, matchesRange, parseJson } from './lore-core.js';
 import { normalizeStoryDate } from './lore-date-collection.js';
 import { STATE_KEY, STATE_PROMPT, blankState, readState, evidenceFor, validEvidence,
-    currentStates, isIndexedState, applyStateResponse, linkStates, pruneState } from './lore-state-index.js';
+    currentStates, isIndexedState, isVerifiedState, applyStateResponse, linkStates, pruneState } from './lore-state-index.js';
 
 export function createStateManager(host) {
     let active = null;
@@ -61,7 +61,9 @@ export function createStateManager(host) {
             if(book===mapping.copyName)rows.set(entryId(mapping.sourceName,uid),entry);
         }
         ctx.check();
-        return {doc,states:currentStates(doc,ctx.messages,rows).filter(isIndexedState),books:rows};
+        const candidatesForRecall=currentStates(doc,ctx.messages,rows).filter(isIndexedState);
+        const states=candidatesForRecall.filter(isVerifiedState);
+        return {doc,states,reviewCount:candidatesForRecall.length-states.length,books:rows};
     }
     const compare = (a,b) => a.evidence.source.start-b.evidence.source.start || a.evidence.source.end-b.evidence.source.end;
     function inputsFor(rows,ctx,{range,ids,book,messageIds}={}) {
@@ -144,7 +146,7 @@ export function createStateManager(host) {
                     .sort((a,b)=>b.evidence.source.end-a.evidence.source.end).slice(0,16);
                 const related=[...new Set([...matched,...matchingPeople.slice(0,15),...recentPeople])].slice(0,35);
                 options.progress?.(completed,pending.length);
-                const response=await host.ask(STATE_PROMPT,{known:related.map(({id,type,subject,facet,aliases,relatedPeople,status,description})=>({id,type,subject,facet,aliases,relatedPeople,status,description})),
+                const response=await host.ask(STATE_PROMPT,{known:related.map(({id,type,subject,facet,aliases,relatedPeople,status,description,scope,date})=>({id,type,subject,facet,aliases,relatedPeople,status,description,scope,date})),
                     sources:batch.map(({title,text,date},source)=>({source,title,text,date}))},controller.signal);
                 check();
                 doc=applyStateResponse(doc,response,batch,{indexedOnly:true});
@@ -184,7 +186,7 @@ export function createStateManager(host) {
     async function editEnglish(id,{subject,status,description}) {
         if (active || saving || (host.canBuild && !host.canBuild())) throw Error('진행 중인 작업이 끝난 뒤 수정해 주세요.');
         const ctx=snapshot(),doc=readState(ctx.metadata);
-        const state=currentStates(doc,ctx.messages).find(row=>row.id===id && isIndexedState(row));
+        const state=currentStates(doc,ctx.messages).find(row=>row.id===id && isVerifiedState(row));
         if (!state) throw Error('해당 기록을 찾지 못했어요.');
         subject ??= state.subject;
         if(!subject || !status || !description || /[가-힣ㄱ-ㅎㅏ-ㅣ]/u.test(subject+' '+status+' '+description))

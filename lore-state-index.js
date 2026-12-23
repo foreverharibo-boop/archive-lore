@@ -186,7 +186,7 @@ export function applyStateResponse(doc, raw, inputs, {indexedOnly=false,protecte
     return {...doc,changes,processed:[...doc.processed,...inputs.filter((_,i)=>!unresolved.has(i)).map(input=>input.evidence)]};
 }
 
-const terms = state => [state.facet,...(state.type==='person'?state.aliases:[])].map(normalize).filter(term=>term.length>=2);
+const terms = state => (state.type==='person'?[state.subject,...state.aliases]:[state.facet]).map(normalize).filter(term=>term.length>=2);
 function mentions(text, term) {
     for(let start=text.indexOf(term);start>=0;start=text.indexOf(term,start+term.length)){
         if (!/^[a-z0-9]/.test(term)) return true;
@@ -213,10 +213,17 @@ export function linkStates(states, units, books = new Map()) {
     for (const unit of units) {
         const ids = new Set();
         if (unit.entryId) visit(unit.entryId,ids);
+        const body = normalize(unit.text || '');
         const text = normalize([unit.title,unit.text].filter(Boolean).join('\n'));
         for (const state of states) {
-            if (state.history.some(change=>change.evidence.anchors.some(anchor=>ids.has(anchor.id))) ||
-                terms(state).some(term=>termOwners.get(term).size===1 && mentions(text,term))) found.set(state.id,state);
+            // A selected excerpt must not pull in everyone mentioned elsewhere
+            // in the same source entry (including consolidated source entries).
+            const person=state.type==='person';
+            const evidenceMatch=state.history.some(change=>
+                change.evidence.anchors.some(anchor=>ids.has(anchor.id)) &&
+                (!person || (normalize(change.quote || '').length>=8 && body.includes(normalize(change.quote)))));
+            if (evidenceMatch || terms(state).some(term=>termOwners.get(term).size===1 &&
+                mentions(person?body:text,term))) found.set(state.id,state);
         }
     }
     return [...found.values()];

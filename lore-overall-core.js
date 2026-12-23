@@ -5,6 +5,29 @@ import { sha256Bytes } from './lore-sha256.js';
 
 export const OVERALL_CORE_PROMPT=`Write the durable overall story outline for a fictional chat of any genre. Preserve the premise and central stakes, then the few turning points that materially changed the story, then its current direction and unresolved central thread. Keep those points in chronological story order. Merge related developments into the same turning point. Omit minor events, repeated scenes, and routine details. Preserve the actual names, roles and direction of relationships. Do not turn plans into completed events or speculate. Rewrite one self-contained outline rather than appending a recap of the newest scene. Use the language of the saved memories. Aim for 3–6 brief paragraphs.`;
 const FORMAT='Use the previous outline and saved memory summaries as evidence only. Return only JSON {"outline":"the revised outline"}. Keep the outline within 400 tokens.';
+const RETRY='The previous response could not be accepted. Regenerate this batch from the same evidence. Return exactly one JSON object with a nonempty "outline" string. Aim for at most 200 tokens, preserving the premise, major turning points and current direction. Merge details instead of cutting sentences. Do not add explanations or other fields.';
+const RETRYABLE=new Set(['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','CORE_EMPTY','CORE_TOO_LONG']);
+
+async function requestOutline(request,system,payload,signal,outputBudget){
+    for(let attempt=0;attempt<2;attempt++){
+        signal?.throwIfAborted();
+        try {
+            const raw=await request(system+(attempt?'\n\n'+RETRY:''),payload,signal,outputBudget);
+            signal?.throwIfAborted();
+            const parsed=typeof raw==='string'?parseJson(raw,{allowSurroundingText:true}):raw;
+            if(typeof parsed?.outline!=='string' || !parsed.outline.trim())
+                throw Object.assign(Error('전체 코어 응답에 요약 본문이 없어요.'),{code:'CORE_EMPTY'});
+            const outline=parsed.outline.trim();
+            if(estimateTokens(outline)>500)
+                throw Object.assign(Error('전체 코어 응답이 저장 길이 상한을 초과했어요.'),{code:'CORE_TOO_LONG'});
+            return outline;
+        } catch(error){
+            signal?.throwIfAborted();
+            if(!RETRYABLE.has(error.code))throw error;
+            if(attempt)throw Object.assign(Error(error.message+' 기존 코어는 보존했어요.',{cause:error}),{code:error.code});
+        }
+    }
+}
 const fingerprint=(entry,length)=>sha256Bytes(new TextEncoder().encode(JSON.stringify([
     entry.comment,length==null?entry.content:entry.content.slice(0,length),
 ])));
@@ -64,7 +87,7 @@ export async function draftOverallCore({entries,context,request,signal,threshold
     }
     if(!selected.length)return null;
     const outputBudget=700;
-    const payloadBudget=Math.min(6500,threshold-outputBudget-estimateTokens(system)-160);
+    const payloadBudget=Math.min(6500,threshold-outputBudget-estimateTokens(system+'\n\n'+RETRY)-160);
     if(payloadBudget<700)throw Error('전체 코어를 만들려면 토큰 경고 임계값을 높여 주세요.');
     let outline=prior?.outline || '';
     const pieces=[];
@@ -82,12 +105,7 @@ export async function draftOverallCore({entries,context,request,signal,threshold
             estimateTokens(JSON.stringify({previousOutline:outline,memories:[...memories,pieces[cursor]]}))<=payloadBudget)
             memories.push(pieces[cursor++]);
         if(!memories.length)throw Error('전체 코어의 입력 예산을 초과했어요.');
-        const raw=await request(system,{previousOutline:outline,memories},signal,outputBudget);
-        signal?.throwIfAborted();
-        const parsed=typeof raw==='string'?parseJson(raw,{allowSurroundingText:true}):raw;
-        if(typeof parsed?.outline!=='string' || !parsed.outline.trim() || estimateTokens(parsed.outline)>500)
-            throw Error('전체 코어 응답이 비어 있거나 너무 길어요. 기존 코어는 보존했어요.');
-        outline=parsed.outline.trim();
+        outline=await requestOutline(request,system,{previousOutline:outline,memories},signal,outputBudget);
     }
     return {expected:existing || null,outline,refs:[...refs.values()]};
 }

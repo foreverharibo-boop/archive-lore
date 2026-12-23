@@ -6,7 +6,7 @@ import { STATE_KEY, blankState, evidenceFor, applyStateResponse, currentStates, 
 import { createStateManager } from './lore-state-manager.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createHash } from 'node:crypto';
-import { fitWithStates } from './lore-state-recall.js';
+import { fitWithStates, stateProjection, projectedText } from './lore-state-recall.js';
 import { fitInjection, entryId } from './lore-core.js';
 import { prepareNativeInjection } from './lore-native-injection.js';
 
@@ -22,6 +22,39 @@ const update=(doc,i,options)=>applyStateResponse(doc,{changes:[{source:0,confirm
 const person={subject:'Maren',facet:'whereabouts',type:'person'};
 const latest=(doc,chat=messages,books=rows)=>currentStates(doc,chat,books);
 const unit=(i,index=0)=>({entryId:entryId(book,i),index,text:entries[i].content,title:entries[i].comment,source:{start:i,end:i}});
+
+test('person links follow the selected passage, not all people sharing its source or title',()=>{
+    const id=entryId(book,99);
+    const evidence={anchors:[{id}]};
+    const states=[
+        {id:'maren',type:'person',subject:'Maren',aliases:['Maren'],facet:'whereabouts',
+            history:[{quote:'She left for home.',evidence}]},
+        {id:'osric',type:'person',subject:'Osric',aliases:['Osric'],facet:'story role',
+            history:[{quote:'Osric works as a guard.',evidence}]},
+    ];
+    const books=new Map([[id,{content:'Maren brought pie. She left for home. Osric works as a guard.'}]]);
+    const select=text=>linkStates(states,[{entryId:id,title:'Maren and Osric',text}],books).map(s=>s.id);
+    assert.deepEqual(select('Maren brought pie.'),['maren']);
+    assert.deepEqual(select('She left for home.'),['maren']);
+    assert.deepEqual(select('The story role and whereabouts were discussed.'),[]);
+    assert.deepEqual(select('Osric works as a guard.'),['osric']);
+    assert.deepEqual(select('Maren and Osric shared a meal.'),['maren','osric']);
+    const merged=entryId(book,100);
+    books.set(merged,{stmbSourceEntryUids:[99]});
+    assert.deepEqual(linkStates(states,[{entryId:merged,text:'Maren brought pie.'}],books).map(s=>s.id),['maren']);
+    assert.deepEqual(linkStates(states,[{entryId:merged,text:'The weather was mild.'}],books),[]);
+});
+
+test('always-injected cores only link mentioned people and do not retain prior turn matches',()=>{
+    const state={id:'maren',type:'person',subject:'Maren',aliases:['Maren'],facet:'story role',history:[]};
+    const view={states:[state],books:new Map()};
+    const core={entryId:'core',text:'Maren left the palace.'};
+    const projection=stateProjection(view,[],[core]);
+    assert.match(projectedText(projection,[core]),/Maren/);
+    assert.equal(projectedText(projection,[]),'');
+    const unrelated={entryId:'core',text:'The travellers continued alone.'};
+    assert.equal(projectedText(stateProjection(view,[],[unrelated]),[unrelated]),'');
+});
 
 test('manual analyses stage a draft and apply only selected records without removing existing states',async()=>{
     const old=update(blankState(),0,{...person,status:'Old status',description:'Previously saved'});

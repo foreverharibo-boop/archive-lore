@@ -4205,7 +4205,9 @@ async function updateOverallCoreAfterCollection(book,entryIds){
   if(!ids.size)return;
   try{await core.update(book,ids);}
   catch(error){
-    if(error.name!=='AbortError')toastr.warning('기억은 저장했지만 전체 코어를 갱신하지 못했어요. 전체 코어에서 다시 시도할 수 있어요.','Archive Lore');
+    if(error.name!=='AbortError')toastr.warning(simpleMode(settings).enabled
+      ? '기억은 저장했지만 전체 코어를 갱신하지 못했어요. 다음 기억 수집 때 다시 갱신해요. 일반모드의 전체 코어에서 직접 재시도할 수도 있어요.'
+      : '기억은 저장했지만 전체 코어를 갱신하지 못했어요. 전체 코어에서 다시 시도할 수 있어요.','Archive Lore');
     console.warn('[Archive Lore] 전체 코어 갱신 실패',error);
   }
 }

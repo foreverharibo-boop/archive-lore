@@ -68,7 +68,7 @@ export function createSimpleHome({settings, markers, length, book, connection, c
         button.onclick = () => runSimpleHomeAction({id, action:actions[id], button, status});
         buttons.append(button);
     }
-    for(const [id,label] of [['al-state-index','상태 인덱스'],['al-overall-core','전체 코어']]){
+    for(const [id,label] of [['al-state-index','상태 인덱스']]){
         if(!actions[id])continue;
         const button = document.createElement('button');
         button.type='button';button.className='menu_button';button.id=id;button.textContent=label;

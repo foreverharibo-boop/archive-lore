@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry } from './lore-overall-core.js';
-import { entryAvailable } from './lore-core.js';
+import { entryAvailable, estimateTokens } from './lore-core.js';
 
 const context={key:'room-A',chatId:'chat-A',messages:[]};
 const memory=(uid,text,chatId='chat-A')=>({uid,comment:'Memory '+uid,content:text,
@@ -66,4 +66,61 @@ test('manual overall core drafts cannot overwrite edited evidence or another sav
     data.entries[1].content='Changed';
     assert.throws(()=>applyOverallCore(data,context,stale,newEntry),/근거 기억이 바뀌었어요/);
     assert.equal(data.entries[9].content,second.outline);
+});
+
+for(const [label,response] of [
+    ['overlong',{outline:'긴'.repeat(500)}],['empty',{outline:' '}],['missing',{summary:'Wrong field'}],
+    ['malformed','This is not JSON'],['incomplete','{"outline":"Unfinished'],
+    ['truncated',Object.assign(Error('Output truncated'),{code:'OUTPUT_TRUNCATED'})],
+])test(`overall core retries a ${label} batch once with unchanged evidence`,async()=>{
+    const calls=[];
+    const draft=await draftOverallCore({entries:[memory(1,'Premise')],context,request:async(system,payload,_signal,limit)=>{
+        calls.push(structuredClone(payload));
+        assert.ok(estimateTokens(system)+estimateTokens(JSON.stringify(payload))+limit<=30000);
+        if(calls.length===1){if(response instanceof Error)throw response;return response;}
+        assert.match(system,/at most 200 tokens/);
+        return {outline:'A concise complete outline.'};
+    }});
+    assert.equal(draft.outline,'A concise complete outline.');
+    assert.equal(calls.length,2);
+    assert.deepEqual(calls[1],calls[0]);
+});
+
+test('failed core retry preserves existing lorebook and reports the specific reason',async()=>{
+    const data={entries:{1:memory(1,'Premise')}};
+    const draft=await draftOverallCore({entries:Object.values(data.entries),context,request:async()=>({outline:'Original'})});
+    applyOverallCore(data,context,draft,newEntry);
+    const before=structuredClone(data);
+    let calls=0;
+    await assert.rejects(draftOverallCore({entries:Object.values(data.entries),context,request:async()=>{
+        calls++;return {outline:'x'.repeat(2000)};
+    }}),error=>error.code==='CORE_TOO_LONG' && /기존 코어는 보존/.test(error.message));
+    assert.equal(calls,2);
+    assert.deepEqual(data,before);
+});
+
+test('core retry does not restart completed batches',async()=>{
+    const calls=[];
+    await draftOverallCore({entries:[memory(1,'x'.repeat(7000))],context,threshold:2300,request:async(_system,payload)=>{
+        calls.push(structuredClone(payload));
+        return calls.length===2?{outline:''}:{outline:'Outline '+calls.length};
+    }});
+    assert.ok(calls.length>3);
+    assert.equal(calls[0].previousOutline,'');
+    assert.deepEqual(calls[2],calls[1]);
+    assert.equal(calls[3].previousOutline,'Outline 3');
+});
+
+test('core does not retry connection errors or cancelled requests',async()=>{
+    let calls=0;
+    const failure=Error('Connection failed');
+    await assert.rejects(draftOverallCore({entries:[memory(1,'Premise')],context,request:async()=>{
+        calls++;throw failure;
+    }}),error=>error===failure);
+    assert.equal(calls,1);
+    const controller=new AbortController();
+    await assert.rejects(draftOverallCore({entries:[memory(1,'Premise')],context,signal:controller.signal,request:async()=>{
+        calls++;controller.abort();return {outline:''};
+    }}),{name:'AbortError'});
+    assert.equal(calls,2);
 });

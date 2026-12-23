@@ -63,6 +63,7 @@ export function appendSimpleDateMemory(data, freshUid, date, batch) {
     const [freshKey,fresh] = freshPair, freshRange = getRollbackEntryRange(fresh);
     if (!fresh.STMB_chatId || !freshRange) throw Error('기억의 원본 채팅과 메시지 범위를 확인하지 못했습니다.');
     const matches = Object.entries(data.entries).filter(([key,e])=>key !== freshKey && isRollbackBaseMemory(e)
+        && !e.archiveLoreOverallCoreLimit
         && e.STMB_chatId === fresh.STMB_chatId && savedDate(e) === date
         && !(e[EVENT_FIELD]?.key && fresh[EVENT_FIELD]?.key && e[EVENT_FIELD].key !== fresh[EVENT_FIELD].key))
         .sort((a,b)=>(getRollbackEntryRange(a[1])?.start??Infinity)-(getRollbackEntryRange(b[1])?.start??Infinity));

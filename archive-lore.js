@@ -2,6 +2,7 @@ import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { createBookStateManager } from './lore-book-state.js';
 import { createLegacyStateReader } from './lore-state-legacy.js';
 import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
+import { createCoreEvidenceUpgrade } from './lore-overall-core-evidence.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
 import { STATE_TYPES } from './lore-state-index.js';
@@ -89,6 +90,9 @@ function snapshotStateAsk(){
     return (system,data,signal,maxTokens)=>ask(frozen,profile,system,data,signal,maxTokens);
 }
 const coreJobs=new Set();
+const coreEvidence=createCoreEvidenceUpgrade({loadBook,saveBook,
+    writeLane:(name,work)=>globalThis.archiveLoreMemoryBooks?.writeLane(name,work) || work()});
+const upgradeOverallCoreBooks=()=>Promise.all(storedSearchBooks().map(name=>coreEvidence.ensure(name)));
 const overallCorePrompt=()=>resolveOverallCorePrompt(extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreOverallCorePrompt);
 const automaticOverallCore=()=>overallCoreAutomatic(chatSettings(),extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true);
 function overallCoreContext(book=target()){
@@ -98,6 +102,7 @@ function overallCoreContext(book=target()){
 async function readOverallCore(){
     const context=overallCoreContext(),book=target();
     if(!context.key || !book)return '';
+    await coreEvidence.ensure(book);
     const entries=Object.values((await loadBook(book)).entries);
     if(context.key!==chatContext().key)throw Error('현재 채팅에서 전체 코어를 다시 열어 주세요.');
     const entry=overallCoreEntry(entries,context);
@@ -114,6 +119,8 @@ async function updateOverallCore(book=target(),ids){
         const request=snapshotStateAsk();
         const prompt=overallCorePrompt();
         const threshold=simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold;
+        await coreEvidence.ensure(book);
+        task.throwIfStopped();
         const entries=Object.values((await loadBook(book)).entries);
         const draft=await draftOverallCore({entries,context:origin,request,threshold,entryIds:ids,prompt,signal:task.signal});
         task.throwIfStopped();
@@ -196,6 +203,7 @@ stateIndex.subscribeReady(draft=>void (async()=>{
 async function lookupStates() {
     const started=Date.now();
     try {
+        await upgradeOverallCoreBooks();
         const view=await stateIndex.lookup();
         if(!view.doc.enabled)return null;
         return {states:view.states,books:view.books,lookupMs:Date.now()-started,error:view.doc.error,types:STATE_TYPES};
@@ -346,7 +354,10 @@ const localController = createLoreController({
     lookupStates,
     diagnostics,profileInfo:()=>{const profiles=getContext().extensionSettings?.connectionManager?.profiles || [];return profiles.filter(p=>[settings().profile,settings().searchProfile,getContext().extensionSettings?.connectionManager?.selectedProfile].includes(p.id)).map(p=>({id:p.id,name:p.name,model:p.model}));},
     settings, context:chatContext, books, target, initialStart:()=>chatSettings().initialStart || 0,
-    ensureBook, loadBook, saveBook,
+    ensureBook, loadBook:async name=>{
+        if(!(name?.startsWith('weave-kit/') && name.endsWith('/archive')))await coreEvidence.ensure(name);
+        return loadBook(name);
+    }, saveBook,
     generating:()=>generationInFlight || writing,
     hideRange:async(range,key)=>{
         if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 숨기기를 멈췄어.');
@@ -657,9 +668,10 @@ function init() {
     if(event_types.WORLDINFO_SCAN_DONE)eventSource.on(event_types.WORLDINFO_SCAN_DONE,scan=>{
         if(settings().enabled && nativeInjection)activateNativeInjection(scan,nativeInjection,generationEpoch);
     });
-    eventSource.on(event_types.WORLDINFO_UPDATED,()=>controller.invalidateEmbeddingCounts());
+    eventSource.on(event_types.WORLDINFO_UPDATED,name=>{coreEvidence.invalidate(name);controller.invalidateEmbeddingCounts();});
     for(const event of [event_types.CHAT_CHANGED,event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED,event_types.MESSAGE_RECEIVED])if(event)eventSource.on(event,()=>controller.invalidateEmbeddingCounts());
-    eventSource.on(event_types.CHAT_CHANGED,()=>{stateIndex.cancelForeground();void stateIndex.flushBackground().then(()=>stateIndex.restoreSaved()).catch(error);simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
+    eventSource.on(event_types.CHAT_CHANGED,()=>{stateIndex.cancelForeground();void stateIndex.flushBackground().then(()=>stateIndex.restoreSaved()).then(upgradeOverallCoreBooks).catch(error);simulationCapture.clear();injectionRecorder.invalidate();backgroundRecall.detach();generationInFlight=false;controller.detach();controller.discardDraft();if(pendingGeneration)void pendingGeneration.trace.event('generation.chat-changed');pendingGeneration=null;controller.clearRecall();clearPrompts();void ui.refresh().catch(error);});
+    void upgradeOverallCoreBooks().catch(error);
     for(const event of [event_types.MESSAGE_EDITED,event_types.MESSAGE_DELETED,event_types.MESSAGE_SWIPED])if(event)eventSource.on(event,()=>{injectionRecorder.invalidate();backgroundRecall.cancel();controller.cancel();clearPrompts();});
     if(event_types.GENERATION_STARTED)eventSource.on(event_types.GENERATION_STARTED,(_type,_options,dryRun)=>{simulationCapture.capture({type:_type,options:_options,dryRun,prompts:getContext().extensionPrompts,chat:getContext().chat});if(dryRun)return;generationStopped=false;generationInFlight=true;});
     if(event_types.MESSAGE_RECEIVED)eventSource.on(event_types.MESSAGE_RECEIVED,async index=>{

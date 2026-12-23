@@ -1,0 +1,147 @@
+{
+  "data": {
+    "entries": {
+      "0": {
+        "uid": 0,
+        "comment": "2026-01-01",
+        "content": "They sailed.\n\nThe ship sank.\n\nThey reached land.",
+        "stmemorybooks": true,
+        "STMB_chatId": "child",
+        "STMB_start": 0,
+        "STMB_end": 2,
+        "archiveLoreOverallCoreLimit": {
+          "length": 12,
+          "digest": "84dfe9bd54c55209f98f253074df1f5c2422d87c4ac12a097e3dea3fa8f10f2d",
+          "end": 0
+        },
+        "STMB_dateCollection": {
+          "id": "old-child-collection",
+          "start": 2,
+          "end": 2
+        },
+        "archiveLoreRecentEvents": {
+          "version": 1,
+          "key": "",
+          "contentHash": "6b9694a4",
+          "status": "missing",
+          "events": [],
+          "partial": true
+        },
+        "STMB_simpleDateMemory": {
+          "version": 1,
+          "date": "2026-01-01",
+          "segments": [
+            {
+              "start": 0,
+              "end": 1
+            },
+            {
+              "start": 2,
+              "end": 2
+            }
+          ],
+          "lastFragment": {
+            "from": 30,
+            "to": 48
+          },
+          "undo": {
+            "batch": {
+              "id": "old-child-collection",
+              "start": 2,
+              "end": 2
+            },
+            "before": [
+              {
+                "key": "0",
+                "state": {
+                  "uid": 0,
+                  "comment": "2026-01-01",
+                  "stmemorybooks": true,
+                  "STMB_chatId": "child",
+                  "STMB_start": 0,
+                  "STMB_end": 1,
+                  "archiveLoreOverallCoreLimit": {
+                    "length": 12,
+                    "digest": "84dfe9bd54c55209f98f253074df1f5c2422d87c4ac12a097e3dea3fa8f10f2d",
+                    "end": 0
+                  }
+                },
+                "from": 0,
+                "to": 28
+              }
+            ],
+            "afterHash": "90ed2bf2d3df0a855ded0852990b2c2d65d94c13d8b680bb7920ff53a3ff865c"
+          }
+        }
+      },
+      "9": {
+        "uid": 9,
+        "comment": "전체 코어",
+        "key": [],
+        "keysecondary": [],
+        "constant": true,
+        "vectorized": false,
+        "disable": false,
+        "excludeRecursion": true,
+        "preventRecursion": true,
+        "position": 1,
+        "order": 100,
+        "useProbability": false,
+        "probability": 100,
+        "content": "The voyage began.",
+        "archiveLore": {
+          "source": {
+            "start": -1,
+            "end": -1,
+            "hashes": []
+          }
+        },
+        "archiveLoreOverallCore": {
+          "owner": "[\"char.png\",\"parent\"]",
+          "bookScoped": true,
+          "updatedAt": "2026-12-23T06:55:58.605Z",
+          "versions": [
+            {
+              "outline": "The voyage began.",
+              "refs": [
+                {
+                  "uid": "0",
+                  "digest": "84dfe9bd54c55209f98f253074df1f5c2422d87c4ac12a097e3dea3fa8f10f2d",
+                  "length": 12,
+                  "end": 0,
+                  "originKey": "[\"char.png\",\"parent\"]",
+                  "chatId": "parent",
+                  "source": {
+                    "start": 0,
+                    "end": 0,
+                    "hashes": [
+                      "063b46ac"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "child": {
+    "key": "[\"char.png\",\"child\"]",
+    "chatId": "child",
+    "messages": [
+      {
+        "mes": "They sailed.",
+        "name": "Narrator"
+      },
+      {
+        "mes": "A different course.",
+        "name": "Narrator"
+      },
+      {
+        "mes": "They reached land.",
+        "name": "Narrator"
+      }
+    ]
+  }
+}

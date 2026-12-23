@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { NS, entryAvailable, estimateTokens, isCore, matchesRange, parseJson, sourceRange } from './lore-core.js';
+import { NS, entryAvailable, estimateTokens, matchesRange, parseJson, sourceRange } from './lore-core.js';
 import { getRollbackEntryRange } from './memoryRollback.js';
-import { sha256Bytes } from './lore-sha256.js';
+import {coreBodyDigest,legacyCoreFingerprint as fingerprint,coreReferenceMatches,coreSource} from './lore-overall-core-evidence.js';
 
 const LEGACY_OVERALL_CORE_PROMPT=`Write the durable overall story outline for a fictional chat of any genre. Preserve the premise and central stakes, then the few turning points that materially changed the story, then its current direction and unresolved central thread. Keep those points in chronological story order. Merge related developments into the same turning point. Omit minor events, repeated scenes, and routine details. Preserve the actual names, roles and direction of relationships. Do not turn plans into completed events or speculate. Rewrite one self-contained outline rather than appending a recap of the newest scene. Use the language of the saved memories. Aim for 3–6 brief paragraphs.`;
 export const OVERALL_CORE_PROMPT=`Write one self-contained overall story outline for a fictional chat of any genre, using only the supplied saved memories and previous outline. Preserve what explains how the story reached its present situation, not a list of scenes.
@@ -47,10 +47,6 @@ async function requestOutline(request,system,payload,signal,outputBudget){
         }
     }
 }
-const fingerprint=(entry,length)=>sha256Bytes(new TextEncoder().encode(JSON.stringify([
-    entry.comment,length==null?entry.content:entry.content.slice(0,length),
-])));
-
 export function overallCoreEntry(entries,context){
     // The caller supplies exactly one lorebook. Keep legacy duplicates stored,
     // but select one shared core for both refresh and every injection path.
@@ -71,10 +67,7 @@ export function overallCoreEntry(entries,context){
 }
 
 function validVersion(version,byUid){
-    return version?.refs?.length && version.refs.every(({uid,digest,length})=>{
-        const entry=byUid.get(uid);
-        return typeof entry?.content==='string' && fingerprint(entry,length)===digest;
-    });
+    return version?.refs?.length && version.refs.every(ref=>coreReferenceMatches(byUid.get(ref.uid),ref));
 }
 
 export function materializeOverallCore(entry,entries,context){
@@ -115,8 +108,9 @@ export function trimOverallCoresForBranch(data,{parentChatId,messages=[]}){
         // Preserve the source body, but never read a parent's future when
         // rebuilding the copied core, even after the child transcript grows.
         const safe=refs.filter(old=>old.uid===ref.uid && refInBranch(old,entry,parentChatId,messages) &&
-            fingerprint(entry,old.length)===old.digest).sort((a,b)=>b.length-a.length)[0];
-        entry.archiveLoreOverallCoreLimit=safe?{length:safe.length,digest:safe.digest,end:safe.end}:{length:0};
+            coreReferenceMatches(entry,old)).sort((a,b)=>b.length-a.length)[0];
+        entry.archiveLoreOverallCoreLimit=safe?{length:safe.length,digest:safe.digest,bodyDigest:safe.bodyDigest,end:safe.end,
+            ...(safe.spans?{spans:structuredClone(safe.spans)}:{})}:{length:0};
     }
     for(const entry of entries){
         const meta=entry.archiveLoreOverallCore;
@@ -130,27 +124,22 @@ export function trimOverallCoresForBranch(data,{parentChatId,messages=[]}){
     return data;
 }
 
-function coreSource(entry){
-    const limit=entry.archiveLoreOverallCoreLimit;
-    if(!limit)return entry;
-    if(!limit.length || fingerprint(entry,limit.length)!==limit.digest)return null;
-    return {...entry,content:entry.content.slice(0,limit.length),STMB_end:limit.end};
-}
-
 function memoryEntries(entries,context){
+    const proofs=entries.flatMap(entry=>(entry.archiveLoreOverallCore?.versions || []).flatMap(version=>version.refs || []));
     const rows=entries.flatMap(entry=>{
-        entry=coreSource(entry);
+        entry=coreSource(entry,proofs);
         if(!entry)return [];
         const source=entry[NS]?.source;
         const owner=entry.archiveLoreRecentEvents?.key;
         const chatId=String(entry.STMB_chatId ?? '');
         const sameChat=owner?owner===context.key:chatId?chatId===String(context.chatId):!source || matchesRange(source,context.messages);
         if(!(entry.stmemorybooks || entry.stmbSummary || entry.stmbCompression || source) ||
-            isCore(entry) || entry.archiveLoreOverallCore || entry[NS]?.sideCategory ||
+            entry.archiveLoreOverallCore || entry[NS]?.sideCategory ||
             entry.STMB_sidePromptHistory || entry.disable || !entry.content?.trim())return [];
         if(source && (sameChat || (!owner && !chatId)) && !entryAvailable(entry,context.messages))return [];
         const range=getRollbackEntryRange(entry) || source;
-        const ref={uid:String(entry.uid),digest:fingerprint(entry),length:entry.content.length,end:range?.end ?? null,
+        const ref={uid:String(entry.uid),digest:fingerprint(entry),bodyDigest:coreBodyDigest(entry.content),length:entry.content.length,end:range?.end ?? null,
+            ...(entry.coreSourceSpans?{spans:entry.coreSourceSpans}:{}),
             originKey:owner || (sameChat?context.key:''),chatId,
             ...(range && sameChat && range.start>=0 && range.end<context.messages.length
                 ?{source:sourceRange(context.messages,range.start,range.end)}:{})};
@@ -180,7 +169,10 @@ export async function draftOverallCore({entries,context,request,signal,threshold
     const memory=memoryEntries(entries,context);
     if(!memory.length)throw Error('전체 코어에 사용할 이 로어북의 수집 기억이 없어요.');
     const refs=new Map((prior?.refs || []).map(ref=>[ref.uid,ref]));
-    let selected=prior?memory.filter(row=>refs.get(row.uid)?.digest!==row.ref.digest):memory;
+    let selected=prior?memory.filter(row=>{
+        const old=refs.get(row.uid);
+        return old?.bodyDigest?old.bodyDigest!==row.ref.bodyDigest:old?.digest!==row.ref.digest;
+    }):memory;
     const lastKnown=Math.max(-1,...memory.map((row,index)=>refs.has(row.uid)?index:-1));
     if(prior && selected.some(row=>memory.indexOf(row)<lastKnown)){
         prior=null;
@@ -219,7 +211,7 @@ export function applyOverallCore(data,context,draft,newEntry,{simple=false}={}){
         (existing?.content ?? null)!==draft.expectedContent)
         throw Error('전체 코어가 다른 작업에서 변경됐어요. 다시 만들어 주세요.');
     const byUid=new Map(entries.map(item=>[String(item.uid),item]));
-    if(!validVersion(draft,byUid) || draft.refs.some(ref=>coreSource(byUid.get(ref.uid))?.content.length!==ref.length))
+    if(!validVersion(draft,byUid) || draft.refs.some(ref=>coreSource(byUid.get(ref.uid),draft.refs)?.content.length!==ref.length))
         throw Error('전체 코어의 근거 기억이 바뀌었어요. 다시 만들어 주세요.');
     const entry=existing || newEntry(data);
     if(!entry)throw Error('전체 코어 항목을 만들지 못했어요.');

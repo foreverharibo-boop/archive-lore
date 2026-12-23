@@ -36,6 +36,7 @@ window.paint=()=>{
     aliases:[],evidence:{source:{end:i}},history:[]}));
   const manager={enabled:()=>false,busy:()=>!!window.fixtureStateProgress,document:()=>window.fixtureStateDoc || {},
     resolve:async()=>({doc:window.fixtureStateDoc || {},states}),applyDraft:async(_task,ids)=>{window.fixtureSelected=ids;window.fixtureStateDoc={};return ids.length;},
+    editKorean:async()=>{throw Error('영어 번역에 한글이 남아 있어요.');},
     subscribeProgress:listener=>{listener(window.fixtureStateProgress || null);return ()=>{};}};
   const review=async content=>{
      content.id='fixture-draft';
@@ -84,6 +85,16 @@ try{
   await stateList.getByRole('button',{name:'영어 원문 수정',exact:true}).click();
   assert.equal(await stateList.getByRole('textbox',{name:'영어 제목'}).inputValue(),'Person 0');
   assert.equal(await stateList.getByRole('textbox',{name:'영어 내용'}).inputValue(),'Moved away');
+  const expanded='A complete translated sentence. '.repeat(15);
+  await stateList.getByRole('textbox',{name:'영어 내용'}).fill(expanded);
+  assert.equal(await stateList.getByRole('textbox',{name:'영어 내용'}).inputValue(),expanded);
+  assert.equal(await stateList.getByRole('textbox',{name:'영어 내용'}).getAttribute('maxlength'),null);
+  await stateList.getByRole('button',{name:'한국어로 수정',exact:true}).click();
+  const correction='마렌은 궁전을 떠난 은퇴한 요리사다.';
+  await stateList.getByRole('textbox',{name:'한국어 내용'}).fill(correction);
+  await stateList.getByRole('button',{name:'수정 저장',exact:true}).click();
+  await stateList.locator('[role=status]').filter({hasText:'영어 번역에 한글이 남아 있어요.'}).waitFor();
+  assert.equal(await stateList.getByRole('textbox',{name:'한국어 내용'}).inputValue(),correction);
   await page.locator('#fixture-state').evaluate(node=>{node.dispose?.();node.remove();});
   await page.evaluate(()=>{window.fixtureStateProgress={done:39,total:160};});
   await page.locator('#al-state-index').click();

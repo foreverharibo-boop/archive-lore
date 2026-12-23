@@ -91,6 +91,23 @@ test('another device changing the book during an edit is not overwritten',async(
     assert.equal(f.books.Book[STATE_KEY].error,'Other device saved');
 });
 
+test('Korean translation repair saves both languages to the linked book and survives a fresh manager',async()=>{
+    const f=fixture();await f.manager.resolve();let calls=0;
+    const manager=createBookStateManager({...f.host,ask:async(_prompt,payload)=>{
+        calls++;assert.equal(payload.fields.description,'마렌은 은퇴한 궁전 요리사다.');
+        return calls===1?{subject:'Maren',status:'Retired',description:'마렌은 은퇴했다.'}:
+            {fields:{subject:'Maren',status:'Retired',description:'Maren is a retired palace cook.'}};
+    }});
+    const state=(await manager.resolve()).states[0];
+    const before=structuredClone(f.books.Book.entries);
+    await manager.editKorean(state.id,{subject:'마렌',status:'은퇴',description:'마렌은 은퇴한 궁전 요리사다.'});
+    assert.equal(calls,2);assert.deepEqual(f.books.Book.entries,before);
+    f.context={key:'new-room',chatId:'new',messages:[],metadata:{}};
+    const reloaded=(await createBookStateManager(f.host).resolve()).states[0];
+    assert.equal(reloaded.description,'Maren is a retired palace cook.');
+    assert.equal(reloaded.ko.description,'마렌은 은퇴한 궁전 요리사다.');
+});
+
 test('failed save protects canonical data and manual overrides, and copied-book links cannot inject another book profile',async()=>{
     const f=fixture();await f.manager.resolve();const id=f.doc.changes[0].id;
     await f.manager.edit(id,{subject:'Maren',status:'Manual',description:'User correction.',manual:true});

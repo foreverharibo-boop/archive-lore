@@ -553,6 +553,76 @@ test('Korean edits keep the exact display text and translate only changed fields
 });
 
 
+test('Korean edit accepts an unambiguous translation wrapper and repairs invalid JSON once before saving',async()=>{
+    for(const first of [{fields:{status:'Retired'}},{translation:{status:'Retired'}},{translations:{status:'Retired'}},'```json\n{"status":',
+        {status:'은퇴함'},{unrelated:'Retired'}]){
+        const old=update(blankState(),0,{...person,status:'Cook',description:'Works at the palace.',
+            ko:{subject:'마렌',status:'요리사',description:'궁전에서 일한다.'}});
+        const metadata={[STATE_KEY]:old};let calls=0,writes=0;
+        const manager=createStateManager({
+            context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{writes++;}}),
+            books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries}),
+            ask:async(prompt,payload)=>{
+                calls++;assert.deepEqual(payload.fields,{status:'은퇴함'});
+                if(calls===2)assert.match(prompt,/previous response could not be saved/);
+                assert.equal(writes,0);
+                return calls===1?first:{status:'Retired'};
+            },
+        });
+        await manager.editKorean(old.changes[0].id,{subject:'마렌',status:'은퇴함',description:'궁전에서 일한다.'});
+        const row=(await manager.resolve()).states[0];
+        assert.equal(calls,first?.fields||first?.translation||first?.translations?1:2);assert.equal(writes,1);
+        assert.equal(row.status,'Retired');assert.equal(row.ko.status,'은퇴함');
+        assert.equal(row.description,'Works at the palace.');assert.equal(row.ko.description,'궁전에서 일한다.');
+    }
+});
+
+test('failed translation repair preserves state, exposes the cause, and does not retry transport or storage failures',async()=>{
+    for(const mode of ['hangul','missing','transport','storage','cancel']){
+        const old=update(blankState(),0,{...person,status:'Cook',description:'Works at the palace.',
+            ko:{subject:'마렌',status:'요리사',description:'궁전에서 일한다.'}});
+        const metadata={[STATE_KEY]:old};let calls=0,writes=0;
+        const manager=createStateManager({
+            context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{writes++;throw Error('disk failure');}}),
+            ask:async()=>{
+                calls++;
+                if(mode==='transport')throw Error('HTTP 401');
+                if(mode==='cancel'){manager.cancel();return {};}
+                return mode==='hangul'?{status:'은퇴함'}:mode==='missing'?{}:{status:'Retired'};
+            },
+        });
+        const reason={hangul:/한글이 남아/,missing:/응답 형식/,transport:/HTTP 401/,storage:/disk failure/,cancel:/abort/i}[mode];
+        await assert.rejects(manager.editKorean(old.changes[0].id,{subject:'마렌',status:'은퇴함',description:'궁전에서 일한다.'}),reason);
+        assert.equal(calls,['transport','storage','cancel'].includes(mode)?1:2);
+        assert.equal(writes,mode==='storage'?1:0);assert.equal(metadata[STATE_KEY],old);assert.equal(manager.busy(),false);
+    }
+});
+
+test('faithful English expansions save and inject in full while state plus memory still fits the existing token budget',async()=>{
+    const old=update(blankState(),0,{...person,status:'Cook',description:'Works at the palace.',
+        ko:{subject:'마렌',status:'요리사',description:'궁전에서 일한다.'}});
+    const metadata={[STATE_KEY]:old};let calls=0;
+    const english='Maren is the retired palace cook who trained the kitchen staff and was responsible for the royal household meals. She has returned to her hometown to care for her elderly mother, and she no longer lives or works at the palace. Her former assistant now manages the kitchen. She has not returned to palace service and must not be treated as currently employed there.';
+    const korean='마렌은 주방 직원들을 교육하고 왕실 식사를 담당했던 은퇴한 궁전 요리사다. 노모를 돌보려고 고향으로 돌아갔으며 궁전에서 살거나 일하지 않는다. 이전 조수가 지금 주방을 맡고 있다. 궁전 업무에 복귀하지 않았으므로 현직 직원으로 취급하지 않는다.';
+    assert(english.length>340);assert(korean.length<340);
+    const manager=createStateManager({
+        context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries}),
+        ask:async()=>{calls++;return {description:english};},
+    });
+    await manager.editKorean(old.changes[0].id,{subject:'마렌',status:'요리사',description:korean});
+    const view=await manager.resolve(),row=view.states[0];
+    assert.equal(calls,1);assert.equal(row.description,english);assert.equal(row.ko.description,korean);
+    assert(formatStates(view.states).includes(english));
+    const units=[unit(0)],count=text=>text.length;
+    const fit=async(items,allowance)=>({units:allowance>=items[0].text.length?items:[],
+        text:allowance>=items[0].text.length?items[0].text:'',tokens:allowance>=items[0].text.length?items[0].text.length:0});
+    const full=await fitWithStates({units,cores:[],view,budget:2000,fit,count});
+    assert(full.text.includes(english));assert(full.tokens<=2000);
+    const tight=await fitWithStates({units,cores:[],view,budget:300,fit,count});
+    assert.equal(tight.units.length,0);assert.equal(tight.text,'');assert(tight.tokens<=300);
+});
+
 test('scene-bound and uncertain claims do not become current states in any genre',()=>{
     for (const [facet,status] of [['Location','Waiting at the station'],['Equipment','Using the spare device'],['Duties','Covering the evening shift']]){
         for(const scope of ['scene','uncertain']) {

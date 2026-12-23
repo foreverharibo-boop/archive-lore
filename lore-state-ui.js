@@ -139,6 +139,8 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
                     const isKorean=language==='ko';
                     for(const [key,{caption,field}] of Object.entries(fields)){
                         caption.textContent=(isKorean?'한국어 ':'영어 ')+labels[key];
+                        if(isKorean)field.maxLength={subject:120,status:140,description:340}[key];
+                        else field.removeAttribute('maxlength');
                         field.value=drafts[language][key];
                     }
                     switchLanguage.textContent=isKorean?'영어 원문 수정':'한국어로 수정';

@@ -1,12 +1,89 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, trimOverallCoresForBranch, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
 import { entryAvailable, estimateTokens } from './lore-core.js';
 
 const context={key:'room-A',chatId:'chat-A',messages:[]};
 const memory=(uid,text,chatId='chat-A')=>({uid,comment:'Memory '+uid,content:text,
     stmemorybooks:true,STMB_chatId:chatId,STMB_start:uid,STMB_end:uid});
 const newEntry=data=>(data.entries[9]={uid:9});
+
+test('automatic core refresh defaults on in old and new chats, preserving explicit off outside simple mode',()=>{
+    assert.equal(overallCoreAutomatic(),true);
+    assert.equal(overallCoreAutomatic({unrelated:'kept'}),true);
+    assert.equal(overallCoreAutomatic({overallCoreAuto:true}),true);
+    assert.equal(overallCoreAutomatic({overallCoreAuto:false}),false);
+    assert.equal(overallCoreAutomatic({overallCoreAuto:false},true),true);
+});
+
+test('a new room continues the old lorebook core and preserves user placement without a duplicate',async()=>{
+    const data={entries:{1:{...memory(1,'They began the journey.'),STMB_collectedAt:'2026-01-01',STMB_start:80,STMB_end:90}}};
+    const original=await draftOverallCore({entries:Object.values(data.entries),context,request:async()=>({outline:'The journey began.'})});
+    const core=applyOverallCore(data,context,original,newEntry);
+    delete core.archiveLoreOverallCore.bookScoped;delete core.archiveLoreOverallCore.updatedAt;
+    Object.assign(core,{position:4,order:42});
+    const next={key:'room-B',chatId:'chat-B',messages:[]};
+    assert.equal(materializeOverallCore(core,Object.values(data.entries),next).content,original.outline);
+    data.entries[2]={...memory(2,'They reached the coast.','chat-B'),STMB_start:0,STMB_end:0,STMB_collectedAt:'2026-01-02'};
+    const draft=await draftOverallCore({entries:Object.values(data.entries),context:next,entryIds:new Set(['2']),request:async(_system,payload)=>{
+        assert.equal(payload.previousOutline,original.outline);
+        assert.deepEqual(payload.memories,[{title:'Memory 2',text:'They reached the coast.'}]);
+        return {outline:'Their journey reached the coast.'};
+    }});
+    assert.equal(applyOverallCore(data,next,draft,()=>assert.fail('No duplicate core')),core);
+    assert.deepEqual([core.position,core.order],[4,42]);
+    assert.equal(materializeOverallCore(core,Object.values(data.entries),context).content,draft.outline);
+    assert.equal(Object.values(data.entries).filter(e=>e.archiveLoreOverallCore).length,1);
+});
+
+test('legacy per-room core duplicates remain stored but only one is rendered and refreshed',async()=>{
+    const data={entries:{1:memory(1,'Premise')}};
+    const first=await draftOverallCore({entries:Object.values(data.entries),context,request:async()=>({outline:'Old core'})});
+    const core=applyOverallCore(data,context,first,newEntry);
+    delete core.archiveLoreOverallCore.bookScoped;delete core.archiveLoreOverallCore.updatedAt;
+    data.entries[10]=structuredClone(core);data.entries[10].uid=10;
+    data.entries[10].content='Later core';data.entries[10].archiveLoreOverallCore.owner='room-B';
+    const rows=Object.values(data.entries);
+    assert.equal(materializeOverallCore(core,rows,context),null);
+    assert.equal(materializeOverallCore(data.entries[10],rows,context).content,'Later core');
+    const draft=await draftOverallCore({entries:rows,context,request:async()=>({outline:'Refreshed'})});
+    applyOverallCore(data,context,draft,()=>assert.fail('Must reuse'));
+    assert.equal(core.content,'Old core');
+    assert.equal(data.entries[10].content,'Refreshed');
+});
+
+test('copied branch cores and rebuild inputs exclude parent future even after the branch grows',async()=>{
+    const parent={key:JSON.stringify(['char.png','parent']),chatId:'parent',messages:[
+        {mes:'The voyage begins.',name:'Narrator'},{mes:'The ship sinks.',name:'Narrator'}]};
+    const data={entries:{0:{...memory(0,parent.messages[0].mes,'parent'),STMB_start:0,STMB_end:0}}};
+    const first=await draftOverallCore({entries:Object.values(data.entries),context:parent,request:async()=>({outline:'Voyage began.'})});
+    applyOverallCore(data,parent,first,newEntry);
+    data.entries[1]={...memory(1,parent.messages[1].mes,'parent'),STMB_start:1,STMB_end:1};
+    const second=await draftOverallCore({entries:Object.values(data.entries),context:parent,entryIds:new Set(['1']),request:async()=>({outline:'Ship sank.'})});
+    applyOverallCore(data,parent,second,newEntry);
+    const original=structuredClone(data);
+    const copy=trimOverallCoresForBranch(structuredClone(data),{parentChatId:'parent',messages:parent.messages.slice(0,1)});
+    for(const entry of Object.values(copy.entries))if(entry.STMB_chatId==='parent')entry.STMB_chatId='child';
+    const child={key:JSON.stringify(['char.png','child']),chatId:'child',book:'Copy',branchCopies:{Copy:'parent'},messages:[parent.messages[0],{mes:'A calm day.',name:'Narrator'}]};
+    assert.equal(materializeOverallCore(copy.entries[9],Object.values(copy.entries),child).content,'Voyage began.');
+    const rebuilt=await draftOverallCore({entries:Object.values(copy.entries),context:child,request:async(_s,payload)=>{
+        assert.deepEqual(payload.memories.map(m=>m.text),['The voyage begins.']);
+        return {outline:'Voyage continues.'};
+    }});
+    applyOverallCore(copy,child,rebuilt,newEntry);
+    assert.deepEqual(data,original);
+    assert.equal(copy.entries[1].content,'The ship sinks.');
+});
+
+test('editing a core while analysis runs rejects the stale save',async()=>{
+    const data={entries:{1:memory(1,'Premise')}};
+    const request=async()=>({outline:'Outline'});
+    const build=()=>draftOverallCore({entries:Object.values(data.entries),context,request});
+    applyOverallCore(data,context,await build(),newEntry);
+    const draft=await build();data.entries[9].content='Manual correction';
+    assert.throws(()=>applyOverallCore(data,context,draft,newEntry),/다른 작업/);
+    assert.equal(data.entries[9].content,'Manual correction');
+});
 
 test('unmodified saved defaults adopt the new core prompt while custom instructions remain unchanged',async()=>{
     const savedDefault='Write the durable overall story outline for a fictional chat of any genre. Preserve the premise and central stakes, then the few turning points that materially changed the story, then its current direction and unresolved central thread. Keep those points in chronological story order. Merge related developments into the same turning point. Omit minor events, repeated scenes, and routine details. Preserve the actual names, roles and direction of relationships. Do not turn plans into completed events or speculate. Rewrite one self-contained outline rather than appending a recap of the newest scene. Use the language of the saved memories. Aim for 3–6 brief paragraphs.';
@@ -21,7 +98,7 @@ test('unmodified saved defaults adopt the new core prompt while custom instructi
 });
 
 test('overall core creates one lorebook entry and refreshes it from newly saved memories',async()=>{
-    const data={entries:{2:memory(2,'Second turn'),1:memory(1,'Premise'),8:memory(8,'Other room','chat-B')}};
+    const data={entries:{2:memory(2,'Second turn'),1:memory(1,'Premise')}};
     const calls=[];
     const request=async(system,payload)=>{
         assert.match(system,/Custom outline rules/);
@@ -40,7 +117,7 @@ test('overall core creates one lorebook entry and refreshes it from newly saved 
     assert.equal(entryAvailable(entry,context.messages),false);
     assert.equal(entryAvailable(materializeOverallCore(entry,Object.values(data.entries),context),context.messages),true);
     assert.equal(materializeOverallCore(entry,Object.values(data.entries),context).disable,false);
-    assert.equal(materializeOverallCore(entry,Object.values(data.entries),{...context,key:'room-B'}),null);
+    assert.equal(materializeOverallCore(entry,Object.values(data.entries),{...context,key:'room-B'}).content,first.outline);
     data.entries[2].content+='\n\nNew evidence';
     data.entries[2].STMB_end=3;
     const second=await build();

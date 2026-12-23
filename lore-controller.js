@@ -96,7 +96,7 @@ export function createLoreController(host) {
             const data = await host.loadBook(book), availability=[];
             const entries=Object.values(data.entries || {});
             for (const raw of consolidationView(entries, snapshot.messages)) {
-                const scoped=materializeOverallCore(raw,entries,snapshot);
+                const scoped=materializeOverallCore(raw,entries,{...snapshot,book});
                 if(!scoped)continue;
                 const entry = materializeEntry(scoped, snapshot.messages);
                 if (trace) availability.push({uid:entry.uid,title:entry.comment,available:entryAvailable(entry,snapshot.messages),core:isCore(entry),disabled:!!entry.disable,source:entry[NS]?.source});

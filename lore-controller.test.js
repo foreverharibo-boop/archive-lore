@@ -50,7 +50,7 @@ function fixture() {
         set key(v){key=v;},set failSave(v){failSave=v;},set failEmbed(v){failEmbed=v;},set config(v){config={...config,...v};}};
 }
 const memory=()=>JSON.stringify({entries:[{title:'병원 약속',content:'두 사람은 병원에 함께 가기로 약속했다.',keywords:['병원']}],sideChanges:[]});
-for(const enabled of [false,true])test(`overall core stays outside recall budget and chat scope with state index ${enabled}`,async()=>{
+for(const enabled of [false,true])test(`shared overall core stays outside recall budget across chats with state index ${enabled}`,async()=>{
     const f=fixture();
     f.config={mode:'embedding',injectionTokens:300};
     if(enabled)f.host.lookupStates=async()=>({states:[{id:'maren',type:'person',subject:'Maren',aliases:['Maren'],
@@ -75,8 +75,11 @@ for(const enabled of [false,true])test(`overall core stays outside recall budget
     assert.deepEqual(f.calls,[]);
     f.key='chat-b';
     const other=await f.controller.recall();
-    assert.equal(other.core,'');
-    assert.equal(other.coreTokens,0);
+    assert.equal(other.core,outline);
+    assert.equal(other.coreTokens,result.coreTokens);
+    assert.ok(other.tokens<=300);
+    f.book={entries:{}};
+    assert.equal((await f.controller.recall()).core,'');
 });
 test('bulk cache reads and parallel queries retain the same reviewed sources and selected original text',async()=>{
     const runs=[];

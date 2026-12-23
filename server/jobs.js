@@ -168,9 +168,9 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
             if(!matchesChatSnapshot(input.context,live))throw Error('대화가 바뀌어서 서버 답변을 중단했어.');
             const excludedKeys=normalizeSettings(input.settings).excludedSidePromptKeys;
             const raw=input.books.map(book=>virtualBook(input,book)?JSON.stringify(virtualBook(input,book)):fs.readFileSync(bookFile(s,book),'utf8'));
-            const entries=raw.flatMap(text=>{
+            const entries=raw.flatMap((text,index)=>{
                 const rows=Object.values(JSON.parse(text).entries||{});
-                return consolidationView(rows,live).map(entry=>materializeOverallCore(entry,rows,input.context)).filter(Boolean);
+                return consolidationView(rows,live).map(entry=>materializeOverallCore(entry,rows,{...input.context,messages:live,book:input.books[index]})).filter(Boolean);
             })
                 .map(entry=>materializeEntry(entry,live)).filter(entry=>entryAvailable(entry,live) && entrySearchAllowed(entry,excludedKeys));
             const blockedWords=blockedMemoryWords(normalizeSettings(input.settings),recallMentionMessages(live,input.options));

@@ -1,7 +1,7 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { createBookStateManager } from './lore-book-state.js';
 import { createLegacyStateReader } from './lore-state-legacy.js';
-import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
 import { STATE_TYPES } from './lore-state-index.js';
@@ -90,11 +90,10 @@ function snapshotStateAsk(){
 }
 const coreJobs=new Set();
 const overallCorePrompt=()=>resolveOverallCorePrompt(extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreOverallCorePrompt);
-const automaticOverallCore=()=>extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true ||
-    chatSettings().overallCoreAuto===true;
-function overallCoreContext(){
+const automaticOverallCore=()=>overallCoreAutomatic(chatSettings(),extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true);
+function overallCoreContext(book=target()){
     const c=getContext();
-    return {...chatContext(),chatId:c.getCurrentChatId?.() || c.chatId};
+    return {...chatContext(),chatId:c.getCurrentChatId?.() || c.chatId,book};
 }
 async function readOverallCore(){
     const context=overallCoreContext(),book=target();
@@ -105,12 +104,12 @@ async function readOverallCore(){
     return entry?materializeOverallCore(entry,entries,context)?.content || '':'';
 }
 async function updateOverallCore(book=target(),ids){
-    const origin=overallCoreContext();
+    const origin=overallCoreContext(book);
     if(!origin.key || !book)throw Error('전체 코어를 저장할 채팅과 로어북을 먼저 연결해 주세요.');
-    if(coreJobs.has(origin.key))throw Error('이 채팅의 전체 코어를 갱신 중이에요.');
+    if(coreJobs.has(book))throw Error('이 로어북의 전체 코어를 갱신 중이에요.');
     const task=globalThis.archiveLoreMemoryBooks.coreTask();
     const simple=extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true;
-    coreJobs.add(origin.key);
+    coreJobs.add(book);
     try{
         const request=snapshotStateAsk();
         const prompt=overallCorePrompt();
@@ -136,7 +135,7 @@ async function updateOverallCore(book=target(),ids){
         });
         if(chatContext().key===origin.key){controller.clearRecall();backgroundRecall.cancel();}
         return true;
-    }finally{task.finish();coreJobs.delete(origin.key);}
+    }finally{task.finish();coreJobs.delete(book);}
 }
 globalThis.archiveLoreOverallCore={
     read:readOverallCore,update:updateOverallCore,automatic:automaticOverallCore,
@@ -601,7 +600,7 @@ function nativePolicy(lists) {
     for(const list of listed)for(let i=0;i<list.length;i++){
         const entry=list[i];
         if(!entry.archiveLoreOverallCore)continue;
-        const scoped=materializeOverallCore(entry,byBook.get(entry.world),context);
+        const scoped=materializeOverallCore(entry,byBook.get(entry.world),{...context,book:entry.world});
         list[i]=scoped || {...entry,disable:true};
     }
     if(excluded.size)for(const list of Object.values(lists))if(Array.isArray(list))for(let i=0;i<list.length;i++){

@@ -3,6 +3,7 @@
 
 import { sideRollbackFingerprintMatches, remapSidePromptChatIdentity } from './memoryRollback.js';
 import { copyBookState } from './lore-book-state.js';
+import { trimOverallCoresForBranch } from './lore-overall-core.js';
 
 export const BRANCH_LOREBOOK_METADATA_KEY = 'branchLorebookCopies';
 export const BRANCH_LOREBOOK_METADATA_VERSION = 1;
@@ -116,6 +117,7 @@ export function planBranchLorebookCopies(sourceNames, marker, existingNames) {
 
 export function cloneLorebookForBranch(data, { parentChatId, branchChatId, copyNameBySource, sourceName, copyName, messages }) {
     const copy = sourceName && copyName ? copyBookState(data,{sourceName,copyName,parentChatId,messages}) : cloneValue(data);
+    if(Array.isArray(messages))trimOverallCoresForBranch(copy,{parentChatId,messages});
     for (const entry of Object.values(copy?.entries || {})) {
         const snapshotWasCurrent = sideRollbackFingerprintMatches(entry);
         if (

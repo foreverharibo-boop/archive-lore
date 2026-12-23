@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { NS, entryAvailable, estimateTokens, isCore, matchesRange, parseJson } from './lore-core.js';
+import { NS, entryAvailable, estimateTokens, isCore, matchesRange, parseJson, sourceRange } from './lore-core.js';
 import { getRollbackEntryRange } from './memoryRollback.js';
 import { sha256Bytes } from './lore-sha256.js';
 
@@ -22,6 +22,7 @@ export function resolveOverallCorePrompt(value){
 }
 export const OVERALL_CORE_TARGET_TOKENS=1000;
 export const OVERALL_CORE_MAX_TOKENS=1500;
+export const overallCoreAutomatic=(settings={},simple=false)=>simple || settings.overallCoreAuto!==false;
 const FORMAT=`Use the previous outline and saved memory summaries as evidence only. Return only JSON {"outline":"the revised outline"}. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens. Use less when the story needs less space.`;
 const RETRY=`The previous response could not be accepted. Regenerate this batch from the same evidence. Return exactly one JSON object with a nonempty "outline" string. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens, preserving causes, consequential choices, outcomes, important changes and current direction. Keep attribution and uncertainty; do not invent motives. Merge details instead of cutting sentences. Do not add explanations or other fields.`;
 const RETRYABLE=new Set(['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','CORE_EMPTY','CORE_TOO_LONG']);
@@ -51,7 +52,22 @@ const fingerprint=(entry,length)=>sha256Bytes(new TextEncoder().encode(JSON.stri
 ])));
 
 export function overallCoreEntry(entries,context){
-    return entries.find(entry=>entry.archiveLoreOverallCore?.owner===context.key);
+    // The caller supplies exactly one lorebook. Keep legacy duplicates stored,
+    // but select one shared core for both refresh and every injection path.
+    const recency=entry=>{
+        const meta=entry.archiveLoreOverallCore;
+        const refs=meta.versions?.[0]?.refs || [];
+        return Date.parse(meta.updatedAt || '') || Math.max(0,...refs.map(ref=>{
+            const source=entries.find(item=>String(item.uid)===ref.uid);
+            return Date.parse(source?.STMB_collectedAt || source?.[NS]?.collectedAt || '') || 0;
+        }));
+    };
+    const candidates=entries.filter(entry=>entry.archiveLoreOverallCore).sort((a,b)=>
+        Number(b.archiveLoreOverallCore.bookScoped===true)-Number(a.archiveLoreOverallCore.bookScoped===true) ||
+        recency(b)-recency(a) || Number(b.uid)-Number(a.uid));
+    const byUid=new Map(entries.map(entry=>[String(entry.uid),entry]));
+    return candidates.find(entry=>entry.archiveLoreOverallCore.versions?.some(version=>
+        validVersion(version,byUid) && versionInBranch(version,byUid,context))) || candidates[0];
 }
 
 function validVersion(version,byUid){
@@ -63,42 +79,110 @@ function validVersion(version,byUid){
 
 export function materializeOverallCore(entry,entries,context){
     if(!entry.archiveLoreOverallCore)return entry;
-    if(entry.archiveLoreOverallCore.owner!==context.key)return null;
+    if(String(overallCoreEntry(entries,context)?.uid)!==String(entry.uid))return null;
     const byUid=new Map(entries.map(item=>[String(item.uid),item]));
     const versions=entry.archiveLoreOverallCore.versions || [];
-    const index=versions.findIndex(item=>validVersion(item,byUid));
+    const index=versions.findIndex(item=>validVersion(item,byUid) && versionInBranch(item,byUid,context));
     if(index<0)return null;
     const {source:_legacyGuard,...metadata}=entry[NS] || {};
     return {...entry,[NS]:metadata,content:index===0?entry.content:versions[index].outline};
 }
 
+const sourceChat=key=>{try{return JSON.parse(key).at(-1);}catch{return key;}};
+function refInBranch(ref,entry,parent,messages){
+    const origin=sourceChat(ref.originKey || entry?.archiveLoreRecentEvents?.key) || String(ref.chatId || entry?.STMB_chatId || '');
+    if(!origin)return false;
+    if(origin!==parent)return true;
+    if(ref.source)return matchesRange(ref.source,messages);
+    // Older core versions retain their inclusive source end even if that
+    // daily entry was later appended beyond the fork point.
+    const end=ref.end ?? getRollbackEntryRange(entry)?.end;
+    return Number.isSafeInteger(end) && end>=0 && end<messages.length;
+}
+function versionInBranch(version,byUid,context){
+    const parent=context.branchCopies?.[context.book];
+    return !parent || version.refs.every(ref=>refInBranch(ref,byUid.get(ref.uid),parent,context.messages));
+}
+
+export function trimOverallCoresForBranch(data,{parentChatId,messages=[]}){
+    const entries=Object.values(data.entries || {}),byUid=new Map(entries.map(entry=>[String(entry.uid),entry]));
+    const refs=entries.flatMap(entry=>(entry.archiveLoreOverallCore?.versions || []).flatMap(version=>version.refs || []));
+    for(const entry of entries){
+        if(entry.archiveLoreOverallCore || !(entry.stmemorybooks || entry.stmbSummary || entry.stmbCompression || entry[NS]?.source))continue;
+        const range=getRollbackEntryRange(entry) || entry[NS]?.source;
+        const ref={uid:String(entry.uid),end:range?.end};
+        if(refInBranch(ref,entry,parentChatId,messages))continue;
+        // Preserve the source body, but never read a parent's future when
+        // rebuilding the copied core, even after the child transcript grows.
+        const safe=refs.filter(old=>old.uid===ref.uid && refInBranch(old,entry,parentChatId,messages) &&
+            fingerprint(entry,old.length)===old.digest).sort((a,b)=>b.length-a.length)[0];
+        entry.archiveLoreOverallCoreLimit=safe?{length:safe.length,digest:safe.digest,end:safe.end}:{length:0};
+    }
+    for(const entry of entries){
+        const meta=entry.archiveLoreOverallCore;
+        if(!meta)continue;
+        const versions=meta.versions || [];
+        const kept=versions.filter(version=>validVersion(version,byUid) &&
+            version.refs.every(ref=>refInBranch(ref,byUid.get(ref.uid),parentChatId,messages)));
+        if(kept.length && kept[0]!==versions[0])entry.content=kept[0].outline;
+        entry.archiveLoreOverallCore={...meta,versions:kept};
+    }
+    return data;
+}
+
+function coreSource(entry){
+    const limit=entry.archiveLoreOverallCoreLimit;
+    if(!limit)return entry;
+    if(!limit.length || fingerprint(entry,limit.length)!==limit.digest)return null;
+    return {...entry,content:entry.content.slice(0,limit.length),STMB_end:limit.end};
+}
+
 function memoryEntries(entries,context){
-    return entries.flatMap(entry=>{
+    const rows=entries.flatMap(entry=>{
+        entry=coreSource(entry);
+        if(!entry)return [];
         const source=entry[NS]?.source;
         const owner=entry.archiveLoreRecentEvents?.key;
         const chatId=String(entry.STMB_chatId ?? '');
-        const owned=owner?owner===context.key:chatId?chatId===String(context.chatId):
-            source && matchesRange(source,context.messages);
-        if(!owned || !(entry.stmemorybooks || entry.stmbSummary || entry.stmbCompression || source) ||
+        const sameChat=owner?owner===context.key:chatId?chatId===String(context.chatId):!source || matchesRange(source,context.messages);
+        if(!(entry.stmemorybooks || entry.stmbSummary || entry.stmbCompression || source) ||
             isCore(entry) || entry.archiveLoreOverallCore || entry[NS]?.sideCategory ||
-            entry.STMB_sidePromptHistory || !entryAvailable(entry,context.messages))return [];
+            entry.STMB_sidePromptHistory || entry.disable || !entry.content?.trim())return [];
+        if(source && (sameChat || (!owner && !chatId)) && !entryAvailable(entry,context.messages))return [];
         const range=getRollbackEntryRange(entry) || source;
-        const ref={uid:String(entry.uid),digest:fingerprint(entry),length:entry.content.length,end:range?.end ?? null};
-        return [{uid:ref.uid,title:entry.comment || '',text:entry.content,index:range?.start,ref}];
-    }).sort((a,b)=>(a.index ?? Infinity)-(b.index ?? Infinity));
+        const ref={uid:String(entry.uid),digest:fingerprint(entry),length:entry.content.length,end:range?.end ?? null,
+            originKey:owner || (sameChat?context.key:''),chatId,
+            ...(range && sameChat && range.start>=0 && range.end<context.messages.length
+                ?{source:sourceRange(context.messages,range.start,range.end)}:{})};
+        const parent=context.branchCopies?.[context.book];
+        if(parent && !refInBranch(ref,entry,parent,context.messages))return [];
+        return [{uid:ref.uid,title:entry.comment || '',text:entry.content,index:range?.start,ref,
+            room:owner || chatId,time:Date.parse(entry.STMB_collectedAt || entry[NS]?.collectedAt || '') || 0}];
+    });
+    const rooms=new Map();
+    for(const row of rows){
+        const prior=rooms.get(row.room);
+        rooms.set(row.room,{time:Math.min(prior?.time ?? Infinity,row.time || Infinity),uid:Math.min(prior?.uid ?? Infinity,Number(row.uid))});
+    }
+    return rows.sort((a,b)=>{
+        if(a.room===b.room)return (a.index ?? Infinity)-(b.index ?? Infinity) || Number(a.uid)-Number(b.uid);
+        const left=rooms.get(a.room),right=rooms.get(b.room);
+        return (Number.isFinite(left.time)?left.time:0)-(Number.isFinite(right.time)?right.time:0) || left.uid-right.uid || a.room.localeCompare(b.room);
+    });
 }
 
 export async function draftOverallCore({entries,context,request,signal,threshold=30000,entryIds,prompt=OVERALL_CORE_PROMPT}){
     const system=resolveOverallCorePrompt(prompt)+'\n\n'+FORMAT;
-    const existing=overallCoreEntry(entries,context)?.archiveLoreOverallCore;
+    const existingEntry=overallCoreEntry(entries,context),existing=existingEntry?.archiveLoreOverallCore;
     const byUid=new Map(entries.map(item=>[String(item.uid),item]));
-    let prior=entryIds && existing?.versions?.find(version=>validVersion(version,byUid));
+    let prior=entryIds && existing?.versions?.find(version=>validVersion(version,byUid) && versionInBranch(version,byUid,context));
+    if(prior && prior===existing.versions[0])prior={...prior,outline:existingEntry.content};
     const memory=memoryEntries(entries,context);
-    if(!memory.length)throw Error('전체 코어에 사용할 이 채팅의 수집 기억이 없어요.');
+    if(!memory.length)throw Error('전체 코어에 사용할 이 로어북의 수집 기억이 없어요.');
     const refs=new Map((prior?.refs || []).map(ref=>[ref.uid,ref]));
     let selected=prior?memory.filter(row=>refs.get(row.uid)?.digest!==row.ref.digest):memory;
-    const latestEnd=Math.max(-1,...[...refs.values()].map(ref=>ref.end ?? -1));
-    if(prior && selected.some(row=>(refs.get(row.uid)?.end ?? row.index ?? Infinity)<latestEnd)){
+    const lastKnown=Math.max(-1,...memory.map((row,index)=>refs.has(row.uid)?index:-1));
+    if(prior && selected.some(row=>memory.indexOf(row)<lastKnown)){
         prior=null;
         refs.clear();
         selected=memory;
@@ -125,16 +209,17 @@ export async function draftOverallCore({entries,context,request,signal,threshold
         if(!memories.length)throw Error('전체 코어의 입력 예산을 초과했어요.');
         outline=await requestOutline(request,system,{previousOutline:outline,memories},signal,outputBudget);
     }
-    return {expected:existing || null,outline,refs:[...refs.values()]};
+    return {expected:existing || null,expectedContent:existingEntry?.content ?? null,outline,refs:[...refs.values()]};
 }
 
 export function applyOverallCore(data,context,draft,newEntry,{simple=false}={}){
     const entries=Object.values(data.entries);
     const existing=overallCoreEntry(entries,context);
-    if(JSON.stringify(existing?.archiveLoreOverallCore ?? null)!==JSON.stringify(draft.expected))
+    if(JSON.stringify(existing?.archiveLoreOverallCore ?? null)!==JSON.stringify(draft.expected) ||
+        (existing?.content ?? null)!==draft.expectedContent)
         throw Error('전체 코어가 다른 작업에서 변경됐어요. 다시 만들어 주세요.');
     const byUid=new Map(entries.map(item=>[String(item.uid),item]));
-    if(!validVersion(draft,byUid) || draft.refs.some(ref=>byUid.get(ref.uid)?.content.length!==ref.length))
+    if(!validVersion(draft,byUid) || draft.refs.some(ref=>coreSource(byUid.get(ref.uid))?.content.length!==ref.length))
         throw Error('전체 코어의 근거 기억이 바뀌었어요. 다시 만들어 주세요.');
     const entry=existing || newEntry(data);
     if(!entry)throw Error('전체 코어 항목을 만들지 못했어요.');
@@ -144,7 +229,7 @@ export function applyOverallCore(data,context,draft,newEntry,{simple=false}={}){
     // Older Archive Lore readers cannot check the owning chat or source entries.
     // Keep the record in their unavailable set rather than injecting it unscoped.
     Object.assign(entry,{content:draft.outline,[NS]:{...entry[NS],source:{start:-1,end:-1,hashes:[]}},
-        archiveLoreOverallCore:{owner:context.key,versions:[{outline:draft.outline,refs:draft.refs},
+        archiveLoreOverallCore:{owner:context.key,bookScoped:true,updatedAt:new Date().toISOString(),versions:[{outline:draft.outline,refs:draft.refs},
             ...(draft.expected?.versions || []).filter(version=>validVersion(version,byUid)).slice(0,1)]}});
     return entry;
 }

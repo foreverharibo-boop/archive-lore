@@ -50,19 +50,26 @@ function fixture() {
         set key(v){key=v;},set failSave(v){failSave=v;},set failEmbed(v){failEmbed=v;},set config(v){config={...config,...v};}};
 }
 const memory=()=>JSON.stringify({entries:[{title:'병원 약속',content:'두 사람은 병원에 함께 가기로 약속했다.',keywords:['병원']}],sideChanges:[]});
-test('overall core enters the native core slot only for the owning chat without triggering collection',async()=>{
+for(const enabled of [false,true])test(`overall core stays outside recall budget and chat scope with state index ${enabled}`,async()=>{
     const f=fixture();
-    f.config={mode:'embedding'};
+    f.config={mode:'embedding',injectionTokens:300};
+    if(enabled)f.host.lookupStates=async()=>({states:[{id:'maren',type:'person',subject:'Maren',aliases:['Maren'],
+        facet:'role',status:'Retired',description:'No longer at the palace.',history:[]}],books:new Map()});
     const context={...f.host.context(),chatId:'first'};
     f.book={entries:{0:{uid:0,comment:'Start',content:'The original story begins.',stmemorybooks:true,STMB_chatId:'first'}}};
-    const draft=await draftOverallCore({entries:Object.values(f.book.entries),context,request:async()=>({outline:'The journey begins.'})});
+    const outline='Maren left the palace. '.repeat(70).trim();
+    const draft=await draftOverallCore({entries:Object.values(f.book.entries),context,request:async()=>({outline})});
     applyOverallCore(f.book,context,draft,f.host.newEntry);
     const result=await f.controller.recall();
-    assert.equal(result.core,'The journey begins.');
+    assert.equal(result.core,outline);
+    assert.ok(result.tokens<=300);
+    if(enabled)assert.match(result.stateText,/Retired/);
     const native=await prepareNativeInjection(result,f.controller.state().lastRecall,f.host.settings(),f.host.countTokens);
     assert.equal(native.entries.length,1);
     assert.equal(native.entries[0].comment,'전체 코어');
-    assert.equal(native.entries[0].content,'The journey begins.');
+    assert.equal(native.entries[0].content,outline);
+    assert.ok(native.result.overallCoreTokens>300);
+    assert.ok(native.result.tokens<=300);
     assert.deepEqual(f.calls,[]);
     f.key='chat-b';
     assert.equal((await f.controller.recall()).core,'');

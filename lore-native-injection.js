@@ -38,11 +38,16 @@ function scanEntry(row,content) {
 export async function prepareNativeInjection(result,recall,config,countTokens) {
     const rows=recall?.records || [],byId=new Map(rows.map(row=>[row.id,row]));
     const originalUnits=result.units || [];
-    if(originalUnits.some(unit=>!byId.has(unit.entryId)) || (result.text && !originalUnits.length))
+    if(originalUnits.some(unit=>!byId.has(unit.entryId)))
         throw Error('검색 기억의 원본 항목을 확인할 수 없어 주입을 중단했어.');
     let cores=rows.filter(row=>isCore(row.entry));
     if(cores.map(row=>row.entry.content).join('\n\n')!==(result.core || ''))
         throw Error('코어 기억의 원본 항목을 확인할 수 없어 주입을 중단했어.');
+    // A turn with no recalled excerpts can still carry verified states linked
+    // to its core. Reject any other unaccounted-for injection text.
+    if(!originalUnits.length && result.text && result.text!==projectedText(result.stateProjection,
+        cores.map(row=>({entryId:row.id,text:row.entry.content,title:row.entry.comment}))))
+        throw Error('검색 기억의 원본 항목을 확인할 수 없어 주입을 중단했어.');
     const counts=new Map();
     const count=async text=>{
         if(!text)return 0;
@@ -97,14 +102,16 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
         const coreUnits=cores.map(row=>({entryId:row.id,text:row.entry.content,title:row.entry.comment}));
         const stateText=projectedText(result.stateProjection,[...fitted.units,...coreUnits]);
         const stateTokens=await count(stateText);
-        const linkedCore=coreUnits.filter(unit=>projectedText(result.stateProjection,[unit])).map(unit=>unit.text);
+        const linkedCore=coreUnits.filter(unit=>!byId.get(unit.entryId).entry.archiveLoreOverallCore &&
+            projectedText(result.stateProjection,[unit])).map(unit=>unit.text);
         const coreTokens=await count(linkedCore.join('\n\n'));
         const total=Math.max(memoryTokens+guidanceTokens+stateTokens+coreTokens,separate+stateTokens+coreTokens,
             await count([...linkedCore,...entries.map(e=>e.content),stateText].filter(Boolean).join('\n\n')));
         if(total<=config.injectionTokens){
+            const overallCoreTokens=await count(cores.filter(row=>row.entry.archiveLoreOverallCore).map(row=>row.entry.content).join('\n\n'));
             const selected=new Set(fitted.units.map(u=>u.entryId));
             return {entries:[...cores.map(row=>scanEntry(row,row.entry.content)),...entries],
-                result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,
+                result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,overallCoreTokens,
                     core:cores.map(row=>row.entry.content).join('\n\n'),
                     text:[fitted.text,stateText].filter(Boolean).join('\n\n'),
                     recentSkipped:[...(result.recentSkipped || []),...(fitted.recentSkipped || [])]}};

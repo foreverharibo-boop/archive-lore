@@ -4,8 +4,10 @@ import { getRollbackEntryRange } from './memoryRollback.js';
 import { sha256Bytes } from './lore-sha256.js';
 
 export const OVERALL_CORE_PROMPT=`Write the durable overall story outline for a fictional chat of any genre. Preserve the premise and central stakes, then the few turning points that materially changed the story, then its current direction and unresolved central thread. Keep those points in chronological story order. Merge related developments into the same turning point. Omit minor events, repeated scenes, and routine details. Preserve the actual names, roles and direction of relationships. Do not turn plans into completed events or speculate. Rewrite one self-contained outline rather than appending a recap of the newest scene. Use the language of the saved memories. Aim for 3–6 brief paragraphs.`;
-const FORMAT='Use the previous outline and saved memory summaries as evidence only. Return only JSON {"outline":"the revised outline"}. Keep the outline within 400 tokens.';
-const RETRY='The previous response could not be accepted. Regenerate this batch from the same evidence. Return exactly one JSON object with a nonempty "outline" string. Aim for at most 200 tokens, preserving the premise, major turning points and current direction. Merge details instead of cutting sentences. Do not add explanations or other fields.';
+export const OVERALL_CORE_TARGET_TOKENS=1000;
+export const OVERALL_CORE_MAX_TOKENS=1500;
+const FORMAT=`Use the previous outline and saved memory summaries as evidence only. Return only JSON {"outline":"the revised outline"}. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens. Use less when the story needs less space.`;
+const RETRY=`The previous response could not be accepted. Regenerate this batch from the same evidence. Return exactly one JSON object with a nonempty "outline" string. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens, preserving the premise, major turning points and current direction. Merge details instead of cutting sentences. Do not add explanations or other fields.`;
 const RETRYABLE=new Set(['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','CORE_EMPTY','CORE_TOO_LONG']);
 
 async function requestOutline(request,system,payload,signal,outputBudget){
@@ -18,7 +20,7 @@ async function requestOutline(request,system,payload,signal,outputBudget){
             if(typeof parsed?.outline!=='string' || !parsed.outline.trim())
                 throw Object.assign(Error('전체 코어 응답에 요약 본문이 없어요.'),{code:'CORE_EMPTY'});
             const outline=parsed.outline.trim();
-            if(estimateTokens(outline)>500)
+            if(estimateTokens(outline)>OVERALL_CORE_MAX_TOKENS)
                 throw Object.assign(Error('전체 코어 응답이 저장 길이 상한을 초과했어요.'),{code:'CORE_TOO_LONG'});
             return outline;
         } catch(error){
@@ -86,15 +88,15 @@ export async function draftOverallCore({entries,context,request,signal,threshold
         selected=memory;
     }
     if(!selected.length)return null;
-    const outputBudget=700;
+    const outputBudget=2000;
     const payloadBudget=Math.min(6500,threshold-outputBudget-estimateTokens(system+'\n\n'+RETRY)-160);
-    if(payloadBudget<700)throw Error('전체 코어를 만들려면 토큰 경고 임계값을 높여 주세요.');
+    if(payloadBudget<OVERALL_CORE_MAX_TOKENS+700)throw Error('전체 코어를 만들려면 토큰 경고 임계값을 높여 주세요.');
     let outline=prior?.outline || '';
     const pieces=[];
     for(const {title,text,ref} of selected){
         const addition=text.slice(refs.get(ref.uid)?.length || 0).trim();
         // Leave room for the previous outline even after a long source is split.
-        const chars=Math.max(300,Math.floor(payloadBudget/3));
+        const chars=Math.max(100,Math.floor((payloadBudget-OVERALL_CORE_MAX_TOKENS-300)/3));
         for(let start=0;start<addition.length;start+=chars)pieces.push({title,text:addition.slice(start,start+chars)});
         refs.set(ref.uid,ref);
     }

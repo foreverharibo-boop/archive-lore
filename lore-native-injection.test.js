@@ -8,6 +8,7 @@ import { fitRecentInjection } from './lore-recent-injection.js';
 import { prepareNativeInjection, installNativeInjection, activateNativeInjection } from './lore-native-injection.js';
 import { consolidationView } from './lore-maintenance.js';
 import { entrySearchAllowed } from './lore-side-search.js';
+import { fitWithStates } from './lore-state-recall.js';
 
 const count=t=>t.length;
 const row=(uid,extra={})=>({id:entryId('Book',uid),book:'Book',entry:{uid,comment:`Memory ${uid}`,content:'Selected fact. Unselected secret.',disable:false,constant:false,position:uid%2,order:100-uid,...extra}});
@@ -19,6 +20,31 @@ async function fixture(rows,units,patch={}) {
     const recall={...result,records:rows};
     return {...await prepareNativeInjection(result,recall,config,count),source:rows,config,recall};
 }
+
+for(const enabled of [false,true])test(`Overall Core stays outside recall budget with State Index ${enabled?'on':'off'}`,async()=>{
+    const core=row(0,{constant:true,content:'Maren left the palace. '.repeat(70),archiveLoreOverallCore:{owner:'room'}});
+    const memory=row(1),units=[unit(memory)];
+    const config=normalizeSettings({injectionTokens:700,mode:'embedding',recentEventsEnabled:false});
+    const fit=(selected,limit)=>fitRecentInjection(selected,[],{...config,injectionTokens:limit},count);
+    const coreUnit={entryId:core.id,title:core.entry.comment,text:core.entry.content,overallCore:true};
+    const states=[{id:'maren',type:'person',subject:'Maren',aliases:['Maren'],facet:'role',status:'Retired',
+        description:'No longer employed at the palace.',history:[]}];
+    const fitted=enabled?await fitWithStates({units,cores:[coreUnit],view:{states,books:new Map()},budget:700,fit,count})
+        :await fit(units,700);
+    assert.equal(fitted.units.length,1);
+    if(enabled){assert.equal(fitted.activeCores.length,1);assert.match(fitted.stateText,/Retired/);}
+    const plan=await prepareNativeInjection({...fitted,core:core.entry.content},{records:[core,memory]},config,count);
+    assert.equal(plan.result.core,core.entry.content);
+    assert.equal(plan.result.units.length,1);
+    assert.equal(plan.result.overallCoreTokens,count(core.entry.content));
+    assert.ok(plan.result.overallCoreTokens>700);
+    assert.ok(plan.result.tokens<=700);
+    assert.equal(plan.result.tokens,Math.max(
+        count([plan.result.text,plan.result.guidance].filter(Boolean).join('\n\n')),
+        plan.result.memoryTokens+plan.result.guidanceTokens+plan.result.stateTokens));
+    if(enabled)assert.match(plan.result.stateText,/Retired/);
+    else assert.equal(plan.result.stateTokens,0);
+});
 
 test('selected excerpts and cores use original WI identity, position, order, depth and role without rewriting storage',async()=>{
     const core=row(0,{constant:true,content:'Core context',position:0});
@@ -117,6 +143,7 @@ test('empty recall yields no phantom entry; absent source and invalid tokenizer 
     assert.deepEqual((await fixture([],[])).entries,[]);
     const a=row(1),result={text:'Text',core:'',units:[unit(a)]};
     await assert.rejects(prepareNativeInjection(result,{records:[]},normalizeSettings({}),count),/원본/);
+    await assert.rejects(prepareNativeInjection({...result,units:[]},{records:[]},normalizeSettings({}),count),/원본/);
     await assert.rejects(prepareNativeInjection(result,{records:[a]},normalizeSettings({}),()=>NaN),/토큰/);
 });
 

@@ -69,7 +69,7 @@ test('manual overall core drafts cannot overwrite edited evidence or another sav
 });
 
 for(const [label,response] of [
-    ['overlong',{outline:'긴'.repeat(500)}],['empty',{outline:' '}],['missing',{summary:'Wrong field'}],
+    ['overlong',{outline:'긴'.repeat(1300)}],['empty',{outline:' '}],['missing',{summary:'Wrong field'}],
     ['malformed','This is not JSON'],['incomplete','{"outline":"Unfinished'],
     ['truncated',Object.assign(Error('Output truncated'),{code:'OUTPUT_TRUNCATED'})],
 ])test(`overall core retries a ${label} batch once with unchanged evidence`,async()=>{
@@ -78,7 +78,7 @@ for(const [label,response] of [
         calls.push(structuredClone(payload));
         assert.ok(estimateTokens(system)+estimateTokens(JSON.stringify(payload))+limit<=30000);
         if(calls.length===1){if(response instanceof Error)throw response;return response;}
-        assert.match(system,/at most 200 tokens/);
+        assert.match(system,/Aim for 1000 tokens, never exceed 1500 tokens/);
         return {outline:'A concise complete outline.'};
     }});
     assert.equal(draft.outline,'A concise complete outline.');
@@ -93,7 +93,7 @@ test('failed core retry preserves existing lorebook and reports the specific rea
     const before=structuredClone(data);
     let calls=0;
     await assert.rejects(draftOverallCore({entries:Object.values(data.entries),context,request:async()=>{
-        calls++;return {outline:'x'.repeat(2000)};
+        calls++;return {outline:'x'.repeat(5000)};
     }}),error=>error.code==='CORE_TOO_LONG' && /기존 코어는 보존/.test(error.message));
     assert.equal(calls,2);
     assert.deepEqual(data,before);
@@ -101,7 +101,7 @@ test('failed core retry preserves existing lorebook and reports the specific rea
 
 test('core retry does not restart completed batches',async()=>{
     const calls=[];
-    await draftOverallCore({entries:[memory(1,'x'.repeat(7000))],context,threshold:2300,request:async(_system,payload)=>{
+    await draftOverallCore({entries:[memory(1,'x'.repeat(20000))],context,threshold:5000,request:async(_system,payload)=>{
         calls.push(structuredClone(payload));
         return calls.length===2?{outline:''}:{outline:'Outline '+calls.length};
     }});
@@ -123,4 +123,21 @@ test('core does not retry connection errors or cancelled requests',async()=>{
         calls++;controller.abort();return {outline:''};
     }}),{name:'AbortError'});
     assert.equal(calls,2);
+});
+
+test('long cores below 1500 estimated tokens survive every batch within the request threshold',async()=>{
+    const outline='가'.repeat(1200);
+    assert.ok(estimateTokens(outline)>1000 && estimateTokens(outline)<=1500);
+    let calls=0;
+    const draft=await draftOverallCore({entries:[memory(1,'Saved events. '.repeat(2000))],context,threshold:5000,
+        request:async(system,payload,_signal,limit)=>{
+            calls++;
+            assert.match(system,/Aim for 1000 tokens, never exceed 1500 tokens/);
+            assert.ok(limit>=1500);
+            assert.ok(estimateTokens(system)+estimateTokens(JSON.stringify(payload))+limit<=5000);
+            if(calls>1)assert.equal(payload.previousOutline,outline);
+            return {outline};
+        }});
+    assert.ok(calls>1);
+    assert.equal(draft.outline,outline);
 });

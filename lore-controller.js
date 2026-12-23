@@ -292,7 +292,8 @@ export function createLoreController(host) {
             const subjects=availableStorySubjects(config,blockedWords);
             const selectionConfig={...config,narrativeNotes,storySubjects:subjects};
             const coreRows = rows.filter(r => isCore(r.entry));
-            const coreUnits = coreRows.map(r=>({entryId:r.id,text:r.entry.content,title:r.entry.comment}));
+            const coreUnits = coreRows.map(r=>({entryId:r.id,text:r.entry.content,title:r.entry.comment,
+                overallCore:!!r.entry.archiveLoreOverallCore}));
             const view=await host.lookupStates?.();
             if(view) {
                 for(const row of sourceRows)view.books.set(row.id,row.entry);

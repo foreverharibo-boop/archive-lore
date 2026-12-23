@@ -4028,6 +4028,8 @@ An empty, malformed, truncated, or overlong Overall Core response retries the fa
 
 The simple-mode home shows State Index without a separate Overall Core button. Overall Core remains automatic after collection in simple mode, including when the standard-mode automatic option is off. Use standard mode to inspect or manually rebuild the core. Hiding the button does not start analysis merely by opening the home or generating a chat reply.
 
+Overall Core generation targets 1,000 tokens and rejects drafts above 1,500 estimated tokens after one retry. Request splitting reserves room for the longer previous outline and the output. Its body is outside Archive Lore's recall injection budget whether State Index is on or off. Linked person states remain a separate state block inside the recall budget, including when linked by Overall Core; they are not stored as part of the core. Required states are still kept together with their source, so a source is omitted if its required state cannot fit. Native injection reports `overallCoreTokens` separately from its budgeted `tokens`. Both blocks consume the model's actual input context. Existing saved cores remain intact and are rewritten on the next collection or manual rebuild.
+
 ## Archive Lore simple mode
 
 Opening or refreshing simple mode skips the hidden preview of the previously selected scene. Choosing Collect now still validates the new range and warns if it contains no visible messages.

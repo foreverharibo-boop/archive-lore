@@ -31,7 +31,9 @@ export async function fitWithStates({units,cores,view,budget,fit,count}) {
         if (!stateText) return {...result,activeCores,stateFitMs:Date.now()-started,stateDropped:dropped};
         const stateTokens=await count(stateText);
         const text=[result.text,stateText].filter(Boolean).join('\n\n');
-        const linkedCore=activeCores.filter(unit=>projectedText(projection,[unit])).map(unit=>unit.text).join('\n\n');
+        // Overall Core has its own length limit. Its linked states still use
+        // the Archive recall budget, regardless of the core's separate budget.
+        const linkedCore=activeCores.filter(unit=>!unit.overallCore && projectedText(projection,[unit])).map(unit=>unit.text).join('\n\n');
         const coreTokens=linkedCore?await count(linkedCore):0;
         const combined=[linkedCore,text,result.guidance].filter(Boolean).join('\n\n');
         const tokens=Math.max(result.tokens+stateTokens+coreTokens,await count(combined));

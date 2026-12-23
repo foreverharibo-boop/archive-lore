@@ -52,7 +52,7 @@ test('reviewing only people replaces the selected cast without changing stored e
         context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
         books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entries.slice(0,8)}),
         ask:async(prompt,{sources})=>{
-            assert.match(prompt,/only the cast/);
+            assert.match(prompt,/only individual person profiles/);
             const source=sources.find(({text})=>text===messages[0].mes);
             if(!source)return {changes:[]};
             const cited={source:source.source,quote:source.text,confirmed:true,temporal:'current',scope:'durable'};
@@ -73,7 +73,8 @@ test('reviewing only people replaces the selected cast without changing stored e
     assert.deepEqual(manager.document().changes.filter(change=>change.type==='event'),[event]);
     assert.deepEqual(manager.document().processed,old.processed);
     const states=await manager.resolve();
-    assert.equal(states.states.find(state=>state.type==='event').description,'Manually edited incident');
+    assert.equal(manager.document().overrides[event.id].description,'Manually edited incident');
+    assert.doesNotMatch(formatStates(states.states),/Old case/);
     assert.deepEqual(states.states.filter(state=>state.type==='person').map(state=>state.status),['Palace attendant']);
 });
 
@@ -85,6 +86,26 @@ test('a story role keeps the same person and Korean name when a confirmed status
     const changed=update(repeat,2,{...profile,status:'Palace attendant, returned',description:'Back at the palace.',ko:{subject:'마린'}});
     assert.equal(changed.changes[1].id,first.changes[0].id);
     assert.equal(latest(changed)[0].ko.subject,'마렌');
+});
+
+test('post-collection state updates ignore event responses and retain old events in backups',async()=>{
+    const old=update(blankState(),1,{type:'event',subject:'Archived case',facet:'investigation',
+        status:'Resolved',description:'A previously saved outcome.'});
+    const metadata={[STATE_KEY]:old};
+    const manager=createStateManager({
+        context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
+        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries}),
+        ask:async(_prompt,{sources})=>{
+            const cited={source:0,quote:sources[0].text,confirmed:true,temporal:'current'};
+            return {changes:[
+                {...cited,...person,status:'Palace attendant',description:'Works at the palace.',scope:'durable'},
+                {...cited,type:'event',subject:'New case',facet:'investigation',status:'Opened',description:'A new incident.',scope:'major'},
+            ]};
+        },
+    });
+    assert.equal(await manager.run({book,ids:new Set(['0']),range:{start:0,end:0},messageIds:new Set([0])}),1);
+    assert.deepEqual((await manager.resolve()).states.map(state=>state.subject),['Maren']);
+    assert.deepEqual(manager.document().changes.filter(change=>change.type==='event'),old.changes);
 });
 
 test('the same incident title and facet reuse its ID when a later batch omits the ID',()=>{
@@ -108,54 +129,6 @@ test('existing duplicate incident IDs share the latest verified outcome and reta
     assert.equal(view[0].history.length,2);
     assert.equal(linkStates(view,[unit(0)])[0].id,view[0].id);
     assert.equal(latest(pruneState(legacy,messages,{start:1,end:1}))[0].status,'A letter was found');
-});
-
-test('manual review groups differently titled stages of one case before preview and keeps a separate incident',async()=>{
-    const seeds=[
-        ['Blackmail letter','The threat triggered an inquiry.'],
-        ['Maintenance ledger','The investigators traced tampering.'],
-        ['Clerk detained','The clerk identified a suspect.'],
-        ['Letter forensics','The material tied the letter to the case.'],
-        ['Gawen convicted','Gawen was convicted.'],
-        ['Archive petition','The emperor approved research.'],
-    ];
-    const entryRows=entries.slice(0,seeds.length);
-    const initial=update(blankState(),0,{type:'event',subject:'Original staircase lead',facet:'first lead',
-        status:'Inquiry opened',description:'Confirmed in the previous analysis.'});
-    const metadata={[STATE_KEY]:initial};
-    let reviews=0;
-    const manager=createStateManager({
-        context:()=>({key:'one',chatId:'one',messages,metadata,save:async()=>{}}),
-        books:()=>[book],bookExists:()=>true,loadBook:async()=>({entries:entryRows}),
-        ask:async(_prompt,payload)=>{
-            if(payload.incidents){
-                reviews++;
-                const members=payload.incidents.filter(item=>item.subject!=='Archive petition').map(item=>item.record);
-                assert.equal(members.length,6);
-                return {groups:[{records:members,title:'East Stair Fall Investigation',titleKo:'동쪽 계단 추락 사건 수사'}]};
-            }
-            return {changes:payload.sources.map(({text,source})=>{
-                const i=messages.findIndex(message=>message.mes===text);
-                return {type:'event',source,subject:seeds[i][0],facet:seeds[i][0],status:seeds[i][1],
-                    description:seeds[i][1],quote:text,scope:'major',temporal:'current',confirmed:true};
-            })};
-        },
-    });
-    await manager.run({rebuild:true,stage:true});
-    assert.equal(reviews,1);
-    const task=manager.document().task;
-    const draft=await manager.resolve({previewRebuild:true});
-    const caseState=draft.states.find(state=>state.ko.subject==='동쪽 계단 추락 사건 수사');
-    assert.equal(caseState.history.length,6);
-    assert.equal(caseState.status,'Gawen was convicted.');
-    assert.equal(draft.states.length,2);
-    assert.equal((await manager.resolve()).states[0].subject,'Original staircase lead');
-    await manager.applyDraft(task,[caseState.id]);
-    const saved=await manager.resolve();
-    assert.equal(saved.states.length,1);
-    assert.equal(saved.states[0].history.length,6);
-    assert.equal(saved.states[0].status,'Gawen was convicted.');
-    assert.equal(linkStates(saved.states,[unit(0)])[0].id,saved.states[0].id);
 });
 
 test('background state analysis offers its draft in another chat and only applies it to the source chat',async()=>{
@@ -483,7 +456,7 @@ test('a malformed citation does not discard a verified state and leaves its sour
     assert.deepEqual(result.processed.map(e=>e.key),[a.evidence.key]);
 });
 
-test('person and event groups are retained and saving English updates title, injection and Korean display',async()=>{
+test('legacy events are retained outside recall and English edits update the person display',async()=>{
     const doc=update(update(blankState(),0,{...person,status:'Available',description:'Works at the palace'}),1,{
         type:'event',subject:'Staircase investigation',facet:'investigation',status:'Resolved',description:'The case concluded',
     });
@@ -498,7 +471,7 @@ test('person and event groups are retained and saving English updates title, inj
         },
     });
     const view=await manager.resolve();
-    assert.equal(view.states.length,2);
+    assert.equal(view.states.length,1);
     assert.equal(metadata[STATE_KEY].changes.length,2);
     await manager.editEnglish(view.states[0].id,{subject:'Maren of the Palace',status:'Departed',description:'Last confirmed at her hometown.'});
     const edited=(await manager.resolve()).states[0];

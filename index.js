@@ -3760,6 +3760,11 @@ async function executeMemoryGeneration(
     if (globalThis.archiveLoreStateIndex?.enabled() && savedMemoryChat === chat && getStmbChatKeySafe() === memoryOriginSnapshot.chatKey) {
       await updateStateAfterCollection(addResult,lorebookValidation.name,sceneData,compiledScene);
     }
+    if(globalThis.archiveLoreOverallCore?.automatic() && savedMemoryChat===chat && getStmbChatKeySafe()===memoryOriginSnapshot.chatKey &&
+        (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast)){
+      await updateOverallCoreAfterCollection(lorebookValidation.name,dateCollection?.batch.autoSplit
+        ? dateCollection.batch.savedEntryIds : addResult.entryIds || [addResult.entryId]);
+    }
     try {
       const connDbg =
         profileSettings?.effectiveConnection ||
@@ -4194,6 +4199,16 @@ async function updateStateAfterCollection(result,book,scene,compiled) {
     if(error.name!=='AbortError')toastr.warning('기억을 저장했지만 상태 인덱스를 갱신하지 못했어요. 관리 화면에서 누락된 상태를 갱신해 주세요.','Archive Lore');
   }
 }
+async function updateOverallCoreAfterCollection(book,entryIds){
+  const core=globalThis.archiveLoreOverallCore;
+  const ids=new Set([...entryIds].filter(id=>id!=null).map(String));
+  if(!ids.size)return;
+  try{await core.update(book,ids);}
+  catch(error){
+    if(error.name!=='AbortError')toastr.warning('기억은 저장했지만 전체 코어를 갱신하지 못했어요. 전체 코어에서 다시 시도할 수 있어요.','Archive Lore');
+    console.warn('[Archive Lore] 전체 코어 갱신 실패',error);
+  }
+}
 
 async function executeQueuedMemoryJob(job, jobContext) {
   const payload = job?.payload || {};
@@ -4325,6 +4340,8 @@ async function executeQueuedMemoryJob(job, jobContext) {
   if(globalThis.archiveLoreStateIndex?.enabled() && getStmbChatKey(job.chatRef)===getStmbChatKey()) {
     await updateStateAfterCollection(addResult,lorebookName,sceneData,compiledScene);
   }
+  if(globalThis.archiveLoreOverallCore?.automatic() && getStmbChatKey(job.chatRef)===getStmbChatKey())
+    await updateOverallCoreAfterCollection(lorebookName,addResult.entryIds || [addResult.entryId]);
   await applyQueuedMemoryAutoHide(job, finalMemoryResult, settings);
   jobContext.throwIfCancelled();
 
@@ -5311,6 +5328,41 @@ function populateInlineButtons() {
     'al-native-consolidate': () => showSummaryConsolidationPopup({ showGoBack: true }),
     'al-preferences': () => showArchiveLorePreferences(),
     'al-search-settings': () => globalThis.archiveLoreSearch.openSettings(),
+    'al-overall-core': async () => {
+      const core=globalThis.archiveLoreOverallCore;
+      if(!core)return;
+      const key=getStmbChatKeySafe();
+      const content=document.createElement('section');
+      const heading=document.createElement('h3');
+      heading.textContent='전체 코어';
+      const text=document.createElement('p');
+      text.textContent=(await core.read()) || '저장된 전체 코어가 없어요.';
+      text.style.cssText='text-align:left;white-space:pre-wrap;overflow-wrap:anywhere';
+      content.append(heading);
+      if(!simpleMode(settings).enabled){
+        const label=document.createElement('label'),checkbox=document.createElement('input'),caption=document.createElement('span');
+        label.className='checkbox_label';
+        checkbox.type='checkbox';checkbox.checked=core.automatic();
+        caption.textContent='기억 수집 후 전체 코어 자동 갱신';
+        label.append(checkbox,caption);
+        content.append(label);
+        checkbox.onchange=async()=>{
+          checkbox.disabled=true;
+          try{
+            if(key!==getStmbChatKeySafe())throw Error('현재 채팅에서 전체 코어를 다시 열어 주세요.');
+            await core.setAutomatic(checkbox.checked);
+          }catch(error){
+            checkbox.checked=!checkbox.checked;
+            toastr.warning(error.message,'Archive Lore');
+          }finally{checkbox.disabled=false;}
+        };
+      }
+      content.append(text);
+      if(await reviewArchiveStateDraft(content,'전체 코어 다시 만들기')){
+        if(key!==getStmbChatKeySafe())throw Error('현재 채팅에서 전체 코어를 다시 열어 주세요.');
+        if(await core.update())toastr.success('전체 코어를 로어북에 저장했어요.','Archive Lore');
+      }
+    },
     'al-state-index': async () => {
       const manager=globalThis.archiveLoreStateIndex;
       if(!manager)return;
@@ -5389,6 +5441,8 @@ async function showPromptManagerPopup() {
     // Preset list container (table content rendered via Handlebars after popup creation)
     content +=
       '<div id="stmb-preset-list" class="padding10 marginBot10" style="max-height: 400px; overflow-y: auto;"></div>';
+    if(globalThis.archiveLoreOverallCore)
+      content += '<button type="button" id="al-overall-core-prompt" class="menu_button">전체 코어 프롬프트</button>';
 
     // Action buttons
     content +=
@@ -5418,6 +5472,21 @@ async function showPromptManagerPopup() {
 
     // Attach handlers before showing the popup to ensure interactivity
     setupPromptManagerEventHandlers(popup);
+    popup.dlg?.querySelector('#al-overall-core-prompt')?.addEventListener('click',async()=>{
+      const core=globalThis.archiveLoreOverallCore;
+      const section=document.createElement('section'),title=document.createElement('h3'),editor=document.createElement('textarea');
+      const reset=document.createElement('button');
+      title.textContent='전체 코어 프롬프트';
+      editor.className='text_pole';editor.rows=12;editor.maxLength=12000;
+      editor.value=core.prompt();editor.setAttribute('aria-label','전체 코어 프롬프트');
+      reset.className='menu_button';reset.type='button';reset.textContent='기본 프롬프트 불러오기';
+      reset.onclick=()=>{editor.value=core.defaultPrompt;};
+      section.append(title,editor,reset);
+      if(await reviewArchiveStateDraft(section,'프롬프트 저장')){
+        core.savePrompt(editor.value);
+        toastr.success('전체 코어 프롬프트를 저장했어요.','Archive Lore');
+      }
+    });
 
     // Initial render of presets table using Handlebars
     const listEl = popup.dlg?.querySelector("#stmb-preset-list");
@@ -10192,9 +10261,9 @@ $(document).ready(() => {
 });
 
 // Narrow bridge: the fork uses the original workflows rather than reimplementing them.
-async function reviewArchiveStateDraft(content) {
+async function reviewArchiveStateDraft(content,okButton='선택한 항목 적용') {
   const dialog=new Popup(content,POPUP_TYPE.CONFIRM,'',{
-    okButton:'선택한 항목 적용',cancelButton:'닫기',wide:true,large:true,allowVerticalScrolling:true,
+    okButton,cancelButton:'닫기',wide:true,large:true,allowVerticalScrolling:true,
   });
   markStmbPopup(dialog);
   return await dialog.show()===POPUP_RESULT.AFFIRMATIVE;
@@ -10202,6 +10271,8 @@ async function reviewArchiveStateDraft(content) {
 
 if (globalThis.archiveLoreFork) globalThis.archiveLoreMemoryBooks = {
   reviewStateDraft:reviewArchiveStateDraft,
+  writeLane:(name,work)=>withStmbWriteLane({type:'lorebook',name},work),
+  coreTask:()=>createStmbInFlightTask('Archive Lore 전체 코어'),
   sideTemplates: listTemplates, sideSearchExclusions: getSideSearchExclusions,
   initialize: init, open: showSettingsPopup, settings: initializeSettings, busy: isMemoryProcessing,
   collect: collectNextArchiveLore, collectRange: runSceneMemoryRange, collectDates: collectArchiveDates, catchup: handleStmbCatchupCommand, undo: undoLastArchiveCollection, stop: stmbStopAllInFlight,

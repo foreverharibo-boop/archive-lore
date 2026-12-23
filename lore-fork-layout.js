@@ -6,6 +6,7 @@ export const FEATURE_GROUPS = [
         ['al-native-range','범위 지정·지난 대화 수집','시작·끝 번호를 지정하거나 긴 대화를 나누어 수집합니다.'],
         ['al-native-undo','직전 수집 되돌리기','추가된 기억·사이드를 로어북에서 삭제하고, 갱신된 사이드는 이전 내용으로 복원합니다.'],
         ['al-state-index','상태 인덱스','이 채팅의 최신 상태와 원본 근거를 관리합니다.'],
+        ['al-overall-core','전체 코어','이 채팅의 이야기 큰 흐름을 확인하고 다시 만듭니다.'],
         ['al-native-recover','수집 복구·초기화','수집 위치·대기 기록·숨김을 복구하거나, 이 채팅에서 수집한 기억·사이드를 선택해 초기화합니다.'],
     ]],
     ['기억 관리', '여러 기억을 통합하거나 개별 기억을 압축할 수 있습니다.', [
@@ -30,7 +31,7 @@ export const FEATURE_GROUPS = [
 ];
 
 const PANES = [
-    ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover','al-state-index']],
+    ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover','al-state-index','al-overall-core']],
     ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-consolidation-recovery','stmb-pending-progress']],
     ['settings','설정','연결과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-general-settings']],
 ];

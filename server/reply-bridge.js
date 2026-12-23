@@ -30,6 +30,7 @@ export function createReplyBridge({service,countMessages,now=Date.now}) {
         if(active>=4)throw Error(`서버 답변 준비·실행 중인 요청이 많아. 현재 ${active}개 / 한도 4개. 진행 중인 작업을 마치거나 중지해 줘.`);
         if(total+bytes>32*1024*1024)throw Error(`서버 답변 준비 자료의 전체 용량을 넘었어. 기존 ${sizeLabel(total)} + 요청 ${sizeLabel(bytes)} / 한도 32 MiB.`);
         const snapshot=service.replySnapshot(user,input);
+        if(snapshot.nativeCorePlacement)return {nativeCorePlacement:true};
         const heldBytes=bytes+Buffer.byteLength(snapshot.core);
         if(heldBytes>8*1024*1024)throw Error(`코어 기억을 포함한 서버 답변 준비 자료가 너무 커. 요청 ${sizeLabel(heldBytes)} / 한도 8 MiB.`);
         if(total+heldBytes>32*1024*1024)throw Error(`코어 기억을 포함한 서버 답변 준비 자료의 전체 용량을 넘었어. 기존 ${sizeLabel(total)} + 요청 ${sizeLabel(heldBytes)} / 한도 32 MiB.`);

@@ -13,6 +13,7 @@ import { createLoreController } from '../lore-controller.js';
 import { formatDiagnosticPreview } from '../lore-diagnostic-preview.js';
 import { createDiagnostics } from '../lore-diagnostics.js';
 import { normalizeSettings,NS,sourceRange,estimateTokens,materializeEntry,entryAvailable,isCore } from '../lore-core.js';
+import { materializeOverallCore } from '../lore-overall-core.js';
 import { embed,completionText } from '../lore-api.js';
 import { completionMetadata } from '../lore-response.js';
 import { consolidationView } from '../lore-maintenance.js';
@@ -167,10 +168,15 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
             if(!matchesChatSnapshot(input.context,live))throw Error('대화가 바뀌어서 서버 답변을 중단했어.');
             const excludedKeys=normalizeSettings(input.settings).excludedSidePromptKeys;
             const raw=input.books.map(book=>virtualBook(input,book)?JSON.stringify(virtualBook(input,book)):fs.readFileSync(bookFile(s,book),'utf8'));
-            const entries=raw.flatMap(text=>consolidationView(Object.values(JSON.parse(text).entries||{}),live))
+            const entries=raw.flatMap(text=>{
+                const rows=Object.values(JSON.parse(text).entries||{});
+                return consolidationView(rows,live).map(entry=>materializeOverallCore(entry,rows,input.context)).filter(Boolean);
+            })
                 .map(entry=>materializeEntry(entry,live)).filter(entry=>entryAvailable(entry,live) && entrySearchAllowed(entry,excludedKeys));
             const blockedWords=blockedMemoryWords(normalizeSettings(input.settings),recallMentionMessages(live,input.options));
-            return {core:entries.filter(isCore).map(entry=>filterMemoryText(entry.content,blockedWords)).filter(text=>text.trim()).join('\n\n'),
+            const cores=entries.filter(isCore);
+            return {core:cores.map(entry=>filterMemoryText(entry.content,blockedWords)).filter(text=>text.trim()).join('\n\n'),
+                ...(cores.some(entry=>entry.archiveLoreOverallCore)?{nativeCorePlacement:true}:{}),
                 fingerprint:hash(JSON.stringify([sourceRange(live,0,live.length-1),raw]))};
         },
         async submit(user,kind,input,requestId){const s=state(user);if(typeof requestId!=='string'||!/^[a-f0-9-]{16,80}$/.test(requestId))throw Error('작업 요청 ID가 잘못됐어.');

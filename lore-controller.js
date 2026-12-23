@@ -4,6 +4,7 @@ import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEvent
 import { fitRecentInjection } from './lore-recent-injection.js';
 import { linkStates, formatStates } from './lore-state-index.js';
 import { fitWithStates } from './lore-state-recall.js';
+import { materializeOverallCore } from './lore-overall-core.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
 import { validateSimulationContext, SIMULATION_SEARCH_RULE } from './lore-simulation.js';
@@ -92,8 +93,11 @@ export function createLoreController(host) {
         const result = [];
         for (const book of host.books()) {
             const data = await host.loadBook(book), availability=[];
-            for (const raw of consolidationView(Object.values(data.entries || {}), snapshot.messages)) {
-                const entry = materializeEntry(raw, snapshot.messages);
+            const entries=Object.values(data.entries || {});
+            for (const raw of consolidationView(entries, snapshot.messages)) {
+                const scoped=materializeOverallCore(raw,entries,snapshot);
+                if(!scoped)continue;
+                const entry = materializeEntry(scoped, snapshot.messages);
                 if (trace) availability.push({uid:entry.uid,title:entry.comment,available:entryAvailable(entry,snapshot.messages),core:isCore(entry),disabled:!!entry.disable,source:entry[NS]?.source});
                 if (entryAvailable(entry, snapshot.messages)) result.push({ id: entryId(book, entry.uid), book, entry });
             }

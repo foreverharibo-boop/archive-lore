@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { entryId, estimateTokens, isCore, matchesRange, parseJson } from './lore-core.js';
 import { normalizeStoryDate } from './lore-date-collection.js';
-import { groupIncidentChanges, reviewIncidents } from './lore-state-event-review.js';
 import { STATE_KEY, STATE_PROMPT, blankState, readState, evidenceFor, bookEvidenceFor, validEvidence,
-    currentStates, isIndexedState, isVerifiedState, applyStateResponse, linkStates, pruneState } from './lore-state-index.js';
+    currentStates, isPersonState, isVerifiedState, applyStateResponse, linkStates, pruneState } from './lore-state-index.js';
 
 export function createStateManager(host) {
     let active = null;
@@ -119,9 +118,9 @@ export function createStateManager(host) {
         const doc = readState(ctx.metadata);
         if (!doc.enabled && !includeDisabled) return {doc,states:[],books:new Map()};
         const preview=previewRebuild && (doc.task?.ready || doc.task?.rebuild) && doc.task.draft.changes.length>0;
-        const visible=preview?{...doc,changes:draftChanges(doc,doc.task)}:doc;
+        const visible=preview?{...doc,changes:doc.task.draft.changes}:doc;
         const bound=new Set(ctx.books ?? host.books());
-        const candidates = visible.changes.filter(change=>validEvidence(change.evidence,ctx.messages) &&
+        const candidates = visible.changes.filter(change=>isPersonState(change) && validEvidence(change.evidence,ctx.messages) &&
             (!change.evidence.owner || (change.evidence.owner===ctx.key &&
                 change.evidence.anchors.every(anchor=>bound.has(JSON.parse(anchor.id)[0])))));
         const names = [...new Set(candidates.flatMap(change=>change.evidence.anchors.map(anchor=>JSON.parse(anchor.id)[0])))];
@@ -134,14 +133,9 @@ export function createStateManager(host) {
             if(book===mapping.copyName)rows.set(entryId(mapping.sourceName,uid),entry);
         }
         ctx.check();
-        const candidatesForRecall=currentStates({...visible,changes:candidates},ctx.messages,rows,ctx.key).filter(isIndexedState);
+        const candidatesForRecall=currentStates({...visible,changes:candidates},ctx.messages,rows,ctx.key);
         const states=candidatesForRecall.filter(isVerifiedState);
         return {doc,states,preview,reviewCount:candidatesForRecall.length-states.length,books:rows};
-    }
-    function draftChanges(doc,task){
-        if(!task.incidentGroups?.length)return task.draft.changes;
-        const ids=new Set(task.incidentGroups.flatMap(group=>group.ids));
-        return groupIncidentChanges([...doc.changes.filter(change=>ids.has(change.id)),...task.draft.changes],task.incidentGroups);
     }
     function inputsFor(rows,ctx,{range,ids,book,messageIds,sourceBudget}={}) {
         const inputs = [];
@@ -213,9 +207,8 @@ export function createStateManager(host) {
             const stage = !options.range && (options.stage === true || saved?.stage === true);
             const personOnly=stage && (options.personOnly===true || saved?.personOnly===true);
             const findMissing = options.findMissing || saved?.findMissing === true;
-            const reviewRule='\nMissing-record review: make a cast pass over each source before checking events. Start with supporting characters outside the protagonist and persona. Look for named or uniquely identifiable relatives, companions, staff, investigators, specialists and other people whose confirmed role, knowledge or responsibility can matter later. They need not have changed recently or appear often. Give each distinct omitted person their own story role, even if they are mentioned in someone else’s entry. Allow medium-importance NPCs and omitted incidents that affect a later scene or secondary storyline. Skip only background extras and events without a useful later consequence. Check the two categories independently. Never edit, end or repeat a saved record or create one for an incidental mention.';
-            const prompt=STATE_PROMPT+(findMissing?reviewRule:'')+
-                (personOnly?'\nThis run refreshes only the cast. Return only type person entries. Omit every incident.':'');
+            const reviewRule='\nMissing-person review: start with supporting characters outside the protagonist and persona. Look for named or uniquely identifiable people whose confirmed role or responsibility can matter later. Give each distinct omitted person their own profile. Skip incidental mentions. Never edit, end or repeat a saved profile.';
+            const prompt=STATE_PROMPT+(findMissing?reviewRule:'');
             const promptTokens=estimateTokens(prompt)+128;
             const outputBudget=Math.min(5500,Math.floor(threshold*.3));
             const payloadBudget=threshold-outputBudget-promptTokens;
@@ -225,11 +218,11 @@ export function createStateManager(host) {
             const rebuild = options.rebuild || saved?.rebuild === true;
             const taskMode={rebuild,stage,...(personOnly?{personOnly}:{}),...(findMissing?{findMissing}:{})};
             const base = rebuild ? {...blankState(),enabled:original.enabled} : {...original,task:null};
-            let doc = saved ? {...base,changes:[...base.changes,...saved.draft.changes],
+            let doc = saved ? {...base,changes:[...base.changes,...saved.draft.changes.filter(isPersonState)],
                 processed:[...base.processed,...saved.draft.processed]} : base;
             const confirmed = new Set(inputs.map(input=>input.evidence.key));
             if (saved && saved.draft.processed.some(e=>!original.processed.some(old=>old.key===e.key) && !confirmed.has(e.key)))
-                throw Error('중단된 작업의 원본이 변경됐어요. 누락된 상태 갱신이나 전체 상태 갱신을 실행해 주세요.');
+                throw Error('중단된 작업의 원본이 변경됐어요. 누락된 상태 갱신이나 인물 상태 다시 분석을 실행해 주세요.');
             const done = new Set(doc.processed.map(e=>e.key));
             const reviewed=new Set(saved?.reviewed || []);
             const protectedIds=new Set(original.changes.map(change=>change.id));
@@ -251,7 +244,7 @@ export function createStateManager(host) {
                     if (batch.length && size+tokens>Math.min(3000,payloadBudget-45)) break;
                     cursor++; batch.push(next); size+=tokens;
                 }
-                const current=currentStates(doc,ctx.messages,undefined,ctx.key).filter(isIndexedState);
+                const current=currentStates(doc,ctx.messages,undefined,ctx.key).filter(isPersonState);
                 const matched = linkStates(current,batch.map(input=>({
                     text:input.text,title:input.title,entryId:input.evidence.anchors[0].id,
                 })));
@@ -273,11 +266,11 @@ export function createStateManager(host) {
                     const response=await request(prompt+formatRetry,payload,controller.signal,outputBudget);
                     check();
                     if(missingOnly){
-                        const result=applyStateResponse({...doc,processed:[]},response,batch,{indexedOnly:true,protectedIds});
+                        const result=applyStateResponse({...doc,processed:[]},response,batch,{indexedOnly:true,personOnly:true,protectedIds});
                         for(const evidence of result.processed)reviewed.add(evidence.key);
                         const processedKeys=new Set(doc.processed.map(e=>e.key));
                         doc={...doc,changes:result.changes,processed:[...doc.processed,...result.processed.filter(e=>!processedKeys.has(e.key))]};
-                    }else doc=applyStateResponse(doc,response,batch,{indexedOnly:true,personOnly});
+                    }else doc=applyStateResponse(doc,response,batch,{indexedOnly:true,personOnly:true});
                 }catch(error){
                     check();
                     if(!['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','STATE_RESPONSE_SHAPE'].includes(error.code))throw error;
@@ -315,22 +308,10 @@ export function createStateManager(host) {
             }
             const changes=doc.changes.slice(base.changes.length);
             if(stage && changes.length){
-                const task={...taskMode,draft:{changes,processed:doc.processed.slice(base.processed.length)}};
-                const touched=new Set(changes.filter(change=>change.type==='event').map(change=>change.id));
-                if(touched.size){
-                    const previous=original.changes.filter(change=>change.type==='event');
-                    const events=currentStates({...original,changes:[...previous,...changes.filter(change=>change.type==='event')]},
-                        ctx.messages,fresh,ctx.key).filter(isVerifiedState);
-                    if(events.length>1){
-                        update(pending.length,pending.length+1);
-                        const incidentGroups=await reviewIncidents(events,touched,{request,signal:controller.signal,threshold,check});
-                        if(incidentGroups.length)task.incidentGroups=incidentGroups;
-                    }
-                }
-                task.ready=true;
+                const task={...taskMode,ready:true,draft:{changes,processed:doc.processed.slice(base.processed.length)}};
                 await save(ctx,{...original,error,task});
                 if(detached)ready={key:ctx.key,name:ctx.name || ctx.chatId,chatId:ctx.chatId,context:ctx,task,states:
-                    currentStates({...original,changes:draftChanges(original,task)},ctx.messages,fresh,ctx.key).filter(isVerifiedState)};
+                    currentStates({...original,changes},ctx.messages,fresh,ctx.key).filter(isVerifiedState)};
                 update(pending.length,pending.length);
                 return pending.length;
             }
@@ -340,7 +321,11 @@ export function createStateManager(host) {
                 update(pending.length,pending.length);
                 return pending.length;
             }
-            await save(ctx,{...doc,enabled:original.enabled,overrides,task:null,error});
+            const archived=rebuild?original.changes.filter(change=>!isPersonState(change)):[];
+            const archivedOverrides=Object.fromEntries(archived.filter(change=>Object.hasOwn(original.overrides,change.id))
+                .map(change=>[change.id,original.overrides[change.id]]));
+            await save(ctx,{...doc,changes:[...archived,...doc.changes],enabled:original.enabled,
+                overrides:{...archivedOverrides,...overrides},task:null,error});
             update(pending.length,pending.length);
             return pending.length;
         } catch (error) {
@@ -382,19 +367,18 @@ export function createStateManager(host) {
         if(readState(ctx.metadata)!==doc || [...selected].some(id=>!view.states.some(state=>state.id===id)))
             throw Error('초안의 원본이나 상태가 바뀌었어요. 다시 확인해 주세요.');
         const historyIds=new Set(view.states.filter(state=>selected.has(state.id)).flatMap(state=>state.history.map(change=>change.id)));
-        const incidentGroups=task.incidentGroups?.filter(group=>group.ids.some(id=>historyIds.has(id)));
-        const changes=task.draft.changes.filter(change=>historyIds.has(change.id) &&
+        const changes=task.draft.changes.filter(change=>isPersonState(change) && historyIds.has(change.id) &&
             (!change.evidence.owner || change.evidence.owner===ctx.key) && validEvidence(change.evidence,ctx.messages,view.books));
         const known=new Set(doc.changes.map(change=>JSON.stringify([change.id,change.evidence.key,change.quote])));
         const appended=changes.filter(change=>!known.has(JSON.stringify([change.id,change.evidence.key,change.quote])));
         const processed=new Map([...doc.processed,...task.draft.processed].map(e=>[e.key,e]));
         if(task.personOnly){
-            const events=doc.changes.filter(change=>change.type==='event');
-            const overrides=Object.fromEntries(events.filter(change=>Object.hasOwn(doc.overrides,change.id))
+            const archived=doc.changes.filter(change=>!isPersonState(change));
+            const overrides=Object.fromEntries(archived.filter(change=>Object.hasOwn(doc.overrides,change.id))
                 .map(change=>[change.id,doc.overrides[change.id]]));
-            return {...doc,task:null,changes:[...events,...changes],overrides};
+            return {...doc,task:null,changes:[...archived,...changes],overrides};
         }
-        return {...doc,task:null,changes:groupIncidentChanges([...doc.changes,...appended],incidentGroups),processed:[...processed.values()]};
+        return {...doc,task:null,changes:[...doc.changes,...appended],processed:[...processed.values()]};
     }
     async function selectBackground(draft,ids) {
         if(!ids.length)return false;
@@ -427,7 +411,7 @@ export function createStateManager(host) {
         await restoreSaved();
         ctx.check();
         const doc=readState(ctx.metadata);
-        const state=currentStates(doc,ctx.messages,undefined,ctx.key).find(row=>row.id===id && isVerifiedState(row));
+        const state=currentStates(doc,ctx.messages,undefined,ctx.key).find(row=>row.id===id && isPersonState(row) && isVerifiedState(row));
         if (!state) throw Error('해당 기록을 찾지 못했어요.');
         return {ctx,doc,state};
     }

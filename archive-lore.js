@@ -1,5 +1,6 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { createStateManager } from './lore-state-manager.js';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, OVERALL_CORE_PROMPT } from './lore-overall-core.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
 import { STATE_TYPES } from './lore-state-index.js';
@@ -78,6 +79,86 @@ function stateProfile(){
         ? native.moduleSettings.archiveLoreSimple.connectionId
         : native?.profiles?.[native.defaultProfile]?.archiveLoreConnectionProfileId || settings().profile;
 }
+function snapshotStateAsk(){
+    const c=getContext(),connectionManager=structuredClone(c.extensionSettings?.connectionManager || {});
+    const profile=stateProfile() || connectionManager.selectedProfile;
+    const frozen={...c,extensionSettings:{...c.extensionSettings,connectionManager}};
+    return (system,data,signal,maxTokens)=>ask(frozen,profile,system,data,signal,maxTokens);
+}
+const coreJobs=new Set();
+const overallCorePrompt=()=>extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreOverallCorePrompt || OVERALL_CORE_PROMPT;
+const automaticOverallCore=()=>extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true ||
+    chatSettings().overallCoreAuto===true;
+function overallCoreContext(){
+    const c=getContext();
+    return {...chatContext(),chatId:c.getCurrentChatId?.() || c.chatId};
+}
+async function readOverallCore(){
+    const context=overallCoreContext(),book=target();
+    if(!context.key || !book)return '';
+    const entries=Object.values((await loadBook(book)).entries);
+    if(context.key!==chatContext().key)throw Error('현재 채팅에서 전체 코어를 다시 열어 주세요.');
+    const entry=overallCoreEntry(entries,context);
+    return entry?materializeOverallCore(entry,entries,context)?.content || '':'';
+}
+async function updateOverallCore(book=target(),ids){
+    const origin=overallCoreContext();
+    if(!origin.key || !book)throw Error('전체 코어를 저장할 채팅과 로어북을 먼저 연결해 주세요.');
+    if(coreJobs.has(origin.key))throw Error('이 채팅의 전체 코어를 갱신 중이에요.');
+    const task=globalThis.archiveLoreMemoryBooks.coreTask();
+    const simple=extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true;
+    coreJobs.add(origin.key);
+    try{
+        const request=snapshotStateAsk();
+        const prompt=overallCorePrompt();
+        const threshold=simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold;
+        const entries=Object.values((await loadBook(book)).entries);
+        const draft=await draftOverallCore({entries,context:origin,request,threshold,entryIds:ids,prompt,signal:task.signal});
+        task.throwIfStopped();
+        if(!draft)return false;
+        if(!ids){
+            const root=document.createElement('section'),title=document.createElement('h3'),text=document.createElement('p');
+            title.textContent='전체 코어 초안';
+            text.textContent=draft.outline;
+            text.style.cssText='text-align:left;white-space:pre-wrap;overflow-wrap:anywhere';
+            const source=document.createElement('p');source.textContent=origin.chatId;
+            root.append(title,source,text);
+            if(!await globalThis.archiveLoreMemoryBooks?.reviewStateDraft(root,'전체 코어 적용'))return false;
+        }
+        await globalThis.archiveLoreMemoryBooks.writeLane(book,async()=>{
+            const data=await loadBook(book);
+            task.throwIfStopped();
+            applyOverallCore(data,origin,draft,current=>createWorldInfoEntry('',current),{simple});
+            await saveBook(book,data);
+        });
+        if(chatContext().key===origin.key){controller.clearRecall();backgroundRecall.cancel();}
+        return true;
+    }finally{task.finish();coreJobs.delete(origin.key);}
+}
+globalThis.archiveLoreOverallCore={
+    read:readOverallCore,update:updateOverallCore,automatic:automaticOverallCore,
+    setAutomatic:async enabled=>{
+        if(generationInFlight || writing || controller.state().busy)throw Error('진행 중인 작업이 끝난 뒤 전체 코어 설정을 바꿔 주세요.');
+        const c=getContext(),previous=c.chatMetadata[NS];
+        const next={...previous,overallCoreAuto:enabled};
+        c.chatMetadata[NS]=next;
+        try{await c.saveMetadata();}
+        catch(error){
+            if(c.chatMetadata[NS]===next){
+                if(previous===undefined)delete c.chatMetadata[NS];
+                else c.chatMetadata[NS]=previous;
+            }
+            throw error;
+        }
+    },
+    prompt:overallCorePrompt,defaultPrompt:OVERALL_CORE_PROMPT,
+    savePrompt:value=>{
+        const settings=extension_settings.STMemoryBooks;
+        settings.moduleSettings ||= {};
+        settings.moduleSettings.archiveLoreOverallCorePrompt=value.trim();
+        saveSettingsDebounced();
+    },
+};
 const stateIndex=createStateManager({
     stateSaves:createStateSaveStore({headers:getRequestHeaders,hash:sha256}),
     onSaveError:error,
@@ -89,12 +170,7 @@ const stateIndex=createStateManager({
     tokenThreshold:()=>simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold,
     canBuild:()=>!globalThis.archiveLoreMemoryBooks?.busy?.() && !controller.state().busy && !generationInFlight && !writing,
     ask:(system,data,signal,maxTokens=5500)=>ask(getContext(),stateProfile(),system,data,signal,maxTokens),
-    snapshotAsk:()=>{
-        const c=getContext(),connectionManager=structuredClone(c.extensionSettings?.connectionManager || {});
-        const profile=stateProfile() || connectionManager.selectedProfile;
-        const frozen={...c,extensionSettings:{...c.extensionSettings,connectionManager}};
-        return (system,data,signal,maxTokens)=>ask(frozen,profile,system,data,signal,maxTokens);
-    },
+    snapshotAsk:snapshotStateAsk,
     changed:()=>{controller.clearRecall();backgroundRecall.cancel();},
 });
 globalThis.archiveLoreStateIndex=stateIndex;
@@ -508,6 +584,19 @@ async function intercept(_chat,_contextSize,abort,type) {
 function nativePolicy(lists) {
     // Per-chat source exclusions prevent copied books and retained originals firing together.
     const excluded=new Set(chatSettings().nativeExcludedBooks || []);
+    const context=chatContext();
+    const listed=Object.values(lists).filter(Array.isArray);
+    const byBook=new Map();
+    for(const list of listed)for(const entry of list){
+        if(!byBook.has(entry.world))byBook.set(entry.world,[]);
+        byBook.get(entry.world).push(entry);
+    }
+    for(const list of listed)for(let i=0;i<list.length;i++){
+        const entry=list[i];
+        if(!entry.archiveLoreOverallCore)continue;
+        const scoped=materializeOverallCore(entry,byBook.get(entry.world),context);
+        list[i]=scoped || {...entry,disable:true};
+    }
     if(excluded.size)for(const list of Object.values(lists))if(Array.isArray(list))for(let i=0;i<list.length;i++){
         if(excluded.has(list[i].world))list[i]={...list[i],disable:true};
     }

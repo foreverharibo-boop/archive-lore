@@ -5,6 +5,8 @@ import { createLoreController } from './lore-controller.js';
 import { DEFAULTS, NS, sourceRange } from './lore-core.js';
 import { createDiagnostics } from './lore-diagnostics.js';
 import { completionText } from './lore-api.js';
+import { applyOverallCore, draftOverallCore } from './lore-overall-core.js';
+import { prepareNativeInjection } from './lore-native-injection.js';
 for (const mode of ['dialogue','questions','embedding']) {
     test('State Index accompanies the selected fact without another AI request in '+mode,async()=>{
         const f=fixture();
@@ -48,6 +50,23 @@ function fixture() {
         set key(v){key=v;},set failSave(v){failSave=v;},set failEmbed(v){failEmbed=v;},set config(v){config={...config,...v};}};
 }
 const memory=()=>JSON.stringify({entries:[{title:'병원 약속',content:'두 사람은 병원에 함께 가기로 약속했다.',keywords:['병원']}],sideChanges:[]});
+test('overall core enters the native core slot only for the owning chat without triggering collection',async()=>{
+    const f=fixture();
+    f.config={mode:'embedding'};
+    const context={...f.host.context(),chatId:'first'};
+    f.book={entries:{0:{uid:0,comment:'Start',content:'The original story begins.',stmemorybooks:true,STMB_chatId:'first'}}};
+    const draft=await draftOverallCore({entries:Object.values(f.book.entries),context,request:async()=>({outline:'The journey begins.'})});
+    applyOverallCore(f.book,context,draft,f.host.newEntry);
+    const result=await f.controller.recall();
+    assert.equal(result.core,'The journey begins.');
+    const native=await prepareNativeInjection(result,f.controller.state().lastRecall,f.host.settings(),f.host.countTokens);
+    assert.equal(native.entries.length,1);
+    assert.equal(native.entries[0].comment,'전체 코어');
+    assert.equal(native.entries[0].content,'The journey begins.');
+    assert.deepEqual(f.calls,[]);
+    f.key='chat-b';
+    assert.equal((await f.controller.recall()).core,'');
+});
 test('bulk cache reads and parallel queries retain the same reviewed sources and selected original text',async()=>{
     const runs=[];
     for(const parallel of [false,true]){

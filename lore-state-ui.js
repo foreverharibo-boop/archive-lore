@@ -32,9 +32,9 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     async function build(options) {
         if (!await confirm(options.resume?
             '중단된 작업에서 아직 확인하지 못한 원문 구간을 다시 분석할까요?':options.personOnly?
-            '인물만 다시 분석할까요? 초안을 적용하면 기존 인물 목록이 선택한 항목으로 교체돼요. 주요 사건은 그대로 유지돼요.':options.rebuild?
+            '인물 상태를 다시 분석할까요? 초안을 적용하면 기존 인물 목록이 선택한 항목으로 교체돼요.':options.rebuild?
             '현재 상태 인덱스를 다시 분석해 바꿀까요? AI 호출 비용이 발생할 수 있어요.':options.findMissing?
-            '이미 분석한 원문도 다시 읽고 빠진 인물과 주요 사건을 추가할까요? AI 호출 비용이 발생할 수 있어요.':
+            '이미 분석한 원문도 다시 읽고 빠진 인물 상태를 추가할까요? AI 호출 비용이 발생할 수 있어요.':
             '연결된 로어북을 상태 분석할까요? AI 호출 비용이 발생할 수 있어요.')) return;
         assertCurrent();
         const result=await manager.run({...options,stage:true,progress:(done,total)=>{status.textContent='상태 분석 '+done+' / '+total;sync();}});
@@ -43,8 +43,7 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     button(tools,'기존 로어북으로 상태 인덱스 생성',()=>build({}));
     button(tools,'누락된 상태 갱신',()=>build({findMissing:true}));
     const resume=button(tools,'중단된 작업 이어하기',()=>build({resume:true}));
-    button(tools,'전체 상태 갱신',()=>build({rebuild:true}));
-    button(tools,'인물만 다시 분석',()=>build({rebuild:true,personOnly:true}));
+    button(tools,'인물 상태 다시 분석',()=>build({rebuild:true,personOnly:true}));
     button(tools,'초기화',async()=>{if(await confirm('이 채팅의 상태 인덱스를 초기화할까요?')){assertCurrent();await manager.reset();}});
     button(tools,'백업 내보내기',()=>{
         const url=URL.createObjectURL(new Blob([manager.backup()],{type:'application/json'}));
@@ -100,17 +99,14 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
         }
         if(view.reviewCount) {
             add(results,'p',`지속 여부를 다시 확인할 이전 기록 ${view.reviewCount}개가 있어요. 현재 상태에서 보류 중이에요.`);
-            button(results,'새 기준으로 전체 상태 갱신',()=>build({rebuild:true}));
+            button(results,'인물 상태 다시 분석',()=>build({rebuild:true,personOnly:true}));
         }
         const needle=search.value.trim().toLowerCase();
         const rows=view.states.filter(state=>!needle||[state.subject,state.facet,state.description,state.status,...state.aliases,...Object.values(state.ko || {})].join(' ').toLowerCase().includes(needle));
         if(!rows.length)add(results,'p','표시할 상태가 없어요.');
-        for(const [label,isEvent] of [['인물',false],['주요 사건',true]]){
+        if(rows.length){
             const group=add(results,'section');
-            add(group,'h4',label);
-            const records=rows.filter(state=>(state.type==='event')===isEvent);
-            if(!records.length && rows.length)add(group,'small','기록 없음');
-            for(const state of records){
+            for(const state of rows){
                 const card=add(group,'article');
                 card.style.cssText='padding:.7em .25em;border-bottom:1px solid var(--SmartThemeBorderColor)';
                 const display={...state,...Object.fromEntries(Object.entries(state.ko || {}).filter(([,text])=>text))};
@@ -199,18 +195,14 @@ export function createStateDraftSelection(states,name='',personOnly=false) {
     content.style.cssText='text-align:left;overflow-wrap:anywhere';
     add(content,'h3','상태 갱신 초안');
     if(name)add(content,'p',name);
-    if(personOnly)add(content,'p','기존 인물 목록을 선택한 항목으로 교체해요. 주요 사건은 그대로 유지돼요.');
+    if(personOnly)add(content,'p','기존 인물 목록을 선택한 항목으로 교체해요.');
     const selectors=[];
     const controls=add(content,'div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:.5em';
     for(const [label,checked] of [['전체 선택',true],['전체 해제',false]]){
         const control=add(controls,'button',label);control.type='button';control.className='menu_button';
         control.onclick=()=>{for(const {checkbox} of selectors)checkbox.checked=checked;};
     }
-    for(const [label,event] of [['인물',false],['주요 사건',true]]){
-        const records=states.filter(state=>(state.type==='event')===event);
-        if(!records.length)continue;
-        add(content,'h4',label);
-        for(const state of records){
+    for(const state of states){
             const row=add(content,'label');row.className='checkbox_label';row.style.cssText='display:flex;align-items:flex-start;gap:.5em;margin:.5em 0';
             const checkbox=add(row,'input');checkbox.type='checkbox';checkbox.checked=true;
             const copy=add(row,'span');
@@ -219,7 +211,6 @@ export function createStateDraftSelection(states,name='',personOnly=false) {
             add(copy,'strong',(state.ko?.subject||state.subject)+' · '+(state.ko?.status||state.status));
             add(copy,'div',state.ko?.description||state.description);
             selectors.push({id:state.id,checkbox});
-        }
     }
     return {content,checked:()=>selectors.filter(({checkbox})=>checkbox.checked).map(({id})=>id)};
 }

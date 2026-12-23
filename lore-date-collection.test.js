@@ -106,7 +106,7 @@ function nativeHarness() {
    toastr:{info(message){const handle={message};notices.push(handle);return handle;},success(){assert.fail("Collection completion must use its receipt");},warning(){},clear(handle){assert(handle,"Never clear unrelated recovery/errors");cleared.push(handle);},error:m=>errors.push(m)},console:{debug(){},log(){},warn(){},error:(...e)=>errors.push(e.map(String).join(' '))},
  };
  vm.createContext(scope);
- for(const name of ['collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration'])vm.runInContext(extract(name),scope);
+ for(const name of ['collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration','updateOverallCoreAfterCollection'])vm.runInContext(extract(name),scope);
  return{scope,messages,saved,sides,markers,task,errors,counts,notices,cleared,receipts,readBook:()=>structuredClone(disk),run:()=>scope.collectArchiveDates({start:0,end:3,ranges:planDateCollection(messages,0,3)})};
 }
 test('native date batch saves each day, retains custom profiles, skips queueing, and sends all source messages to sides once',async()=>{
@@ -198,6 +198,16 @@ test('simple auto-split remeasures after saves, covers every message, persists c
 test('simple short scenes keep one generation and one side run',async()=>{
  const h=splitHarness({cost:1000}),result=await h.run();
  assert.equal(result.chunks,1);assert.deepEqual(h.generated,[[0,3]]);assert.equal(h.sides.length,1);
+});
+test('simple split collection refreshes the overall core once after all source memories are saved',async()=>{
+ const h=splitHarness(),updates=[];
+ h.scope.archiveLoreOverallCore={automatic:()=>true,update:async(book,ids)=>{
+  updates.push({book,ids:[...ids],saved:Object.keys(h.readBook().entries)});
+ }};
+ await h.run();
+ assert.equal(updates.length,1);
+ assert.equal(updates[0].book,'Book');
+ assert.deepEqual(updates[0].ids,updates[0].saved);
 });
 for(const failure of ['generation','storage'])test(`simple split ${failure} failure preserves saved prefix and next click resumes without duplicates`,async()=>{
  const h=splitHarness(),s=h.scope;

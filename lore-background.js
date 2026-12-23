@@ -30,6 +30,11 @@ export function createBackgroundRecall(host) {
             p.snapshot={...chatSnapshotInfo(input.context),snapshotVersion:1};
             if(config.recentEventsEnabled)p.hidden=host.context().messages.map(m=>m.is_system===true);
             const result=await withAbort(()=>host.call('/reply/prepare',{ticket:p.ticket,input},{signal:p.abort.signal}),p.abort.signal);check();
+            if(result.nativeCorePlacement){
+                pending=null;
+                await trace?.event('relay.fallback',{reason:'overall-core-native-placement'});
+                return null;
+            }
             const slots=await withAbort(()=>reserveReplySlots(p.ticket,config.injectionTokens,host.countTokens),p.abort.signal);check();
             await trace?.event('relay.prepared',{ticket:p.ticket,injectionBudget:config.injectionTokens});
             return {...slots,core:result.core,books:input.books,selected:new Set(),deferred:true};

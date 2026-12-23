@@ -1,4 +1,5 @@
 import { recentEventReport } from './lore-recent-report.js';
+import { formatInjectionUsage } from './lore-injection-usage.js';
 // Archive Lore — AGPL-3.0-only. Read-only display; never translate or search on open.
 import { isCore, textUnits } from './lore-core.js';
 import { linkedTranslation } from './lore-translations.js';
@@ -93,8 +94,8 @@ export function createInjectionView(snapshot,doc=globalThis.document) {
     const add=(parent,tag,text)=>{const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el;};
     add(node,'h3','직전 주입 내용');
     if(!snapshot){add(node,'p','아직 기록된 주입 내용이 없습니다. 주입 내용 보기를 켠 뒤 새 답변을 생성해 주세요.');return node;}
-    add(node,'p',`${snapshot.tokens.total.toLocaleString()}토큰 · ${new Date(snapshot.time).toLocaleString()}`);
-    add(node,'small',`아카이브 로어 원문 기준 · 코어 ${snapshot.tokens.core} · 검색 기억 ${snapshot.tokens.memory} · 답변 안내 ${snapshot.tokens.guidance}`);
+    add(node,'p',formatInjectionUsage({tokens:snapshot.tokens.memory+snapshot.tokens.guidance,coreTokens:snapshot.tokens.core}));
+    add(node,'small',`표시 원문 기준 · ${new Date(snapshot.time).toLocaleString()} · 아카이브가 처리한 기억 주입분만 집계하며 채팅·캐릭터 설정·다른 로어북은 제외합니다.`);
     if(snapshot.recentReport)add(node,'pre',snapshot.recentReport);
     if(snapshot.questions?.length){
         const block=add(node,'details','');add(block,'summary',`이번 검색 질문 · ${snapshot.questions.length}개`);

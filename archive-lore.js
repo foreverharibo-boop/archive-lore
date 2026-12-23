@@ -574,7 +574,8 @@ async function intercept(_chat,_contextSize,abort,type) {
             getContext().setExtensionPrompt(STATE_PROMPT_SLOT,result.stateText,extension_prompt_types.IN_CHAT,1,false);
             slots.push({name:STATE_PROMPT_SLOT,text:result.stateText,position:'IN_CHAT',depth:1});
         }
-        await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,route:native?'world-info':'relay-slots',slots,selected:[...result.selected]});
+        await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,route:native?'world-info':'relay-slots',slots,selected:[...result.selected],
+            ...(!result.deferred?{tokenUsage:{tokens:result.tokens,coreTokens:result.coreTokens,injectionTotalTokens:result.injectionTotalTokens}}:{})});
         if(epoch===generationEpoch && !generationStopped){
             pendingGeneration={trace,key:context.key,messageCount:context.messages.length,simulation:!!simulation,mentionMessages:recallMentionMessages(context.messages,{generationType:type,simulationContext})};
             if(!result.deferred && !simulation)injectionRecorder.stage(result,controller.state().lastRecall);

@@ -77,3 +77,24 @@ test('simple mode creates and binds the chat book even when advanced automatic c
  const before=structuredClone(h.settings);const result=await h.scope.validateLorebookRequirement();
  assert.equal(result.valid,true);assert.equal(h.ctx.chatMetadata.world_info,result.name);assert.equal(h.character.data.extensions.world,undefined);assert.deepEqual(h.settings,before);
 });
+
+test('standard collection expands the saved character/user template and reuses the bound name',async()=>{
+ const h=harness();h.settings.moduleSettings.lorebookNameTemplate='{{char}}-{{user}}';
+ h.scope.name2='Anthony';h.scope.name1='Dana';
+ const result=await h.scope.validateLorebookRequirement();
+ assert.equal(result.name,'Anthony-Dana');
+ h.settings.moduleSettings.lorebookNameTemplate='Changed {{char}}';
+ assert.equal((await h.scope.validateLorebookRequirement()).name,'Anthony-Dana');
+ assert.equal(h.calls.filter(c=>c[0]==='create').length,1);
+});
+
+test('simple naming uses character plus chat title, not the user placeholder, without overwriting the saved template',async()=>{
+ const h=harness();h.settings.moduleSettings.archiveLoreSimple={enabled:true};
+ h.settings.moduleSettings.lorebookNameTemplate='{{char}}-{{user}}';
+ h.scope.name2='Anthony';h.scope.name1='Dana';h.scope.getCurrentChatId=()=> 'Anthony - 2026-12-22';
+ const result=await h.scope.validateLorebookRequirement();
+ assert.equal(result.name,'Archive Lore - Anthony - Anthony - 2026-12-22');
+ assert.equal(h.settings.moduleSettings.lorebookNameTemplate,'{{char}}-{{user}}');
+ const template=simpleSettings({...h.settings,moduleSettings:{...h.settings.moduleSettings,archiveLoreSimple:{enabled:false}}}).moduleSettings.lorebookNameTemplate;
+ assert.equal(h.scope.generateLorebookName(template),'Anthony-Dana');
+});

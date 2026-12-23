@@ -1,4 +1,5 @@
 // Archive Lore — AGPL-3.0-only
+import { formatInjectionUsage } from './lore-injection-usage.js';
 // Compact overview plus complete recall evidence. No raw API/vector payloads.
 export const RECALL_REVIEW_CHARS = 24000;
 const clip=(value,size)=>{const text=String(value??'').replace(/\s+/g,' ').trim();return text.length>size?text.slice(0,size)+'…':text;};
@@ -107,11 +108,13 @@ export function createRecallAudit(sanitize=value=>value){
                 }
                 case 'injection.prepared':
                     injection('주입 준비 원문 전체 · 아직 프롬프트 등록 확인 전',[{name:'검색 기억',text:data.recalled},{name:'코어',text:data.core},{name:'답변 안내',text:data.guidance}]);
-                    set('주입 준비 완료',`후보 ${data.candidateTotal}구간 · 선별 원문 ${data.selected?.length||0}단위 · ${data.tokens}토큰 · 코어 ${String(data.core||'').length}자 · 안내 ${data.guidanceTokens||0}토큰\n`+sampled(data.selected||[],1800)+'\n준비 단계 시점: 프롬프트 등록 확인 전. 전체 원문 블록을 함께 확인.',2200);break;
+                    set('주입 준비 완료',`후보 ${data.candidateTotal}구간 · 선별 원문 ${data.selected?.length||0}단위\n${formatInjectionUsage(data)}\n`+sampled(data.selected||[],1800)+'\n준비 단계 시점: 프롬프트 등록 확인 전. 전체 원문 블록을 함께 확인.',2200);break;
                 case 'injection.installed':case 'injection.reserved':
                     if(stage==='injection.installed')injection('실제 주입 슬롯에 등록한 원문 전체',data.slots||[]);
                     // Reserved Relay markers are not recalled memories or installed output.
-                    set('프롬프트 등록',`${stage==='injection.installed'?'주입 슬롯 등록 완료 (최종 API 전송·모델 준수 여부는 별도)':'서버 주입 예약 (설치 완료 아님)'}\n`+sample(data.slots||[],650,s=>`${clip(sanitize(s.name),100)} · ${String(s.text||'').length}자 · ${s.position} · 깊이 ${s.depth}`)+`선택 항목 ${data.selected?.length||0}개`,900);break;
+                    set('프롬프트 등록',`${stage==='injection.installed'?'주입 슬롯 등록 완료 (최종 API 전송·모델 준수 여부는 별도)':'서버 주입 예약 (설치 완료 아님)'}\n`+
+                        (stage==='injection.installed'&&data.tokenUsage?formatInjectionUsage(data.tokenUsage)+'\n':'')+
+                        sample(data.slots||[],650,s=>`${clip(sanitize(s.name),100)} · ${String(s.text||'').length}자 · ${s.position} · 깊이 ${s.depth}`)+`선택 항목 ${data.selected?.length||0}개`,1100);break;
                 default:return false;
             }
             return true;

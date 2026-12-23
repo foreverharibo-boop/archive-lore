@@ -3,6 +3,7 @@ import { entryId, formatInjection, isCore } from './lore-core.js';
 import { fitRecentInjection, formatRecentEvents } from './lore-recent-injection.js';
 import { MEMORY_WRAPPERS } from './lore-memory-wrappers.js';
 import { projectedText } from './lore-state-recall.js';
+import { countCoreTokens } from './lore-injection-usage.js';
 
 function groups(units) {
     const result=new Map();
@@ -102,16 +103,15 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
         const coreUnits=cores.map(row=>({entryId:row.id,text:row.entry.content,title:row.entry.comment}));
         const stateText=projectedText(result.stateProjection,[...fitted.units,...coreUnits]);
         const stateTokens=await count(stateText);
-        const linkedCore=coreUnits.filter(unit=>!byId.get(unit.entryId).entry.archiveLoreOverallCore &&
-            projectedText(result.stateProjection,[unit])).map(unit=>unit.text);
-        const coreTokens=await count(linkedCore.join('\n\n'));
-        const total=Math.max(memoryTokens+guidanceTokens+stateTokens+coreTokens,separate+stateTokens+coreTokens,
-            await count([...linkedCore,...entries.map(e=>e.content),stateText].filter(Boolean).join('\n\n')));
+        const total=Math.max(memoryTokens+guidanceTokens+stateTokens,separate+stateTokens,
+            await count([...entries.map(e=>e.content),stateText].filter(Boolean).join('\n\n')));
         if(total<=config.injectionTokens){
+            const coreTokens=await countCoreTokens(coreUnits.map(unit=>unit.text),count);
             const overallCoreTokens=await count(cores.filter(row=>row.entry.archiveLoreOverallCore).map(row=>row.entry.content).join('\n\n'));
             const selected=new Set(fitted.units.map(u=>u.entryId));
             return {entries:[...cores.map(row=>scanEntry(row,row.entry.content)),...entries],
                 result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,overallCoreTokens,
+                    coreTokens,injectionTotalTokens:total+coreTokens,
                     core:cores.map(row=>row.entry.content).join('\n\n'),
                     text:[fitted.text,stateText].filter(Boolean).join('\n\n'),
                     recentSkipped:[...(result.recentSkipped || []),...(fitted.recentSkipped || [])]}};

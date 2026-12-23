@@ -21,12 +21,12 @@ async function fixture(rows,units,patch={}) {
     return {...await prepareNativeInjection(result,recall,config,count),source:rows,config,recall};
 }
 
-for(const enabled of [false,true])test(`Overall Core stays outside recall budget with State Index ${enabled?'on':'off'}`,async()=>{
-    const core=row(0,{constant:true,content:'Maren left the palace. '.repeat(70),archiveLoreOverallCore:{owner:'room'}});
+for(const overall of [false,true])for(const enabled of [false,true])test(`${overall?'Overall Core':'Ordinary constant'} stays outside recall budget with State Index ${enabled?'on':'off'}`,async()=>{
+    const core=row(0,{constant:true,content:'Maren left the palace. '.repeat(70),...(overall?{archiveLoreOverallCore:{owner:'room'}}:{})});
     const memory=row(1),units=[unit(memory)];
     const config=normalizeSettings({injectionTokens:700,mode:'embedding',recentEventsEnabled:false});
     const fit=(selected,limit)=>fitRecentInjection(selected,[],{...config,injectionTokens:limit},count);
-    const coreUnit={entryId:core.id,title:core.entry.comment,text:core.entry.content,overallCore:true};
+    const coreUnit={entryId:core.id,title:core.entry.comment,text:core.entry.content};
     const states=[{id:'maren',type:'person',subject:'Maren',aliases:['Maren'],facet:'role',status:'Retired',
         description:'No longer employed at the palace.',history:[]}];
     const fitted=enabled?await fitWithStates({units,cores:[coreUnit],view:{states,books:new Map()},budget:700,fit,count})
@@ -36,14 +36,43 @@ for(const enabled of [false,true])test(`Overall Core stays outside recall budget
     const plan=await prepareNativeInjection({...fitted,core:core.entry.content},{records:[core,memory]},config,count);
     assert.equal(plan.result.core,core.entry.content);
     assert.equal(plan.result.units.length,1);
-    assert.equal(plan.result.overallCoreTokens,count(core.entry.content));
-    assert.ok(plan.result.overallCoreTokens>700);
+    assert.equal(plan.result.overallCoreTokens,overall?count(core.entry.content):0);
+    assert.equal(plan.result.coreTokens,count(core.entry.content));
+    assert.ok(plan.result.coreTokens>700);
+    assert.equal(plan.result.injectionTotalTokens,plan.result.tokens+plan.result.coreTokens);
     assert.ok(plan.result.tokens<=700);
     assert.equal(plan.result.tokens,Math.max(
         count([plan.result.text,plan.result.guidance].filter(Boolean).join('\n\n')),
         plan.result.memoryTokens+plan.result.guidanceTokens+plan.result.stateTokens));
     if(enabled)assert.match(plan.result.stateText,/Retired/);
     else assert.equal(plan.result.stateTokens,0);
+});
+
+test('mixed constant bodies do not evict recall; a state too large for the budget still removes its source',async()=>{
+    const a=row(0,{constant:true,content:'Maren is the palace cook. '.repeat(100)});
+    const b=row(2,{constant:true,content:'The expedition continues. '.repeat(100),archiveLoreOverallCore:{owner:'room'}});
+    const memory=row(1),units=[unit(memory)];
+    const config=normalizeSettings({injectionTokens:700,mode:'embedding',recentEventsEnabled:false});
+    const fit=(selected,limit)=>fitRecentInjection(selected,[],{...config,injectionTokens:limit},count);
+    const cores=[a,b].map(r=>({entryId:r.id,title:r.entry.comment,text:r.entry.content}));
+    for(const oversized of [false,true]){
+        const states=[{id:'maren',type:'person',subject:'Maren',aliases:['Maren'],status:'Departed',
+            description:oversized?'A confirmed change. '.repeat(100):'No longer works at the palace.',history:[]}];
+        if(oversized)states.push({...states[0],id:'maren-condition',status:'Recovered'});
+        const fitted=await fitWithStates({units,cores,view:{states,books:new Map()},budget:700,fit,count});
+        const active=[a,b].filter(r=>fitted.activeCores.some(u=>u.entryId===r.id));
+        assert.deepEqual(active.map(r=>r.id),oversized?[b.id]:[a.id,b.id]);
+        const core=active.map(r=>r.entry.content).join('\n\n');
+        const plan=await prepareNativeInjection({...fitted,core},{records:[...active,memory]},config,count);
+        assert.equal(plan.result.core,core);
+        assert.equal(plan.result.coreTokens,count(core));
+        assert.equal(plan.entries.some(e=>e.uid===a.entry.uid),!oversized);
+        assert.equal(plan.result.units.length,oversized?0:1);
+        assert.ok(plan.result.tokens<=700);
+        assert.ok(plan.result.injectionTotalTokens>700);
+        if(oversized){assert.equal(plan.result.stateText,'');assert(fitted.stateDropped.some(u=>u.entryId===a.id));}
+        else assert.match(plan.result.stateText,/Departed/);
+    }
 });
 
 test('selected excerpts and cores use original WI identity, position, order, depth and role without rewriting storage',async()=>{

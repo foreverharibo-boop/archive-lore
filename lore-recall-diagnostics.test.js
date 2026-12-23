@@ -10,6 +10,21 @@ const units=[
     {id:'u1',entryId:'book:2',index:0,title:'Repairs complete',text:'The team returned to the stadium facility.'},
     {id:'u2',entryId:'book:3',index:0,title:'Unrelated dinner',text:'They had dinner.'},
 ];
+test('separate recall and constant usage survives diagnostic transport and distinguishes reserved from installed',async()=>{
+    const d=createDiagnostics(),t=d.begin();
+    await t.event('injection.prepared',{tokens:300,coreTokens:1200,selected:[]});
+    await t.event('injection.reserved',{slots:[],selected:[]});
+    let text=await d.preview();
+    assert.match(text,/아카이브 300토큰 · 상시 항목 1,200토큰 · 합계 1,500토큰 \(기억 주입분\)/);
+    assert.doesNotMatch(text,/주입 슬롯 등록 완료/);
+    await t.event('injection.installed',{slots:[],selected:[],tokenUsage:{tokens:250,coreTokens:1100}});
+    await t.finish('success');
+    text=await d.preview();
+    assert.match(text,/주입 슬롯 등록 완료.*아카이브 250토큰 · 상시 항목 1,100토큰 · 합계 1,350토큰/s);
+    const transported=JSON.parse(JSON.stringify(await d.list()));
+    for(const run of transported)for(const event of run.events)event.data=diagnosticSummary(event.data);
+    assert.equal(formatDiagnosticPreview(transported),text);
+});
 test('review-budget audit exposes actual priority and deterministic skips separately from AI selection',async()=>{
     const d=createDiagnostics(),t=d.begin();
     await t.event('selection.plan',{policy:'compact-source-units-v1',units:1,batches:1,concurrency:2,

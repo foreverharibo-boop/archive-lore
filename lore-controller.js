@@ -4,6 +4,7 @@ import { recentEventCandidates, EVENT_FIELD, EVENT_BOOKMARK_PROMPT, captureEvent
 import { fitRecentInjection } from './lore-recent-injection.js';
 import { linkStates, formatStates } from './lore-state-index.js';
 import { fitWithStates } from './lore-state-recall.js';
+import { countCoreTokens } from './lore-injection-usage.js';
 import { materializeOverallCore } from './lore-overall-core.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -292,8 +293,7 @@ export function createLoreController(host) {
             const subjects=availableStorySubjects(config,blockedWords);
             const selectionConfig={...config,narrativeNotes,storySubjects:subjects};
             const coreRows = rows.filter(r => isCore(r.entry));
-            const coreUnits = coreRows.map(r=>({entryId:r.id,text:r.entry.content,title:r.entry.comment,
-                overallCore:!!r.entry.archiveLoreOverallCore}));
+            const coreUnits = coreRows.map(r=>({entryId:r.id,text:r.entry.content,title:r.entry.comment}));
             const view=await host.lookupStates?.();
             if(view) {
                 for(const row of sourceRows)view.books.set(row.id,row.entry);
@@ -305,11 +305,18 @@ export function createLoreController(host) {
                 : fitted.units.some(unit=>unit.entryId===r.id));
             const recentEvents=config.recentEventsEnabled ? recentEventCandidates(sourceRows,{...snapshot,messages:history}) : {units:[],skipped:[]};
             if(blockedWords.length)recentEvents.units=recentEvents.units.map(unit=>({...unit,text:filterMemoryText(unit.text,blockedWords),title:hasExcludedWord(unit.title,blockedWords)?'Memory':unit.title})).filter(unit=>unit.text.trim());
-            const fit=units=>{
+            const coreTokenCache=new Map();
+            const countCore=text=>{
+                if(!coreTokenCache.has(text))coreTokenCache.set(text,Promise.resolve((host.countTokens || estimateTokens)(text)));
+                return coreTokenCache.get(text);
+            };
+            const fit=async units=>{
                 const search=attachStorySubjects(units,subjects), recent=attachStorySubjects(recentEvents.units,subjects);
                 const pack=(selected,limit)=>fitRecentInjection(selected,recent,{...config,injectionTokens:limit},host.countTokens);
-                return view?.states.length?fitWithStates({units:search,cores:coreUnits,view,budget:config.injectionTokens,fit:pack,
-                    count:host.countTokens || estimateTokens}):pack(search,config.injectionTokens);
+                const fitted=await (view?.states.length?fitWithStates({units:search,cores:coreUnits,view,budget:config.injectionTokens,fit:pack,
+                    count:host.countTokens || estimateTokens}):pack(search,config.injectionTokens));
+                const coreTokens=await countCoreTokens((fitted.activeCores || coreUnits).map(unit=>unit.text),countCore);
+                return {...fitted,coreTokens,injectionTotalTokens:fitted.tokens+coreTokens};
             };
             const observedStates=new Map();
             let stateMatches=0;
@@ -476,7 +483,7 @@ export function createLoreController(host) {
             const core=coreFor(fitted);
             lastRecall = { ...fitted, timings:{...timings}, questions: config.mode === 'questions' ? questions : [], pending,
                 candidateTotal, core, selectionFocus:config.selectionFocus, emphasisQueries, records:keptRecords(fitted),shortened: recent.shortened, mode: config.mode, time: new Date().toISOString() };
-            await log('injection.prepared',{core,recalled:fitted.text,guidance:fitted.guidance||'',guidanceTokens:fitted.guidanceTokens||0,guidanceOmitted:fitted.guidanceOmitted,tokens:fitted.tokens,selected:fitted.units,pending,candidateTotal,stateIndex:stateDiagnostics(fitted)});
+            await log('injection.prepared',{core,recalled:fitted.text,guidance:fitted.guidance||'',guidanceTokens:fitted.guidanceTokens||0,guidanceOmitted:fitted.guidanceOmitted,tokens:fitted.tokens,coreTokens:fitted.coreTokens,injectionTotalTokens:fitted.injectionTotalTokens,selected:fitted.units,pending,candidateTotal,stateIndex:stateDiagnostics(fitted)});
             notify(`회상 완료 · ${(timings.totalMs/1000).toFixed(1)}초 · ${fitted.tokens}토큰${pending ? ` · 미임베딩 ${pending}구간` : ''}`);
             return { ...fitted, core, selected: new Set(fitted.units.map(u => u.entryId)), books: host.books() };
         }, options.kind || 'preview', options.trace);

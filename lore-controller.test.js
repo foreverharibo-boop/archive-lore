@@ -63,6 +63,8 @@ for(const enabled of [false,true])test(`overall core stays outside recall budget
     const result=await f.controller.recall();
     assert.equal(result.core,outline);
     assert.ok(result.tokens<=300);
+    assert.equal(result.coreTokens,await f.host.countTokens(outline));
+    assert.equal(result.injectionTotalTokens,result.tokens+result.coreTokens);
     if(enabled)assert.match(result.stateText,/Retired/);
     const native=await prepareNativeInjection(result,f.controller.state().lastRecall,f.host.settings(),f.host.countTokens);
     assert.equal(native.entries.length,1);
@@ -72,7 +74,9 @@ for(const enabled of [false,true])test(`overall core stays outside recall budget
     assert.ok(native.result.tokens<=300);
     assert.deepEqual(f.calls,[]);
     f.key='chat-b';
-    assert.equal((await f.controller.recall()).core,'');
+    const other=await f.controller.recall();
+    assert.equal(other.core,'');
+    assert.equal(other.coreTokens,0);
 });
 test('bulk cache reads and parallel queries retain the same reviewed sources and selected original text',async()=>{
     const runs=[];

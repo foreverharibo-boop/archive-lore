@@ -19,7 +19,7 @@ function harness() {
    collectionOptions,withoutCollectionKeywords,collectionSchemaWithoutKeywords,applyCollectionMemoryOptions,
    withCollectionDate,withArchiveLoreTitle,DATE_COLLECTION_JSON_SCHEMA,validateDateCollectionResponse,splitDateMemoryResult,
    AIResponseError:class extends Error{},TokenWarningError:class extends Error{},InvalidProfileError:class extends Error{},
-   extension_settings:{STMemoryBooks:{moduleSettings:{maxTokens:30000}}},oai_settings:{},MODULE_NAME:'test',
+   extension_settings:{ArchiveLore:{moduleSettings:{maxTokens:30000}}},oai_settings:{},MODULE_NAME:'test',
    applyGroupMemoryPolicy(){},getGroupMemoryProfile:p=>p,validateInputs(){},getEffectivePrompt:async()=> 'CUSTOM PROMPT: preserve all detailed events.',
    substituteParams:s=>s,resolveAdditionalContextEntries:async()=>({entries:[]}),appendAdditionalContextSection(){},translate:s=>s,tr:(_key,text)=>text,
    estimateTokenUsage:async()=>({total:20}),waitForCharacterData:async()=>true,normalizeCompletionSource:s=>s,getCurrentApiInfo:()=>({api:'openai'}),isStmbStopError:()=>false,
@@ -51,13 +51,13 @@ test('provider truncation is rejected even if the returned batch happens to be v
 test('ordinary single-memory generation retains original JSON schema and result',async()=>{
  const h=harness();delete h.scene.metadata.archiveLoreDateRanges;
  h.scope.sendRawCompletionRequest=async(request)=>{h.calls.push(request);return{text:JSON.stringify({content:'Normal memory',title:'Normal title',keywords:['normal']}),full:{}};};
- const result=await h.run();assert.equal(h.calls[0].jsonSchema.name,'stmb_memory');assert.equal(result.content,'Normal memory');assert.equal(result.dateMemories,undefined);
+ const result=await h.run();assert.equal(h.calls[0].jsonSchema.name,'archive_lore_memory');assert.equal(result.content,'Normal memory');assert.equal(result.dateMemories,undefined);
 });
 
 for (const dated of [false, true]) for (const structured of [false, true]) test(`keyword suppression keeps profile order despite a stale order override (${dated ? 'dates' : 'single'}, structured=${structured})`, async () => {
  const h=harness();
  if(!dated) delete h.scene.metadata.archiveLoreDateRanges;
- Object.assign(h.scope.extension_settings.STMemoryBooks.moduleSettings,{archiveLoreCollectionOrder100:true,archiveLoreCollectionNoKeywords:true});
+ Object.assign(h.scope.extension_settings.ArchiveLore.moduleSettings,{archiveLoreCollectionOrder100:true,archiveLoreCollectionNoKeywords:true});
  Object.assign(h.profile,{orderMode:'reverse',reverseStart:9000,skipStructuredOutput:!structured});
  const before=structuredClone(h.profile);
  h.scope.sendRawCompletionRequest=async request=>{h.calls.push(request);return {text:JSON.stringify(dated?response:{content:'All detailed events.',title:'Title',keywords:['unwanted']}),full:{}};};
@@ -75,7 +75,7 @@ for (const dated of [false, true]) for (const structured of [false, true]) test(
  }
  assert.deepEqual(h.profile,before);
  // Turning keyword suppression off restores the original shared schema.
- h.scope.extension_settings.STMemoryBooks.moduleSettings.archiveLoreCollectionNoKeywords=false;
+ h.scope.extension_settings.ArchiveLore.moduleSettings.archiveLoreCollectionNoKeywords=false;
  const normal=await h.run();
  assert.doesNotMatch(h.calls.at(-1).prompt,/COLLECTION KEYWORD OVERRIDE/);
  assert.equal((dated?normal.dateMemories[0]:normal).suggestedKeys.length,1);
@@ -84,7 +84,7 @@ for (const dated of [false, true]) for (const structured of [false, true]) test(
 });
 
 test('keyword suppression survives structured-output fallback',async()=>{
- const h=harness();h.scope.extension_settings.STMemoryBooks.moduleSettings.archiveLoreCollectionNoKeywords=true;
+ const h=harness();h.scope.extension_settings.ArchiveLore.moduleSettings.archiveLoreCollectionNoKeywords=true;
  h.scope.sendRawCompletionRequest=async request=>{h.calls.push(request);if(h.calls.length===1)throw Error('json_schema is unsupported');return{text:JSON.stringify(response),full:{}};};
  const result=await h.run();assert.equal(h.calls.length,2);assert.equal(h.calls[1].jsonSchema,null);
  assert.match(h.calls[1].prompt,/COLLECTION KEYWORD OVERRIDE/);
@@ -93,7 +93,7 @@ test('keyword suppression survives structured-output fallback',async()=>{
 
 test('shared settings do not alter original Memory Books behavior when fork is disabled',async()=>{
  const h=harness();h.scope.archiveLoreFork=false;delete h.scene.metadata.archiveLoreDateRanges;
- Object.assign(h.scope.extension_settings.STMemoryBooks.moduleSettings,{archiveLoreCollectionOrder100:true,archiveLoreCollectionNoKeywords:true});
+ Object.assign(h.scope.extension_settings.ArchiveLore.moduleSettings,{archiveLoreCollectionOrder100:true,archiveLoreCollectionNoKeywords:true});
  h.profile.orderMode='auto';h.scope.sendRawCompletionRequest=async request=>{h.calls.push(request);return{text:JSON.stringify({content:'Original memory',title:'Title',keywords:['keep']}),full:{}};};
  const result=await h.run();assert.equal(result.suggestedKeys[0],'keep');assert.equal(result.lorebookSettings.orderMode,'auto');
  assert.doesNotMatch(h.calls[0].prompt,/COLLECTION KEYWORD OVERRIDE/);
@@ -124,7 +124,7 @@ for(const dated of [false,true]) test(`recent event bookmarks in actual collecti
 });
 
 test('simple collection enforces keyword-free dated JSON, 30000 output tokens and recent-event bookmarks over advanced settings',async()=>{
- const h=harness();Object.assign(h.scope.extension_settings.STMemoryBooks.moduleSettings,{archiveLoreSimple:{enabled:true},maxTokens:1200,archiveLoreCollectionNoKeywords:false});
+ const h=harness();Object.assign(h.scope.extension_settings.ArchiveLore.moduleSettings,{archiveLoreSimple:{enabled:true},maxTokens:1200,archiveLoreCollectionNoKeywords:false});
  h.scope.extension_settings.archiveLore={recentEventsEnabled:false};
  const result=await h.run();assert.equal(h.calls.length,1);assert.equal(h.calls[0].extra.max_tokens,30000);
  assert.match(h.calls[0].prompt,/Do not generate activation keywords/);assert.equal(h.calls[0].jsonSchema.value.properties.memories.items.properties.keywords.maxItems,0);
@@ -134,14 +134,14 @@ test('simple collection enforces keyword-free dated JSON, 30000 output tokens an
 
 test('simple date memories carry after-character/manual-100/recursion-prevention settings through the real generator',async()=>{
  const h=harness();const saved={profiles:[{...h.profile,position:0,preventRecursion:false,orderMode:'reverse',orderValue:900}],defaultProfile:0,moduleSettings:{archiveLoreSimple:{enabled:true}}};
- const before=structuredClone(saved);Object.assign(h.profile,simpleSettings(saved).profiles[0]);h.scope.extension_settings.STMemoryBooks=saved;
+ const before=structuredClone(saved);Object.assign(h.profile,simpleSettings(saved).profiles[0]);h.scope.extension_settings.ArchiveLore=saved;
  const result=await h.run();assert.equal(result.dateMemories.length,2);
  for(const memory of result.dateMemories)assert.deepEqual([memory.lorebookSettings.position,memory.lorebookSettings.preventRecursion,memory.lorebookSettings.orderMode,memory.lorebookSettings.orderValue],[1,true,'manual',100]);
  assert.deepEqual(saved,before);
 });
 
 test('chunk preflight uses the same full prompt, context, overrides and outgoing text that generation sends',async()=>{
- const h=harness();h.scope.extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple={enabled:true};
+ const h=harness();h.scope.extension_settings.ArchiveLore.moduleSettings.archiveLoreSimple={enabled:true};
  h.scene.previousSummariesContext=[{content:'Previously saved memory',title:'Earlier'}];
  h.scope.estimateTokenUsage=async prompt=>({input:Math.ceil(prompt.length/4),output:300,total:Math.ceil(prompt.length/4)+300});
  const prepared=await h.scope.prepareMemoryPrompt(h.scene,h.profile);

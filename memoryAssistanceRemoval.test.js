@@ -19,7 +19,7 @@ function install(scope, file, names) {
 
 test('old prompt documents remove assistance configuration and set references only', () => {
     const ordinary = { key: 'notes', name: 'Notes', enabled: true, prompt: 'Track facts' };
-    const records = { entries: { 1: { content: 'Saved memory' }, 2: { content: 'Saved report', STMB_clipReview: { candidates: [] } } } };
+    const records = { entries: { 1: { content: 'Saved memory' }, 2: { content: 'Saved report', ARCHIVE_LORE_clipReview: { candidates: [] } } } };
     const before = structuredClone(records);
     const doc = { prompts: {
         notes: ordinary,
@@ -39,7 +39,7 @@ test('old prompt documents remove assistance configuration and set references on
 });
 
 test('retired jobs cannot enqueue or execute even if an old executor exists', () => {
-    const scope = vm.createContext({ ...retired,
+    const scope = vm.createContext({ convertLegacyData,convertLegacyMacros,...retired,
         areStmbJobsEnabled: () => assert.fail('retired work reached enqueue'),
         getRunningJobs: store => store.running,
         touchStore: () => {},
@@ -103,7 +103,7 @@ test('shared hashing stays compatible with saved fingerprints', () => {
 
 test('imported backups cannot reintroduce a renamed assistance template', async () => {
     let saved;
-    const scope = vm.createContext({ ...retired,
+    const scope = vm.createContext({ convertLegacyData,convertLegacyMacros,...retired,
         validateSidePromptsFileV2: () => true,
         loadSidePrompts: async () => ({ version: 2, prompts: { notes: { key: 'notes', prompt: 'Keep notes' } }, sets: {} }),
         normalizeSet: raw => raw, nowIso: () => 'today',
@@ -122,10 +122,11 @@ test('imported backups cannot reintroduce a renamed assistance template', async 
 test('assistance and topical authoring have no UI, command, request or prompt entry points', () => {
     for (const file of ['clipReview.js', 'clipReviewPolicy.js']) assert.equal(fs.existsSync(new URL(file, import.meta.url)), false);
     for (const file of ['index.js', 'lore-fork-layout.js', 'sidePromptsPopup.js', 'templatesSidePrompts.js']) {
-        assert.doesNotMatch(read(file), /stmb-clip-review|stmb-sp-special-mode|runClipReviewAfterMemory|buildQueuedMemoryAssistanceJobs|name: "memory-assist"/);
+        assert.doesNotMatch(read(file), /archive-lore-clip-review|archive-lore-sp-special-mode|runClipReviewAfterMemory|buildQueuedMemoryAssistanceJobs|name: "memory-assist"/);
     }
     assert.doesNotMatch(read('clipPromptDefaults.js'), /DEFAULT_CLIP_REVIEW_PROMPT|DEFAULT_CLIP_SUGGESTIONS_PROMPT/);
     assert.doesNotMatch(read('clipManager.js'), /applyClipReviewSuggestion|showTopicalClipPopup|showCombineClipsPopup/);
     assert.match(read('clipManager.js'), /function openClipModalFromSelection/);
     assert.match(read('clipManager.js'), /function showCompactReviewPopup/);
 });
+import {convertLegacyData,convertLegacyMacros} from './lore-namespace.js';

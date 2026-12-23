@@ -2,8 +2,8 @@
 import { fingerprintRollbackEntry, sideRollbackFingerprintMatches } from './memoryRollback.js';
 
 export function isArchiveSideEntry(entry) {
-    return Boolean(entry?.STMB_sidePromptHistory?.templateKey
-        || entry?.STMB_sidePromptRegeneration?.templateKey
+    return Boolean(entry?.ARCHIVE_LORE_sidePromptHistory?.templateKey
+        || entry?.ARCHIVE_LORE_sidePromptRegeneration?.templateKey
         || entry?.archiveLore?.sideCategory
         || / \(STMB (?:SidePrompt|Plotpoints|Scoreboard|Tracker)\)$/.test(String(entry?.comment || '').trimEnd()));
 }
@@ -20,7 +20,7 @@ export function maintainArchiveDisplayOrder(data, newEntry = null) {
     let changed = false;
     const update = (entry, index) => {
         if (entry.displayIndex === index) return;
-        const snapshot = entry.STMB_sidePromptRegeneration;
+        const snapshot = entry.ARCHIVE_LORE_sidePromptRegeneration;
         const valid = sideRollbackFingerprintMatches(entry);
         entry.displayIndex = index;
         // Refresh only a snapshot that was already valid; never bless unrelated edits.

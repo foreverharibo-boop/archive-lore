@@ -26,7 +26,7 @@ test('character world follows character, while absent bindings never fall back t
 const validationSource=(await fs.readFile(new URL('./lorebookValidation.js',import.meta.url),'utf8')).split('export async function validateLorebookRequirement')[1];
 function validation(route,load,worlds=['Shared']) {
     const deps={getArchiveLoreBookRoute:()=>route,loadWorldInfo:load,world_names:worlds,
-        extension_settings:{STMemoryBooks:{moduleSettings:{autoCreateLorebook:true}}},chat_metadata:{world_info:'Chat'},METADATA_KEY:'world_info',getDefaultRetryText:()=>'',
+        extension_settings:{ArchiveLore:{moduleSettings:{autoCreateLorebook:true}}},chat_metadata:{world_info:'Chat'},METADATA_KEY:'world_info',getDefaultRetryText:()=>'',
         showLorebookRecoveryPopup:()=>assert.fail('explicit source must not create a replacement or ask for a chat binding')};
     return new Function(...Object.keys(deps),'return async function validateLorebookRequirement'+validationSource)(...Object.values(deps));
 }

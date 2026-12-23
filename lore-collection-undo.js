@@ -15,7 +15,7 @@ const sideRange=s=>({start:s.sceneStart,end:s.sceneEnd});
 const collectionRange=entry=>{
     const appended = simpleDateUndoRange(entry);
     if (appended) return appended;
-    const batch=entry.STMB_dateCollection, own=getRollbackEntryRange(entry);
+    const batch=entry.ARCHIVE_LORE_dateCollection, own=getRollbackEntryRange(entry);
     return batch?.id && Number.isInteger(batch.start) && Number.isInteger(batch.end)
         && batch.start>=0 && batch.start<=own?.start && batch.end>=own?.end
         ? {start:batch.start,end:batch.end} : own;
@@ -28,11 +28,11 @@ export function planCollectionUndo(books,{chatId,messages,checkpoint}) {
     for(const state of states) {
         for(const entry of Object.values(state.data.entries || {})) {
             const range=collectionRange(entry);
-            if(isRollbackBaseMemory(entry) && entry.STMB_chatId===chatId && range)
-                candidates.push({range,at:time(entry.STMB_collectedAt)});
+            if(isRollbackBaseMemory(entry) && entry.ARCHIVE_LORE_chatId===chatId && range)
+                candidates.push({range,at:time(entry.ARCHIVE_LORE_collectedAt)});
             const s=getSidePromptRegenerationSnapshot(entry);
             if(s?.chatId===chatId)candidates.push({range:sideRange(s),at:Math.max(0,...Object.entries(entry)
-                .filter(([k])=>/^STMB_sp_.+_lastRunAt$/.test(k)).map(([,v])=>time(v)))});
+                .filter(([k])=>/^ARCHIVE_LORE_sp_.+_lastRunAt$/.test(k)).map(([,v])=>time(v)))});
         }
         for(const r of state.data[NS]?.receipts || [])if(matchesRange(r.source,messages))candidates.push({range:r.source,at:time(r.created)});
     }
@@ -46,7 +46,7 @@ export function planCollectionUndo(books,{chatId,messages,checkpoint}) {
         {code:'ARCHIVE_COLLECTION_MISSING',suggestedStart:savedEnd+1});
     if(range.end>=messages.length)throw Error('수집 이후 대화가 삭제돼서 범위를 확인할 수 없어.');
     const selected=new Map(states.map(s=>[s.name,new Set(Object.entries(s.data.entries || {})
-        .filter(([,e])=>isRollbackBaseMemory(e)&&e.STMB_chatId===chatId&&same(collectionRange(e),range))
+        .filter(([,e])=>isRollbackBaseMemory(e)&&e.ARCHIVE_LORE_chatId===chatId&&same(collectionRange(e),range))
         .map(([k,e])=>String(e.uid??k)))]));
     const issues=validateAndExpandLinkedRollbackSelections(states,selected,chatId);
     if(issues.length)throw Error('연결된 기억 사본이 빠져 있어서 되돌리기를 멈췄어. 연결된 로어북을 확인해 줘.');
@@ -57,14 +57,14 @@ export function planCollectionUndo(books,{chatId,messages,checkpoint}) {
         // Range-only legacy receipts cannot distinguish repeated runs of the
         // same stream. Never guess and delete several independent collections.
         const baseEntries=Object.values(data.entries || {}).filter(e=>selected.get(state.name).has(String(e.uid)));
-        const singleDateBatch=baseEntries.every(e=>e.STMB_dateCollection?.id && e.STMB_dateCollection.id===baseEntries[0]?.STMB_dateCollection?.id);
-        if(baseEntries.length>1 && !singleDateBatch && !baseEntries.every(e=>e.STMB_inclusionGroup && e.STMB_inclusionGroup===baseEntries[0].STMB_inclusionGroup))
+        const singleDateBatch=baseEntries.every(e=>e.ARCHIVE_LORE_dateCollection?.id && e.ARCHIVE_LORE_dateCollection.id===baseEntries[0]?.ARCHIVE_LORE_dateCollection?.id);
+        if(baseEntries.length>1 && !singleDateBatch && !baseEntries.every(e=>e.ARCHIVE_LORE_inclusionGroup && e.ARCHIVE_LORE_inclusionGroup===baseEntries[0].ARCHIVE_LORE_inclusionGroup))
             throw Error('같은 범위가 여러 번 수집되어 직전 항목을 구별할 수 없어. 로어북에서 중복 항목을 먼저 확인해 줘.');
         const sideKeys=new Set();
         for(const e of Object.values(data.entries || {})) {
-            const s=e.STMB_sidePromptRegeneration;
+            const s=e.ARCHIVE_LORE_sidePromptRegeneration;
             if(s?.chatId!==chatId || !same(sideRange(s),range))continue;
-            const key=getSidePromptHistoryStreamKey(e.STMB_sidePromptHistory) || JSON.stringify([s.templateKey,s.runtimeMacros]);
+            const key=getSidePromptHistoryStreamKey(e.ARCHIVE_LORE_sidePromptHistory) || JSON.stringify([s.templateKey,s.runtimeMacros]);
             if(sideKeys.has(key))throw Error('같은 범위의 사이드 버전이 여러 개라 직전 실행을 구별할 수 없어. 로어북에서 버전을 먼저 확인해 줘.');
             sideKeys.add(key);
         }
@@ -85,11 +85,11 @@ export function planCollectionUndo(books,{chatId,messages,checkpoint}) {
             if(selected.get(state.name).has(String(entry.uid??key))) {
                 rows.push({book:state.name,title:entry.comment,action:restore.has(key)?'추가 내용 되돌림':'삭제'});delete data.entries[key];continue;
             }
-            const raw=entry.STMB_sidePromptRegeneration;
+            const raw=entry.ARCHIVE_LORE_sidePromptRegeneration;
             if(raw?.chatId===chatId && same(sideRange(raw),range)) {
                 const snapshot=getSidePromptRegenerationSnapshot(entry);
                 if(snapshot?.version!==2)throw Error('이전 사이드 내용의 복원 정보가 부족해서 자동 삭제하지 않았어.');
-                const stream=getSidePromptHistoryStreamKey(entry.STMB_sidePromptHistory);if(stream)streams.add(stream);
+                const stream=getSidePromptHistoryStreamKey(entry.ARCHIVE_LORE_sidePromptHistory);if(stream)streams.add(stream);
                 const result=applySidePromptRestoration(data,{entryKey:key});
                 if(!result.changed)throw Error('수집 후 수정된 사이드 항목이 있어서 덮어쓰지 않았어: '+(entry.comment || key));
                 rows.push({book:state.name,title:entry.comment,action:result.deleted?'삭제':'이전 내용 복원'});
@@ -109,7 +109,7 @@ export function planCollectionUndo(books,{chatId,messages,checkpoint}) {
         }
         for (const [key,entry] of restore) data.entries[key] = entry;
         if(streams.size)reconcileSidePromptHistoryStates({entries:Object.fromEntries(Object.entries(data.entries || {})
-            .filter(([,e])=>streams.has(getSidePromptHistoryStreamKey(e.STMB_sidePromptHistory))))});
+            .filter(([,e])=>streams.has(getSidePromptHistoryStreamKey(e.ARCHIVE_LORE_sidePromptHistory))))});
         if(rows.length>rowsBefore)maintainArchiveDisplayOrder(data);
         if(data[NS])for(const field of ['receipts','storyDates'])if(Array.isArray(data[NS][field]))
             data[NS][field]=data[NS][field].filter(r=>!same(r.source,range)||!matchesRange(r.source,messages));

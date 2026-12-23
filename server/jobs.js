@@ -120,7 +120,7 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
             contextKey:()=>input.context.key,yieldControl:()=>new Promise(resolve=>setImmediate(resolve)),
             settings:()=>config,context:()=>({...input.context,messages:readChat(s,input).messages}),books:()=>input.books,target:()=>input.target,initialStart:()=>input.initialStart||0,
             ensureBook:async()=>input.target,
-            loadBook:async name=>{const kit=virtualBook(input,name);if(kit)return structuredClone(kit);const file=bookFile(s,name),raw=fs.readFileSync(file,'utf8');expected.set(file,raw);return JSON.parse(raw);},
+            loadBook:async name=>{const kit=virtualBook(input,name);if(kit)return structuredClone(kit);const file=bookFile(s,name),raw=fs.readFileSync(file,'utf8');expected.set(file,raw);return convertLegacyData(JSON.parse(raw));},
             saveBook:async(name,data)=>{if(virtualBook(input,name))throw Error('읽기 전용 슬롯입니다.');const live=readChat(s,input).messages;if(!matchesChatSnapshot(input.context,live,false))throw Error('원본 대화가 수정돼서 저장을 멈췄어.');
                 const file=bookFile(s,name),raw=fs.readFileSync(file,'utf8');if(raw!==expected.get(file))throw Error('로어북이 다른 곳에서 수정됐어. 다시 시도해 줘.');backup(s,job,file,raw);atomic(file,JSON.stringify(data,null,4));expected.set(file,fs.readFileSync(file,'utf8'));},
             newEntry:data=>{const uid=Math.max(-1,...Object.keys(data.entries).map(Number))+1;return data.entries[uid]={...input.entryTemplate,uid,key:[],keysecondary:[],comment:'',content:'',constant:false,vectorized:false,disable:false};},
@@ -230,3 +230,4 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
     };
 }
 
+import {convertLegacyData} from '../lore-namespace.js';

@@ -6,12 +6,8 @@ import { isGroupChatContext } from './lore-solo-chat.js';
 import { chat_metadata } from "../../../../script.js";
 import { extension_settings, getContext } from "../../../extensions.js";
 import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
-import {
-  METADATA_KEY,
-  world_names,
-  loadWorldInfo,
-  assignLorebookToChat,
-} from "../../../world-info.js";
+import {METADATA_KEY, world_names, assignLorebookToChat} from '../../../world-info.js';
+import {loadWorldInfo} from './lore-world-info.js';
 import { DOMPurify } from "../../../../lib.js";
 import { translate } from "../../../i18n.js";
 import { autoCreateLorebook } from "./autocreate.js";
@@ -22,7 +18,7 @@ import { escapeHtml } from "../../../utils.js";
 function getDefaultRetryText() {
   return translate(
         "After selecting a lorebook in SillyTavern, try again.",
-        "STMemoryBooks_RetryAfterChatLorebookSelection",
+        "ArchiveLore_RetryAfterChatLorebookSelection",
       );
 }
 
@@ -32,20 +28,20 @@ function getProblemText({ lorebookName, reason }) {
   if (reason === "unassigned") {
     return translate(
           "No chat-bound lorebook is currently selected.",
-          "STMemoryBooks_NoChatLorebookSelected",
+          "ArchiveLore_NoChatLorebookSelected",
         );
   }
 
   if (reason === "loadFailed") {
     return translate(
           `The chat-bound lorebook "${escapedName}" could not be loaded.`,
-          "STMemoryBooks_ChatLorebookLoadFailedMessage",
+          "ArchiveLore_ChatLorebookLoadFailedMessage",
         );
   }
 
   return translate(
         `The chat-bound lorebook "${escapedName}" was not found.`,
-        "STMemoryBooks_ChatLorebookMissingMessage",
+        "ArchiveLore_ChatLorebookMissingMessage",
       );
 }
 
@@ -53,27 +49,27 @@ function getActionText({ allowCreate, hasExistingLorebooks }) {
   if (allowCreate && hasExistingLorebooks) {
     return translate(
       "Create a replacement lorebook or select an existing one, then try again.",
-      "STMemoryBooks_CreateOrSelectChatLorebookThenRetry",
+      "ArchiveLore_CreateOrSelectChatLorebookThenRetry",
     );
   }
 
   if (allowCreate) {
     return translate(
       "Create a new lorebook to continue.",
-      "STMemoryBooks_CreateLorebookToContinue",
+      "ArchiveLore_CreateLorebookToContinue",
     );
   }
 
   if (hasExistingLorebooks) {
     return translate(
           "Select an existing lorebook in SillyTavern, then try again.",
-          "STMemoryBooks_SelectChatLorebookThenRetry",
+          "ArchiveLore_SelectChatLorebookThenRetry",
         );
   }
 
   return translate(
     "No existing lorebooks are available to select.",
-    "STMemoryBooks_NoExistingLorebooksAvailable",
+    "ArchiveLore_NoExistingLorebooksAvailable",
   );
 }
 
@@ -87,7 +83,7 @@ async function showLorebookRecoveryPopup({
   const hasExistingLorebooks = Array.isArray(world_names) && world_names.length > 0;
   const title = translate(
     "Memory Lorebook Missing",
-    "STMemoryBooks_MemoryLorebookMissingTitle",
+    "ArchiveLore_MemoryLorebookMissingTitle",
   );
   const popupContent = DOMPurify.sanitize(`
     <h4>${title}</h4>
@@ -107,7 +103,7 @@ async function showLorebookRecoveryPopup({
     customButtons.push({
       text: translate(
         "Create New Lorebook",
-        "STMemoryBooks_CreateNewLorebookButton",
+        "ArchiveLore_CreateNewLorebookButton",
       ),
       result: POPUP_RESULT.CUSTOM1,
       appendAtEnd: true,
@@ -118,7 +114,7 @@ async function showLorebookRecoveryPopup({
     customButtons.push({
       text: translate(
         "Select Existing Lorebook",
-        "STMemoryBooks_SelectExistingLorebookButton",
+        "ArchiveLore_SelectExistingLorebookButton",
       ),
       result: POPUP_RESULT.CUSTOM2,
       appendAtEnd: true,
@@ -127,7 +123,7 @@ async function showLorebookRecoveryPopup({
 
   const recoveryPopup = new Popup(popupContent, POPUP_TYPE.TEXT, "", {
     okButton: false,
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+    cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
     customButtons,
     leftAlign: true,
   });
@@ -136,7 +132,7 @@ async function showLorebookRecoveryPopup({
 
   if (recoveryResult === POPUP_RESULT.CUSTOM1 && allowCreate) {
     const template =
-      extension_settings?.STMemoryBooks?.moduleSettings?.lorebookNameTemplate ||
+      extension_settings?.ArchiveLore?.moduleSettings?.lorebookNameTemplate ||
       "LTM - {{char}} - {{chat}}";
     const createResult = await autoCreateLorebook(template, createContext);
 
@@ -151,7 +147,7 @@ async function showLorebookRecoveryPopup({
     {
       void assignLorebookToChat({ altKey: false }).catch((error) => {
         console.error(
-          "STMemoryBooks: Failed to open chat lorebook selection popup:",
+          "ArchiveLore: Failed to open chat lorebook selection popup:",
           error,
         );
       });
@@ -164,7 +160,7 @@ async function showLorebookRecoveryPopup({
     type: "handled",
     error: translate(
       "Lorebook recovery cancelled.",
-      "STMemoryBooks_LorebookRecoveryCancelled",
+      "ArchiveLore_LorebookRecoveryCancelled",
     ),
   };
 }
@@ -183,9 +179,9 @@ export async function validateLorebookRequirement(options = {}) {
   if (route) {
     let name = route.name;
     if (!name && !skipAutoCreate && ['chat', 'character'].includes(route.mode)
-        && simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.autoCreateLorebook) {
+        && simpleSettings(extension_settings.ArchiveLore)?.moduleSettings?.autoCreateLorebook) {
       const created = await autoCreateLorebook(
-        simpleSettings(extension_settings.STMemoryBooks).moduleSettings.lorebookNameTemplate || 'Archive Lore - {{char}} - {{chat}}',
+        simpleSettings(extension_settings.ArchiveLore).moduleSettings.lorebookNameTemplate || 'Archive Lore - {{char}} - {{chat}}',
         createContext, { mode: route.mode, canBind: () => {
           const current = getArchiveLoreBookRoute();
           return current?.mode === route.mode && !current.name;
@@ -201,7 +197,7 @@ export async function validateLorebookRequirement(options = {}) {
       return {valid:true,data,name,source:'archive-lore'};
     } catch { return {valid:false,error:'선택한 로어북을 불러오지 못했습니다. 로어북 연결·테마 설정을 확인해 주세요.'}; }
   }
-  const settings = extension_settings.STMemoryBooks;
+  const settings = extension_settings.ArchiveLore;
   const allowCreate = !skipAutoCreate && !!settings?.moduleSettings?.autoCreateLorebook;
   const resolvedRetryText = retryText || getDefaultRetryText();
   let lorebookName = lorebookNameOverride !== undefined ? lorebookNameOverride : chat_metadata?.[METADATA_KEY] || null;
@@ -288,7 +284,7 @@ export async function validateLorebookRequirement(options = {}) {
     valid: false,
     error: translate(
       "Unable to resolve a valid lorebook.",
-      "STMemoryBooks_UnableToResolveValidLorebook",
+      "ArchiveLore_UnableToResolveValidLorebook",
     ),
   };
 }

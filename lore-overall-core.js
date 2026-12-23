@@ -55,7 +55,7 @@ export function overallCoreEntry(entries,context){
         const refs=meta.versions?.[0]?.refs || [];
         return Date.parse(meta.updatedAt || '') || Math.max(0,...refs.map(ref=>{
             const source=entries.find(item=>String(item.uid)===ref.uid);
-            return Date.parse(source?.STMB_collectedAt || source?.[NS]?.collectedAt || '') || 0;
+            return Date.parse(source?.ARCHIVE_LORE_collectedAt || source?.[NS]?.collectedAt || '') || 0;
         }));
     };
     const candidates=entries.filter(entry=>entry.archiveLoreOverallCore).sort((a,b)=>
@@ -83,7 +83,7 @@ export function materializeOverallCore(entry,entries,context){
 
 const sourceChat=key=>{try{return JSON.parse(key).at(-1);}catch{return key;}};
 function refInBranch(ref,entry,parent,messages){
-    const origin=sourceChat(ref.originKey || entry?.archiveLoreRecentEvents?.key) || String(ref.chatId || entry?.STMB_chatId || '');
+    const origin=sourceChat(ref.originKey || entry?.archiveLoreRecentEvents?.key) || String(ref.chatId || entry?.ARCHIVE_LORE_chatId || '');
     if(!origin)return false;
     if(origin!==parent)return true;
     if(ref.source)return matchesRange(ref.source,messages);
@@ -101,7 +101,7 @@ export function trimOverallCoresForBranch(data,{parentChatId,messages=[]}){
     const entries=Object.values(data.entries || {}),byUid=new Map(entries.map(entry=>[String(entry.uid),entry]));
     const refs=entries.flatMap(entry=>(entry.archiveLoreOverallCore?.versions || []).flatMap(version=>version.refs || []));
     for(const entry of entries){
-        if(entry.archiveLoreOverallCore || !(entry.stmemorybooks || entry.stmbSummary || entry.stmbCompression || entry[NS]?.source))continue;
+        if(entry.archiveLoreOverallCore || !(entry.archiveLoreMemory || entry.archiveLoreSummary || entry.archiveLoreCompression || entry[NS]?.source))continue;
         const range=getRollbackEntryRange(entry) || entry[NS]?.source;
         const ref={uid:String(entry.uid),end:range?.end};
         if(refInBranch(ref,entry,parentChatId,messages))continue;
@@ -131,11 +131,11 @@ function memoryEntries(entries,context){
         if(!entry)return [];
         const source=entry[NS]?.source;
         const owner=entry.archiveLoreRecentEvents?.key;
-        const chatId=String(entry.STMB_chatId ?? '');
+        const chatId=String(entry.ARCHIVE_LORE_chatId ?? '');
         const sameChat=owner?owner===context.key:chatId?chatId===String(context.chatId):!source || matchesRange(source,context.messages);
-        if(!(entry.stmemorybooks || entry.stmbSummary || entry.stmbCompression || source) ||
+        if(!(entry.archiveLoreMemory || entry.archiveLoreSummary || entry.archiveLoreCompression || source) ||
             entry.archiveLoreOverallCore || entry[NS]?.sideCategory ||
-            entry.STMB_sidePromptHistory || entry.disable || !entry.content?.trim())return [];
+            entry.ARCHIVE_LORE_sidePromptHistory || entry.disable || !entry.content?.trim())return [];
         if(source && (sameChat || (!owner && !chatId)) && !entryAvailable(entry,context.messages))return [];
         const range=getRollbackEntryRange(entry) || source;
         const ref={uid:String(entry.uid),digest:fingerprint(entry),bodyDigest:coreBodyDigest(entry.content),length:entry.content.length,end:range?.end ?? null,
@@ -146,7 +146,7 @@ function memoryEntries(entries,context){
         const parent=context.branchCopies?.[context.book];
         if(parent && !refInBranch(ref,entry,parent,context.messages))return [];
         return [{uid:ref.uid,title:entry.comment || '',text:entry.content,index:range?.start,ref,
-            room:owner || chatId,time:Date.parse(entry.STMB_collectedAt || entry[NS]?.collectedAt || '') || 0}];
+            room:owner || chatId,time:Date.parse(entry.ARCHIVE_LORE_collectedAt || entry[NS]?.collectedAt || '') || 0}];
     });
     const rooms=new Map();
     for(const row of rows){

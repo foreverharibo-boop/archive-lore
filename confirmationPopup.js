@@ -12,16 +12,16 @@ import { Popup, POPUP_TYPE, POPUP_RESULT } from './lore-popup.js';
 import { DOMPurify } from '../../../../lib.js';
 import { simpleConfirmationTemplate, advancedOptionsTemplate, memoryPreviewTemplate, consolidationPreviewTemplate } from './templates.js';
 import { translate } from '../../../i18n.js';
-import { loadWorldInfo } from '../../../world-info.js';
+import {loadWorldInfo} from './lore-world-info.js';
 import { identifyMemoryEntries } from './addlore.js';
 import { tr } from './i18nHelpers.js';
 import { createProfileObject, getUIModelSettings, getCurrentApiInfo, getEffectivePrompt, generateSafeProfileName, getEffectiveLorebookName, markStmbPopup } from './utils.js';
 import { playMessageSound } from '../../../power-user.js';
 
-const MODULE_NAME = 'STMemoryBooks-ConfirmationPopup';
+const MODULE_NAME = 'ArchiveLore-ConfirmationPopup';
 
 // Define semantic mappings for custom popup results using SillyTavern's provided constants
-const STMB_POPUP_RESULTS = {
+const ARCHIVE_LORE_POPUP_RESULTS = {
   ADVANCED: POPUP_RESULT.CUSTOM1,
   SAVE_PROFILE: POPUP_RESULT.CUSTOM2,
   EDIT: POPUP_RESULT.CUSTOM3,
@@ -71,14 +71,14 @@ export async function showConfirmationPopup(sceneData, settings, currentModelSet
     profileName: selectedProfile.name,
     effectivePrompt: effectivePrompt,
     profileModel: (selectedProfile.useDynamicSTSettings || (selectedProfile?.connection?.api === 'current_st')) ?
-      translate('Current SillyTavern model', 'STMemoryBooks_Label_CurrentSTModel') : (selectedProfile.connection?.model || translate('Current SillyTavern model', 'STMemoryBooks_Label_CurrentSTModel')),
+      translate('Current SillyTavern model', 'ArchiveLore_Label_CurrentSTModel') : (selectedProfile.connection?.model || translate('Current SillyTavern model', 'ArchiveLore_Label_CurrentSTModel')),
     profileTemperature: (selectedProfile.useDynamicSTSettings || (selectedProfile?.connection?.api === 'current_st')) ?
-      translate('Current SillyTavern temperature', 'STMemoryBooks_Label_CurrentSTTemperature') : (selectedProfile.connection?.temperature !== undefined ?
-        selectedProfile.connection.temperature : translate('Current SillyTavern temperature', 'STMemoryBooks_Label_CurrentSTTemperature')),
+      translate('Current SillyTavern temperature', 'ArchiveLore_Label_CurrentSTTemperature') : (selectedProfile.connection?.temperature !== undefined ?
+        selectedProfile.connection.temperature : translate('Current SillyTavern temperature', 'ArchiveLore_Label_CurrentSTTemperature')),
     ...(globalThis.archiveLoreFork ? boundConnectionDisplay(selectedProfile, getContext().ConnectionManagerRequestService) : {}),
-    currentModel: currentModelSettings?.model || translate('Unknown', 'common.unknown'),
+    currentModel: currentModelSettings?.model || translate('Unknown', 'archiveLoreUI.common.unknown'),
     currentTemperature: currentModelSettings?.temperature ?? 0.7,
-    currentApi: currentApiInfo?.api || translate('Unknown', 'common.unknown'),
+    currentApi: currentApiInfo?.api || translate('Unknown', 'archiveLoreUI.common.unknown'),
     tokenThreshold: settings.moduleSettings.tokenWarningThreshold ?? 30000,
     showWarning: sceneData.estimatedTokens > (settings.moduleSettings.tokenWarningThreshold ?? 30000),
     profiles: settings.profiles.map((profile, index) => ({
@@ -95,14 +95,14 @@ export async function showConfirmationPopup(sceneData, settings, currentModelSet
 
   try {
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', {
-      okButton: translate('Create Memory', 'STMemoryBooks_CreateMemory'),
-      cancelButton: translate('Cancel', 'STMemoryBooks_Cancel'),
+      okButton: translate('Create Memory', 'ArchiveLore_CreateMemory'),
+      cancelButton: translate('Cancel', 'ArchiveLore_Cancel'),
       allowVerticalScrolling: true,
       wide: false,
       customButtons: [
         {
-          text: translate('Advanced Options...', 'STMemoryBooks_Button_AdvancedOptions'),
-          result: STMB_POPUP_RESULTS.ADVANCED,
+          text: translate('Advanced Options...', 'ArchiveLore_Button_AdvancedOptions'),
+          result: ARCHIVE_LORE_POPUP_RESULTS.ADVANCED,
           classes: ['menu_button', 'whitespacenowrap'],
           action: null
         }
@@ -126,7 +126,7 @@ export async function showConfirmationPopup(sceneData, settings, currentModelSet
           overrideSettings: false
         }
       };
-    } else if (result === STMB_POPUP_RESULTS.ADVANCED) {
+    } else if (result === ARCHIVE_LORE_POPUP_RESULTS.ADVANCED) {
       const advancedResult = await showAdvancedOptionsPopup(
         sceneData,
         settings,
@@ -156,9 +156,9 @@ export async function showAdvancedOptionsPopup(sceneData, settings, selectedProf
     : await getAvailableMemoriesCount(settings, chat_metadata);
 
   const effectivePrompt = await getEffectivePrompt(selectedProfile);
-  const profileModel = selectedProfile.connection?.model || translate('Current SillyTavern model', 'STMemoryBooks_Label_CurrentSTModel');
+  const profileModel = selectedProfile.connection?.model || translate('Current SillyTavern model', 'ArchiveLore_Label_CurrentSTModel');
   const profileTemperature = selectedProfile.connection?.temperature !== undefined ?
-    selectedProfile.connection.temperature : translate('Current SillyTavern temperature', 'STMemoryBooks_Label_CurrentSTTemperature');
+    selectedProfile.connection.temperature : translate('Current SillyTavern temperature', 'ArchiveLore_Label_CurrentSTTemperature');
 
   const templateData = {
     ...sceneData,
@@ -173,10 +173,10 @@ export async function showAdvancedOptionsPopup(sceneData, settings, selectedProf
     profileModel: profileModel,
     profileTemperature: profileTemperature,
     ...(globalThis.archiveLoreFork ? boundConnectionDisplay(selectedProfile, getContext().ConnectionManagerRequestService) : {}),
-    currentModel: currentModelSettings?.model || translate('Unknown', 'common.unknown'),
+    currentModel: currentModelSettings?.model || translate('Unknown', 'archiveLoreUI.common.unknown'),
     currentTemperature: currentModelSettings?.temperature ?? 0.7,
-    currentApi: currentApiInfo?.api || translate('Unknown', 'common.unknown'),
-    suggestedProfileName: tr('STMemoryBooks_ModifiedProfileName', '{{name}} - Modified', { name: selectedProfile.name }),
+    currentApi: currentApiInfo?.api || translate('Unknown', 'archiveLoreUI.common.unknown'),
+    suggestedProfileName: tr('ArchiveLore_ModifiedProfileName', '{{name}} - Modified', { name: selectedProfile.name }),
     tokenThreshold: settings.moduleSettings.tokenWarningThreshold ?? 30000,
     showWarning: sceneData.estimatedTokens > (settings.moduleSettings.tokenWarningThreshold ?? 30000)
   };
@@ -188,15 +188,15 @@ export async function showAdvancedOptionsPopup(sceneData, settings, selectedProf
 
   try {
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', {
-      okButton: translate('Create Memory', 'STMemoryBooks_Button_CreateMemory'),
-      cancelButton: translate('Cancel', 'STMemoryBooks_Cancel'),
+      okButton: translate('Create Memory', 'ArchiveLore_Button_CreateMemory'),
+      cancelButton: translate('Cancel', 'ArchiveLore_Cancel'),
       wide: true,
       large: true,
       allowVerticalScrolling: true,
       customButtons: [
         {
-          text: translate('Save as New Profile', 'STMemoryBooks_Button_SaveAsNewProfile'),
-          result: STMB_POPUP_RESULTS.SAVE_PROFILE,
+          text: translate('Save as New Profile', 'ArchiveLore_Button_SaveAsNewProfile'),
+          result: ARCHIVE_LORE_POPUP_RESULTS.SAVE_PROFILE,
           classes: ['menu_button', 'whitespacenowrap'],
           action: null
         }
@@ -212,7 +212,7 @@ export async function showAdvancedOptionsPopup(sceneData, settings, selectedProf
     // Handle different results
     if (result === POPUP_RESULT.AFFIRMATIVE) {
       return await handleAdvancedConfirmation(popup, settings);
-    } else if (result === STMB_POPUP_RESULTS.SAVE_PROFILE) {
+    } else if (result === ARCHIVE_LORE_POPUP_RESULTS.SAVE_PROFILE) {
       return await handleSaveNewProfile(popup, settings);
     }
 
@@ -227,30 +227,30 @@ export async function showAdvancedOptionsPopup(sceneData, settings, selectedProf
  */
 async function handleAdvancedConfirmation(popup, settings) {
   const popupElement = popup.dlg;
-  const selectedProfileIndex = Number(popupElement.querySelector('#stmb-profile-select-advanced').value);
-  const customPrompt = popupElement.querySelector('#stmb-effective-prompt-advanced')?.value;
-  const memoryCount = Number(popupElement.querySelector('#stmb-context-memories-advanced').value);
-  const overrideSettings = popupElement.querySelector('#stmb-override-settings-advanced')?.checked || false;
+  const selectedProfileIndex = Number(popupElement.querySelector('#archive-lore-profile-select-advanced').value);
+  const customPrompt = popupElement.querySelector('#archive-lore-effective-prompt-advanced')?.value;
+  const memoryCount = Number(popupElement.querySelector('#archive-lore-context-memories-advanced').value);
+  const overrideSettings = popupElement.querySelector('#archive-lore-override-settings-advanced')?.checked || false;
 
   // Check if settings should be saved as new profile (when button text indicates it)
   const createButton = popup.okButton;
   const shouldSaveProfile = createButton?.dataset.shouldSave === 'true';
 
   if (shouldSaveProfile) {
-    const newProfileName = popupElement.querySelector('#stmb-new-profile-name-advanced').value.trim();
+    const newProfileName = popupElement.querySelector('#archive-lore-new-profile-name-advanced').value.trim();
     if (newProfileName) {
       try {
         await saveNewProfileFromAdvancedSettings(popupElement, settings, newProfileName);
-        toastr.success(tr('STMemoryBooks_Toast_ProfileSaved', 'Profile "{{name}}" saved successfully', { name: newProfileName }), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+        toastr.success(tr('ArchiveLore_Toast_ProfileSaved', 'Profile "{{name}}" saved successfully', { name: newProfileName }), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
       } catch (error) {
-        console.error(translate(`${MODULE_NAME}: Failed to save profile:`, 'confirmationPopup.log.saveFailed'), error);
-        toastr.error(tr('STMemoryBooks_Toast_ProfileSaveFailed', 'Failed to save profile: {{message}}', { message: error.message }), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+        console.error(translate(`${MODULE_NAME}: Failed to save profile:`, 'archiveLoreUI.confirmationPopup.log.saveFailed'), error);
+        toastr.error(tr('ArchiveLore_Toast_ProfileSaveFailed', 'Failed to save profile: {{message}}', { message: error.message }), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
         // Continues with memory creation even if profile save fails
       }
     } else {
       // No profile name provided, show error and don't proceed
-      console.error(translate(`${MODULE_NAME}: Profile creation cancelled - no name provided`, 'confirmationPopup.log.saveCancelledNoName'));
-      toastr.error(translate('Please enter a profile name or use "Create Memory" to proceed without saving', 'STMemoryBooks_Toast_ProfileNameOrProceed'), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+      console.error(translate(`${MODULE_NAME}: Profile creation cancelled - no name provided`, 'archiveLoreUI.confirmationPopup.log.saveCancelledNoName'));
+      toastr.error(translate('Please enter a profile name or use "Create Memory" to proceed without saving', 'ArchiveLore_Toast_ProfileNameOrProceed'), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
       return { confirmed: false };
     }
   }
@@ -294,15 +294,15 @@ async function handleAdvancedConfirmation(popup, settings) {
  * Handle saving new profile from advanced options
  */
 async function handleSaveNewProfile(popup, settings) {
-  const newProfileName = popup.dlg.querySelector('#stmb-new-profile-name-advanced').value.trim();
+  const newProfileName = popup.dlg.querySelector('#archive-lore-new-profile-name-advanced').value.trim();
   if (!newProfileName) {
-    console.error(translate(`${MODULE_NAME}: Profile name validation failed - empty name`, 'confirmationPopup.log.validationFailedEmptyName'));
-    toastr.error(translate('Please enter a profile name', 'STMemoryBooks_Toast_ProfileNameRequired'), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+    console.error(translate(`${MODULE_NAME}: Profile name validation failed - empty name`, 'archiveLoreUI.confirmationPopup.log.validationFailedEmptyName'));
+    toastr.error(translate('Please enter a profile name', 'ArchiveLore_Toast_ProfileNameRequired'), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
     return { confirmed: false };
   }
 
   await saveNewProfileFromAdvancedSettings(popup.dlg, settings, newProfileName);
-  toastr.success(tr('STMemoryBooks_Toast_ProfileSaved', 'Profile "{{name}}" saved successfully', { name: newProfileName }), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+  toastr.success(tr('ArchiveLore_Toast_ProfileSaved', 'Profile "{{name}}" saved successfully', { name: newProfileName }), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
   return { confirmed: false }; // Don't create memory, just save profile
 }
 
@@ -314,36 +314,36 @@ function setupAdvancedOptionsListeners(popup, sceneData, settings, selectedProfi
 
   // Track original settings for comparison
   const originalSettings = {
-    prompt: popupElement.querySelector('#stmb-effective-prompt-advanced').value,
-    memoryCount: parseInt(popupElement.querySelector('#stmb-context-memories-advanced').value),
-    overrideSettings: popupElement.querySelector('#stmb-override-settings-advanced').checked,
-    profileIndex: parseInt(popupElement.querySelector('#stmb-profile-select-advanced').value)
+    prompt: popupElement.querySelector('#archive-lore-effective-prompt-advanced').value,
+    memoryCount: parseInt(popupElement.querySelector('#archive-lore-context-memories-advanced').value),
+    overrideSettings: popupElement.querySelector('#archive-lore-override-settings-advanced').checked,
+    profileIndex: parseInt(popupElement.querySelector('#archive-lore-profile-select-advanced').value)
   };
 
   // Function to check if settings have changed and update button text
   const checkForChanges = () => {
-    const currentPrompt = popupElement.querySelector('#stmb-effective-prompt-advanced').value;
-    const currentMemoryCount = parseInt(popupElement.querySelector('#stmb-context-memories-advanced').value);
-    const currentOverride = popupElement.querySelector('#stmb-override-settings-advanced').checked;
-    const currentProfileIndex = parseInt(popupElement.querySelector('#stmb-profile-select-advanced').value);
+    const currentPrompt = popupElement.querySelector('#archive-lore-effective-prompt-advanced').value;
+    const currentMemoryCount = parseInt(popupElement.querySelector('#archive-lore-context-memories-advanced').value);
+    const currentOverride = popupElement.querySelector('#archive-lore-override-settings-advanced').checked;
+    const currentProfileIndex = parseInt(popupElement.querySelector('#archive-lore-profile-select-advanced').value);
 
     const hasChanges = currentPrompt !== originalSettings.prompt ||
       currentMemoryCount !== originalSettings.memoryCount ||
       currentOverride !== originalSettings.overrideSettings ||
       currentProfileIndex !== originalSettings.profileIndex;
 
-    const saveSection = popupElement.querySelector('#stmb-save-profile-section-advanced');
+    const saveSection = popupElement.querySelector('#archive-lore-save-profile-section-advanced');
 
     // Update button text based on whether settings have changed
     const createButton = popup.okButton;
     if (createButton) {
       if (hasChanges) {
-        createButton.textContent = translate('Save Profile & Create Memory', 'STMemoryBooks_SaveProfileAndCreateMemory');
-        createButton.title = translate('Save the modified settings as a new profile and create the memory', 'STMemoryBooks_Tooltip_SaveProfileAndCreateMemory');
+        createButton.textContent = translate('Save Profile & Create Memory', 'ArchiveLore_SaveProfileAndCreateMemory');
+        createButton.title = translate('Save the modified settings as a new profile and create the memory', 'ArchiveLore_Tooltip_SaveProfileAndCreateMemory');
         createButton.dataset.shouldSave = 'true';
       } else {
-        createButton.textContent = translate('Create Memory', 'STMemoryBooks_CreateMemory');
-        createButton.title = translate('Create memory using the selected profile settings', 'STMemoryBooks_Tooltip_CreateMemory');
+        createButton.textContent = translate('Create Memory', 'ArchiveLore_CreateMemory');
+        createButton.title = translate('Create memory using the selected profile settings', 'ArchiveLore_Tooltip_CreateMemory');
         createButton.dataset.shouldSave = 'false';
       }
     }
@@ -356,28 +356,28 @@ function setupAdvancedOptionsListeners(popup, sceneData, settings, selectedProfi
   };
 
   // Add change listeners with immediate button text update
-  popupElement.querySelector('#stmb-effective-prompt-advanced')?.addEventListener('input', checkForChanges);
-  popupElement.querySelector('#stmb-context-memories-advanced')?.addEventListener('change', checkForChanges);
-  popupElement.querySelector('#stmb-override-settings-advanced')?.addEventListener('change', checkForChanges);
-  popupElement.querySelector('#stmb-profile-select-advanced')?.addEventListener('change', async (e) => {
+  popupElement.querySelector('#archive-lore-effective-prompt-advanced')?.addEventListener('input', checkForChanges);
+  popupElement.querySelector('#archive-lore-context-memories-advanced')?.addEventListener('change', checkForChanges);
+  popupElement.querySelector('#archive-lore-override-settings-advanced')?.addEventListener('change', checkForChanges);
+  popupElement.querySelector('#archive-lore-profile-select-advanced')?.addEventListener('change', async (e) => {
     const newProfileIndex = parseInt(e.target.value);
     const newProfile = settings.profiles[newProfileIndex];
 
     // Update effective prompt
     const newEffectivePrompt = await getEffectivePrompt(newProfile);
-    popupElement.querySelector('#stmb-effective-prompt-advanced').value = newEffectivePrompt;
+    popupElement.querySelector('#archive-lore-effective-prompt-advanced').value = newEffectivePrompt;
 
     // Update profile settings display
-    const profileModelDisplay = popupElement.querySelector('#stmb-profile-model-display');
-    const profileTempDisplay = popupElement.querySelector('#stmb-profile-temp-display');
+    const profileModelDisplay = popupElement.querySelector('#archive-lore-profile-model-display');
+    const profileTempDisplay = popupElement.querySelector('#archive-lore-profile-temp-display');
 
     if (profileModelDisplay) {
       const bound = globalThis.archiveLoreFork ? boundConnectionDisplay(newProfile, getContext().ConnectionManagerRequestService) : {};
-      profileModelDisplay.textContent = bound.profileModel || newProfile.connection?.model || translate('Current SillyTavern model', 'STMemoryBooks_Label_CurrentSTModel');
+      profileModelDisplay.textContent = bound.profileModel || newProfile.connection?.model || translate('Current SillyTavern model', 'ArchiveLore_Label_CurrentSTModel');
     }
     if (profileTempDisplay) {
       profileTempDisplay.textContent = newProfile.connection?.temperature !== undefined ?
-        newProfile.connection.temperature : translate('Current SillyTavern temperature', 'STMemoryBooks_Label_CurrentSTTemperature');
+        newProfile.connection.temperature : translate('Current SillyTavern temperature', 'ArchiveLore_Label_CurrentSTTemperature');
     }
 
     // Update original settings for comparison
@@ -397,9 +397,9 @@ function setupAdvancedOptionsListeners(popup, sceneData, settings, selectedProfi
  * Setup token estimation functionality
  */
 function setupTokenEstimation(popupElement, sceneData, settings, chat_metadata, checkForChanges, options = {}) {
-  const summaryCountSelect = popupElement.querySelector('#stmb-context-memories-advanced');
-  const totalTokensDisplay = popupElement.querySelector('#stmb-total-tokens-display');
-  const tokenWarning = popupElement.querySelector('#stmb-token-warning-advanced');
+  const summaryCountSelect = popupElement.querySelector('#archive-lore-context-memories-advanced');
+  const totalTokensDisplay = popupElement.querySelector('#archive-lore-total-tokens-display');
+  const tokenWarning = popupElement.querySelector('#archive-lore-token-warning-advanced');
   const tokenThreshold = settings.moduleSettings.tokenWarningThreshold ?? 50000;
 
   if (summaryCountSelect && totalTokensDisplay) {
@@ -409,7 +409,7 @@ function setupTokenEstimation(popupElement, sceneData, settings, chat_metadata, 
       const memoryCount = Number(summaryCountSelect.value);
 
       if (memoryCount === 0) {
-        totalTokensDisplay.textContent = tr('STMemoryBooks_Label_TotalTokens', 'Total tokens: {{count}}', { count: sceneData.estimatedTokens });
+        totalTokensDisplay.textContent = tr('ArchiveLore_Label_TotalTokens', 'Total tokens: {{count}}', { count: sceneData.estimatedTokens });
         if (tokenWarning) {
           tokenWarning.style.display = sceneData.estimatedTokens > tokenThreshold ? 'block' : 'none';
         }
@@ -418,7 +418,7 @@ function setupTokenEstimation(popupElement, sceneData, settings, chat_metadata, 
 
       // Fetch actual memories for accurate token calculation
       if (!cachedMemories[memoryCount]) {
-        totalTokensDisplay.textContent = translate('Total tokens: Calculating...', 'STMemoryBooks_Label_TotalTokensCalculating');
+        totalTokensDisplay.textContent = translate('Total tokens: Calculating...', 'ArchiveLore_Label_TotalTokensCalculating');
 
         const fetchSummaries = typeof options.fetchPreviousSummaries === 'function'
           ? options.fetchPreviousSummaries
@@ -429,14 +429,14 @@ function setupTokenEstimation(popupElement, sceneData, settings, chat_metadata, 
 
       const memories = cachedMemories[memoryCount];
       const totalTokens = await calculateTokensWithContext(sceneData, memories);
-      totalTokensDisplay.textContent = tr('STMemoryBooks_Label_TotalTokens', 'Total tokens: {{count}}', { count: totalTokens });
+      totalTokensDisplay.textContent = tr('ArchiveLore_Label_TotalTokens', 'Total tokens: {{count}}', { count: totalTokens });
 
       // Update warning visibility
       if (tokenWarning) {
         if (totalTokens > tokenThreshold) {
           tokenWarning.style.display = 'block';
           tokenWarning.querySelector('span').textContent =
-            tr('STMemoryBooks_Warn_LargeSceneTokens', '⚠️ Large scene ({{tokens}} tokens) may take some time to process.', { tokens: totalTokens });
+            tr('ArchiveLore_Warn_LargeSceneTokens', '⚠️ Large scene ({{tokens}} tokens) may take some time to process.', { tokens: totalTokens });
         } else {
           tokenWarning.style.display = 'none';
         }
@@ -458,13 +458,13 @@ function setupTokenEstimation(popupElement, sceneData, settings, chat_metadata, 
  * Save new profile from advanced settings popup
  */
 async function saveNewProfileFromAdvancedSettings(popupElement, settings, profileName) {
-  const selectedProfileIndex = parseInt(popupElement.querySelector('#stmb-profile-select-advanced')?.value || settings.defaultProfile);
+  const selectedProfileIndex = parseInt(popupElement.querySelector('#archive-lore-profile-select-advanced')?.value || settings.defaultProfile);
   const baseProfile = settings.profiles[selectedProfileIndex];
 
   // Step 1: Gather base data from the form and the selected profile.
   const data = {
     name: profileName,
-    prompt: popupElement.querySelector('#stmb-effective-prompt-advanced')?.value,
+    prompt: popupElement.querySelector('#archive-lore-effective-prompt-advanced')?.value,
     api: baseProfile.connection?.api,
     model: baseProfile.connection?.model,
     temperature: baseProfile.connection?.temperature,
@@ -474,7 +474,7 @@ async function saveNewProfileFromAdvancedSettings(popupElement, settings, profil
   };
 
   // Step 2: If overriding, update the data with current SillyTavern settings.
-  const overrideSettings = popupElement.querySelector('#stmb-override-settings-advanced')?.checked || false;
+  const overrideSettings = popupElement.querySelector('#archive-lore-override-settings-advanced')?.checked || false;
   if (overrideSettings) {
     const currentSettings = getUIModelSettings();
     const currentApiInfo = getCurrentApiInfo();
@@ -527,7 +527,7 @@ export async function fetchPreviousSummaries(count, settings, chat_metadata) {
     const memoryEntries = identifyMemoryEntries(lorebookData);
 
     const simple = simpleMode(settings).enabled;
-    if (simple) memoryEntries.sort((a,b)=>(a.entry?.STMB_end ?? -1)-(b.entry?.STMB_end ?? -1));
+    if (simple) memoryEntries.sort((a,b)=>(a.entry?.ARCHIVE_LORE_end ?? -1)-(b.entry?.ARCHIVE_LORE_end ?? -1));
 
     // Return the last N summaries (most recent ones)
     const recentSummaries = memoryEntries.slice(-count);
@@ -609,7 +609,7 @@ async function getAvailableMemoriesCount(settings, chat_metadata) {
 export async function confirmSaveNewProfile(profileName) {
   try {
     const result = await new Popup(
-      tr('STMemoryBooks_Prompt_SaveAsNewProfileConfirm', 'Save current settings as new profile "{{name}}"?', { name: profileName }),
+      tr('ArchiveLore_Prompt_SaveAsNewProfileConfirm', 'Save current settings as new profile "{{name}}"?', { name: profileName }),
       POPUP_TYPE.CONFIRM,
       ''
     ).show();
@@ -641,7 +641,7 @@ async function showDateMemoryPreviewPopup(memoryResult) {
   });
   const popup=new Popup(box,POPUP_TYPE.TEXT,'',{
     okButton:'모두 저장',cancelButton:'취소',wide:true,allowVerticalScrolling:true,
-    customButtons:[{text:'전체 다시 생성',result:STMB_POPUP_RESULTS.RETRY,classes:['menu_button'],action:null}],
+    customButtons:[{text:'전체 다시 생성',result:ARCHIVE_LORE_POPUP_RESULTS.RETRY,classes:['menu_button'],action:null}],
     onClosing:()=>{
       if (popup.result === POPUP_RESULT.AFFIRMATIVE && fields.some(f=>!f.content.value.trim())) {
         toastr.error('날짜별 본문을 모두 채워 주세요.'); return false;
@@ -652,7 +652,7 @@ async function showDateMemoryPreviewPopup(memoryResult) {
   markStmbPopup(popup);activeMemoryPreviewPopups.add(popup);safePlayMessageSound();
   try {
     const result=await popup.show();
-    if (result === STMB_POPUP_RESULTS.RETRY) return {action:'retry'};
+    if (result === ARCHIVE_LORE_POPUP_RESULTS.RETRY) return {action:'retry'};
     if (result !== POPUP_RESULT.AFFIRMATIVE) return {action:'cancel'};
     const edited=fields.map(({memory,content,keywords})=>({...memory,content:content.value.trim(),
       suggestedKeys:keywords.value.split(',').map(s=>s.trim()).filter(Boolean)}));
@@ -667,17 +667,17 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
   try {
     // Input validation
     if (!memoryResult || typeof memoryResult !== 'object') {
-      console.error(translate(`${MODULE_NAME}: Invalid memoryResult passed to showMemoryPreviewPopup`, 'confirmationPopup.log.invalidMemoryResult'));
+      console.error(translate(`${MODULE_NAME}: Invalid memoryResult passed to showMemoryPreviewPopup`, 'archiveLoreUI.confirmationPopup.log.invalidMemoryResult'));
       return { action: 'cancel' };
     }
 
     if (!sceneData || typeof sceneData !== 'object') {
-      console.error(translate(`${MODULE_NAME}: Invalid sceneData passed to showMemoryPreviewPopup`, 'confirmationPopup.log.invalidSceneData'));
+      console.error(translate(`${MODULE_NAME}: Invalid sceneData passed to showMemoryPreviewPopup`, 'archiveLoreUI.confirmationPopup.log.invalidSceneData'));
       return { action: 'cancel' };
     }
 
     if (!profileSettings || typeof profileSettings !== 'object') {
-      console.error(translate(`${MODULE_NAME}: Invalid profileSettings passed to showMemoryPreviewPopup`, 'confirmationPopup.log.invalidProfileSettings'));
+      console.error(translate(`${MODULE_NAME}: Invalid profileSettings passed to showMemoryPreviewPopup`, 'archiveLoreUI.confirmationPopup.log.invalidProfileSettings'));
       return { action: 'cancel' };
     }
 
@@ -685,7 +685,7 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
     if (typeof sceneData.sceneStart !== 'number' ||
       typeof sceneData.sceneEnd !== 'number' ||
       typeof sceneData.messageCount !== 'number') {
-      console.error(translate(`${MODULE_NAME}: sceneData missing required numeric properties`, 'confirmationPopup.log.sceneDataMissingProps'));
+      console.error(translate(`${MODULE_NAME}: sceneData missing required numeric properties`, 'archiveLoreUI.confirmationPopup.log.sceneDataMissingProps'));
       return { action: 'cancel' };
     }
 
@@ -702,7 +702,7 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
 
     // Prepare template data
     const templateData = {
-      title: memoryResult.extractedTitle || translate('Memory', 'addlore.defaults.title'),
+      title: memoryResult.extractedTitle || translate('Memory', 'archiveLoreUI.addlore.defaults.title'),
       content: memoryResult.content || '',
       keywordsText: keywordsToString(memoryResult.suggestedKeys),
       sceneStart: sceneData.sceneStart,
@@ -710,8 +710,8 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
       messageCount: sceneData.messageCount,
       titleReadonly: !!options.lockTitle,
       profileName: (profileSettings?.isBuiltinCurrentST)
-        ? translate('Current SillyTavern Settings', 'STMemoryBooks_Profile_CurrentST')
-        : (profileSettings.name || translate('Unknown Profile', 'STMemoryBooks_UnknownProfile'))
+        ? translate('Current SillyTavern Settings', 'ArchiveLore_Profile_CurrentST')
+        : (profileSettings.name || translate('Unknown Profile', 'ArchiveLore_UnknownProfile'))
     };
 
     const content = DOMPurify.sanitize(memoryPreviewTemplate(templateData));
@@ -720,14 +720,14 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
     safePlayMessageSound();
 
     popup = new Popup(content, POPUP_TYPE.TEXT, '', {
-      okButton: translate('Edit & Save', 'STMemoryBooks_EditAndSave'),
-      cancelButton: translate('Cancel', 'STMemoryBooks_Cancel'),
+      okButton: translate('Edit & Save', 'ArchiveLore_EditAndSave'),
+      cancelButton: translate('Cancel', 'ArchiveLore_Cancel'),
       allowVerticalScrolling: true,
       wide: true,
       customButtons: [
         {
-          text: translate('Retry Generation', 'STMemoryBooks_RetryGeneration'),
-          result: STMB_POPUP_RESULTS.RETRY,
+          text: translate('Retry Generation', 'ArchiveLore_RetryGeneration'),
+          result: ARCHIVE_LORE_POPUP_RESULTS.RETRY,
           classes: ['menu_button', 'whitespacenowrap'],
           action: null
         }
@@ -740,25 +740,25 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
 
     switch (result) {
       case POPUP_RESULT.AFFIRMATIVE:
-      case STMB_POPUP_RESULTS.EDIT:
+      case ARCHIVE_LORE_POPUP_RESULTS.EDIT:
         // User wants to edit and save
         const popupElement = popup.dlg;
 
         // Check if popup element is still available
         if (!popupElement) {
-          console.error(translate(`${MODULE_NAME}: Popup element not available for reading edited values`, 'confirmationPopup.log.popupNotAvailable'));
-          toastr.error(translate('Unable to read edited values', 'STMemoryBooks_Toast_UnableToReadEditedValues'), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+          console.error(translate(`${MODULE_NAME}: Popup element not available for reading edited values`, 'archiveLoreUI.confirmationPopup.log.popupNotAvailable'));
+          toastr.error(translate('Unable to read edited values', 'ArchiveLore_Toast_UnableToReadEditedValues'), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
           return { action: 'cancel' };
         }
 
         // Safely extract values with null checks
-        const titleElement = popupElement.querySelector('#stmb-preview-title');
-        const contentElement = popupElement.querySelector('#stmb-preview-content');
-        const keywordsElement = popupElement.querySelector('#stmb-preview-keywords');
+        const titleElement = popupElement.querySelector('#archive-lore-preview-title');
+        const contentElement = popupElement.querySelector('#archive-lore-preview-content');
+        const keywordsElement = popupElement.querySelector('#archive-lore-preview-keywords');
 
         if (!titleElement || !contentElement || !keywordsElement) {
-          console.error(translate(`${MODULE_NAME}: Required input elements not found in popup`, 'confirmationPopup.log.inputsNotFound'));
-          toastr.error(translate('Unable to find input fields', 'STMemoryBooks_Toast_UnableToFindInputFields'), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+          console.error(translate(`${MODULE_NAME}: Required input elements not found in popup`, 'archiveLoreUI.confirmationPopup.log.inputsNotFound'));
+          toastr.error(translate('Unable to find input fields', 'ArchiveLore_Toast_UnableToFindInputFields'), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
           return { action: 'cancel' };
         }
 
@@ -773,14 +773,14 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
 
         // Validate required fields
         if (!editedTitle || editedTitle.length === 0) {
-          console.error(translate(`${MODULE_NAME}: Memory title validation failed - empty title`, 'confirmationPopup.log.titleValidationFailed'));
-          toastr.error(translate('Memory title cannot be empty', 'STMemoryBooks_Toast_TitleCannotBeEmpty'), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+          console.error(translate(`${MODULE_NAME}: Memory title validation failed - empty title`, 'archiveLoreUI.confirmationPopup.log.titleValidationFailed'));
+          toastr.error(translate('Memory title cannot be empty', 'ArchiveLore_Toast_TitleCannotBeEmpty'), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
           return { action: 'cancel' };
         }
 
         if (!editedContent || editedContent.length === 0) {
-          console.error(translate(`${MODULE_NAME}: Memory content validation failed - empty content`, 'confirmationPopup.log.contentValidationFailed'));
-          toastr.error(translate('Memory content cannot be empty', 'STMemoryBooks_Toast_ContentCannotBeEmpty'), translate('STMemoryBooks', 'confirmationPopup.toast.title'));
+          console.error(translate(`${MODULE_NAME}: Memory content validation failed - empty content`, 'archiveLoreUI.confirmationPopup.log.contentValidationFailed'));
+          toastr.error(translate('Memory content cannot be empty', 'ArchiveLore_Toast_ContentCannotBeEmpty'), translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'));
           return { action: 'cancel' };
         }
 
@@ -809,7 +809,7 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
           action: 'edit',
           memoryData: editedMemoryResult
         };
-      case STMB_POPUP_RESULTS.RETRY:
+      case ARCHIVE_LORE_POPUP_RESULTS.RETRY:
         return {
           action: 'retry'
         };
@@ -820,7 +820,7 @@ export async function showMemoryPreviewPopup(memoryResult, sceneData, profileSet
     }
 
   } catch (error) {
-    console.error(translate(`${MODULE_NAME}: Error showing memory preview popup:`, 'confirmationPopup.log.previewError'), error);
+    console.error(translate(`${MODULE_NAME}: Error showing memory preview popup:`, 'archiveLoreUI.confirmationPopup.log.previewError'), error);
     return {
       action: 'cancel'
     };
@@ -886,43 +886,43 @@ export async function showRegenerationReviewPopup({
     ));
     const linkedWarning = linkedNames.length > 0
       ? `
-        <div class="stmb-regeneration-linked-warning">
-          <strong>${escapeReviewValue(translate('Linked copies will not be updated', 'STMemoryBooks_Regeneration_LinkedWarningTitle'))}</strong>
-          <div>${escapeReviewValue(translate('Approval replaces only the clicked entry. The following linked lorebooks are unchanged:', 'STMemoryBooks_Regeneration_LinkedWarningBody'))}</div>
+        <div class="archive-lore-regeneration-linked-warning">
+          <strong>${escapeReviewValue(translate('Linked copies will not be updated', 'ArchiveLore_Regeneration_LinkedWarningTitle'))}</strong>
+          <div>${escapeReviewValue(translate('Approval replaces only the clicked entry. The following linked lorebooks are unchanged:', 'ArchiveLore_Regeneration_LinkedWarningBody'))}</div>
           <div>${escapeReviewValue(linkedNames.join(', '))}</div>
         </div>`
       : '';
     const afterIdentityFields = contentOnly
       ? ''
       : `
-            <label for="stmb-regeneration-title">${escapeReviewValue(translate('Semantic title', 'STMemoryBooks_Regeneration_SemanticTitle'))}</label>
-            <input id="stmb-regeneration-title" class="text_pole" value="${escapeReviewValue(generatedTitle)}">
-            <label for="stmb-regeneration-final-title">${escapeReviewValue(translate('Final formatted title', 'STMemoryBooks_Regeneration_FinalTitle'))}</label>
-            <input id="stmb-regeneration-final-title" class="text_pole" value="${escapeReviewValue(initialFinalTitle)}" readonly>`;
+            <label for="archive-lore-regeneration-title">${escapeReviewValue(translate('Semantic title', 'ArchiveLore_Regeneration_SemanticTitle'))}</label>
+            <input id="archive-lore-regeneration-title" class="text_pole" value="${escapeReviewValue(generatedTitle)}">
+            <label for="archive-lore-regeneration-final-title">${escapeReviewValue(translate('Final formatted title', 'ArchiveLore_Regeneration_FinalTitle'))}</label>
+            <input id="archive-lore-regeneration-final-title" class="text_pole" value="${escapeReviewValue(initialFinalTitle)}" readonly>`;
     const afterKeywordField = contentOnly
       ? ''
       : `
-            <label for="stmb-regeneration-keywords">${escapeReviewValue(translate('Keywords', 'STMemoryBooks_Regeneration_Keywords'))}</label>
-            <input id="stmb-regeneration-keywords" class="text_pole" value="${escapeReviewValue(afterKeywords)}">`;
+            <label for="archive-lore-regeneration-keywords">${escapeReviewValue(translate('Keywords', 'ArchiveLore_Regeneration_Keywords'))}</label>
+            <input id="archive-lore-regeneration-keywords" class="text_pole" value="${escapeReviewValue(afterKeywords)}">`;
     const content = DOMPurify.sanitize(`
-      <div class="stmb-regeneration-review">
-        <p>${escapeReviewValue(translate('Review the original and regenerated entry. Approval is required before anything is overwritten.', 'STMemoryBooks_Regeneration_ReviewDescription'))}</p>
+      <div class="archive-lore-regeneration-review">
+        <p>${escapeReviewValue(translate('Review the original and regenerated entry. Approval is required before anything is overwritten.', 'ArchiveLore_Regeneration_ReviewDescription'))}</p>
         ${linkedWarning}
-        <div class="stmb-regeneration-columns">
-          <section class="stmb-regeneration-column">
-            <h3>${escapeReviewValue(translate('Before', 'STMemoryBooks_Regeneration_Before'))}</h3>
-            <label>${escapeReviewValue(translate('Title', 'STMemoryBooks_Regeneration_Title'))}</label>
+        <div class="archive-lore-regeneration-columns">
+          <section class="archive-lore-regeneration-column">
+            <h3>${escapeReviewValue(translate('Before', 'ArchiveLore_Regeneration_Before'))}</h3>
+            <label>${escapeReviewValue(translate('Title', 'ArchiveLore_Regeneration_Title'))}</label>
             <input class="text_pole" value="${escapeReviewValue(originalEntry?.comment)}" readonly>
-            <label>${escapeReviewValue(translate('Content', 'STMemoryBooks_Regeneration_Content'))}</label>
-            <textarea class="text_pole stmb-regeneration-content" readonly>${escapeReviewValue(originalEntry?.content)}</textarea>
-            <label>${escapeReviewValue(translate('Keywords', 'STMemoryBooks_Regeneration_Keywords'))}</label>
+            <label>${escapeReviewValue(translate('Content', 'ArchiveLore_Regeneration_Content'))}</label>
+            <textarea class="text_pole archive-lore-regeneration-content" readonly>${escapeReviewValue(originalEntry?.content)}</textarea>
+            <label>${escapeReviewValue(translate('Keywords', 'ArchiveLore_Regeneration_Keywords'))}</label>
             <input class="text_pole" value="${escapeReviewValue(originalKeywords)}" readonly>
           </section>
-          <section class="stmb-regeneration-column">
-            <h3>${escapeReviewValue(translate('After', 'STMemoryBooks_Regeneration_After'))}</h3>
+          <section class="archive-lore-regeneration-column">
+            <h3>${escapeReviewValue(translate('After', 'ArchiveLore_Regeneration_After'))}</h3>
             ${afterIdentityFields}
-            <label for="stmb-regeneration-content">${escapeReviewValue(translate('Content', 'STMemoryBooks_Regeneration_Content'))}</label>
-            <textarea id="stmb-regeneration-content" class="text_pole stmb-regeneration-content">${escapeReviewValue(generatedContent)}</textarea>
+            <label for="archive-lore-regeneration-content">${escapeReviewValue(translate('Content', 'ArchiveLore_Regeneration_Content'))}</label>
+            <textarea id="archive-lore-regeneration-content" class="text_pole archive-lore-regeneration-content">${escapeReviewValue(generatedContent)}</textarea>
             ${afterKeywordField}
           </section>
         </div>
@@ -931,17 +931,17 @@ export async function showRegenerationReviewPopup({
 
     safePlayMessageSound();
     popup = new Popup(content, POPUP_TYPE.TEXT, '', {
-      okButton: translate('Approve replacement', 'STMemoryBooks_Regeneration_Approve'),
-      cancelButton: translate('Cancel', 'STMemoryBooks_Cancel'),
+      okButton: translate('Approve replacement', 'ArchiveLore_Regeneration_Approve'),
+      cancelButton: translate('Cancel', 'ArchiveLore_Cancel'),
       allowVerticalScrolling: true,
       wide: true,
       large: true,
     });
     markStmbPopup(popup);
 
-    const titleInput = popup.dlg?.querySelector('#stmb-regeneration-title');
-    const finalTitleInput = popup.dlg?.querySelector('#stmb-regeneration-final-title');
-    const contentInput = popup.dlg?.querySelector('#stmb-regeneration-content');
+    const titleInput = popup.dlg?.querySelector('#archive-lore-regeneration-title');
+    const finalTitleInput = popup.dlg?.querySelector('#archive-lore-regeneration-final-title');
+    const contentInput = popup.dlg?.querySelector('#archive-lore-regeneration-content');
     const validateReview = () => {
       const hasTitle = contentOnly || Boolean(titleInput?.value?.trim());
       const hasContent = Boolean(contentInput?.value?.trim());
@@ -975,10 +975,10 @@ export async function showRegenerationReviewPopup({
       }
 
       if (!validation.hasTitle) {
-        toastr.error(translate('Memory title cannot be empty', 'STMemoryBooks_Toast_TitleCannotBeEmpty'), 'STMemoryBooks');
+        toastr.error(translate('Memory title cannot be empty', 'ArchiveLore_Toast_TitleCannotBeEmpty'), 'ArchiveLore');
         titleInput?.focus();
       } else {
-        toastr.error(translate('Memory content cannot be empty', 'STMemoryBooks_Toast_ContentCannotBeEmpty'), 'STMemoryBooks');
+        toastr.error(translate('Memory content cannot be empty', 'ArchiveLore_Toast_ContentCannotBeEmpty'), 'ArchiveLore');
         contentInput?.focus();
       }
 
@@ -994,17 +994,17 @@ export async function showRegenerationReviewPopup({
 
     const semanticTitle = contentOnly
       ? String(originalEntry?.comment || '').trim()
-      : popup.dlg.querySelector('#stmb-regeneration-title')?.value?.trim() || '';
-    const editedContent = popup.dlg.querySelector('#stmb-regeneration-content')?.value?.trim() || '';
+      : popup.dlg.querySelector('#archive-lore-regeneration-title')?.value?.trim() || '';
+    const editedContent = popup.dlg.querySelector('#archive-lore-regeneration-content')?.value?.trim() || '';
     const keywordsText = contentOnly
       ? originalKeywords
-      : popup.dlg.querySelector('#stmb-regeneration-keywords')?.value?.trim() || '';
+      : popup.dlg.querySelector('#archive-lore-regeneration-keywords')?.value?.trim() || '';
     if (!semanticTitle) {
-      toastr.error(translate('Memory title cannot be empty', 'STMemoryBooks_Toast_TitleCannotBeEmpty'), 'STMemoryBooks');
+      toastr.error(translate('Memory title cannot be empty', 'ArchiveLore_Toast_TitleCannotBeEmpty'), 'ArchiveLore');
       return { action: 'cancel' };
     }
     if (!editedContent) {
-      toastr.error(translate('Memory content cannot be empty', 'STMemoryBooks_Toast_ContentCannotBeEmpty'), 'STMemoryBooks');
+      toastr.error(translate('Memory content cannot be empty', 'ArchiveLore_Toast_ContentCannotBeEmpty'), 'ArchiveLore');
       return { action: 'cancel' };
     }
 
@@ -1091,16 +1091,16 @@ export async function showConsolidationPreviewPopup({
 
     popup = new Popup(content, POPUP_TYPE.TEXT, '', {
       okButton: ambiguousAssignments
-        ? translate('Save Entire Batch', 'STMemoryBooks_ConsolidationPreview_SaveEntireBatch')
-        : translate('Finish Review and Save', 'STMemoryBooks_ConsolidationPreview_ApplySelections'),
-      cancelButton: translate('Cancel', 'STMemoryBooks_Cancel'),
+        ? translate('Save Entire Batch', 'ArchiveLore_ConsolidationPreview_SaveEntireBatch')
+        : translate('Finish Review and Save', 'ArchiveLore_ConsolidationPreview_ApplySelections'),
+      cancelButton: translate('Cancel', 'ArchiveLore_Cancel'),
       allowVerticalScrolling: true,
       wide: true,
       large: true,
       customButtons: [
         {
-          text: translate('Regenerate Batch', 'STMemoryBooks_ConsolidationPreview_RegenerateBatch'),
-          result: STMB_POPUP_RESULTS.RETRY,
+          text: translate('Regenerate Batch', 'ArchiveLore_ConsolidationPreview_RegenerateBatch'),
+          result: ARCHIVE_LORE_POPUP_RESULTS.RETRY,
           classes: ['menu_button', 'whitespacenowrap'],
           action: null,
         },
@@ -1112,7 +1112,7 @@ export async function showConsolidationPreviewPopup({
     activeMemoryPreviewPopups.add(popup);
     const result = await popup.show();
 
-    if (result === STMB_POPUP_RESULTS.RETRY) {
+    if (result === ARCHIVE_LORE_POPUP_RESULTS.RETRY) {
       return { action: 'retryAll' };
     }
     if (result !== POPUP_RESULT.AFFIRMATIVE) {
@@ -1122,33 +1122,33 @@ export async function showConsolidationPreviewPopup({
     const popupElement = popup.dlg;
     if (!popupElement) {
       toastr.error(
-        translate('Unable to read edited values', 'STMemoryBooks_Toast_UnableToReadEditedValues'),
-        translate('STMemoryBooks', 'confirmationPopup.toast.title'),
+        translate('Unable to read edited values', 'ArchiveLore_Toast_UnableToReadEditedValues'),
+        translate('ArchiveLore', 'archiveLoreUI.confirmationPopup.toast.title'),
       );
       return { action: 'cancel' };
     }
 
     const acceptedCandidates = [];
     const rejectedCandidates = [];
-    for (const card of Array.from(popupElement.querySelectorAll('.stmb-consolidation-preview-card'))) {
+    for (const card of Array.from(popupElement.querySelectorAll('.archive-lore-consolidation-preview-card'))) {
       const index = Number(card.dataset.summaryIndex);
       const original = candidates[index];
       if (!original) continue;
 
-      const title = card.querySelector('.stmb-consolidation-preview-title')?.value?.trim() || '';
-      const summary = card.querySelector('.stmb-consolidation-preview-content')?.value?.trim() || '';
-      const keywordsText = card.querySelector('.stmb-consolidation-preview-keywords')?.value?.trim() || '';
+      const title = card.querySelector('.archive-lore-consolidation-preview-title')?.value?.trim() || '';
+      const summary = card.querySelector('.archive-lore-consolidation-preview-content')?.value?.trim() || '';
+      const keywordsText = card.querySelector('.archive-lore-consolidation-preview-keywords')?.value?.trim() || '';
       if (!title) {
         toastr.error(
-          translate('Summary title cannot be empty', 'STMemoryBooks_ConsolidationPreview_TitleRequired'),
-          'STMemoryBooks',
+          translate('Summary title cannot be empty', 'ArchiveLore_ConsolidationPreview_TitleRequired'),
+          'ArchiveLore',
         );
         return { action: 'cancel' };
       }
       if (!summary) {
         toastr.error(
-          translate('Summary content cannot be empty', 'STMemoryBooks_ConsolidationPreview_ContentRequired'),
-          'STMemoryBooks',
+          translate('Summary content cannot be empty', 'ArchiveLore_ConsolidationPreview_ContentRequired'),
+          'ArchiveLore',
         );
         return { action: 'cancel' };
       }
@@ -1164,7 +1164,7 @@ export async function showConsolidationPreviewPopup({
       };
       const action = ambiguousAssignments
         ? 'accept'
-        : card.querySelector(`input[name="stmb-consolidation-action-${index}"]:checked`)?.value || 'accept';
+        : card.querySelector(`input[name="archive-lore-consolidation-action-${index}"]:checked`)?.value || 'accept';
       if (action === 'reject') {
         rejectedCandidates.push(editedCandidate);
       } else {

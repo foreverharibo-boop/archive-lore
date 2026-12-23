@@ -9,7 +9,7 @@ export function excludedSidePromptKeys(templates) {
 
 /** Filter only Archive retrieval. Never rewrite native activation or generation settings. */
 export function entrySearchAllowed(entry, excludedKeys = []) {
-    const key = entry?.STMB_sidePromptHistory?.templateKey || entry?.STMB_sidePromptRegeneration?.templateKey;
+    const key = entry?.ARCHIVE_LORE_sidePromptHistory?.templateKey || entry?.ARCHIVE_LORE_sidePromptRegeneration?.templateKey;
     return !key || !excludedKeys.includes(key);
 }
 

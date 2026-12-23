@@ -22,7 +22,7 @@ test('global version switch applies regardless of removed per-template setting',
 test('sideprompt history rejects duplicate stream sequences and ambiguous legacy titles', () => {
     const history = buildSidePromptHistoryRequest(template, { moduleSettings: { sidePromptVersioningEnabled: true } }, sceneContext, 'Assess State', ['Assess State (STMB SidePrompt)']);
     const metadata = { version: 1, templateKey: 'assess', chatKey: history.chatKey, chatId: 'chat-1', titleBase: 'Assess State', titleSource: 'name', sequence: 1 };
-    assert.throws(() => resolveSidePromptHistory({ entries: { 1: { STMB_sidePromptHistory: metadata }, 2: { STMB_sidePromptHistory: metadata } } }, history));
+    assert.throws(() => resolveSidePromptHistory({ entries: { 1: { ARCHIVE_LORE_sidePromptHistory: metadata }, 2: { ARCHIVE_LORE_sidePromptHistory: metadata } } }, history));
     assert.throws(() => resolveSidePromptHistory({ entries: { 1: { comment: history.legacyTitles[0] }, 2: { comment: history.legacyTitles[0] } } }, history));
 });
 
@@ -41,7 +41,7 @@ test('sideprompt history adopts the first matching legacy title by priority', ()
 test('renames keep name-based history while explicit resolved titles stay separate', () => {
     const original = buildSidePromptHistoryRequest(template, { moduleSettings: { sidePromptVersioningEnabled: true } }, sceneContext, 'Assess State', ['Assess State (STMB SidePrompt)']);
     const renamed = buildSidePromptHistoryRequest({ ...template, name: 'Renamed' }, {}, sceneContext, 'Renamed', ['Renamed (STMB SidePrompt)']);
-    const book = { entries: { 1: { comment: 'Assess State (STMB SidePrompt)', STMB_sidePromptHistory: { ...original, version: 1, sequence: 1 } } } };
+    const book = { entries: { 1: { comment: 'Assess State (STMB SidePrompt)', ARCHIVE_LORE_sidePromptHistory: { ...original, version: 1, sequence: 1 } } } };
     assert.equal(resolveSidePromptHistory(book, renamed).latest, book.entries[1]);
 
     const override = { ...template, settings: { saveAllVersions: true, lorebook: { entryTitleOverride: '{{person}}' } } };
@@ -55,7 +55,7 @@ test('legacy output is adopted once and latest history can be updated without ap
     const legacy = { comment: initial.legacyTitles[0], content: 'Previous output' };
     assert.equal(resolveSidePromptHistory({ entries: { 1: legacy } }, initial).legacy, legacy);
     const request = { ...initial, append: false };
-    const latest = { ...legacy, STMB_sidePromptHistory: { ...request, version: 1, sequence: 2 } };
+    const latest = { ...legacy, ARCHIVE_LORE_sidePromptHistory: { ...request, version: 1, sequence: 2 } };
     assert.equal(resolveSidePromptHistory({ entries: { 1: latest } }, request).latest, latest);
     assert.equal(request.append, false);
 });
@@ -66,20 +66,20 @@ const importedHistory = () => buildSidePromptHistoryRequest(
     'Relationship', ['Relationship (STMB SidePrompt)'],
 );
 const inheritedEntry = () => ({ uid: 108, comment: 'Relationship (STMB SidePrompt)', content: 'Established facts',
-    STMB_sidePromptRegeneration: { templateKey: 'archive-lore-imported-relationship', chatId: 'old imported' } });
+    ARCHIVE_LORE_sidePromptRegeneration: { templateKey: 'archive-lore-imported-relationship', chatId: 'old imported' } });
 
 test('overwrite carries forward a unique legacy side after chat import, including a fixed title override', () => {
     const h = importedHistory(), old = inheritedEntry(), book = { entries: { 108: old } };
     assert.equal(resolveSidePromptHistory(book, h).latest, old);
     assert.equal(resolveSidePromptHistory(book, { ...h, append: true }).latest, null);
-    const unrelated = { ...old, STMB_sidePromptRegeneration: { ...old.STMB_sidePromptRegeneration, templateKey: 'another-prompt' } };
+    const unrelated = { ...old, ARCHIVE_LORE_sidePromptRegeneration: { ...old.ARCHIVE_LORE_sidePromptRegeneration, templateKey: 'another-prompt' } };
     assert.equal(resolveSidePromptHistory({ entries: { 108: unrelated } }, h).latest, null);
-    assert.equal(resolveSidePromptHistory({ entries: { 108: { ...old, stmemorybooks: true } } }, h).latest, null);
+    assert.equal(resolveSidePromptHistory({ entries: { 108: { ...old, archiveLoreMemory: true } } }, h).latest, null);
 });
 
 test('overwrite carries forward stamped history after import without merging macro targets or characters', () => {
     const h = importedHistory(), old = inheritedEntry();
-    old.STMB_sidePromptHistory = { ...h, version: 1, sequence: 1, chatId: 'old imported', chatKey: JSON.stringify(['character', 'ava', 'old imported']) };
+    old.ARCHIVE_LORE_sidePromptHistory = { ...h, version: 1, sequence: 1, chatId: 'old imported', chatKey: JSON.stringify(['character', 'ava', 'old imported']) };
     const book = { entries: { 108: old } };
     assert.equal(resolveSidePromptHistory(book, h).latest, old);
     assert.equal(resolveSidePromptHistory(book, { ...h, append: true }).latest, null);
@@ -89,11 +89,11 @@ test('overwrite carries forward stamped history after import without merging mac
 
 test('current-chat output wins over an inherited duplicate; ambiguous inheritance is rejected', () => {
     const h = importedHistory(), old = inheritedEntry();
-    const current = { ...old, uid: 115, STMB_sidePromptHistory: { ...h, version: 1, sequence: 1 } };
+    const current = { ...old, uid: 115, ARCHIVE_LORE_sidePromptHistory: { ...h, version: 1, sequence: 1 } };
     assert.equal(resolveSidePromptHistory({ entries: { 108: old, 115: current } }, h).latest, current);
-    const legacyCurrent = { ...old, uid: 115, STMB_sidePromptRegeneration: { ...old.STMB_sidePromptRegeneration, chatId: h.chatId } };
+    const legacyCurrent = { ...old, uid: 115, ARCHIVE_LORE_sidePromptRegeneration: { ...old.ARCHIVE_LORE_sidePromptRegeneration, chatId: h.chatId } };
     assert.equal(resolveSidePromptHistory({ entries: { 108: old, 115: legacyCurrent } }, h).latest, legacyCurrent);
     assert.throws(() => resolveSidePromptHistory({ entries: { 108: old, 109: { ...old, uid: 109 } } }, h));
-    const stamped = chatId => ({ ...old, STMB_sidePromptHistory: { ...h, version: 1, sequence: 1, chatId, chatKey: JSON.stringify(['character', 'ava', chatId]) } });
+    const stamped = chatId => ({ ...old, ARCHIVE_LORE_sidePromptHistory: { ...h, version: 1, sequence: 1, chatId, chatKey: JSON.stringify(['character', 'ava', chatId]) } });
     assert.throws(() => resolveSidePromptHistory({ entries: { 108: stamped('old-a'), 109: stamped('old-b') } }, h));
 });

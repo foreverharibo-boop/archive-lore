@@ -41,7 +41,7 @@ test('native title rendering keeps only story dates, including legacy preset and
 });
 
 function numbering() {
- const scope={withoutTitleDates,isMemoryEntry:e=>e.stmemorybooks===true};
+ const scope={withoutTitleDates,isMemoryEntry:e=>e.archiveLoreMemory===true};
  for(const name of ['escapeRegex','extractNumberFromTitle','extractNumberUsingFormat','getNextEntryNumber'])load('./addlore.js',name,scope);
  return scope;
 }
@@ -52,18 +52,18 @@ test('story dates never become memory 2030, including imported and regenerated e
    assert.equal(n.extractNumberFromTitle(comment),null,comment);
    assert.equal(extractEntrySequenceNumber({comment}),null,comment);
    for(const format of ['[000]-{{title}}','[000] - {{title}}',ARCHIVE_LORE_TITLE_FORMAT]){
-     assert.equal(n.getNextEntryNumber({entries:{0:{stmemorybooks:true,comment}}},format),1);
+     assert.equal(n.getNextEntryNumber({entries:{0:{archiveLoreMemory:true,comment}}},format),1);
    }
  }
- assert.equal(extractEntrySequenceNumber({comment:imported[0],STMB_memoryNumber:7}),7);
- assert.equal(n.getNextEntryNumber({entries:{0:{stmemorybooks:true,comment:imported[0]},1:{stmemorybooks:true,comment:'[105] 2029-10-22 · Hospital'}}},ARCHIVE_LORE_TITLE_FORMAT),106);
+ assert.equal(extractEntrySequenceNumber({comment:imported[0],ARCHIVE_LORE_memoryNumber:7}),7);
+ assert.equal(n.getNextEntryNumber({entries:{0:{archiveLoreMemory:true,comment:imported[0]},1:{archiveLoreMemory:true,comment:'[105] 2029-10-22 · Hospital'}}},ARCHIVE_LORE_TITLE_FORMAT),106);
 });
 test('format-aware sequence extraction matches every native rendered numbering form',()=>{
  const n=numbering();
  for(const format of ['[0] - {{title}}','[[00]] {{title}}','([000]) {{title}}','{[000]} {{title}}','#[000] {{title}}','(000) {{title}}','{000} {{title}}','#000 {{title}}','Memory [000] / {{title}}']){
    const title=applyFixedSequenceNumber(format,7).replace('{{title}}','2029-10-23 · Hospital');
    assert.equal(n.extractNumberUsingFormat(title,format),7,format);
-   assert.equal(n.getNextEntryNumber({entries:{0:{stmemorybooks:true,comment:title}}},format),8);
+   assert.equal(n.getNextEntryNumber({entries:{0:{archiveLoreMemory:true,comment:title}}},format),8);
  }
  assert.equal(n.extractNumberFromTitle('#7-8 Arc'),8);
 });
@@ -79,7 +79,7 @@ test('existing preset migrates once while custom and unrelated profiles stay unc
 });
 test('date-only memories keep internal sequence for the next collection and regeneration',()=>{
  const n=numbering();
- const entry={stmemorybooks:true,comment:'2029-10-23',STMB_memoryNumber:24};
+ const entry={archiveLoreMemory:true,comment:'2029-10-23',ARCHIVE_LORE_memoryNumber:24};
  assert.equal(n.getNextEntryNumber({entries:{0:entry}},ARCHIVE_LORE_TITLE_FORMAT),25);
  assert.equal(extractEntrySequenceNumber(entry),24);
 });

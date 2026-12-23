@@ -8,13 +8,13 @@ export function getSelectedConnectionProfile(context, translate = (_key, fallbac
     const service = context?.ConnectionManagerRequestService;
     if (!profileId) return null;
     if (typeof service?.sendRequest !== 'function') {
-        throw new Error(translate('STMemoryBooks_ConnectionManagerUnavailable', 'SillyTavern connection profile requests are unavailable. Update SillyTavern or deselect the connection profile.'));
+        throw new Error(translate('ArchiveLore_ConnectionManagerUnavailable', 'SillyTavern connection profile requests are unavailable. Update SillyTavern or deselect the connection profile.'));
     }
 
     const profile = service.getProfile(profileId);
     const mapping = service.validateProfile(profile);
     if (mapping.selected !== 'openai' || !mapping.source) {
-        throw new Error(translate('STMemoryBooks_ConnectionProfileRequiresChatCompletion', 'The selected SillyTavern connection profile must use Chat Completion.'));
+        throw new Error(translate('ArchiveLore_ConnectionProfileRequiresChatCompletion', 'The selected SillyTavern connection profile must use Chat Completion.'));
     }
     return { service, profileId, profile, source: mapping.source };
 }

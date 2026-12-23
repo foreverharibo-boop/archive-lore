@@ -5,14 +5,15 @@ import { getArchiveLoreBookRoute } from './utils.js';
 import { chat_metadata } from '../../../../script.js';
 
 import { macros, MacroCategory, MacroValueType } from '../../../macros/macro-system.js';
-import { METADATA_KEY, loadWorldInfo, world_names } from '../../../world-info.js';
-import { getEntrySummaryTier, STMB_SUMMARY_TIERS } from './summaryTiers.js';
+import {METADATA_KEY, world_names} from '../../../world-info.js';
+import {loadWorldInfo} from './lore-world-info.js';
+import { getEntrySummaryTier, ARCHIVE_LORE_SUMMARY_TIERS } from './summaryTiers.js';
 import { isClipEntryTitle } from './clipManager.js';
 import { isSidePromptEntryTitle } from './sidePrompts.js';
 
 
 const EMPTY_TIER_COUNTS = Object.freeze(
-    Object.fromEntries(STMB_SUMMARY_TIERS.map(({ tier }) => [tier, 0])),
+    Object.fromEntries(ARCHIVE_LORE_SUMMARY_TIERS.map(({ tier }) => [tier, 0])),
 );
 
 let tierCounts = { ...EMPTY_TIER_COUNTS };
@@ -29,7 +30,7 @@ function getEffectiveLorebookNameNonInteractive() {
 function countEntriesByTier(lorebookData) {
     const counts = { ...EMPTY_TIER_COUNTS };
     for (const entry of Object.values(lorebookData?.entries || {})) {
-        if (entry?.stmemorybooks !== true) continue;
+        if (entry?.archiveLoreMemory !== true) continue;
         const tier = getEntrySummaryTier(entry);
         if (Object.hasOwn(counts, tier)) counts[tier]++;
     }
@@ -67,32 +68,32 @@ export async function refreshMemoryTierMacroCache() {
         updateCounts(lorebookData);
     } catch (error) {
         if (sequence === refreshSequence) {
-            console.warn(`STMemoryBooks: Failed to refresh memory tier macros for "${lorebookName}":`, error);
+            console.warn(`ArchiveLore: Failed to refresh memory tier macros for "${lorebookName}":`, error);
         }
     }
 }
 
 export function registerMemoryTierMacros() {
-    for (const { tier, label } of STMB_SUMMARY_TIERS) {
-        macros.registry.registerMacro(`memtier${tier}`, {
+    for (const { tier, label } of ARCHIVE_LORE_SUMMARY_TIERS) {
+        macros.registry.registerMacro(`archive_lore_memtier${tier}`, {
             category: MacroCategory.CHAT,
-            description: `Number of STMemoryBooks ${label.toLowerCase()} entries in the effective Memory Book.`,
+            description: `Number of ArchiveLore ${label.toLowerCase()} entries in the effective Memory Book.`,
             returns: `The total number of tier ${tier} entries as an integer.`,
             returnType: MacroValueType.INTEGER,
             handler: () => String(tierCounts[tier] ?? 0),
         });
     }
 
-    macros.registry.registerMacro('memclips', {
+    macros.registry.registerMacro('archive_lore_memclips', {
         category: MacroCategory.CHAT,
-        description: 'Number of STMemoryBooks Clip entries in the effective Memory Book.',
+        description: 'Number of ArchiveLore Clip entries in the effective Memory Book.',
         returns: 'The total number of Clip entries as an integer.',
         returnType: MacroValueType.INTEGER,
         handler: () => String(clipCount),
     });
-    macros.registry.registerMacro('memside', {
+    macros.registry.registerMacro('archive_lore_memside', {
         category: MacroCategory.CHAT,
-        description: 'Number of STMemoryBooks Side Prompt entries in the effective Memory Book.',
+        description: 'Number of ArchiveLore Side Prompt entries in the effective Memory Book.',
         returns: 'The total number of Side Prompt entries as an integer.',
         returnType: MacroValueType.INTEGER,
         handler: () => String(sidePromptCount),

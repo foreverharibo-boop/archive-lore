@@ -31,7 +31,7 @@ function harness({ queued = true, sides = 0 } = {}) {
         SIDE_PROMPT_CONCURRENCY, findOverlappingMemoryInLorebook:()=>null,
         beginSidePromptCollection:()=>()=>{},
         state, settings, chat, console, structuredClone, setTimeout, clearTimeout, AbortController,
-        extension_settings: { STMemoryBooks: settings }, collectCanceledAfterMemoryJobs, dateCollectionSource,
+        extension_settings: { ArchiveLore: settings }, collectCanceledAfterMemoryJobs, dateCollectionSource,
         POPUP_RESULT: { CUSTOM1: 1001 }, translate: text => text, __st_t_tag: tag,
         createViewSort: () => ({}), guardPendingProgress: () => false,
         document: { getElementById: () => queued ? {} : null },

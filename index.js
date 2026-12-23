@@ -46,14 +46,8 @@ import {
   SlashCommandNamedArgument,
 } from "../../../slash-commands/SlashCommandArgument.js";
 import { executeSlashCommands } from "../../../slash-commands.js";
-import {
-  METADATA_KEY,
-  world_names,
-  loadWorldInfo,
-  saveWorldInfo,
-  updateWorldInfoList,
-  reloadEditor,
-} from "../../../world-info.js";
+import {METADATA_KEY, world_names, updateWorldInfoList, reloadEditor} from '../../../world-info.js';
+import {loadWorldInfo, saveWorldInfo} from './lore-world-info.js';
 import { Handlebars, DOMPurify } from "../../../../lib.js";
 import { escapeHtml } from "../../../utils.js";
 import {
@@ -216,10 +210,10 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
   if (!raw) {
     toastr.error(
       translate(
-        "Missing argument. Use: /stmb-set-highest <N|none>",
-        "STMemoryBooks_SetHighest_MissingArg",
+        "Missing argument. Use: /archive-lore-set-highest <N|none>",
+        "ArchiveLore_SetHighest_MissingArg",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -237,9 +231,9 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
     toastr.success(
       translate(
         "Last processed message cleared (no memories processed).",
-        "STMemoryBooks_SetHighest_Cleared",
+        "ArchiveLore_SetHighest_Cleared",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -248,10 +242,10 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
   if (!Number.isFinite(parsed) || Number.isNaN(parsed)) {
     toastr.error(
       translate(
-        "Invalid argument. Use: /stmb-set-highest <N|none>",
-        "STMemoryBooks_SetHighest_InvalidArg",
+        "Invalid argument. Use: /archive-lore-set-highest <N|none>",
+        "ArchiveLore_SetHighest_InvalidArg",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -260,9 +254,9 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
     toastr.error(
       translate(
         "There are no messages in this chat yet.",
-        "STMemoryBooks_SetHighest_NoMessages",
+        "ArchiveLore_SetHighest_NoMessages",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -270,11 +264,11 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
   if (parsed < 0) {
     toastr.error(
       tr(
-        "STMemoryBooks_SetHighest_OutOfRange",
+        "ArchiveLore_SetHighest_OutOfRange",
         "Message IDs out of range. Valid range: 0-{{max}}",
         { max: lastIndex },
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -283,11 +277,11 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
   if (clamped !== parsed) {
     toastr.info(
       tr(
-        "STMemoryBooks_SetHighest_Clamped",
+        "ArchiveLore_SetHighest_Clamped",
         "Highest message is {{max}}, so last message processed has been set to {{max}}.",
         { max: lastIndex },
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
   }
 
@@ -299,11 +293,11 @@ async function handleSetHighestMemoryProcessedCommand(namedArgs, unnamedArgs) {
 
   toastr.success(
     tr(
-      "STMemoryBooks_SetHighest_SetTo",
+      "ArchiveLore_SetHighest_SetTo",
       "Last processed message manually set to #{{value}}.",
       { value: clamped },
     ),
-    translate("STMemoryBooks", "index.toast.title"),
+    translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
   );
 
   return "";
@@ -320,7 +314,7 @@ export function isMemoryProcessing() {
 
 export { currentProfile };
 
-const MODULE_NAME = "STMemoryBooks";
+const MODULE_NAME = "ArchiveLore";
 const AI_REFERENCE_MANUAL_LOCALES = new Map([
   ["de", "de-de"],
   ["es", "es-es"],
@@ -471,13 +465,13 @@ function getBranchLorebookController() {
           : level === "info"
             ? toastr.info
             : toastr.success;
-      return method(message, translate("STMemoryBooks", "index.toast.title"), options);
+      return method(message, translate("ArchiveLore", "archiveLoreUI.index.toast.title"), options);
     },
     clearNotification: notification => toastr.clear(notification),
     afterSuccess: async () => {
       if(chat_metadata?.[STATE_KEY]){
         const old=chat_metadata[STATE_KEY],metadata=chat_metadata;
-        const mappings=metadata.STMemoryBooks?.branchLorebookCopies?.mappings || [];
+        const mappings=metadata.ArchiveLore?.branchLorebookCopies?.mappings || [];
         metadata[STATE_KEY]=rebindStateBooks(pruneState(readState(metadata),chat),mappings);
         try {await saveMetadata();}
         catch(error){metadata[STATE_KEY]=old;throw error;}
@@ -502,8 +496,8 @@ function refreshRecoveryActions(){
   const root = currentPopupInstance?.dlg;
   if (!root) return;
   for (const [id, available] of [
-    ['stmb-consolidation-recovery', getUnfinishedConsolidationCheckpoints().length > 0],
-    ['stmb-pending-progress', hasAnyPendingProgress()],
+    ['archive-lore-consolidation-recovery', getUnfinishedConsolidationCheckpoints().length > 0],
+    ['archive-lore-pending-progress', hasAnyPendingProgress()],
   ]) {
     const button = root.querySelector('#' + id);
     if (button) { button.hidden = !available; (button.closest('.al-feature-card') || button).hidden = !available; }
@@ -568,17 +562,17 @@ async function handleChatChanged(chatId) {
   }
   console.log(
     translate(
-      "STMemoryBooks: Chat changed - updating scene state",
-      "index.log.chatChanged",
+      "ArchiveLore: Chat changed - updating scene state",
+      "archiveLoreUI.index.log.chatChanged",
     ),
   );
   if (hasActiveStmbJobs()) {
     toastr.warning(
       translate(
         "Memory Books jobs are still active. Automatic memory collection may not run until you return or another trigger occurs.",
-        "STMemoryBooks_Jobs_ChatChangedActiveWarning",
+        "ArchiveLore_Jobs_ChatChangedActiveWarning",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
   }
 
@@ -591,13 +585,13 @@ async function handleChatChanged(chatId) {
   setTimeout(() => {
     try {
       flushDeferredQueuedAutoHideRanges().catch((error) => {
-        console.warn("STMemoryBooks: deferred auto-hide flush failed:", error);
+        console.warn("ArchiveLore: deferred auto-hide flush failed:", error);
       });
     } catch (error) {
       console.error(
         translate(
-          "STMemoryBooks: Error processing messages after chat change:",
-          "index.error.processingMessagesAfterChange",
+          "ArchiveLore: Error processing messages after chat change:",
+          "archiveLoreUI.index.error.processingMessagesAfterChange",
         ),
         error,
       );
@@ -628,16 +622,16 @@ async function handleCreateMemoryCommand(namedArgs, unnamedArgs) {
   if (markers.sceneStart == null || markers.sceneEnd == null) {
     console.error(
       translate(
-        "STMemoryBooks: No scene markers set for createMemory command",
-        "index.error.noSceneMarkersForCreate",
+        "ArchiveLore: No scene markers set for createMemory command",
+        "archiveLoreUI.index.error.noSceneMarkersForCreate",
       ),
     );
     toastr.error(
       translate(
         "No scene markers set. Use chevron buttons to mark start and end points first.",
-        "STMemoryBooks_NoSceneMarkersToastr",
+        "ArchiveLore_NoSceneMarkersToastr",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -662,9 +656,9 @@ function validateSceneMemoryRange(startId, endId) {
     toastr.error(
       translate(
         "Start message cannot be greater than end message",
-        "STMemoryBooks_StartGreaterThanEnd",
+        "ArchiveLore_StartGreaterThanEnd",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return false;
   }
@@ -676,7 +670,7 @@ function validateSceneMemoryRange(startId, endId) {
   if (startId < 0 || endId >= activeChat.length) {
     toastr.error(
       __st_t_tag`Message IDs out of range. Valid range: 0-${activeChat.length - 1}`,
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return false;
   }
@@ -686,9 +680,9 @@ function validateSceneMemoryRange(startId, endId) {
     toastr.error(
       translate(
         "One or more specified messages do not exist",
-        "STMemoryBooks_MessagesDoNotExist",
+        "ArchiveLore_MessagesDoNotExist",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return false;
   }
@@ -714,7 +708,7 @@ async function runSceneMemoryRange(startId, endId, options = {}) {
     return false;
   }
 
-  // Atomically set both scene markers for /scenememory
+  // Atomically set both scene markers for /archive-lore-scenememory
   setSceneRange(startId, endId);
 
   if (showSceneToast) {
@@ -724,7 +718,7 @@ async function runSceneMemoryRange(startId, endId, options = {}) {
       : "";
     toastr.info(
       __st_t_tag`Scene set: messages ${startId}-${endId}${contextMsg}`,
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
   }
 
@@ -805,7 +799,7 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
       let result;
       result=await addMemoryToLorebook(memory,validation,{
         ...automaticGroupAddOptions,stageOnly:true,
-        entryMetadata:{...automaticGroupAddOptions?.entryMetadata,STMB_dateCollection:batchMetadata},
+        entryMetadata:{...automaticGroupAddOptions?.entryMetadata,ARCHIVE_LORE_dateCollection:batchMetadata},
       });
       if (!result.success) throw Error(result.error || '날짜별 기억을 준비하지 못했습니다.');
       try {
@@ -816,7 +810,7 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
     // A single click remains one undoable collection, including a saved prefix
     // when a later request fails. Never label unsaved messages as collected.
     if (splitBatch) for (const entry of Object.values(primary.entries)) {
-      if (entry.STMB_dateCollection?.id === splitBatch.id && !entry[SIMPLE_DATE_MEMORY]) entry.STMB_dateCollection = {...batchMetadata};
+      if (entry.ARCHIVE_LORE_dateCollection?.id === splitBatch.id && !entry[SIMPLE_DATE_MEMORY]) entry.ARCHIVE_LORE_dateCollection = {...batchMetadata};
     }
     if (appendByDate) finishSimpleDateBatch(primary,batchMetadata);
     dateCollection.onProgress?.({phase:'saving',total:memories.length});
@@ -839,8 +833,8 @@ async function validateStmbCatchupNonInteractive(settings, chunks) {
 
   if (moduleSettings.showMemoryPreviews) {
     return translate(
-      "/stmb-catchup is non-interactive. Disable memory previews before running it.",
-      "STMemoryBooks_CatchupRequiresNoPreviews",
+      "/archive-lore-catchup is non-interactive. Disable memory previews before running it.",
+      "ArchiveLore_CatchupRequiresNoPreviews",
     );
   }
   const lorebookName = getCurrentCanonicalLorebookName();
@@ -851,24 +845,24 @@ async function validateStmbCatchupNonInteractive(settings, chunks) {
       : true);
 
   if (!lorebookName && !canAutoCreateLorebook) {
-    return __st_t_tag`/stmb-catchup is non-interactive. Select a valid chat-bound lorebook before running it.`;
+    return __st_t_tag`/archive-lore-catchup is non-interactive. Select a valid chat-bound lorebook before running it.`;
   }
 
   if (lorebookName) {
     try {
       const lorebookData = await loadWorldInfo(lorebookName);
       if (!lorebookData) {
-        return __st_t_tag`/stmb-catchup is non-interactive. The selected lorebook "${lorebookName}" could not be loaded.`;
+        return __st_t_tag`/archive-lore-catchup is non-interactive. The selected lorebook "${lorebookName}" could not be loaded.`;
       }
       if (
         Array.isArray(world_names) &&
         world_names.length > 0 &&
         !world_names.includes(lorebookName)
       ) {
-        return __st_t_tag`/stmb-catchup is non-interactive. Select a valid chat-bound lorebook before running it.`;
+        return __st_t_tag`/archive-lore-catchup is non-interactive. Select a valid chat-bound lorebook before running it.`;
       }
     } catch (error) {
-      return __st_t_tag`/stmb-catchup is non-interactive. The selected lorebook "${lorebookName}" could not be loaded: ${error.message}`;
+      return __st_t_tag`/archive-lore-catchup is non-interactive. The selected lorebook "${lorebookName}" could not be loaded: ${error.message}`;
     }
   }
 
@@ -884,16 +878,16 @@ async function validateStmbCatchupNonInteractive(settings, chunks) {
       );
       const validation = validateCompiledScene(compiledScene);
       if (!validation.valid) {
-        return __st_t_tag`/stmb-catchup cannot run non-interactively because chunk ${chunk.start}-${chunk.end} cannot be compiled: ${validation.errors.join(", ")}`;
+        return __st_t_tag`/archive-lore-catchup cannot run non-interactively because chunk ${chunk.start}-${chunk.end} cannot be compiled: ${validation.errors.join(", ")}`;
       }
 
       const stats = await getSceneStats(compiledScene);
       const estimatedTokens = Number(stats?.estimatedTokens ?? 0);
       if (estimatedTokens > tokenThreshold) {
-        return __st_t_tag`/stmb-catchup is non-interactive. Chunk ${chunk.start}-${chunk.end} is estimated at ${estimatedTokens} tokens, above the token warning threshold (${tokenThreshold}). Increase the threshold or use a smaller interval.`;
+        return __st_t_tag`/archive-lore-catchup is non-interactive. Chunk ${chunk.start}-${chunk.end} is estimated at ${estimatedTokens} tokens, above the token warning threshold (${tokenThreshold}). Increase the threshold or use a smaller interval.`;
       }
     } catch (error) {
-      return __st_t_tag`/stmb-catchup cannot run non-interactively because chunk ${chunk.start}-${chunk.end} cannot be compiled: ${error.message}`;
+      return __st_t_tag`/archive-lore-catchup cannot run non-interactively because chunk ${chunk.start}-${chunk.end} cannot be compiled: ${error.message}`;
     }
   }
 
@@ -906,10 +900,10 @@ async function handleSceneMemoryCommand(namedArgs, unnamedArgs) {
   if (!range) {
     toastr.error(
       translate(
-        "Missing range argument. Use: /scenememory X-Y (e.g., /scenememory 10-15)",
-        "STMemoryBooks_MissingRangeArgument",
+        "Missing range argument. Use: /archive-lore-scenememory X-Y (e.g., /archive-lore-scenememory 10-15)",
+        "ArchiveLore_MissingRangeArgument",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -919,10 +913,10 @@ async function handleSceneMemoryCommand(namedArgs, unnamedArgs) {
   if (!match) {
     toastr.error(
       translate(
-        "Invalid format. Use: /scenememory X-Y (e.g., /scenememory 10-15)",
-        "STMemoryBooks_InvalidFormat",
+        "Invalid format. Use: /archive-lore-scenememory X-Y (e.g., /archive-lore-scenememory 10-15)",
+        "ArchiveLore_InvalidFormat",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -933,10 +927,10 @@ async function handleSceneMemoryCommand(namedArgs, unnamedArgs) {
   if (!Number.isFinite(startId) || !Number.isFinite(endId)) {
     toastr.error(
       translate(
-        "Invalid message IDs parsed. Use: /scenememory X-Y (e.g., /scenememory 10-15)",
-        "STMemoryBooks_InvalidMessageIDs",
+        "Invalid message IDs parsed. Use: /archive-lore-scenememory X-Y (e.g., /archive-lore-scenememory 10-15)",
+        "ArchiveLore_InvalidMessageIDs",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -954,9 +948,9 @@ async function handleStmbCatchupCommand(namedArgs) {
       toastr.info(
         translate(
           "Memory creation is already in progress",
-          "STMemoryBooks_MemoryAlreadyInProgress",
+          "ArchiveLore_MemoryAlreadyInProgress",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -968,10 +962,10 @@ async function handleStmbCatchupCommand(namedArgs) {
     if (interval === null || startId === null || endId === null) {
       toastr.error(
         translate(
-          "Missing or invalid arguments. Use: /stmb-catchup interval=<chunk size> start=<message id> end=<message id>",
-          "STMemoryBooks_CatchupUsage",
+          "Missing or invalid arguments. Use: /archive-lore-catchup interval=<chunk size> start=<message id> end=<message id>",
+          "ArchiveLore_CatchupUsage",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -982,9 +976,9 @@ async function handleStmbCatchupCommand(namedArgs) {
         toastr.error(
           translate(
             "Group chat data not available, please wait a few seconds and try again.",
-            "STMemoryBooks_GroupChatDataUnavailable",
+            "ArchiveLore_GroupChatDataUnavailable",
           ),
-          translate("STMemoryBooks", "index.toast.title"),
+          translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
         );
         return "";
       }
@@ -992,9 +986,9 @@ async function handleStmbCatchupCommand(namedArgs) {
       toastr.error(
         translate(
           "This command can only be run in an active chat.",
-          "STMemoryBooks_CatchupRequiresChat",
+          "ArchiveLore_CatchupRequiresChat",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1004,9 +998,9 @@ async function handleStmbCatchupCommand(namedArgs) {
       toastr.error(
         translate(
           "There are no messages in this chat yet.",
-          "STMemoryBooks_SetHighest_NoMessages",
+          "ArchiveLore_SetHighest_NoMessages",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1015,9 +1009,9 @@ async function handleStmbCatchupCommand(namedArgs) {
       toastr.error(
         translate(
           "Interval must be a positive whole number.",
-          "STMemoryBooks_CatchupInvalidInterval",
+          "ArchiveLore_CatchupInvalidInterval",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1025,7 +1019,7 @@ async function handleStmbCatchupCommand(namedArgs) {
     if (startId < 0 || endId < 0) {
       toastr.error(
         __st_t_tag`Message IDs out of range. Valid range: 0-${lastIndex}`,
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1034,9 +1028,9 @@ async function handleStmbCatchupCommand(namedArgs) {
       toastr.error(
         translate(
           "Start message cannot be greater than end message",
-          "STMemoryBooks_StartGreaterThanEnd",
+          "ArchiveLore_StartGreaterThanEnd",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1044,7 +1038,7 @@ async function handleStmbCatchupCommand(namedArgs) {
     if (endId > lastIndex) {
       toastr.error(
         __st_t_tag`Message IDs out of range. Valid range: 0-${lastIndex}`,
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1055,7 +1049,7 @@ async function handleStmbCatchupCommand(namedArgs) {
       if (!chat[chunkStart] || !chat[chunkEnd]) {
         toastr.error(
           __st_t_tag`Cannot run catch-up chunk ${chunkStart}-${chunkEnd}: one or more boundary messages do not exist.`,
-          translate("STMemoryBooks", "index.toast.title"),
+          translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
         );
         return "";
       }
@@ -1074,21 +1068,21 @@ async function handleStmbCatchupCommand(namedArgs) {
     if (interactiveBlocker) {
       toastr.error(
         interactiveBlocker,
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
 
     toastr.info(
       __st_t_tag`STMB catch-up started: ${chunks.length} chunk${chunks.length === 1 ? "" : "s"}.`,
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
 
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
       toastr.info(
         __st_t_tag`Creating catch-up memory ${i + 1}/${chunks.length}: messages ${chunk.start}-${chunk.end}`,
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
 
       const success = canContinue() && await runSceneMemoryRange(chunk.start, chunk.end, {
@@ -1100,7 +1094,7 @@ async function handleStmbCatchupCommand(namedArgs) {
       if (!success || !canContinue()) {
         toastr.error(
           __st_t_tag`STMB catch-up stopped at messages ${chunk.start}-${chunk.end}.`,
-          translate("STMemoryBooks", "index.toast.title"),
+          translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
         );
         return "";
       }
@@ -1108,13 +1102,13 @@ async function handleStmbCatchupCommand(namedArgs) {
 
     toastr.success(
       __st_t_tag`STMB catch-up complete: ${chunks.length} chunk${chunks.length === 1 ? "" : "s"} processed.`,
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
   } catch (error) {
-    console.error("STMemoryBooks: /stmb-catchup failed:", error);
+    console.error("ArchiveLore: /archive-lore-catchup failed:", error);
     toastr.error(
-      __st_t_tag`Failed to run /stmb-catchup: ${error.message}`,
-      translate("STMemoryBooks", "index.toast.title"),
+      __st_t_tag`Failed to run /archive-lore-catchup: ${error.message}`,
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
   }
 
@@ -1129,9 +1123,9 @@ async function handleNextMemoryCommand(namedArgs, unnamedArgs) {
       toastr.info(
         translate(
           "Memory creation is already in progress",
-          "STMemoryBooks_MemoryAlreadyInProgress",
+          "ArchiveLore_MemoryAlreadyInProgress",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1144,9 +1138,9 @@ async function handleNextMemoryCommand(namedArgs, unnamedArgs) {
         toastr.error(
           translate(
             "No lorebook available: " + lorebookValidation.error,
-            "STMemoryBooks_NoLorebookAvailable",
+            "ArchiveLore_NoLorebookAvailable",
           ),
-          translate("STMemoryBooks", "index.toast.title"),
+          translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
         );
       }
       return "";
@@ -1160,9 +1154,9 @@ async function handleNextMemoryCommand(namedArgs, unnamedArgs) {
       toastr.info(
         translate(
           "There are no messages to summarize yet.",
-          "STMemoryBooks_NoMessagesToSummarize",
+          "ArchiveLore_NoMessagesToSummarize",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1179,9 +1173,9 @@ async function handleNextMemoryCommand(namedArgs, unnamedArgs) {
       toastr.info(
         translate(
           "No new messages since the last memory.",
-          "STMemoryBooks_NoNewMessagesSinceLastMemory",
+          "ArchiveLore_NoNewMessagesSinceLastMemory",
         ),
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1192,24 +1186,24 @@ async function handleNextMemoryCommand(namedArgs, unnamedArgs) {
   } catch (error) {
     console.error(
       translate(
-        "STMemoryBooks: /nextmemory failed:",
-        "index.error.nextMemoryFailed",
+        "ArchiveLore: /archive-lore-nextmemory failed:",
+        "archiveLoreUI.index.error.nextMemoryFailed",
       ),
       error,
     );
     toastr.error(
       translate(
-        "Failed to run /nextmemory: " + error.message,
-        "STMemoryBooks_NextMemoryFailed",
+        "Failed to run /archive-lore-nextmemory: " + error.message,
+        "ArchiveLore_NextMemoryFailed",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
   }
   return "";
 }
 
 /**
- * Slash: /stmb-stop
+ * Slash: /archive-lore-stop
  * Panic button: stop all in-flight STMB generation everywhere.
  */
 async function handleStmbStopCommand(namedArgs, unnamedArgs) {
@@ -1225,11 +1219,11 @@ async function handleStmbStopCommand(namedArgs, unnamedArgs) {
     stoppedCount > 0 || before > 0 || canceledJobs > 0
       ? translate(
           "STMB generation manually stopped by user.",
-          "STMemoryBooks_Stop_Stopped",
+          "ArchiveLore_Stop_Stopped",
         )
       : translate(
           "STMB stop issued, but no generation is in progress.",
-          "STMemoryBooks_Stop_None",
+          "ArchiveLore_Stop_None",
         );
 
   if (stoppedCount > 0 || before > 0 || canceledJobs > 0) {
@@ -1244,13 +1238,13 @@ async function handleStmbStopCommand(namedArgs, unnamedArgs) {
       /* noop */
     }
   }
-  toastr.info(msg, "STMemoryBooks");
-  console.log(`STMemoryBooks: ${msg}`);
+  toastr.info(msg, "ArchiveLore");
+  console.log(`ArchiveLore: ${msg}`);
   return "";
 }
 
 /**
- * Slash: /sideprompt (with optional name/range)
+ * Slash: /archive-lore-sideprompt (with optional name/range)
  * If no args, open a picker for discoverability.
  */
 async function handleSidePromptCommand(namedArgs, unnamedArgs) {
@@ -1258,10 +1252,10 @@ async function handleSidePromptCommand(namedArgs, unnamedArgs) {
   if (!raw) {
     toastr.info(
       translate(
-        'SidePrompt guide: Choose a quoted template name, then fill any prompted macros. Usage: /sideprompt "Name" {{macro}}="value" [X-Y].',
-        "STMemoryBooks_SidePromptGuide",
+        'SidePrompt guide: Choose a quoted template name, then fill any prompted macros. Usage: /archive-lore-sideprompt "Name" {{macro}}="value" [X-Y].',
+        "ArchiveLore_SidePromptGuide",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -1273,10 +1267,10 @@ async function handleSidePromptSetCommand(namedArgs, unnamedArgs) {
   if (!raw) {
     toastr.info(
       translate(
-        'SidePrompt set guide: Choose a quoted set name. Usage: /sideprompt-set "Name" [X-Y].',
-        "STMemoryBooks_SidePromptSetGuide",
+        'SidePrompt set guide: Choose a quoted set name. Usage: /archive-lore-sideprompt-set "Name" [X-Y].',
+        "ArchiveLore_SidePromptSetGuide",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -1288,10 +1282,10 @@ async function handleSidePromptMacroSetCommand(namedArgs, unnamedArgs) {
   if (!raw) {
     toastr.info(
       translate(
-        'SidePrompt macroset guide: Choose a quoted set name, then fill any prompted macros. Usage: /sideprompt-macroset "Name" {{macro}}="value" [X-Y].',
-        "STMemoryBooks_SidePromptMacroSetGuide",
+        'SidePrompt macroset guide: Choose a quoted set name, then fill any prompted macros. Usage: /archive-lore-sideprompt-macroset "Name" {{macro}}="value" [X-Y].',
+        "ArchiveLore_SidePromptMacroSetGuide",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -1299,8 +1293,8 @@ async function handleSidePromptMacroSetCommand(namedArgs, unnamedArgs) {
 }
 
 /**
- * Slash: /sideprompt-on and /sideprompt-off
- * Toggle the same underlying "enabled" flag as the UI checkbox (stmb-sp-edit-enabled).
+ * Slash: /archive-lore-sideprompt-on and /archive-lore-sideprompt-off
+ * Toggle the same underlying "enabled" flag as the UI checkbox (archive-lore-sp-edit-enabled).
  * Uses dynamic import to avoid modifying top-level imports.
  */
 async function handleSidePromptToggle(namedArgs, unnamedArgs, enabled) {
@@ -1309,11 +1303,11 @@ async function handleSidePromptToggle(namedArgs, unnamedArgs, enabled) {
     toastr.error(
       translate(
         enabled
-          ? 'Missing name. Use: /sideprompt-on "Name" OR /sideprompt-on all'
-          : 'Missing name. Use: /sideprompt-off "Name" OR /sideprompt-off all',
-        "STMemoryBooks_SidePromptToggle_MissingName",
+          ? 'Missing name. Use: /archive-lore-sideprompt-on "Name" OR /archive-lore-sideprompt-on all'
+          : 'Missing name. Use: /archive-lore-sideprompt-off "Name" OR /archive-lore-sideprompt-off all',
+        "ArchiveLore_SidePromptToggle_MissingName",
       ),
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
     return "";
   }
@@ -1332,13 +1326,13 @@ async function handleSidePromptToggle(namedArgs, unnamedArgs, enabled) {
         }
       }
       try {
-        window.dispatchEvent(new CustomEvent("stmb-sideprompts-updated"));
+        window.dispatchEvent(new CustomEvent("archive-lore-sideprompts-updated"));
       } catch (e) {
         /* noop */
       }
       toastr.success(
         __st_t_tag`${enabled ? "Enabled" : "Disabled"} ${changed} side prompt${changed === 1 ? "" : "s"}`,
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
@@ -1347,32 +1341,32 @@ async function handleSidePromptToggle(namedArgs, unnamedArgs, enabled) {
     if (!tpl) {
       toastr.error(
         __st_t_tag`Side Prompt not found: ${raw}`,
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
     if (tpl.enabled === enabled) {
       toastr.info(
         __st_t_tag`"${tpl.name}" is already ${enabled ? "enabled" : "disabled"}`,
-        translate("STMemoryBooks", "index.toast.title"),
+        translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
       );
       return "";
     }
     await upsertTemplate({ key: tpl.key, enabled });
     try {
-      window.dispatchEvent(new CustomEvent("stmb-sideprompts-updated"));
+      window.dispatchEvent(new CustomEvent("archive-lore-sideprompts-updated"));
     } catch (e) {
       /* noop */
     }
     toastr.success(
       __st_t_tag`${enabled ? "Enabled" : "Disabled"} "${tpl.name}"`,
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
   } catch (e) {
-    console.error("STMemoryBooks: sideprompt enable/disable failed:", e);
+    console.error("ArchiveLore: sideprompt enable/disable failed:", e);
     toastr.error(
       __st_t_tag`Failed to toggle side prompt: ${e.message}`,
-      translate("STMemoryBooks", "index.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.index.toast.title"),
     );
   }
   return "";
@@ -1419,8 +1413,8 @@ async function refreshSidePromptCache() {
         if (result.status === "fulfilled") return true;
         console.warn(
           translate(
-            "STMemoryBooks: side prompt cache refresh failed",
-            "index.warn.sidePromptCacheRefreshFailed",
+            "ArchiveLore: side prompt cache refresh failed",
+            "archiveLoreUI.index.warn.sidePromptCacheRefreshFailed",
           ),
           result.reason,
         );
@@ -1430,14 +1424,14 @@ async function refreshSidePromptCache() {
   } catch (e) {
     console.warn(
       translate(
-        "STMemoryBooks: side prompt cache refresh failed",
-        "index.warn.sidePromptCacheRefreshFailed",
+        "ArchiveLore: side prompt cache refresh failed",
+        "archiveLoreUI.index.warn.sidePromptCacheRefreshFailed",
       ),
       e,
     );
   }
 }
-window.addEventListener("stmb-sideprompts-updated", refreshSidePromptCache);
+window.addEventListener("archive-lore-sideprompts-updated", refreshSidePromptCache);
 // Preload cache early so suggestions are available even before init() completes
 try {
   refreshSidePromptCache();
@@ -1571,18 +1565,18 @@ function getSPTriggersSummary(tpl) {
  * Initialize and validate extension settings
  */
 function initializeSettings() {
-  extension_settings.STMemoryBooks =
-    extension_settings.STMemoryBooks || deepClone(defaultSettings);
-  if (globalThis.archiveLoreFork && migrateArchiveLoreTitleFormat(extension_settings.STMemoryBooks)) {
+  extension_settings.ArchiveLore =
+    extension_settings.ArchiveLore || deepClone(defaultSettings);
+  if (globalThis.archiveLoreFork && migrateArchiveLoreTitleFormat(extension_settings.ArchiveLore)) {
     saveSettingsDebounced();
   }
 
   // Migration logic for versions 3-4: Add dynamic profile and clean up titleFormat
-  const currentVersion = extension_settings.STMemoryBooks.migrationVersion ?? 1;
+  const currentVersion = extension_settings.ArchiveLore.migrationVersion ?? 1;
   if (currentVersion < 4) {
     // Check if dynamic profile already exists (in case of partial migration)
     const hasBuiltinCurrentSTProfile =
-      extension_settings.STMemoryBooks.profiles?.some(
+      extension_settings.ArchiveLore.profiles?.some(
         (p) =>
           p?.isBuiltinCurrentST ||
           p?.useDynamicSTSettings ||
@@ -1592,8 +1586,8 @@ function initializeSettings() {
 
     if (!hasBuiltinCurrentSTProfile) {
       // Add dynamic profile for existing installations
-      if (!extension_settings.STMemoryBooks.profiles) {
-        extension_settings.STMemoryBooks.profiles = [];
+      if (!extension_settings.ArchiveLore.profiles) {
+        extension_settings.ArchiveLore.profiles = [];
       }
 
       // Insert dynamic profile at the beginning of the array
@@ -1612,11 +1606,11 @@ function initializeSettings() {
         delayUntilRecursion: false,
       };
 
-      extension_settings.STMemoryBooks.profiles.unshift(dynamicProfile);
+      extension_settings.ArchiveLore.profiles.unshift(dynamicProfile);
 
       // Adjust default profile index since we inserted at the beginning
-      if (extension_settings.STMemoryBooks.defaultProfile !== undefined) {
-        extension_settings.STMemoryBooks.defaultProfile += 1;
+      if (extension_settings.ArchiveLore.defaultProfile !== undefined) {
+        extension_settings.ArchiveLore.defaultProfile += 1;
       }
 
       console.log(
@@ -1625,14 +1619,14 @@ function initializeSettings() {
     }
 
     // Update migration version
-    extension_settings.STMemoryBooks.migrationVersion = 4;
+    extension_settings.ArchiveLore.migrationVersion = 4;
     saveSettingsDebounced();
   }
 
   // If this is a fresh install (no profiles), create default profile that dynamically uses ST settings
   if (
-    !extension_settings.STMemoryBooks.profiles ||
-    extension_settings.STMemoryBooks.profiles.length === 0
+    !extension_settings.ArchiveLore.profiles ||
+    extension_settings.ArchiveLore.profiles.length === 0
   ) {
     const dynamicProfile = {
       name: "Current SillyTavern Settings",
@@ -1649,17 +1643,17 @@ function initializeSettings() {
       delayUntilRecursion: false,
     };
 
-    extension_settings.STMemoryBooks.profiles = [dynamicProfile];
+    extension_settings.ArchiveLore.profiles = [dynamicProfile];
     console.log(
       __st_t_tag`${MODULE_NAME}: Created dynamic profile for fresh installation`,
     );
   }
 
-  const validationResult = validateSettings(extension_settings.STMemoryBooks);
+  const validationResult = validateSettings(extension_settings.ArchiveLore);
 
   // Also validate profiles structure
   const profileValidation = validateAndFixProfiles(
-    extension_settings.STMemoryBooks,
+    extension_settings.ArchiveLore,
   );
   if (profileValidation.fixes.length > 0) {
     console.log(
@@ -2036,7 +2030,7 @@ async function syncStloCharacterFilterTargets(targets) {
         if (!lorebookData) {
           throw new Error(translate(
             "Failed to load the selected lorebook.",
-            "STMemoryBooks_Error_FailedToLoadSelectedLorebook",
+            "ArchiveLore_Error_FailedToLoadSelectedLorebook",
           ));
         }
 
@@ -2050,7 +2044,7 @@ async function syncStloCharacterFilterTargets(targets) {
         results.push({ lorebookName, ...result });
       } catch (error) {
         throw new Error(tr(
-          "STMemoryBooks_GroupCharacterLorebookStloSyncFailed",
+          "ArchiveLore_GroupCharacterLorebookStloSyncFailed",
           'Failed to update STLO character filters for "{{lorebookName}}": {{message}}',
           { lorebookName, message: error?.message || String(error) },
         ));
@@ -2143,25 +2137,25 @@ async function confirmPartialGroupConsolidation(readyItems, skippedItems, target
     .map((item) => `<li>${escapeHtml(item.lorebookName)} (${item.count}/${item.requiredMin})</li>`)
     .join("");
   const content = `
-    <h3>${escapeHtml(translate("Some lorebooks are below the threshold", "STMemoryBooks_GroupConsolidation_PartialTitle"))}</h3>
-    <p>${escapeHtml(tr("STMemoryBooks_GroupConsolidation_PartialDesc", "Some bound lorebooks do not have enough eligible entries to create a {{targetLabel}}. Continue with the ready lorebooks?", { targetLabel }))}</p>
+    <h3>${escapeHtml(translate("Some lorebooks are below the threshold", "ArchiveLore_GroupConsolidation_PartialTitle"))}</h3>
+    <p>${escapeHtml(tr("ArchiveLore_GroupConsolidation_PartialDesc", "Some bound lorebooks do not have enough eligible entries to create a {{targetLabel}}. Continue with the ready lorebooks?", { targetLabel }))}</p>
     <div class="world_entry_form_control">
-      <strong>${escapeHtml(translate("Ready", "STMemoryBooks_Ready"))}</strong>
+      <strong>${escapeHtml(translate("Ready", "ArchiveLore_Ready"))}</strong>
       <ul>${readyList}</ul>
-      <strong>${escapeHtml(translate("Skipped", "STMemoryBooks_Skipped"))}</strong>
+      <strong>${escapeHtml(translate("Skipped", "ArchiveLore_Skipped"))}</strong>
       <ul>${skippedList}</ul>
     </div>
   `;
   const popup = new Popup(DOMPurify.sanitize(content), POPUP_TYPE.CONFIRM, "", {
-    okButton: translate("Continue", "STMemoryBooks_Continue"),
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+    okButton: translate("Continue", "ArchiveLore_Continue"),
+    cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
   });
   return await popup.show() === POPUP_RESULT.AFFIRMATIVE;
 }
 
 function getEntryCanonicalNumber(entry) {
   if (!entry || typeof entry !== "object") return null;
-  const direct = Number(entry.STMB_canonicalMemoryNumber ?? entry.STMB_memoryNumber);
+  const direct = Number(entry.ARCHIVE_LORE_canonicalMemoryNumber ?? entry.ARCHIVE_LORE_memoryNumber);
   if (Number.isFinite(direct) && direct > 0) return Math.trunc(direct);
   const title = String(entry.comment || "");
   const bracket = title.match(/\[(\d+)\]/);
@@ -2200,7 +2194,7 @@ function withCharacterGapMarkers(entries, groupLorebookData, memberOrMembers) {
 
   const characterName = formatManualGroupMemberNames(members);
   const markerText = tr(
-    "STMemoryBooks_GroupConsolidation_GapPrompt",
+    "ArchiveLore_GroupConsolidation_GapPrompt",
     "Some summaries are omitted because {{characterName}} did not participate in them. Treat each omission as a chronological gap, not as context the listed character or characters should know.",
     { characterName },
   );
@@ -2213,7 +2207,7 @@ function withCharacterGapMarkers(entries, groupLorebookData, memberOrMembers) {
     id: `gap-${markerKey || characterName}-${number}`,
     order: number - 0.5,
     title: tr(
-      "STMemoryBooks_GroupConsolidation_GapTitle",
+      "ArchiveLore_GroupConsolidation_GapTitle",
       "Skipped summaries before {{number}}",
       { number: String(number).padStart(3, "0") },
     ),
@@ -2298,18 +2292,18 @@ async function showAndGetMemorySettings(
 
     if (profileSettings.useDynamicSTSettings) {
       console.log(
-        "STMemoryBooks: Using dynamic ST settings profile - current settings:",
+        "ArchiveLore: Using dynamic ST settings profile - current settings:",
         profileSettings.effectiveConnection,
       );
     } else {
       console.log(
-        "STMemoryBooks: Using current SillyTavern settings override for memory creation",
+        "ArchiveLore: Using current SillyTavern settings override for memory creation",
       );
     }
   } else {
     profileSettings.effectiveConnection = { ...profileSettings.connection };
     console.log(
-      "STMemoryBooks: Using profile connection settings for memory creation",
+      "ArchiveLore: Using profile connection settings for memory creation",
     );
   }
 
@@ -2334,38 +2328,38 @@ function getRegenerationDisabledMessage(eligibility) {
     case "active-parent":
       return translate(
         "Delete the parent consolidation before regenerating this entry.",
-        "STMemoryBooks_Regeneration_BlockedByParent",
+        "ArchiveLore_Regeneration_BlockedByParent",
       );
     case "missing-sources":
     case "wrong-source-tier":
       return translate(
         "The complete set of source entries cannot be recovered.",
-        "STMemoryBooks_Regeneration_MissingSources",
+        "ArchiveLore_Regeneration_MissingSources",
       );
     case "missing-number":
       return translate(
         "The original memory number cannot be determined.",
-        "STMemoryBooks_Regeneration_MissingNumber",
+        "ArchiveLore_Regeneration_MissingNumber",
       );
     case "missing-range":
       return translate(
         "The original chat range is missing or invalid.",
-        "STMemoryBooks_Regeneration_MissingRange",
+        "ArchiveLore_Regeneration_MissingRange",
       );
     case "invalid-sideprompt-snapshot":
       return translate(
         "The saved side-prompt run snapshot is invalid. Run the side prompt again to replace it.",
-        "STMemoryBooks_SidePromptRegeneration_InvalidSnapshot",
+        "ArchiveLore_SidePromptRegeneration_InvalidSnapshot",
       );
     case "missing-sideprompt-snapshot":
       return translate(
         "Run this side prompt once to enable regeneration.",
-        "STMemoryBooks_SidePromptRegeneration_MissingSnapshot",
+        "ArchiveLore_SidePromptRegeneration_MissingSnapshot",
       );
     default:
       return translate(
         "This entry cannot be regenerated.",
-        "STMemoryBooks_Regeneration_Unavailable",
+        "ArchiveLore_Regeneration_Unavailable",
       );
   }
 }
@@ -2396,19 +2390,19 @@ async function refreshLorebookRegenerationActions() {
     const entry = getEntryByUid(lorebookData, uid, regenerationIndexes);
     const uidDisplay = row.querySelector(".world_entry_form_uid_value");
     if (!entry || !uidDisplay) continue;
-    if (Object.hasOwn(entry, "STMB_clipReview")) continue;
+    if (Object.hasOwn(entry, "ARCHIVE_LORE_clipReview")) continue;
     let eligibility = getRegenerationEligibility(entry, lorebookData, regenerationIndexes);
     const isSidePrompt = eligibility.kind === "sidePrompt" || isSidePromptEntryTitle(entry.comment);
-    if (entry.stmemorybooks !== true && !isSidePrompt) continue;
+    if (entry.archiveLoreMemory !== true && !isSidePrompt) continue;
     if (isSidePrompt && !Object.hasOwn(entry, SIDE_PROMPT_REGENERATION_METADATA_KEY)) {
       eligibility = { eligible: false, reason: "missing-sideprompt-snapshot" };
     }
 
-    let button = row.querySelector(".stmb-regenerate-entry");
+    let button = row.querySelector(".archive-lore-regenerate-entry");
     if (!button) {
       button = document.createElement("button");
       button.type = "button";
-      button.className = "menu_button stmb-regenerate-entry";
+      button.className = "menu_button archive-lore-regenerate-entry";
       button.innerHTML = '<i class="fa-solid fa-rotate-right"></i> <span></span>';
       uidDisplay.insertAdjacentElement("afterend", button);
     }
@@ -2416,8 +2410,8 @@ async function refreshLorebookRegenerationActions() {
     button.dataset.entryUid = String(uid);
     button.dataset.entryKind = isSidePrompt ? "sidePrompt" : "memory";
     const buttonText = isSidePrompt
-      ? translate("Regenerate side prompt", "STMemoryBooks_SidePromptRegeneration_Button")
-      : translate("Regenerate memory", "STMemoryBooks_Regeneration_Button");
+      ? translate("Regenerate side prompt", "ArchiveLore_SidePromptRegeneration_Button")
+      : translate("Regenerate memory", "ArchiveLore_Regeneration_Button");
     const buttonLabel = button.querySelector("span");
     if (buttonLabel && buttonLabel.textContent !== buttonText) {
       buttonLabel.textContent = buttonText;
@@ -2426,7 +2420,7 @@ async function refreshLorebookRegenerationActions() {
     button.title = eligibility.eligible
       ? translate(
           "Generate a replacement using current settings. Approval is always required.",
-          "STMemoryBooks_Regeneration_ButtonTooltip",
+          "ArchiveLore_Regeneration_ButtonTooltip",
         )
       : getRegenerationDisabledMessage(eligibility);
   }
@@ -2438,7 +2432,7 @@ function initializeLorebookRegenerationObserver() {
   if (!observerRoot) return;
   lorebookRegenerationObserver = new MutationObserver(scheduleLorebookRegenerationActionsRefresh);
   lorebookRegenerationObserver.observe(observerRoot, { childList: true, subtree: true });
-  $("#world_editor_select").on("change.stmb-regeneration", scheduleLorebookRegenerationActionsRefresh);
+  $("#world_editor_select").on("change.archive-lore-regeneration", scheduleLorebookRegenerationActionsRefresh);
   scheduleLorebookRegenerationActionsRefresh();
 }
 
@@ -2447,7 +2441,7 @@ function cleanupLorebookRegenerationObserver() {
   lorebookRegenerationObserver = null;
   clearTimeout(lorebookRegenerationRefreshTimer);
   lorebookRegenerationRefreshTimer = null;
-  $("#world_editor_select").off(".stmb-regeneration");
+  $("#world_editor_select").off(".archive-lore-regeneration");
 }
 
 function fingerprintChatRange(start, end) {
@@ -2461,8 +2455,8 @@ function fingerprintChatRange(start, end) {
 
 async function showRegenerationVisibilityGuidance(start, end) {
   const body = tr('ArchiveLore_UnhideRangeManually', 'Messages {{start}}–{{end}} are hidden. Run /unhide {{start}}-{{end}} in chat, then try again.', { start, end });
-  const content = '<h3>' + escapeHtml(translate('No visible messages in the original range', 'STMemoryBooks_Regeneration_NoVisibleTitle')) + '</h3><p>' + escapeHtml(body) + '</p>';
-  await markStmbPopup(new Popup(content, POPUP_TYPE.TEXT, '', {okButton:false,cancelButton:translate('Close','STMemoryBooks_Close')})).show();
+  const content = '<h3>' + escapeHtml(translate('No visible messages in the original range', 'ArchiveLore_Regeneration_NoVisibleTitle')) + '</h3><p>' + escapeHtml(body) + '</p>';
+  await markStmbPopup(new Popup(content, POPUP_TYPE.TEXT, '', {okButton:false,cancelButton:translate('Close','ArchiveLore_Close')})).show();
 }
 
 function getCurrentChatLorebookNames(settings, route = getArchiveLoreBookRoute()) {
@@ -2486,7 +2480,7 @@ async function findLinkedManualGroupEntries(lorebookName, entry) {
   const groupSnapshot = ({ bindings: {} });
 
   const candidates = new Set([
-    String(entry?.STMB_canonicalLorebook || "").trim(),
+    String(entry?.ARCHIVE_LORE_canonicalLorebook || "").trim(),
     String(markers.manualLorebook || "").trim(),
     ...Object.values(groupSnapshot.bindings || {})
       .map(value => String(value || "").trim()),
@@ -2520,21 +2514,21 @@ async function findLinkedManualGroupEntries(lorebookName, entry) {
 async function showGroupRegenerationScopePopup(linkedEntries) {
   const count = Array.isArray(linkedEntries) ? linkedEntries.length : 0;
   const content = DOMPurify.sanitize(`
-    <h3>${escapeHtml(translate("Regenerate linked group memory", "STMemoryBooks_Regeneration_GroupChoiceTitle"))}</h3>
+    <h3>${escapeHtml(translate("Regenerate linked group memory", "ArchiveLore_Regeneration_GroupChoiceTitle"))}</h3>
     <p>${escapeHtml(tr(
-      "STMemoryBooks_Regeneration_GroupChoiceBody",
+      "ArchiveLore_Regeneration_GroupChoiceBody",
       "This group-chat memory has {{count}} linked character entries. What should be regenerated?",
       { count },
     ))}</p>
   `);
   const popup = new Popup(content, POPUP_TYPE.TEXT, "", {
     okButton: false,
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+    cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
     customButtons: [
       {
         text: translate(
           "Regenerate this entry only",
-          "STMemoryBooks_Regeneration_GroupChoiceEntryOnly",
+          "ArchiveLore_Regeneration_GroupChoiceEntryOnly",
         ),
         result: POPUP_RESULT.CUSTOM1,
         classes: ["menu_button"],
@@ -2542,7 +2536,7 @@ async function showGroupRegenerationScopePopup(linkedEntries) {
       {
         text: translate(
           "Regenerate this entry and the characters' entries",
-          "STMemoryBooks_Regeneration_GroupChoiceAll",
+          "ArchiveLore_Regeneration_GroupChoiceAll",
         ),
         result: POPUP_RESULT.CUSTOM2,
         classes: ["menu_button"],
@@ -2558,7 +2552,7 @@ async function showGroupRegenerationScopePopup(linkedEntries) {
 
 function getCurrentSummaryTitleFormat(tier) {
   return Number(tier) === 1
-    ? extension_settings?.STMemoryBooks?.arcTitleFormat || getDefaultSummaryTitleFormat(tier)
+    ? extension_settings?.ArchiveLore?.arcTitleFormat || getDefaultSummaryTitleFormat(tier)
     : getDefaultSummaryTitleFormat(tier);
 }
 
@@ -2573,7 +2567,7 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
   )) {
     throw new Error(translate(
       "This memory does not belong to the current chat. Open its source chat before regenerating it.",
-      "STMemoryBooks_Regeneration_WrongChat",
+      "ArchiveLore_Regeneration_WrongChat",
     ));
   }
   if (!validateSceneMemoryRange(eligibility.sceneStart, eligibility.sceneEnd)) return null;
@@ -2585,7 +2579,7 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
     });
   if (!visibility.ok) {
     if (visibility.error) {
-      console.warn("STMemoryBooks: regeneration /unhide failed:", visibility.error);
+      console.warn("ArchiveLore: regeneration /unhide failed:", visibility.error);
     }
     await showRegenerationVisibilityGuidance(eligibility.sceneStart, eligibility.sceneEnd);
     return null;
@@ -2635,12 +2629,12 @@ async function prepareBaseRegenerationDraft(lorebookName, lorebookData, entry, e
   const characterNames = Array.isArray(entry?.characterFilter?.names)
     ? entry.characterFilter.names.filter(Boolean)
     : [];
-  const narratorOwnerIds = Array.isArray(entry?.STMB_narratorOwnerIds)
-    ? entry.STMB_narratorOwnerIds.filter(Boolean)
+  const narratorOwnerIds = Array.isArray(entry?.ARCHIVE_LORE_narratorOwnerIds)
+    ? entry.ARCHIVE_LORE_narratorOwnerIds.filter(Boolean)
     : [];
   const narratorParticipantIds = narratorOwnerIds.length > 0
     ? narratorOwnerIds
-    : (Array.isArray(entry?.STMB_narratorParticipantIds) ? entry.STMB_narratorParticipantIds.filter(Boolean) : []);
+    : (Array.isArray(entry?.ARCHIVE_LORE_narratorParticipantIds) ? entry.ARCHIVE_LORE_narratorParticipantIds.filter(Boolean) : []);
 
   compiledScene.metadata = {
     ...(compiledScene.metadata || {}),
@@ -2686,8 +2680,8 @@ async function generateBaseRegenerationDraft(prepared, task) {
   const isQueued = typeof task.throwIfCancelled === "function";
   if (!isQueued) {
     toastr.info(
-      translate("Regenerating memory...", "STMemoryBooks_Regeneration_Working"),
-      "STMemoryBooks",
+      translate("Regenerating memory...", "ArchiveLore_Regeneration_Working"),
+      "ArchiveLore",
       { timeOut: 0 },
     );
   }
@@ -2757,8 +2751,8 @@ async function prepareConsolidationRegenerationDraft(lorebookData, eligibility, 
 async function generateConsolidationRegenerationDraft(prepared, task) {
   if (typeof task.throwIfCancelled !== "function") {
     toastr.info(
-      translate("Regenerating consolidation...", "STMemoryBooks_Regeneration_WorkingConsolidation"),
-      "STMemoryBooks",
+      translate("Regenerating consolidation...", "ArchiveLore_Regeneration_WorkingConsolidation"),
+      "ArchiveLore",
       { timeOut: 0 },
     );
   }
@@ -2775,7 +2769,7 @@ async function generateConsolidationRegenerationDraft(prepared, task) {
   if (candidates.length !== 1) {
     throw new Error(translate(
       "Single Consolidation Analysis must generate exactly one consolidation.",
-      "STMemoryBooks_Regeneration_SingleResultRequired",
+      "ArchiveLore_Regeneration_SingleResultRequired",
     ));
   }
   const candidate = candidates[0];
@@ -2803,7 +2797,7 @@ async function prepareSidePromptRegenerationDraft(entry, eligibility, options = 
   if (String(eligibility.snapshot.chatId) !== String(currentSceneRequest.chatId || "")) {
     throw new Error(translate(
       "This side prompt does not belong to the current chat. Open its source chat before regenerating it.",
-      "STMemoryBooks_SidePromptRegeneration_WrongChat",
+      "ArchiveLore_SidePromptRegeneration_WrongChat",
     ));
   }
   if (!validateSceneMemoryRange(eligibility.sceneStart, eligibility.sceneEnd)) return null;
@@ -2815,7 +2809,7 @@ async function prepareSidePromptRegenerationDraft(entry, eligibility, options = 
     });
   if (!visibility.ok) {
     if (visibility.error) {
-      console.warn("STMemoryBooks: side-prompt regeneration /unhide failed:", visibility.error);
+      console.warn("ArchiveLore: side-prompt regeneration /unhide failed:", visibility.error);
     }
     await showRegenerationVisibilityGuidance(
       eligibility.sceneStart,
@@ -2862,9 +2856,9 @@ async function generateSidePromptRegenerationDraft(prepared, task) {
     toastr.info(
       translate(
         "Regenerating side prompt...",
-        "STMemoryBooks_SidePromptRegeneration_Working",
+        "ArchiveLore_SidePromptRegeneration_Working",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
       { timeOut: 0 },
     );
   }
@@ -2936,7 +2930,7 @@ async function commitRegeneratedLorebookEntry({
     ) {
       throw new Error(translate(
         "The source chat messages changed while regeneration was running. Nothing was overwritten.",
-        "STMemoryBooks_Regeneration_ChatChanged",
+        "ArchiveLore_Regeneration_ChatChanged",
       ));
     }
     const freshData = await loadWorldInfo(lorebookName);
@@ -2944,7 +2938,7 @@ async function commitRegeneratedLorebookEntry({
     if (!freshEntry || fingerprintRegenerationEntry(freshEntry) !== targetFingerprint) {
       throw new Error(translate(
         "The target entry changed while regeneration was running. Nothing was overwritten.",
-        "STMemoryBooks_Regeneration_TargetChanged",
+        "ArchiveLore_Regeneration_TargetChanged",
       ));
     }
     const eligibility = getRegenerationEligibility(freshEntry, freshData);
@@ -2957,7 +2951,7 @@ async function commitRegeneratedLorebookEntry({
     ) {
       throw new Error(translate(
         "The consolidation source set changed while regeneration was running. Nothing was overwritten.",
-        "STMemoryBooks_Regeneration_SourceChanged",
+        "ArchiveLore_Regeneration_SourceChanged",
       ));
     }
     for (const sourceUid of sourceUids) {
@@ -2965,7 +2959,7 @@ async function commitRegeneratedLorebookEntry({
       if (!source || fingerprintRegenerationEntry(source) !== sourceFingerprints[sourceUid]) {
         throw new Error(translate(
           "A source entry changed while regeneration was running. Nothing was overwritten.",
-          "STMemoryBooks_Regeneration_SourceChanged",
+          "ArchiveLore_Regeneration_SourceChanged",
         ));
       }
     }
@@ -2981,7 +2975,7 @@ async function commitRegeneratedLorebookEntry({
       try {
         await Promise.resolve(reloadEditor(lorebookName));
       } catch (error) {
-        console.warn("STMemoryBooks: regenerated entry was saved, but the lorebook editor did not refresh:", error);
+        console.warn("ArchiveLore: regenerated entry was saved, but the lorebook editor did not refresh:", error);
       }
     }
   });
@@ -3061,8 +3055,8 @@ async function handleLorebookEntryRegeneration(button) {
   const memoryBooksContext = getCurrentMemoryBooksContext();
   if (isProcessingMemory || isProcessingArc) {
     toastr.warning(
-      translate("Memory generation is already in progress.", "STMemoryBooks_ManualFix_InProgress"),
-      "STMemoryBooks",
+      translate("Memory generation is already in progress.", "ArchiveLore_ManualFix_InProgress"),
+      "ArchiveLore",
     );
     return;
   }
@@ -3099,11 +3093,11 @@ async function handleLorebookEntryRegeneration(button) {
       buttonLabel.textContent = entryKind === "sidePrompt"
         ? translate(
             "Regenerating side prompt...",
-            "STMemoryBooks_SidePromptRegeneration_Working",
+            "ArchiveLore_SidePromptRegeneration_Working",
           )
         : translate(
             "Regenerating memory...",
-            "STMemoryBooks_Regeneration_Working",
+            "ArchiveLore_Regeneration_Working",
           );
     }
 
@@ -3159,8 +3153,8 @@ async function handleLorebookEntryRegeneration(button) {
         enqueueStmbJob({
           type: "regeneration",
           title: entryKind === "sidePrompt"
-            ? translate("Regenerate side prompt", "STMemoryBooks_SidePromptRegeneration_Button")
-            : translate("Regenerate memory", "STMemoryBooks_Regeneration_Button"),
+            ? translate("Regenerate side prompt", "ArchiveLore_SidePromptRegeneration_Button")
+            : translate("Regenerate memory", "ArchiveLore_Regeneration_Button"),
           detail: String(target.entry.comment || ""),
           chatRef,
           chatKey: getStmbChatKey(chatRef),
@@ -3185,12 +3179,12 @@ async function handleLorebookEntryRegeneration(button) {
       toastr.info(
         preparedTargets.length > 1
           ? tr(
-              "STMemoryBooks_Regeneration_JobsQueuedMany",
+              "ArchiveLore_Regeneration_JobsQueuedMany",
               "{{count}} linked memory regeneration jobs queued.",
               { count: preparedTargets.length },
             )
-          : translate("Memory job queued.", "STMemoryBooks_Jobs_MemoryQueued"),
-        "STMemoryBooks",
+          : translate("Memory job queued.", "ArchiveLore_Jobs_MemoryQueued"),
+        "ArchiveLore",
       );
       return;
     }
@@ -3234,47 +3228,47 @@ async function handleLorebookEntryRegeneration(button) {
       try {
         await Promise.resolve(reloadEditor(lorebookName));
       } catch (error) {
-        console.warn("STMemoryBooks: linked entries were saved, but the group lorebook editor did not refresh:", error);
+        console.warn("ArchiveLore: linked entries were saved, but the group lorebook editor did not refresh:", error);
       }
     }
     toastr.success(
       approvedTargets.length > 1
         ? tr(
-            "STMemoryBooks_Regeneration_SuccessMany",
+            "ArchiveLore_Regeneration_SuccessMany",
             "{{count}} linked memory entries regenerated successfully.",
             { count: approvedTargets.length },
           )
         : entryKind === "sidePrompt"
         ? translate(
             "Side prompt regenerated successfully.",
-            "STMemoryBooks_SidePromptRegeneration_Success",
+            "ArchiveLore_SidePromptRegeneration_Success",
           )
-        : translate("Memory regenerated successfully.", "STMemoryBooks_Regeneration_Success"),
-      "STMemoryBooks",
+        : translate("Memory regenerated successfully.", "ArchiveLore_Regeneration_Success"),
+      "ArchiveLore",
     );
   } catch (error) {
     if (!isStmbStopError(error)) {
       toastr.clear();
-      console.error("STMemoryBooks: entry regeneration failed:", error);
-      const sidePromptError = error?.code === "STMB_SIDE_PROMPT_TEMPLATE_MISSING"
+      console.error("ArchiveLore: entry regeneration failed:", error);
+      const sidePromptError = error?.code === "ARCHIVE_LORE_SIDE_PROMPT_TEMPLATE_MISSING"
         ? translate(
             "The side-prompt template used for this run no longer exists.",
-            "STMemoryBooks_SidePromptRegeneration_MissingTemplate",
+            "ArchiveLore_SidePromptRegeneration_MissingTemplate",
           )
-        : error?.code === "STMB_SIDE_PROMPT_REGENERATION_BLANK"
+        : error?.code === "ARCHIVE_LORE_SIDE_PROMPT_REGENERATION_BLANK"
           ? translate(
               "The regenerated side prompt was blank. Nothing was overwritten.",
-              "STMemoryBooks_SidePromptRegeneration_Blank",
+              "ArchiveLore_SidePromptRegeneration_Blank",
             )
           : null;
       toastr.error(
         sidePromptError || error?.message || (entryKind === "sidePrompt"
           ? translate(
               "Side-prompt regeneration failed.",
-              "STMemoryBooks_SidePromptRegeneration_Failed",
+              "ArchiveLore_SidePromptRegeneration_Failed",
             )
-          : translate("Memory regeneration failed.", "STMemoryBooks_Regeneration_Failed")),
-        "STMemoryBooks",
+          : translate("Memory regeneration failed.", "ArchiveLore_Regeneration_Failed")),
+        "ArchiveLore",
       );
     }
   } finally {
@@ -3288,11 +3282,11 @@ async function handleLorebookEntryRegeneration(button) {
       buttonLabel.textContent = entryKind === "sidePrompt"
         ? translate(
             "Regenerate side prompt",
-            "STMemoryBooks_SidePromptRegeneration_Button",
+            "ArchiveLore_SidePromptRegeneration_Button",
           )
         : translate(
             "Regenerate memory",
-            "STMemoryBooks_Regeneration_Button",
+            "ArchiveLore_Regeneration_Button",
           );
     }
     scheduleLorebookRegenerationActionsRefresh();
@@ -3435,7 +3429,7 @@ async function executeMemoryGeneration(
         let updated = 0;
         const allEntries = Object.values(lorebookValidation.data.entries || {});
         for (const entry of allEntries) {
-          if (entry && entry.stmemorybooks === true) {
+          if (entry && entry.archiveLoreMemory === true) {
             examined++;
             const prevChanged = entry.preventRecursion !== targetPrevent;
             const delayChanged = entry.delayUntilRecursion !== targetDelay;
@@ -3463,14 +3457,14 @@ async function executeMemoryGeneration(
             }
           } catch (e) {
             console.warn(
-              "STMemoryBooks: Failed to save lorebook during recursion conversion:",
+              "ArchiveLore: Failed to save lorebook during recursion conversion:",
               e,
             );
           }
           try {
             toastr.info(
               __st_t_tag`Updated recursion flags on ${updated} of ${examined} memory entr${updated === 1 ? "y" : "ies"}`,
-              "STMemoryBooks",
+              "ArchiveLore",
             );
           } catch (e) {
             /* noop */
@@ -3479,7 +3473,7 @@ async function executeMemoryGeneration(
       }
     }
   } catch (e) {
-    console.warn("STMemoryBooks: convertExistingRecursion check failed:", e);
+    console.warn("ArchiveLore: convertExistingRecursion check failed:", e);
   }
 
   const maxRetries = MEMORY_GENERATION.MAX_RETRIES;
@@ -3534,19 +3528,19 @@ async function executeMemoryGeneration(
         if (memoryFetchResult.actualCount < memoryFetchResult.requestedCount) {
           toastr.warning(
             __st_t_tag`Only ${memoryFetchResult.actualCount} of ${memoryFetchResult.requestedCount} requested memories available`,
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
         console.log(
-          `STMemoryBooks: Including ${memoryFetchResult.actualCount} previous memories as context`,
+          `ArchiveLore: Including ${memoryFetchResult.actualCount} previous memories as context`,
         );
       } else if (memoryFetchResult.readFailed) {
         toastr.warning(
           translate(
             "Failed to load the selected lorebook.",
-            "STMemoryBooks_Error_FailedToLoadSelectedLorebook",
+            "ArchiveLore_Error_FailedToLoadSelectedLorebook",
           ),
-          "STMemoryBooks",
+          "ArchiveLore",
         );
       }
     }
@@ -3592,7 +3586,7 @@ async function executeMemoryGeneration(
           ? `Creating memory with ${memoryFetchResult.actualCount} context memories...`
           : "Creating memory...";
     }
-    workingToast = toastr.info(__st_t_tag`${workingToastMessage}`, "STMemoryBooks", {
+    workingToast = toastr.info(__st_t_tag`${workingToastMessage}`, "ArchiveLore", {
       timeOut: 0,
     });
 
@@ -3638,14 +3632,14 @@ async function executeMemoryGeneration(
         if (currentUserRetries >= maxUserRetries) {
           toastr.warning(
             __st_t_tag`Maximum retry attempts (${maxUserRetries}) reached`,
-            "STMemoryBooks",
+            "ArchiveLore",
           );
           return false;
         }
 
         toastr.info(
           __st_t_tag`Retrying memory generation (${currentUserRetries + 1}/${maxUserRetries})...`,
-          "STMemoryBooks",
+          "ArchiveLore",
         );
         // Keep the retry count properly incremented to track total attempts
         const nextRetryCount = Math.max(
@@ -3670,13 +3664,13 @@ async function executeMemoryGeneration(
       } else if (previewResult.action === "edit") {
         // User edited the data, validate and use edited version
         if (!previewResult.memoryData) {
-          console.error("STMemoryBooks: Edit action missing memoryData");
+          console.error("ArchiveLore: Edit action missing memoryData");
           toastr.error(
             translate(
               "Unable to retrieve edited memory data",
-              "STMemoryBooks_UnableToRetrieveEditedMemoryData",
+              "ArchiveLore_UnableToRetrieveEditedMemoryData",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
           return false;
         }
@@ -3687,14 +3681,14 @@ async function executeMemoryGeneration(
           !previewResult.memoryData.content
         ) {
           console.error(
-            "STMemoryBooks: Edited memory data missing required fields",
+            "ArchiveLore: Edited memory data missing required fields",
           );
           toastr.error(
             translate(
               "Edited memory data is incomplete",
-              "STMemoryBooks_EditedMemoryDataIncomplete",
+              "ArchiveLore_EditedMemoryDataIncomplete",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
           return false;
         }
@@ -3703,7 +3697,7 @@ async function executeMemoryGeneration(
       } else {
         // Unexpected action, use original data as fallback
         console.warn(
-          `STMemoryBooks: Unexpected preview action: ${previewResult.action}`,
+          `ArchiveLore: Unexpected preview action: ${previewResult.action}`,
         );
         finalMemoryResult = memoryResult;
       }
@@ -3771,7 +3765,7 @@ async function executeMemoryGeneration(
         profileSettings?.effectiveConnection ||
         profileSettings?.connection ||
         {};
-      console.debug("STMemoryBooks: Passing profile to runAfterMemory", {
+      console.debug("ArchiveLore: Passing profile to runAfterMemory", {
         api: connDbg.api,
         model: connDbg.model,
         temperature: connDbg.temperature,
@@ -3790,7 +3784,7 @@ async function executeMemoryGeneration(
       });
     } catch (e) {
       if(collectionReceipt)collectionReceipt.side={updated:0,failed:1,failures:[{name:'사이드 작업',message:String(e?.message || e)}]};
-      console.warn("STMemoryBooks: runAfterMemory failed:", e);
+      console.warn("ArchiveLore: runAfterMemory failed:", e);
     }
     if (getStmbChatKeySafe(memoryOriginSnapshot.chatRef) === getStmbChatKeySafe()) {
       await applySavedMemoryAutoHide(finalMemoryResult, settings.moduleSettings, savedMemoryChat, result=>{
@@ -3812,7 +3806,7 @@ async function executeMemoryGeneration(
 
     } catch (e) {
       console.warn(
-        "STMemoryBooks: Failed to update highestMemoryProcessed baseline:",
+        "ArchiveLore: Failed to update highestMemoryProcessed baseline:",
         e,
       );
     }
@@ -3833,7 +3827,7 @@ async function executeMemoryGeneration(
       retryCount > 0 ? ` (succeeded on attempt ${retryCount + 1})` : "";
     if (!collectionReceipt) toastr.success(
       __st_t_tag`Memory "${addResult.entryTitle}" created successfully${contextMsg}${retryMsg}!`,
-      "STMemoryBooks",
+      "ArchiveLore",
     );
     if(collectionReceipt){collectionReceipt.complete=true;refreshCollectionStatus();}
     return true;
@@ -3841,7 +3835,7 @@ async function executeMemoryGeneration(
     if (isStmbStopError(error)) {
       return false;
     }
-    console.error("STMemoryBooks: Error creating memory:", error);
+    console.error("ArchiveLore: Error creating memory:", error);
 
     // Determine if we should retry
     const shouldRetry = !collectionReceipt && retryCount < maxRetries && isRetryableError(error);
@@ -3850,7 +3844,7 @@ async function executeMemoryGeneration(
       // Show retry notification and attempt again
       toastr.warning(
         __st_t_tag`Memory creation failed (attempt ${retryCount + 1}). Retrying in ${Math.round(MEMORY_GENERATION.RETRY_DELAY_MS / 1000)} seconds...`,
-        "STMemoryBooks",
+        "ArchiveLore",
         {
           timeOut: 3000,
         },
@@ -3885,7 +3879,7 @@ async function executeMemoryGeneration(
     if (error.name === "TokenWarningError") {
       toastr.error(
         __st_t_tag`Scene is too large (${error.tokenCount} tokens). Try selecting a smaller range${retryMsg}.`,
-        "STMemoryBooks",
+        "ArchiveLore",
         {
           timeOut: 8000,
         },
@@ -3919,11 +3913,11 @@ async function executeMemoryGeneration(
         __st_t_tag`AI failed to generate valid memory${codeTag}: ${error.message}${retryMsg}`;
       const rawResponseLinkLabel = translate(
         "Raw response from AI",
-        "STMemoryBooks_RawResponseFromAI",
+        "ArchiveLore_RawResponseFromAI",
       );
       lastFailureToast = toastr.error(
-        `${escapeHtml(failureMessage)}<br><a href="#" class="stmb-raw-response-link">${escapeHtml(rawResponseLinkLabel)}</a>`,
-        "STMemoryBooks",
+        `${escapeHtml(failureMessage)}<br><a href="#" class="archive-lore-raw-response-link">${escapeHtml(rawResponseLinkLabel)}</a>`,
+        "ArchiveLore",
         {
           timeOut: 0,
           extendedTimeOut: 0,
@@ -3933,7 +3927,7 @@ async function executeMemoryGeneration(
         },
       );
       lastFailureToast
-        ?.find(".stmb-raw-response-link")
+        ?.find(".archive-lore-raw-response-link")
         ?.on("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -3946,7 +3940,7 @@ async function executeMemoryGeneration(
     } else if (error.name === "InvalidProfileError") {
       toastr.error(
         __st_t_tag`Profile configuration error: ${error.message}${retryMsg}`,
-        "STMemoryBooks",
+        "ArchiveLore",
         {
           timeOut: 8000,
         },
@@ -3954,7 +3948,7 @@ async function executeMemoryGeneration(
     } else {
       toastr.error(
         __st_t_tag`Failed to create memory: ${error.message}${retryMsg}`,
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     }
     return false;
@@ -4021,7 +4015,7 @@ async function buildQueuedMemoryJob(
 
   return {
     type: "memory",
-    title: translate("Memory", "STMemoryBooks_Jobs_Memory"),
+    title: translate("Memory", "ArchiveLore_Jobs_Memory"),
     detail: `Messages ${sceneData.sceneStart}-${sceneData.sceneEnd}`,
     chatRef,
     chatKey: originSnapshot.chatKey,
@@ -4103,7 +4097,7 @@ async function applyQueuedAutoHideRanges(chatRef, ranges) {
     return {status:'done',changed};
   } catch (error) {
     queueDeferredQueuedAutoHideRanges(chatRef, safeRanges);
-    console.warn("STMemoryBooks: queued auto-hide failed:", error);
+    console.warn("ArchiveLore: queued auto-hide failed:", error);
     toastr.warning(`기억은 저장됐지만 자동 숨기기에 실패했습니다. ${error.message}`, 'Archive Lore');
     return {status:'failed'};
   }
@@ -4119,7 +4113,7 @@ async function flushDeferredQueuedAutoHideRanges() {
     deferredQueuedAutoHideRanges.delete(chatKey);
     if(globalThis.archiveLoreFork){markDeferredCollectionHideDone(chatKey);refreshCollectionStatus();}
   } catch (error) {
-    console.warn("STMemoryBooks: deferred queued auto-hide failed:", error);
+    console.warn("ArchiveLore: deferred queued auto-hide failed:", error);
     toastr.warning(`보류한 메시지 숨기기에 실패했습니다. ${error.message}`, 'Archive Lore');
   }
 }
@@ -4131,15 +4125,15 @@ async function applyQueuedMemoryAutoHide(job, memoryResult, settings) {
 
   if (autoHidePlan.invalidRange) {
     console.warn(
-      "STMemoryBooks: queued auto-hide skipped - invalid scene range:",
+      "ArchiveLore: queued auto-hide skipped - invalid scene range:",
       autoHidePlan.rawRange,
     );
     toastr.warning(
       translate(
         "Auto-hide skipped: invalid scene range metadata",
-        "addlore.toast.autohideInvalidRange",
+        "archiveLoreUI.addlore.toast.autohideInvalidRange",
       ),
-      translate("STMemoryBooks", "addlore.toast.title"),
+      translate("ArchiveLore", "archiveLoreUI.addlore.toast.title"),
     );
     report({status:'failed'});return;
   }
@@ -4164,7 +4158,7 @@ async function completeQueuedMemoryPostSave({
       ? payload.retryAfterMemoryJobs
       : [];
     try {
-      jobContext.setState("post_save", { detail: translate("Running after-memory side prompts", "STMemoryBooks_Jobs_PostSaveRunningSidePrompts") });
+      jobContext.setState("post_save", { detail: translate("Running after-memory side prompts", "ArchiveLore_Jobs_PostSaveRunningSidePrompts") });
       await runAfterMemory(compiledScene, profileSettings, {
         collectionChunk: payload.collectionChunk,
         chatRef: job.chatRef,
@@ -4180,7 +4174,7 @@ async function completeQueuedMemoryPostSave({
       });
     } catch (error) {
       job.result={...job.result,sideSummary:{updated:0,failed:1,failures:[{name:'사이드 작업',message:String(error?.message || error)}]}};
-      console.warn("STMemoryBooks: queued after-memory side prompts failed:", error);
+      console.warn("ArchiveLore: queued after-memory side prompts failed:", error);
     }
   }
 
@@ -4369,9 +4363,9 @@ function fingerprintLorebookEntry(entry) {
     comment: entry.comment || "",
     content: entry.content || "",
     disable: !!entry.disable,
-    stmemorybooks: !!entry.stmemorybooks,
-    stmbSummary: !!entry.stmbSummary,
-    stmbSummaryTier: entry.stmbSummaryTier ?? null,
+    archiveLoreMemory: !!entry.archiveLoreMemory,
+    archiveLoreSummary: !!entry.archiveLoreSummary,
+    archiveLoreSummaryTier: entry.archiveLoreSummaryTier ?? null,
     type: entry.type ?? null,
   });
 }
@@ -4457,7 +4451,7 @@ async function runConsolidationPreviewWorkflow({
   commitCandidates,
   throwIfCancelled = null,
 }) {
-  const consolidationRunId = globalThis.crypto?.randomUUID?.() || `stmb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const consolidationRunId = globalThis.crypto?.randomUUID?.() || `archive-lore-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const originalEntries = Array.isArray(selectedEntries) ? selectedEntries : [];
   const pendingIds = new Set(
     originalEntries
@@ -4561,7 +4555,7 @@ async function executeQueuedConsolidationJob(job, jobContext) {
       recovered: true, leftovers: leftovers.length });
     if (leftovers.length) jobContext.setDetail(translate(
       'Saved summaries recovered. Start a new consolidation for the remaining sources.',
-      'STMemoryBooks_Consolidation_RecoveryPartial'));
+      'ArchiveLore_Consolidation_RecoveryPartial'));
     for (const id of checkpointIds) {
       const checkpoint = getConsolidationCheckpoint(id);
       if (checkpoint) await markConsolidationPostEffectsDone(lorebookName, checkpoint.options.targetTier,
@@ -4572,11 +4566,11 @@ async function executeQueuedConsolidationJob(job, jobContext) {
   if (payload.consolidationSaveAttempted) {
     throw new Error(translate(
       "This consolidation has no save receipt. Review saved summaries in the Memory Book before starting a new consolidation.",
-      "STMemoryBooks_Consolidation_RetryNeedsReview",
+      "ArchiveLore_Consolidation_RetryNeedsReview",
     ));
   }
-  const sourceLabel = translate("Entries", "STMemoryBooks_ContextSettings_Entries");
-  const targetLabel = translate("Compress Memories", "STMemoryBooks_ConsolidateArcs_Title");
+  const sourceLabel = translate("Entries", "ArchiveLore_ContextSettings_Entries");
+  const targetLabel = translate("Compress Memories", "ArchiveLore_ConsolidateArcs_Title");
   const selectedEntries = Array.isArray(payload.selectedEntries) ? payload.selectedEntries : [];
   if (!lorebookName || selectedEntries.length === 0) {
     throw new Error("압축 작업에 필요한 로어북 또는 원본 항목 정보가 없어요.");
@@ -4764,49 +4758,49 @@ async function executeQueuedConsolidationJob(job, jobContext) {
 async function showConsolidationRecoveryPopup() {
   const checkpoints = getUnfinishedConsolidationCheckpoints();
   if (checkpoints.length === 0) {
-    toastr.info(translate("No pending consolidation saves.", "STMemoryBooks_Consolidation_NoPending"), "STMemoryBooks");
+    toastr.info(translate("No pending consolidation saves.", "ArchiveLore_Consolidation_NoPending"), "ArchiveLore");
     return;
   }
   const rows = checkpoints.map(item => `<div class="info_block marginBot5" data-checkpoint-id="${escapeHtml(item.id)}">
     <strong>${escapeHtml(item.lorebookName)}</strong> · ${escapeHtml(item.status === 'needsReview'
-      ? translate('Needs Review', 'STMemoryBooks_Jobs_NeedsReview')
-      : translate('Pending', 'STMemoryBooks_Consolidation_Pending'))}
+      ? translate('Needs Review', 'ArchiveLore_Jobs_NeedsReview')
+      : translate('Pending', 'ArchiveLore_Consolidation_Pending'))}
     <p>${escapeHtml(item.status === 'needsReview'
-      ? translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'STMemoryBooks_Consolidation_ReviewRequired')
-      : translate('Check the saved summary before resuming.', 'STMemoryBooks_Consolidation_RecoveryHint'))}</p>
-    <button type="button" class="menu_button stmb-review-consolidation">${escapeHtml(translate('Review details', 'STMemoryBooks_Consolidation_ReviewAction'))}</button>
-    ${item.status === 'needsReview' ? `<button type="button" class="menu_button stmb-dismiss-consolidation">${escapeHtml(translate('Dismiss after review', 'STMemoryBooks_Consolidation_DismissAction'))}</button>` : ''}
-    ${item.status === 'needsReview' ? '' : `<button type="button" class="menu_button stmb-resume-consolidation">${escapeHtml(translate('Resume', 'STMemoryBooks_Consolidation_Resume'))}</button>`}
+      ? translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'ArchiveLore_Consolidation_ReviewRequired')
+      : translate('Check the saved summary before resuming.', 'ArchiveLore_Consolidation_RecoveryHint'))}</p>
+    <button type="button" class="menu_button archive-lore-review-consolidation">${escapeHtml(translate('Review details', 'ArchiveLore_Consolidation_ReviewAction'))}</button>
+    ${item.status === 'needsReview' ? `<button type="button" class="menu_button archive-lore-dismiss-consolidation">${escapeHtml(translate('Dismiss after review', 'ArchiveLore_Consolidation_DismissAction'))}</button>` : ''}
+    ${item.status === 'needsReview' ? '' : `<button type="button" class="menu_button archive-lore-resume-consolidation">${escapeHtml(translate('Resume', 'ArchiveLore_Consolidation_Resume'))}</button>`}
   </div>`).join('');
-  const popup = new Popup(DOMPurify.sanitize(`<h3>${escapeHtml(translate('Consolidation recovery', 'STMemoryBooks_Consolidation_RecoveryTitle'))}</h3><div id="stmb-recovery-list">${rows}</div>`),
+  const popup = new Popup(DOMPurify.sanitize(`<h3>${escapeHtml(translate('Consolidation recovery', 'ArchiveLore_Consolidation_RecoveryTitle'))}</h3><div id="archive-lore-recovery-list">${rows}</div>`),
     POPUP_TYPE.TEXT, '', { wide: true, large: true, allowVerticalScrolling: true, okButton: false,
-      cancelButton: translate('Close', 'STMemoryBooks_Close') });
+      cancelButton: translate('Close', 'ArchiveLore_Close') });
   markStmbPopup(popup);
   const shown = popup.show();
-  const recoveryList = popup.dlg?.querySelector('#stmb-recovery-list');
+  const recoveryList = popup.dlg?.querySelector('#archive-lore-recovery-list');
   mountListSort(recoveryList, getPopupSort(popup), {
-    book: translate('Memory Book', 'STMemoryBooks_Compaction_MemoryBook'),
+    book: translate('Memory Book', 'ArchiveLore_Compaction_MemoryBook'),
   }, { book: row => row.querySelector('strong')?.textContent.trim() }, ':scope > [data-checkpoint-id]');
   popup.dlg?.addEventListener('click', async event => {
     const row = event.target.closest('[data-checkpoint-id]');
     if (!row) return;
     const checkpoint = checkpoints.find(item => item.id === row.dataset.checkpointId);
-    if (event.target.closest('.stmb-review-consolidation')) {
+    if (event.target.closest('.archive-lore-review-consolidation')) {
       const details = new Popup(DOMPurify.sanitize(`<h3>${escapeHtml(checkpoint.lorebookName)}</h3>
-        <p>${escapeHtml(checkpoint.candidate.STMB_commitTitle || checkpoint.candidate.title || '')}</p>
+        <p>${escapeHtml(checkpoint.candidate.ARCHIVE_LORE_commitTitle || checkpoint.candidate.title || '')}</p>
         <p>${escapeHtml((checkpoint.sources || []).map(source => source.uid).join(', '))}</p>
         <p>${escapeHtml(checkpoint.error || '')}</p>`), POPUP_TYPE.TEXT, '', {
-        okButton: false, cancelButton: translate('Close', 'STMemoryBooks_Close') });
+        okButton: false, cancelButton: translate('Close', 'ArchiveLore_Close') });
       markStmbPopup(details);
       await details.show();
       return;
     }
-    if (event.target.closest('.stmb-dismiss-consolidation')) {
+    if (event.target.closest('.archive-lore-dismiss-consolidation')) {
       await dismissConsolidationCheckpoint(row.dataset.checkpointId);
       row.remove();
       return;
     }
-    const button = event.target.closest('.stmb-resume-consolidation');
+    const button = event.target.closest('.archive-lore-resume-consolidation');
     if (!button) return;
     button.disabled = true;
     try {
@@ -4820,11 +4814,11 @@ async function showConsolidationRecoveryPopup() {
         }
       }
       row.remove();
-      toastr.success(translate('Consolidation save confirmed.', 'STMemoryBooks_Consolidation_Confirmed'), 'STMemoryBooks');
+      toastr.success(translate('Consolidation save confirmed.', 'ArchiveLore_Consolidation_Confirmed'), 'ArchiveLore');
     } catch (error) {
       const message = row.querySelector('p');
-      if (message) message.textContent = error?.code === 'STMB_CONSOLIDATION_NEEDS_REVIEW'
-        ? translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'STMemoryBooks_Consolidation_ReviewRequired')
+      if (message) message.textContent = error?.code === 'ARCHIVE_LORE_CONSOLIDATION_NEEDS_REVIEW'
+        ? translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'ArchiveLore_Consolidation_ReviewRequired')
         : error.message;
     } finally { button.disabled = false; }
   });
@@ -4848,9 +4842,9 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
       toastr.error(
         translate(
           "SillyTavern is still loading character data, please wait a few seconds and try again.",
-          "STMemoryBooks_LoadingCharacterData",
+          "ArchiveLore_LoadingCharacterData",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return false;
     }
@@ -4861,9 +4855,9 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
       toastr.error(
         translate(
           "Group chat data not available, please wait a few seconds and try again.",
-          "STMemoryBooks_GroupChatDataUnavailable",
+          "ArchiveLore_GroupChatDataUnavailable",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return false;
     }
@@ -4887,7 +4881,7 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
     // All the validation and processing logic
     const sceneData = await getSceneData();
     if (!sceneData) {
-      console.error("STMemoryBooks: No scene selected for memory initiation");
+      console.error("ArchiveLore: No scene selected for memory initiation");
       const markers = getSceneMarkers() || {};
       const selectedMessages = Number.isInteger(markers.sceneStart)
         && Number.isInteger(markers.sceneEnd)
@@ -4897,8 +4891,8 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
         && selectedMessages.every(message => message.is_system);
       if (!sceneOnlyContainsHiddenMessages) {
         toastr.error(
-          translate("No scene selected", "STMemoryBooks_NoSceneSelected"),
-          "STMemoryBooks",
+          translate("No scene selected", "ArchiveLore_NoSceneSelected"),
+          "ArchiveLore",
         );
       }
       isProcessingMemory = false;
@@ -4909,15 +4903,15 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
     if (!lorebookValidation.valid) {
       if (!lorebookValidation.handled) {
         console.error(
-          "STMemoryBooks: Lorebook validation failed:",
+          "ArchiveLore: Lorebook validation failed:",
           lorebookValidation.error,
         );
         toastr.error(
           translate(
             lorebookValidation.error,
-            "STMemoryBooks_LorebookValidationError",
+            "ArchiveLore_LorebookValidationError",
           ),
-          "STMemoryBooks",
+          "ArchiveLore",
         );
       }
       isProcessingMemory = false;
@@ -4971,8 +4965,8 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
       const queued = enqueueStmbJob(job);
       if (!queued) return false;
       toastr.info(
-        translate("Memory job queued.", "STMemoryBooks_Jobs_MemoryQueued"),
-        "STMemoryBooks",
+        translate("Memory job queued.", "ArchiveLore_Jobs_MemoryQueued"),
+        "ArchiveLore",
       );
       return options.waitForQueuedCompletion ? await awaitStmbJobCompletion(queued) : true;
     }
@@ -4989,12 +4983,12 @@ async function initiateMemoryCreation(selectedProfileIndex = null, dateCollectio
     );
   } catch (error) {
     console.error(
-      "STMemoryBooks: Critical error during memory initiation:",
+      "ArchiveLore: Critical error during memory initiation:",
       error,
     );
     toastr.error(
       __st_t_tag`An unexpected error occurred: ${error.message}`,
-      "STMemoryBooks",
+      "ArchiveLore",
     );
     return false;
   } finally {
@@ -5028,16 +5022,16 @@ function getAutoHideMode(moduleSettings) {
  * Update lorebook status display in settings popup
  */
 function updateLorebookStatusDisplay() {
-  const settings = extension_settings.STMemoryBooks;
+  const settings = extension_settings.ArchiveLore;
   if (!settings) return;
   const route = getArchiveLoreBookRoute(), name = getCurrentCanonicalLorebookName();
-  const badge = document.querySelector('#stmb-mode-badge');
+  const badge = document.querySelector('#archive-lore-mode-badge');
   if (badge) badge.textContent = route ? BOOK_MODES.find(([id]) => id === route.mode)?.[1] : '채팅 로어북';
-  const status = document.querySelector('#stmb-lorebook-status');
+  const status = document.querySelector('#archive-lore-lorebook-status');
   if (status) status.textContent = name || '연결된 로어북 없음';
-  const info = document.querySelector('#stmb-automatic-info small');
+  const info = document.querySelector('#archive-lore-automatic-info small');
   if (info) info.textContent = '저장·검색 대상 · ' + (name || '연결된 로어북 없음');
-  const template = document.querySelector('#stmb-lorebook-name-template');
+  const template = document.querySelector('#archive-lore-lorebook-name-template');
   if (template) template.disabled = !settings.moduleSettings.autoCreateLorebook;
 }
 
@@ -5055,13 +5049,13 @@ function populateInlineButtons() {
   // Get all button containers
 
   const profileButtonsContainer = currentPopupInstance.content.querySelector(
-    "#stmb-profile-buttons",
+    "#archive-lore-profile-buttons",
   );
   const extraFunctionContainer = currentPopupInstance.content.querySelector(
-    "#stmb-extra-function-buttons",
+    "#archive-lore-extra-function-buttons",
   );
   const promptButtonsContainer = currentPopupInstance.content.querySelector(
-    "#stmb-prompt-manager-buttons",
+    "#archive-lore-prompt-manager-buttons",
   );
 
   // Populate manual lorebook buttons if container exists and manual mode is enabled
@@ -5071,11 +5065,11 @@ function populateInlineButtons() {
   // Create profile action buttons
   const profileButtons = [
     {
-      text: "⭐ " + translate("Set as Default", "STMemoryBooks_SetAsDefault"),
-      id: "stmb-set-default-profile",
+      text: "⭐ " + translate("Set as Default", "ArchiveLore_SetAsDefault"),
+      id: "archive-lore-set-default-profile",
       action: () => {
         const profileSelect = currentPopupInstance?.dlg?.querySelector(
-          "#stmb-profile-select",
+          "#archive-lore-profile-select",
         );
         if (!profileSelect) return;
 
@@ -5089,18 +5083,18 @@ function populateInlineButtons() {
         const displayName = settings.profiles[selectedIndex].name;
         toastr.success(
           __st_t_tag`"${displayName}" is now the default profile.`,
-          "STMemoryBooks",
+          "ArchiveLore",
         );
         refreshPopupContent();
       },
     },
     {
-      text: "✏️ " + translate("Edit Profile", "STMemoryBooks_EditProfile"),
-      id: "stmb-edit-profile",
+      text: "✏️ " + translate("Edit Profile", "ArchiveLore_EditProfile"),
+      id: "archive-lore-edit-profile",
       action: async () => {
         try {
           const profileSelect = currentPopupInstance?.dlg?.querySelector(
-            "#stmb-profile-select",
+            "#archive-lore-profile-select",
           );
           if (!profileSelect) return;
 
@@ -5121,16 +5115,16 @@ function populateInlineButtons() {
           toastr.error(
             translate(
               "Failed to edit profile",
-              "STMemoryBooks_FailedToEditProfile",
+              "ArchiveLore_FailedToEditProfile",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
       },
     },
     {
-      text: "➕ " + translate("New Profile", "STMemoryBooks_NewProfile"),
-      id: "stmb-new-profile",
+      text: "➕ " + translate("New Profile", "ArchiveLore_NewProfile"),
+      id: "archive-lore-new-profile",
       action: async () => {
         try {
           await newProfile(settings, refreshPopupContent);
@@ -5139,9 +5133,9 @@ function populateInlineButtons() {
           toastr.error(
             translate(
               "Failed to create profile",
-              "STMemoryBooks_FailedToCreateProfile",
+              "ArchiveLore_FailedToCreateProfile",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
       },
@@ -5155,15 +5149,15 @@ function populateInlineButtons() {
   const promptManagerButtons = [
     {
       text: pendingProgressLabel(),
-      id: "stmb-pending-progress",
+      id: "archive-lore-pending-progress",
       action: async () => {
         if (currentPopupInstance) await currentPopupInstance.completeCancelled();
         await showPendingProgress();
       },
     },
     {
-      text: "⚙️ " + translate("General Settings", "STMemoryBooks_Preferences"),
-      id: "stmb-general-settings",
+      text: "⚙️ " + translate("General Settings", "ArchiveLore_Preferences"),
+      id: "archive-lore-general-settings",
       action: showGeneralSettingsPopup,
     },
     {
@@ -5171,9 +5165,9 @@ function populateInlineButtons() {
         "🧩 " +
         translate(
           "Summary Prompt Manager",
-          "STMemoryBooks_SummaryPromptManager",
+          "ArchiveLore_SummaryPromptManager",
         ),
-      id: "stmb-prompt-manager",
+      id: "archive-lore-prompt-manager",
       action: async () => {
         try {
           await showPromptManagerPopup();
@@ -5183,9 +5177,9 @@ function populateInlineButtons() {
           toastr.error(
             translate(
               "Failed to open Summary Prompt Manager",
-              "STMemoryBooks_FailedToOpenSummaryPromptManager",
+              "ArchiveLore_FailedToOpenSummaryPromptManager",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
       },
@@ -5195,9 +5189,9 @@ function populateInlineButtons() {
         "🧱 " +
         translate(
           "Consolidation Prompt Manager",
-          "STMemoryBooks_ArcPromptManager",
+          "ArchiveLore_ArcPromptManager",
         ),
-      id: "stmb-arc-prompt-manager",
+      id: "archive-lore-arc-prompt-manager",
       action: async () => {
         try {
           await showArcPromptManagerPopup();
@@ -5210,16 +5204,16 @@ function populateInlineButtons() {
           toastr.error(
             translate(
               "Failed to open Consolidation Prompt Manager",
-              "STMemoryBooks_FailedToOpenArcPromptManager",
+              "ArchiveLore_FailedToOpenArcPromptManager",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
       },
     },
     {
-      text: "🎡 " + translate("Trackers & Side Prompts", "STMemoryBooks_SidePrompts"),
-      id: "stmb-side-prompts",
+      text: "🎡 " + translate("Trackers & Side Prompts", "ArchiveLore_SidePrompts"),
+      id: "archive-lore-side-prompts",
       action: async () => {
         try {
           await showSidePromptsPopup();
@@ -5228,16 +5222,16 @@ function populateInlineButtons() {
           toastr.error(
             translate(
               "Failed to open Trackers & Side Prompts Manager",
-              "STMemoryBooks_FailedToOpenSidePrompts",
+              "ArchiveLore_FailedToOpenSidePrompts",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
       },
     },
     {
-      text: "📝 " + translate("Compaction", "STMemoryBooks_Compaction_Title"),
-      id: "stmb-compact-review",
+      text: "📝 " + translate("Compaction", "ArchiveLore_Compaction_Title"),
+      id: "archive-lore-compact-review",
       action: async () => {
         try {
           await showStmbEntryReviewPopup({ showGoBack: true });
@@ -5246,16 +5240,16 @@ function populateInlineButtons() {
           toastr.error(
             translate(
               "Failed to open Compaction",
-              "STMemoryBooks_FailedToOpenCompactReview",
+              "ArchiveLore_FailedToOpenCompactReview",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
       },
     },
     {
-      text: "🛠 " + translate("Consolidation recovery", "STMemoryBooks_Consolidation_RecoveryTitle"),
-      id: "stmb-consolidation-recovery",
+      text: "🛠 " + translate("Consolidation recovery", "ArchiveLore_Consolidation_RecoveryTitle"),
+      id: "archive-lore-consolidation-recovery",
       action: showConsolidationRecoveryPopup,
     },
   ];
@@ -5316,7 +5310,7 @@ function populateInlineButtons() {
         if(isMemoryProcessing())throw new Error('수집이 끝난 뒤 프로필을 변경해 주세요.');
         if(!settings.profiles[index])throw new Error('수집 프로필을 찾을 수 없습니다.');
         settings.defaultProfile=index;
-        const select=currentPopupInstance?.dlg?.querySelector('#stmb-profile-select');
+        const select=currentPopupInstance?.dlg?.querySelector('#archive-lore-profile-select');
         if(select)select.value=String(index);
         saveSettingsDebounced();await refreshPopupContent();
       },
@@ -5421,7 +5415,7 @@ function populateInlineButtons() {
 async function showPromptManagerPopup() {
   try {
     // Initialize the prompt manager on first use
-    const settings = extension_settings.STMemoryBooks;
+    const settings = extension_settings.ArchiveLore;
     await SummaryPromptManager.firstRunInitIfMissing(settings);
 
     // Get list of presets
@@ -5429,21 +5423,21 @@ async function showPromptManagerPopup() {
 
     // Build the popup content
     let content =
-      '<h3 data-i18n="STMemoryBooks_PromptManager_Title">🧩 Summary Prompt Manager</h3>';
+      '<h3 data-i18n="ArchiveLore_PromptManager_Title">🧩 Summary Prompt Manager</h3>';
     content += '<div class="world_entry_form_control">';
     content +=
-      '<p data-i18n="STMemoryBooks_PromptManager_Desc">Manage your summary generation prompts. All presets are editable.</p>';
+      '<p data-i18n="ArchiveLore_PromptManager_Desc">Manage your summary generation prompts. All presets are editable.</p>';
     content += "</div>";
 
     // Search/filter box
     content += '<div class="world_entry_form_control">';
     content +=
-      '<input type="text" id="stmb-prompt-search" class="text_pole" placeholder="Search presets..." aria-label="Search presets" data-i18n="[placeholder]STMemoryBooks_PromptManager_Search;[aria-label]STMemoryBooks_PromptManager_Search" />';
+      '<input type="text" id="archive-lore-prompt-search" class="text_pole" placeholder="Search presets..." aria-label="Search presets" data-i18n="[placeholder]ArchiveLore_PromptManager_Search;[aria-label]ArchiveLore_PromptManager_Search" />';
     content += "</div>";
 
     // Preset list container (table content rendered via Handlebars after popup creation)
     content +=
-      '<div id="stmb-preset-list" class="padding10 marginBot10" style="max-height: 400px; overflow-y: auto;"></div>';
+      '<div id="archive-lore-preset-list" class="padding10 marginBot10" style="max-height: 400px; overflow-y: auto;"></div>';
     if(globalThis.archiveLoreOverallCore)
       content += '<button type="button" id="al-overall-core-prompt" class="menu_button">전체 코어 프롬프트</button>';
 
@@ -5451,26 +5445,26 @@ async function showPromptManagerPopup() {
     content +=
       '<div class="buttons_block justifyCenter gap10px whitespacenowrap">';
     content +=
-      '<button type="button" id="stmb-pm-new" class="menu_button" title="새 프롬프트" aria-label="새 프롬프트"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>';
+      '<button type="button" id="archive-lore-pm-new" class="menu_button" title="새 프롬프트" aria-label="새 프롬프트"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>';
     content +=
-      '<button type="button" id="stmb-pm-export" class="menu_button" title="JSON 내보내기" aria-label="JSON 내보내기"><i class="fa-solid fa-file-export" aria-hidden="true"></i></button>';
+      '<button type="button" id="archive-lore-pm-export" class="menu_button" title="JSON 내보내기" aria-label="JSON 내보내기"><i class="fa-solid fa-file-export" aria-hidden="true"></i></button>';
     content +=
-      '<button type="button" id="stmb-pm-import" class="menu_button" title="JSON 가져오기" aria-label="JSON 가져오기"><i class="fa-solid fa-file-import" aria-hidden="true"></i></button>';
+      '<button type="button" id="archive-lore-pm-import" class="menu_button" title="JSON 가져오기" aria-label="JSON 가져오기"><i class="fa-solid fa-file-import" aria-hidden="true"></i></button>';
 
     content +=
-      '<button id="stmb-pm-apply" class="menu_button whitespacenowrap" disabled data-i18n="STMemoryBooks_PromptManager_ApplyToProfile">✅ Apply to Selected Profile</button>';
+      '<button id="archive-lore-pm-apply" class="menu_button whitespacenowrap" disabled data-i18n="ArchiveLore_PromptManager_ApplyToProfile">✅ Apply to Selected Profile</button>';
     content += "</div>";
 
     // Hidden file input for import
     content +=
-      '<input type="file" id="stmb-pm-import-file" accept=".json" style="display: none;" />';
+      '<input type="file" id="archive-lore-pm-import-file" accept=".json" style="display: none;" />';
 
     const popup = new Popup(content, POPUP_TYPE.TEXT, "", withGoBackButton({
       wide: true,
       large: true,
       allowVerticalScrolling: true,
       okButton: false,
-      cancelButton: translate("Close", "STMemoryBooks_Close"),
+      cancelButton: translate("Close", "ArchiveLore_Close"),
     }));
 
     // Attach handlers before showing the popup to ensure interactivity
@@ -5492,7 +5486,7 @@ async function showPromptManagerPopup() {
     });
 
     // Initial render of presets table using Handlebars
-    const listEl = popup.dlg?.querySelector("#stmb-preset-list");
+    const listEl = popup.dlg?.querySelector("#archive-lore-preset-list");
     if (listEl) {
       const items = (presets || []).map((p) => ({
         key: String(p.key || ""),
@@ -5502,19 +5496,19 @@ async function showPromptManagerPopup() {
         summaryPromptsTableTemplate({ items }),
       );
       mountTableSort(listEl.querySelector('table'), summaryPromptViewSort, ['name'], {
-        name: row => row.querySelector('.stmb-preset-name')?.textContent.trim(),
+        name: row => row.querySelector('.archive-lore-preset-name')?.textContent.trim(),
       });
     }
 
     if (await popup.show() !== POPUP_RESULT.AFFIRMATIVE) summaryPromptViewSort.reset();
   } catch (error) {
-    console.error("STMemoryBooks: Error showing prompt manager:", error);
+    console.error("ArchiveLore: Error showing prompt manager:", error);
     toastr.error(
       translate(
         "Failed to open Summary Prompt Manager",
-        "STMemoryBooks_FailedToOpenSummaryPromptManager",
+        "ArchiveLore_FailedToOpenSummaryPromptManager",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -5530,7 +5524,7 @@ function setupPromptManagerEventHandlers(popup) {
   // Row selection and inline actions
   dlg.addEventListener("click", async (e) => {
     // Handle inline action icon buttons first
-    const actionBtn = e.target.closest(".stmb-action");
+    const actionBtn = e.target.closest(".archive-lore-action");
     if (actionBtn) {
       e.preventDefault();
       e.stopPropagation();
@@ -5549,14 +5543,14 @@ function setupPromptManagerEventHandlers(popup) {
         row.style.border = "";
         selectedPresetKey = key;
       }
-      const applyBtn = dlg.querySelector("#stmb-pm-apply");
+      const applyBtn = dlg.querySelector("#archive-lore-pm-apply");
       if (applyBtn) applyBtn.disabled = false;
 
-      if (actionBtn.classList.contains("stmb-action-edit")) {
+      if (actionBtn.classList.contains("archive-lore-action-edit")) {
         await editPreset(popup, key);
-      } else if (actionBtn.classList.contains("stmb-action-duplicate")) {
+      } else if (actionBtn.classList.contains("archive-lore-action-duplicate")) {
         await duplicatePreset(popup, key);
-      } else if (actionBtn.classList.contains("stmb-action-delete")) {
+      } else if (actionBtn.classList.contains("archive-lore-action-delete")) {
         await deletePreset(popup, key);
       }
       return;
@@ -5575,13 +5569,13 @@ function setupPromptManagerEventHandlers(popup) {
       row.style.border = "";
       selectedPresetKey = row.dataset.presetKey;
 
-      const applyBtn = dlg.querySelector("#stmb-pm-apply");
+      const applyBtn = dlg.querySelector("#archive-lore-pm-apply");
       if (applyBtn) applyBtn.disabled = false;
     }
   });
 
   // Search functionality
-  const searchInput = dlg.querySelector("#stmb-prompt-search");
+  const searchInput = dlg.querySelector("#archive-lore-prompt-search");
   if (searchInput) {
     searchInput.addEventListener("input", (e) => {
       const searchTerm = e.target.value.toLowerCase();
@@ -5595,62 +5589,62 @@ function setupPromptManagerEventHandlers(popup) {
   }
 
   // Button handlers
-  dlg.querySelector("#stmb-pm-new")?.addEventListener("click", async () => {
+  dlg.querySelector("#archive-lore-pm-new")?.addEventListener("click", async () => {
     await createNewPreset(popup);
   });
 
-  dlg.querySelector("#stmb-pm-edit")?.addEventListener("click", async () => {
+  dlg.querySelector("#archive-lore-pm-edit")?.addEventListener("click", async () => {
     if (selectedPresetKey !== null) {
       await editPreset(popup, selectedPresetKey);
     }
   });
 
   dlg
-    .querySelector("#stmb-pm-duplicate")
+    .querySelector("#archive-lore-pm-duplicate")
     ?.addEventListener("click", async () => {
       if (selectedPresetKey !== null) {
         await duplicatePreset(popup, selectedPresetKey);
       }
     });
 
-  dlg.querySelector("#stmb-pm-delete")?.addEventListener("click", async () => {
+  dlg.querySelector("#archive-lore-pm-delete")?.addEventListener("click", async () => {
     if (selectedPresetKey !== null) {
       await deletePreset(popup, selectedPresetKey);
     }
   });
 
-  dlg.querySelector("#stmb-pm-export")?.addEventListener("click", async () => {
+  dlg.querySelector("#archive-lore-pm-export")?.addEventListener("click", async () => {
     await exportPrompts();
   });
 
-  dlg.querySelector("#stmb-pm-import")?.addEventListener("click", () => {
-    dlg.querySelector("#stmb-pm-import-file")?.click();
+  dlg.querySelector("#archive-lore-pm-import")?.addEventListener("click", () => {
+    dlg.querySelector("#archive-lore-pm-import-file")?.click();
   });
 
   dlg
-    .querySelector("#stmb-pm-import-file")
+    .querySelector("#archive-lore-pm-import-file")
     ?.addEventListener("change", async (e) => {
       await importPrompts(e, popup);
     });
 
   // Apply selected preset to current profile
-  dlg.querySelector("#stmb-pm-apply")?.addEventListener("click", async () => {
+  dlg.querySelector("#archive-lore-pm-apply")?.addEventListener("click", async () => {
     if (selectedPresetKey === null) {
       toastr.error(
-        translate("Select a preset first", "STMemoryBooks_SelectPresetFirst"),
-        "STMemoryBooks",
+        translate("Select a preset first", "ArchiveLore_SelectPresetFirst"),
+        "ArchiveLore",
       );
       return;
     }
-    const settings = extension_settings?.STMemoryBooks;
+    const settings = extension_settings?.ArchiveLore;
     if (
       !settings ||
       !Array.isArray(settings.profiles) ||
       settings.profiles.length === 0
     ) {
       toastr.error(
-        translate("No profiles available", "STMemoryBooks_NoProfilesAvailable"),
-        "STMemoryBooks",
+        translate("No profiles available", "ArchiveLore_NoProfilesAvailable"),
+        "ArchiveLore",
       );
       return;
     }
@@ -5659,7 +5653,7 @@ function setupPromptManagerEventHandlers(popup) {
     let selectedIndex = settings.defaultProfile ?? 0;
     if (currentPopupInstance?.dlg) {
       const profileSelect = currentPopupInstance.dlg.querySelector(
-        "#stmb-profile-select",
+        "#archive-lore-profile-select",
       );
       if (profileSelect) {
         selectedIndex = readIntInput(profileSelect, settings.defaultProfile ?? 0);
@@ -5671,9 +5665,9 @@ function setupPromptManagerEventHandlers(popup) {
       toastr.error(
         translate(
           "Selected profile not found",
-          "STMemoryBooks_SelectedProfileNotFound",
+          "ArchiveLore_SelectedProfileNotFound",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -5681,12 +5675,12 @@ function setupPromptManagerEventHandlers(popup) {
     // If the profile has a custom prompt, ask to clear it so the preset takes effect
     if (prof.prompt && prof.prompt.trim()) {
       const confirmPopup = new Popup(
-        `<h3 data-i18n="STMemoryBooks_ClearCustomPromptTitle">Clear Custom Prompt?</h3><p data-i18n="STMemoryBooks_ClearCustomPromptDesc">This profile has a custom prompt. Clear it so the selected preset is used?</p>`,
+        `<h3 data-i18n="ArchiveLore_ClearCustomPromptTitle">Clear Custom Prompt?</h3><p data-i18n="ArchiveLore_ClearCustomPromptDesc">This profile has a custom prompt. Clear it so the selected preset is used?</p>`,
         POPUP_TYPE.CONFIRM,
         "",
         {
-          okButton: translate("Clear and Apply", "STMemoryBooks_ClearAndApply"),
-          cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+          okButton: translate("Clear and Apply", "ArchiveLore_ClearAndApply"),
+          cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
         },
       );
       const res = await confirmPopup.show();
@@ -5703,9 +5697,9 @@ function setupPromptManagerEventHandlers(popup) {
     toastr.success(
       translate(
         "Preset applied to profile",
-        "STMemoryBooks_PresetAppliedToProfile",
+        "ArchiveLore_PresetAppliedToProfile",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
 
     // Refresh main settings popup if open
@@ -5724,44 +5718,44 @@ function setupPromptManagerEventHandlers(popup) {
  */
 async function createNewPreset(popup) {
   const content = `
-        <h3 data-i18n="STMemoryBooks_CreateNewPresetTitle">Create New Preset</h3>
+        <h3 data-i18n="ArchiveLore_CreateNewPresetTitle">Create New Preset</h3>
         <div class="world_entry_form_control">
-            <label for="stmb-pm-new-display-name">
-                <h4 data-i18n="STMemoryBooks_DisplayNameTitle">Display Name:</h4>
-                <input type="text" id="stmb-pm-new-display-name" class="text_pole" data-i18n="[placeholder]STMemoryBooks_MyCustomPreset" placeholder="My Custom Preset" />
+            <label for="archive-lore-pm-new-display-name">
+                <h4 data-i18n="ArchiveLore_DisplayNameTitle">Display Name:</h4>
+                <input type="text" id="archive-lore-pm-new-display-name" class="text_pole" data-i18n="[placeholder]ArchiveLore_MyCustomPreset" placeholder="My Custom Preset" />
             </label>
         </div>
         <div class="world_entry_form_control">
-            <label for="stmb-pm-new-prompt">
-                <h4 data-i18n="STMemoryBooks_PromptTitle">Prompt:</h4>
-                <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stmb-pm-new-prompt" title="Expand the editor" data-i18n="[title]STMemoryBooks_ExpandEditor"></i>
-                <textarea id="stmb-pm-new-prompt" class="text_pole textarea_compact" rows="10" data-i18n="[placeholder]STMemoryBooks_EnterPromptPlaceholder" placeholder="Enter your prompt here..."></textarea>
+            <label for="archive-lore-pm-new-prompt">
+                <h4 data-i18n="ArchiveLore_PromptTitle">Prompt:</h4>
+                <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="archive-lore-pm-new-prompt" title="Expand the editor" data-i18n="[title]ArchiveLore_ExpandEditor"></i>
+                <textarea id="archive-lore-pm-new-prompt" class="text_pole textarea_compact" rows="10" data-i18n="[placeholder]ArchiveLore_EnterPromptPlaceholder" placeholder="Enter your prompt here..."></textarea>
             </label>
         </div>
     `;
 
   const editPopup = new Popup(content, POPUP_TYPE.TEXT, "", withGoBackButton({
-    okButton: translate("Create", "STMemoryBooks_Create"),
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+    okButton: translate("Create", "ArchiveLore_Create"),
+    cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
   }));
 
   const result = await editPopup.show();
 
   if (result === POPUP_RESULT.AFFIRMATIVE) {
     const displayName = editPopup.dlg
-      .querySelector("#stmb-pm-new-display-name")
+      .querySelector("#archive-lore-pm-new-display-name")
       .value.trim();
     const prompt = editPopup.dlg
-      .querySelector("#stmb-pm-new-prompt")
+      .querySelector("#archive-lore-pm-new-prompt")
       .value.trim();
 
     if (!prompt) {
       toastr.error(
         translate(
           "Prompt cannot be empty",
-          "STMemoryBooks_PromptCannotBeEmpty",
+          "ArchiveLore_PromptCannotBeEmpty",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -5775,22 +5769,22 @@ async function createNewPreset(popup) {
       toastr.success(
         translate(
           "Preset created successfully",
-          "STMemoryBooks_PresetCreatedSuccessfully",
+          "ArchiveLore_PresetCreatedSuccessfully",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
 
       // Refresh the manager popup
       popup.completeAffirmative();
       await showPromptManagerPopup();
     } catch (error) {
-      console.error("STMemoryBooks: Error creating preset:", error);
+      console.error("ArchiveLore: Error creating preset:", error);
       toastr.error(
         translate(
           "Failed to create preset",
-          "STMemoryBooks_FailedToCreatePreset",
+          "ArchiveLore_FailedToCreatePreset",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     }
   }
@@ -5805,44 +5799,44 @@ async function editPreset(popup, presetKey) {
     const prompt = await SummaryPromptManager.getPrompt(presetKey);
 
     const content = `
-            <h3 data-i18n="STMemoryBooks_EditPresetTitle">Edit Preset</h3>
+            <h3 data-i18n="ArchiveLore_EditPresetTitle">Edit Preset</h3>
             <div class="world_entry_form_control">
-                <label for="stmb-pm-edit-display-name">
-                    <h4 data-i18n="STMemoryBooks_DisplayNameTitle">Display Name:</h4>
-                    <input type="text" id="stmb-pm-edit-display-name" class="text_pole" value="${escapeHtml(displayName)}" />
+                <label for="archive-lore-pm-edit-display-name">
+                    <h4 data-i18n="ArchiveLore_DisplayNameTitle">Display Name:</h4>
+                    <input type="text" id="archive-lore-pm-edit-display-name" class="text_pole" value="${escapeHtml(displayName)}" />
                 </label>
             </div>
             <div class="world_entry_form_control">
-                <label for="stmb-pm-edit-prompt">
-                    <h4 data-i18n="STMemoryBooks_PromptTitle">Prompt:</h4>
-                    <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stmb-pm-edit-prompt" title="Expand the editor" data-i18n="[title]STMemoryBooks_ExpandEditor"></i>
-                    <textarea id="stmb-pm-edit-prompt" class="text_pole textarea_compact" rows="10">${escapeHtml(prompt)}</textarea>
+                <label for="archive-lore-pm-edit-prompt">
+                    <h4 data-i18n="ArchiveLore_PromptTitle">Prompt:</h4>
+                    <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="archive-lore-pm-edit-prompt" title="Expand the editor" data-i18n="[title]ArchiveLore_ExpandEditor"></i>
+                    <textarea id="archive-lore-pm-edit-prompt" class="text_pole textarea_compact" rows="10">${escapeHtml(prompt)}</textarea>
                 </label>
             </div>
         `;
 
     const editPopup = new Popup(content, POPUP_TYPE.TEXT, "", withGoBackButton({
-      okButton: translate("Save", "STMemoryBooks_Save"),
-      cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+      okButton: translate("Save", "ArchiveLore_Save"),
+      cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
     }));
 
     const result = await editPopup.show();
 
     if (result === POPUP_RESULT.AFFIRMATIVE) {
       const newDisplayName = editPopup.dlg
-        .querySelector("#stmb-pm-edit-display-name")
+        .querySelector("#archive-lore-pm-edit-display-name")
         .value.trim();
       const newPrompt = editPopup.dlg
-        .querySelector("#stmb-pm-edit-prompt")
+        .querySelector("#archive-lore-pm-edit-prompt")
         .value.trim();
 
       if (!newPrompt) {
         toastr.error(
           translate(
             "Prompt cannot be empty",
-            "STMemoryBooks_PromptCannotBeEmpty",
+            "ArchiveLore_PromptCannotBeEmpty",
           ),
-          "STMemoryBooks",
+          "ArchiveLore",
         );
         return;
       }
@@ -5855,9 +5849,9 @@ async function editPreset(popup, presetKey) {
       toastr.success(
         translate(
           "Preset updated successfully",
-          "STMemoryBooks_PresetUpdatedSuccessfully",
+          "ArchiveLore_PresetUpdatedSuccessfully",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
 
       // Refresh the manager popup
@@ -5865,10 +5859,10 @@ async function editPreset(popup, presetKey) {
       await showPromptManagerPopup();
     }
   } catch (error) {
-    console.error("STMemoryBooks: Error editing preset:", error);
+    console.error("ArchiveLore: Error editing preset:", error);
     toastr.error(
-      translate("Failed to edit preset", "STMemoryBooks_FailedToEditPreset"),
-      "STMemoryBooks",
+      translate("Failed to edit preset", "ArchiveLore_FailedToEditPreset"),
+      "ArchiveLore",
     );
   }
 }
@@ -5882,22 +5876,22 @@ async function duplicatePreset(popup, presetKey) {
     toastr.success(
       translate(
         "Preset duplicated successfully",
-        "STMemoryBooks_PresetDuplicatedSuccessfully",
+        "ArchiveLore_PresetDuplicatedSuccessfully",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
 
     // Refresh the manager popup
     popup.completeAffirmative();
     await showPromptManagerPopup();
   } catch (error) {
-    console.error("STMemoryBooks: Error duplicating preset:", error);
+    console.error("ArchiveLore: Error duplicating preset:", error);
     toastr.error(
       translate(
         "Failed to duplicate preset",
-        "STMemoryBooks_FailedToDuplicatePreset",
+        "ArchiveLore_FailedToDuplicatePreset",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -5909,12 +5903,12 @@ async function deletePreset(popup, presetKey) {
   const displayName = await SummaryPromptManager.getDisplayName(presetKey);
 
   const confirmPopup = new Popup(
-    `<h3 data-i18n="STMemoryBooks_DeletePresetTitle">Delete Preset</h3><p>${escapeHtml(tr("STMemoryBooks_DeletePresetConfirm", 'Are you sure you want to delete "{{name}}"?', { name: displayName }))}</p>`,
+    `<h3 data-i18n="ArchiveLore_DeletePresetTitle">Delete Preset</h3><p>${escapeHtml(tr("ArchiveLore_DeletePresetConfirm", 'Are you sure you want to delete "{{name}}"?', { name: displayName }))}</p>`,
     POPUP_TYPE.CONFIRM,
     "",
     {
-      okButton: translate("Delete", "STMemoryBooks_Delete"),
-      cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+      okButton: translate("Delete", "ArchiveLore_Delete"),
+      cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
     },
   );
   try {
@@ -5931,22 +5925,22 @@ async function deletePreset(popup, presetKey) {
       toastr.success(
         translate(
           "Preset deleted successfully",
-          "STMemoryBooks_PresetDeletedSuccessfully",
+          "ArchiveLore_PresetDeletedSuccessfully",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
 
       // Refresh the manager popup
       popup.completeAffirmative();
       await showPromptManagerPopup();
     } catch (error) {
-      console.error("STMemoryBooks: Error deleting preset:", error);
+      console.error("ArchiveLore: Error deleting preset:", error);
       toastr.error(
         translate(
           "Failed to delete preset",
-          "STMemoryBooks_FailedToDeletePreset",
+          "ArchiveLore_FailedToDeletePreset",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     }
   }
@@ -5962,24 +5956,24 @@ async function exportPrompts() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "stmb-summary-prompts.json";
+    a.download = "archive-lore-summary-prompts.json";
     a.click();
     URL.revokeObjectURL(url);
     toastr.success(
       translate(
         "Prompts exported successfully",
-        "STMemoryBooks_PromptsExportedSuccessfully",
+        "ArchiveLore_PromptsExportedSuccessfully",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   } catch (error) {
-    console.error("STMemoryBooks: Error exporting prompts:", error);
+    console.error("ArchiveLore: Error exporting prompts:", error);
     toastr.error(
       translate(
         "Failed to export prompts",
-        "STMemoryBooks_FailedToExportPrompts",
+        "ArchiveLore_FailedToExportPrompts",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -5997,19 +5991,19 @@ async function importPrompts(event, popup) {
     toastr.success(
       translate(
         "Prompts imported successfully",
-        "STMemoryBooks_PromptsImportedSuccessfully",
+        "ArchiveLore_PromptsImportedSuccessfully",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
 
     // Refresh the manager popup
     popup.completeAffirmative();
     await showPromptManagerPopup();
   } catch (error) {
-    console.error("STMemoryBooks: Error importing prompts:", error);
+    console.error("ArchiveLore: Error importing prompts:", error);
     toastr.error(
       __st_t_tag`Failed to import prompts: ${error.message}`,
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -6020,7 +6014,7 @@ async function importPrompts(event, popup) {
 async function showArcPromptManagerPopup() {
   try {
     // Initialize arc prompts store
-    const settings = extension_settings.STMemoryBooks;
+    const settings = extension_settings.ArchiveLore;
     await ArcPrompts.firstRunInitIfMissing(settings);
 
     // Get list of arc presets
@@ -6029,15 +6023,15 @@ async function showArcPromptManagerPopup() {
 
     // Build the popup content
     let content =
-      '<h3 data-i18n="STMemoryBooks_ArcPromptManager_Title">🧱 Consolidation Prompt Manager</h3>';
+      '<h3 data-i18n="ArchiveLore_ArcPromptManager_Title">🧱 Consolidation Prompt Manager</h3>';
     content += '<div class="world_entry_form_control">';
     content +=
-      '<p data-i18n="STMemoryBooks_ArcPromptManager_Desc">Manage your Consolidation Analysis prompts. All presets are editable.</p>';
+      '<p data-i18n="ArchiveLore_ArcPromptManager_Desc">Manage your Consolidation Analysis prompts. All presets are editable.</p>';
     content += "</div>";
 
     content += '<div class="world_entry_form_control">';
-    content += `<label for="stmb-apm-default"><strong>${escapeHtml(translate("Set Default", "STMemoryBooks_ArcPromptManager_SetDefault"))}:</strong> `;
-    content += '<select id="stmb-apm-default" class="text_pole">';
+    content += `<label for="archive-lore-apm-default"><strong>${escapeHtml(translate("Set Default", "ArchiveLore_ArcPromptManager_SetDefault"))}:</strong> `;
+    content += '<select id="archive-lore-apm-default" class="text_pole">';
     for (const p of presets.filter(
       (preset) => !preset.regenerationOnly && !preset.groupChatOnly,
     )) {
@@ -6051,42 +6045,42 @@ async function showArcPromptManagerPopup() {
     // Search/filter box
     content += '<div class="world_entry_form_control">';
     content +=
-      '<input type="text" id="stmb-apm-search" class="text_pole" placeholder="Search consolidation presets..." aria-label="Search consolidation presets" data-i18n="[placeholder]STMemoryBooks_ArcPromptManager_Search;[aria-label]STMemoryBooks_ArcPromptManager_Search" />';
+      '<input type="text" id="archive-lore-apm-search" class="text_pole" placeholder="Search consolidation presets..." aria-label="Search consolidation presets" data-i18n="[placeholder]ArchiveLore_ArcPromptManager_Search;[aria-label]ArchiveLore_ArcPromptManager_Search" />';
     content += "</div>";
 
     // Preset list container
     content +=
-      '<div id="stmb-apm-list" class="padding10 marginBot10" style="max-height: 400px; overflow-y: auto;"></div>';
+      '<div id="archive-lore-apm-list" class="padding10 marginBot10" style="max-height: 400px; overflow-y: auto;"></div>';
 
     // Action buttons
     content +=
       '<div class="buttons_block justifyCenter gap10px whitespacenowrap">';
     content +=
-      '<button type="button" id="stmb-apm-new" class="menu_button" title="새 통합 프롬프트" aria-label="새 통합 프롬프트"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>';
+      '<button type="button" id="archive-lore-apm-new" class="menu_button" title="새 통합 프롬프트" aria-label="새 통합 프롬프트"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>';
     content +=
-      '<button type="button" id="stmb-apm-export" class="menu_button" title="JSON 내보내기" aria-label="JSON 내보내기"><i class="fa-solid fa-file-export" aria-hidden="true"></i></button>';
+      '<button type="button" id="archive-lore-apm-export" class="menu_button" title="JSON 내보내기" aria-label="JSON 내보내기"><i class="fa-solid fa-file-export" aria-hidden="true"></i></button>';
     content +=
-      '<button type="button" id="stmb-apm-import" class="menu_button" title="JSON 가져오기" aria-label="JSON 가져오기"><i class="fa-solid fa-file-import" aria-hidden="true"></i></button>';
+      '<button type="button" id="archive-lore-apm-import" class="menu_button" title="JSON 가져오기" aria-label="JSON 가져오기"><i class="fa-solid fa-file-import" aria-hidden="true"></i></button>';
 
     content += "</div>";
 
     // Hidden file input for import
     content +=
-      '<input type="file" id="stmb-apm-import-file" accept=".json" style="display: none;" />';
+      '<input type="file" id="archive-lore-apm-import-file" accept=".json" style="display: none;" />';
 
     const popup = new Popup(content, POPUP_TYPE.TEXT, "", withGoBackButton({
       wide: true,
       large: true,
       allowVerticalScrolling: true,
       okButton: false,
-      cancelButton: translate("Close", "STMemoryBooks_Close"),
+      cancelButton: translate("Close", "ArchiveLore_Close"),
     }));
 
     // Attach handlers before showing the popup
     setupArcPromptManagerEventHandlers(popup);
 
     // Initial render of presets table using existing template
-    const listEl = popup.dlg?.querySelector("#stmb-apm-list");
+    const listEl = popup.dlg?.querySelector("#archive-lore-apm-list");
     if (listEl) {
       const items = (presets || []).map((p) => ({
         key: String(p.key || ""),
@@ -6094,12 +6088,12 @@ async function showArcPromptManagerPopup() {
         usageNote: p.regenerationOnly
           ? translate(
               "Regeneration only. Cannot be used for ordinary consolidation or set as the default.",
-              "STMemoryBooks_ArcPromptManager_RegenerationOnlyNote",
+              "ArchiveLore_ArcPromptManager_RegenerationOnlyNote",
             )
           : p.groupChatOnly
             ? translate(
                 "Automatically used only for the group Memory Book when character Memory Books are also configured. Cannot be selected for ordinary consolidation or set as the default.",
-                "STMemoryBooks_ArcPromptManager_GroupChatOnlyNote",
+                "ArchiveLore_ArcPromptManager_GroupChatOnlyNote",
               )
             : "",
         disableDuplicate: !!p.regenerationOnly,
@@ -6108,22 +6102,22 @@ async function showArcPromptManagerPopup() {
         summaryPromptsTableTemplate({ items }),
       );
       mountTableSort(listEl.querySelector('table'), consolidationPromptViewSort, ['name'], {
-        name: row => row.querySelector('.stmb-preset-name')?.textContent.trim(),
+        name: row => row.querySelector('.archive-lore-preset-name')?.textContent.trim(),
       });
     }
 
     if (await popup.show() !== POPUP_RESULT.AFFIRMATIVE) consolidationPromptViewSort.reset();
   } catch (error) {
     console.error(
-      "STMemoryBooks: Error showing Consolidation Prompt Manager:",
+      "ArchiveLore: Error showing Consolidation Prompt Manager:",
       error,
     );
     toastr.error(
       translate(
         "Failed to open Consolidation Prompt Manager",
-        "STMemoryBooks_FailedToOpenArcPromptManager",
+        "ArchiveLore_FailedToOpenArcPromptManager",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -6137,7 +6131,7 @@ function setupArcPromptManagerEventHandlers(popup) {
 
   // Row actions and selection
   dlg.addEventListener("click", async (e) => {
-    const actionBtn = e.target.closest(".stmb-action");
+    const actionBtn = e.target.closest(".archive-lore-action");
     if (actionBtn) {
       e.preventDefault();
       e.stopPropagation();
@@ -6156,11 +6150,11 @@ function setupArcPromptManagerEventHandlers(popup) {
         selectedPresetKey = key;
       }
 
-      if (actionBtn.classList.contains("stmb-action-edit")) {
+      if (actionBtn.classList.contains("archive-lore-action-edit")) {
         await editArcPreset(popup, key);
-      } else if (actionBtn.classList.contains("stmb-action-duplicate")) {
+      } else if (actionBtn.classList.contains("archive-lore-action-duplicate")) {
         await duplicateArcPreset(popup, key);
-      } else if (actionBtn.classList.contains("stmb-action-delete")) {
+      } else if (actionBtn.classList.contains("archive-lore-action-delete")) {
         await deleteArcPreset(popup, key);
       }
       return;
@@ -6180,7 +6174,7 @@ function setupArcPromptManagerEventHandlers(popup) {
   });
 
   // Search box
-  dlg.querySelector("#stmb-apm-search")?.addEventListener("input", (e) => {
+  dlg.querySelector("#archive-lore-apm-search")?.addEventListener("input", (e) => {
     const term = e.target.value.toLowerCase();
     dlg.querySelectorAll("tr[data-preset-key]").forEach((row) => {
       const displayName = row
@@ -6190,44 +6184,44 @@ function setupArcPromptManagerEventHandlers(popup) {
     });
   });
 
-  dlg.querySelector("#stmb-apm-default")?.addEventListener("change", async (e) => {
+  dlg.querySelector("#archive-lore-apm-default")?.addEventListener("change", async (e) => {
     const key = String(e.target.value || "").trim();
     try {
       await ArcPrompts.setDefaultPresetKey(key);
       const displayName = await ArcPrompts.getDisplayName(key);
       toastr.success(
         tr(
-          "STMemoryBooks_ArcPromptManager_DefaultSaved",
+          "ArchiveLore_ArcPromptManager_DefaultSaved",
           '"{{name}}" is now the default consolidation prompt.',
           { name: displayName },
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
-      window.dispatchEvent(new CustomEvent("stmb-arc-presets-updated"));
+      window.dispatchEvent(new CustomEvent("archive-lore-arc-presets-updated"));
     } catch (error) {
-      console.error("STMemoryBooks: Error setting default arc preset:", error);
+      console.error("ArchiveLore: Error setting default arc preset:", error);
       toastr.error(
         translate(
           "Failed to set default consolidation prompt",
-          "STMemoryBooks_ArcPromptManager_DefaultSaveFailed",
+          "ArchiveLore_ArcPromptManager_DefaultSaveFailed",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     }
   });
 
   // Buttons
-  dlg.querySelector("#stmb-apm-new")?.addEventListener("click", async () => {
+  dlg.querySelector("#archive-lore-apm-new")?.addEventListener("click", async () => {
     await createNewArcPreset(popup);
   });
-  dlg.querySelector("#stmb-apm-export")?.addEventListener("click", async () => {
+  dlg.querySelector("#archive-lore-apm-export")?.addEventListener("click", async () => {
     await exportArcPrompts();
   });
-  dlg.querySelector("#stmb-apm-import")?.addEventListener("click", () => {
-    dlg.querySelector("#stmb-apm-import-file")?.click();
+  dlg.querySelector("#archive-lore-apm-import")?.addEventListener("click", () => {
+    dlg.querySelector("#archive-lore-apm-import-file")?.click();
   });
   dlg
-    .querySelector("#stmb-apm-import-file")
+    .querySelector("#archive-lore-apm-import-file")
     ?.addEventListener("change", async (e) => {
       await importArcPrompts(e, popup);
     });
@@ -6241,40 +6235,40 @@ function setupArcPromptManagerEventHandlers(popup) {
  */
 async function createNewArcPreset(popup) {
   const content = `
-        <h3 data-i18n="STMemoryBooks_CreateNewPresetTitle">Create New Preset</h3>
+        <h3 data-i18n="ArchiveLore_CreateNewPresetTitle">Create New Preset</h3>
         <div class="world_entry_form_control">
-            <label for="stmb-apm-new-display-name">
-                <h4 data-i18n="STMemoryBooks_DisplayNameTitle">Display Name:</h4>
-                <input type="text" id="stmb-apm-new-display-name" class="text_pole" data-i18n="[placeholder]STMemoryBooks_MyCustomPreset" placeholder="My Custom Preset" />
+            <label for="archive-lore-apm-new-display-name">
+                <h4 data-i18n="ArchiveLore_DisplayNameTitle">Display Name:</h4>
+                <input type="text" id="archive-lore-apm-new-display-name" class="text_pole" data-i18n="[placeholder]ArchiveLore_MyCustomPreset" placeholder="My Custom Preset" />
             </label>
         </div>
         <div class="world_entry_form_control">
-            <label for="stmb-apm-new-prompt">
-                <h4 data-i18n="STMemoryBooks_PromptTitle">Prompt:</h4>
-                <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stmb-apm-new-prompt" title="Expand the editor" data-i18n="[title]STMemoryBooks_ExpandEditor"></i>
-                <textarea id="stmb-apm-new-prompt" class="text_pole textarea_compact" rows="10" data-i18n="[placeholder]STMemoryBooks_EnterPromptPlaceholder" placeholder="Enter your prompt here..."></textarea>
+            <label for="archive-lore-apm-new-prompt">
+                <h4 data-i18n="ArchiveLore_PromptTitle">Prompt:</h4>
+                <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="archive-lore-apm-new-prompt" title="Expand the editor" data-i18n="[title]ArchiveLore_ExpandEditor"></i>
+                <textarea id="archive-lore-apm-new-prompt" class="text_pole textarea_compact" rows="10" data-i18n="[placeholder]ArchiveLore_EnterPromptPlaceholder" placeholder="Enter your prompt here..."></textarea>
             </label>
         </div>
     `;
   const editPopup = new Popup(content, POPUP_TYPE.TEXT, "", withGoBackButton({
-    okButton: translate("Create", "STMemoryBooks_Create"),
-    cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+    okButton: translate("Create", "ArchiveLore_Create"),
+    cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
   }));
   const result = await editPopup.show();
   if (result === POPUP_RESULT.AFFIRMATIVE) {
     const displayName = editPopup.dlg
-      .querySelector("#stmb-apm-new-display-name")
+      .querySelector("#archive-lore-apm-new-display-name")
       .value.trim();
     const prompt = editPopup.dlg
-      .querySelector("#stmb-apm-new-prompt")
+      .querySelector("#archive-lore-apm-new-prompt")
       .value.trim();
     if (!prompt) {
       toastr.error(
         translate(
           "Prompt cannot be empty",
-          "STMemoryBooks_PromptCannotBeEmpty",
+          "ArchiveLore_PromptCannotBeEmpty",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -6283,21 +6277,21 @@ async function createNewArcPreset(popup) {
       toastr.success(
         translate(
           "Preset created successfully",
-          "STMemoryBooks_PresetCreatedSuccessfully",
+          "ArchiveLore_PresetCreatedSuccessfully",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
-      window.dispatchEvent(new CustomEvent("stmb-arc-presets-updated"));
+      window.dispatchEvent(new CustomEvent("archive-lore-arc-presets-updated"));
       popup.completeAffirmative();
       await showArcPromptManagerPopup();
     } catch (error) {
-      console.error("STMemoryBooks: Error creating arc preset:", error);
+      console.error("ArchiveLore: Error creating arc preset:", error);
       toastr.error(
         translate(
           "Failed to create preset",
-          "STMemoryBooks_FailedToCreatePreset",
+          "ArchiveLore_FailedToCreatePreset",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     }
   }
@@ -6308,40 +6302,40 @@ async function editArcPreset(popup, presetKey) {
     const displayName = await ArcPrompts.getDisplayName(presetKey);
     const prompt = await ArcPrompts.getPrompt(presetKey);
     const content = `
-            <h3 data-i18n="STMemoryBooks_EditPresetTitle">Edit Preset</h3>
+            <h3 data-i18n="ArchiveLore_EditPresetTitle">Edit Preset</h3>
             <div class="world_entry_form_control">
-                <label for="stmb-apm-edit-display-name">
-                    <h4 data-i18n="STMemoryBooks_DisplayNameTitle">Display Name:</h4>
-                    <input type="text" id="stmb-apm-edit-display-name" class="text_pole" value="${escapeHtml(displayName)}" />
+                <label for="archive-lore-apm-edit-display-name">
+                    <h4 data-i18n="ArchiveLore_DisplayNameTitle">Display Name:</h4>
+                    <input type="text" id="archive-lore-apm-edit-display-name" class="text_pole" value="${escapeHtml(displayName)}" />
                 </label>
             </div>
             <div class="world_entry_form_control">
-                <label for="stmb-apm-edit-prompt">
-                    <h4 data-i18n="STMemoryBooks_PromptTitle">Prompt:</h4>
-                    <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="stmb-apm-edit-prompt" title="Expand the editor" data-i18n="[title]STMemoryBooks_ExpandEditor"></i>
-                    <textarea id="stmb-apm-edit-prompt" class="text_pole textarea_compact" rows="10">${escapeHtml(prompt)}</textarea>
+                <label for="archive-lore-apm-edit-prompt">
+                    <h4 data-i18n="ArchiveLore_PromptTitle">Prompt:</h4>
+                    <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="archive-lore-apm-edit-prompt" title="Expand the editor" data-i18n="[title]ArchiveLore_ExpandEditor"></i>
+                    <textarea id="archive-lore-apm-edit-prompt" class="text_pole textarea_compact" rows="10">${escapeHtml(prompt)}</textarea>
                 </label>
             </div>
         `;
     const editPopup = new Popup(content, POPUP_TYPE.TEXT, "", withGoBackButton({
-      okButton: translate("Save", "STMemoryBooks_Save"),
-      cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+      okButton: translate("Save", "ArchiveLore_Save"),
+      cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
     }));
     const result = await editPopup.show();
     if (result === POPUP_RESULT.AFFIRMATIVE) {
       const newDisplayName = editPopup.dlg
-        .querySelector("#stmb-apm-edit-display-name")
+        .querySelector("#archive-lore-apm-edit-display-name")
         .value.trim();
       const newPrompt = editPopup.dlg
-        .querySelector("#stmb-apm-edit-prompt")
+        .querySelector("#archive-lore-apm-edit-prompt")
         .value.trim();
       if (!newPrompt) {
         toastr.error(
           translate(
             "Prompt cannot be empty",
-            "STMemoryBooks_PromptCannotBeEmpty",
+            "ArchiveLore_PromptCannotBeEmpty",
           ),
-          "STMemoryBooks",
+          "ArchiveLore",
         );
         return;
       }
@@ -6353,19 +6347,19 @@ async function editArcPreset(popup, presetKey) {
       toastr.success(
         translate(
           "Preset updated successfully",
-          "STMemoryBooks_PresetUpdatedSuccessfully",
+          "ArchiveLore_PresetUpdatedSuccessfully",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
-      window.dispatchEvent(new CustomEvent("stmb-arc-presets-updated"));
+      window.dispatchEvent(new CustomEvent("archive-lore-arc-presets-updated"));
       popup.completeAffirmative();
       await showArcPromptManagerPopup();
     }
   } catch (error) {
-    console.error("STMemoryBooks: Error editing arc preset:", error);
+    console.error("ArchiveLore: Error editing arc preset:", error);
     toastr.error(
-      translate("Failed to edit preset", "STMemoryBooks_FailedToEditPreset"),
-      "STMemoryBooks",
+      translate("Failed to edit preset", "ArchiveLore_FailedToEditPreset"),
+      "ArchiveLore",
     );
   }
 }
@@ -6376,21 +6370,21 @@ async function duplicateArcPreset(popup, presetKey) {
     toastr.success(
       translate(
         "Preset duplicated successfully",
-        "STMemoryBooks_PresetDuplicatedSuccessfully",
+        "ArchiveLore_PresetDuplicatedSuccessfully",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
-    window.dispatchEvent(new CustomEvent("stmb-arc-presets-updated"));
+    window.dispatchEvent(new CustomEvent("archive-lore-arc-presets-updated"));
     popup.completeAffirmative();
     await showArcPromptManagerPopup();
   } catch (error) {
-    console.error("STMemoryBooks: Error duplicating arc preset:", error);
+    console.error("ArchiveLore: Error duplicating arc preset:", error);
     toastr.error(
       translate(
         "Failed to duplicate preset",
-        "STMemoryBooks_FailedToDuplicatePreset",
+        "ArchiveLore_FailedToDuplicatePreset",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -6398,12 +6392,12 @@ async function duplicateArcPreset(popup, presetKey) {
 async function deleteArcPreset(popup, presetKey) {
   const displayName = await ArcPrompts.getDisplayName(presetKey);
   const confirmPopup = new Popup(
-    `<h3 data-i18n="STMemoryBooks_DeletePresetTitle">Delete Preset</h3><p>${escapeHtml(tr("STMemoryBooks_DeletePresetConfirm", 'Are you sure you want to delete "{{name}}"?', { name: displayName }))}</p>`,
+    `<h3 data-i18n="ArchiveLore_DeletePresetTitle">Delete Preset</h3><p>${escapeHtml(tr("ArchiveLore_DeletePresetConfirm", 'Are you sure you want to delete "{{name}}"?', { name: displayName }))}</p>`,
     POPUP_TYPE.CONFIRM,
     "",
     {
-      okButton: translate("Delete", "STMemoryBooks_Delete"),
-      cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+      okButton: translate("Delete", "ArchiveLore_Delete"),
+      cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
     },
   );
   try {
@@ -6418,21 +6412,21 @@ async function deleteArcPreset(popup, presetKey) {
       toastr.success(
         translate(
           "Preset deleted successfully",
-          "STMemoryBooks_PresetDeletedSuccessfully",
+          "ArchiveLore_PresetDeletedSuccessfully",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
-      window.dispatchEvent(new CustomEvent("stmb-arc-presets-updated"));
+      window.dispatchEvent(new CustomEvent("archive-lore-arc-presets-updated"));
       popup.completeAffirmative();
       await showArcPromptManagerPopup();
     } catch (error) {
-      console.error("STMemoryBooks: Error deleting arc preset:", error);
+      console.error("ArchiveLore: Error deleting arc preset:", error);
       toastr.error(
         translate(
           "Failed to delete preset",
-          "STMemoryBooks_FailedToDeletePreset",
+          "ArchiveLore_FailedToDeletePreset",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     }
   }
@@ -6445,24 +6439,24 @@ async function exportArcPrompts() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "stmb-arc-prompts.json";
+    a.download = "archive-lore-arc-prompts.json";
     a.click();
     URL.revokeObjectURL(url);
     toastr.success(
       translate(
         "Prompts exported successfully",
-        "STMemoryBooks_PromptsExportedSuccessfully",
+        "ArchiveLore_PromptsExportedSuccessfully",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   } catch (error) {
-    console.error("STMemoryBooks: Error exporting arc prompts:", error);
+    console.error("ArchiveLore: Error exporting arc prompts:", error);
     toastr.error(
       translate(
         "Failed to export prompts",
-        "STMemoryBooks_FailedToExportPrompts",
+        "ArchiveLore_FailedToExportPrompts",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -6476,18 +6470,18 @@ async function importArcPrompts(event, popup) {
     toastr.success(
       translate(
         "Prompts imported successfully",
-        "STMemoryBooks_PromptsImportedSuccessfully",
+        "ArchiveLore_PromptsImportedSuccessfully",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
-    window.dispatchEvent(new CustomEvent("stmb-arc-presets-updated"));
+    window.dispatchEvent(new CustomEvent("archive-lore-arc-presets-updated"));
     popup.completeAffirmative();
     await showArcPromptManagerPopup();
   } catch (error) {
-    console.error("STMemoryBooks: Error importing arc prompts:", error);
+    console.error("ArchiveLore: Error importing arc prompts:", error);
     toastr.error(
       __st_t_tag`Failed to import prompts: ${error.message}`,
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -6564,7 +6558,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       );
 
     // Presets for Arc Analysis
-    await ArcPrompts.firstRunInitIfMissing(extension_settings?.STMemoryBooks);
+    await ArcPrompts.firstRunInitIfMissing(extension_settings?.ArchiveLore);
     const presets = (await ArcPrompts.listPresets())
       .filter((preset) => !preset.regenerationOnly && !preset.groupChatOnly);
     const defaultPresetKey = simpleMode(initializeSettings()).enabled ? ARCHIVE_CONSOLIDATION_PRESET_KEY : await ArcPrompts.getDefaultPresetKey();
@@ -6589,28 +6583,28 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       },
     );
     let content = "";
-    content += `<h3>${escapeHtml(translate("Consolidate Memories", "STMemoryBooks_ConsolidateArcs_Title"))}</h3>`;
+    content += `<h3>${escapeHtml(translate("Consolidate Memories", "ArchiveLore_ConsolidateArcs_Title"))}</h3>`;
 
     const selectableLorebooks = Array.from(new Set([
       ...(Array.isArray(world_names) ? world_names : []),
       lorebookName,
     ].map((name) => String(name || "").trim()).filter(Boolean)));
     content += '<div class="world_entry_form_control">';
-    content += `<label for="stmb-consolidation-lorebook"><strong>${escapeHtml(translate("Memory Book to consolidate", "STMemoryBooks_Consolidation_SourceMemoryBook"))}:</strong></label>`;
-    content += '<select id="stmb-consolidation-lorebook" class="text_pole">';
-    content += `<option value=""${lorebookName ? "" : " selected"} disabled>${escapeHtml(translate("Select a Memory Book...", "STMemoryBooks_Consolidation_SelectMemoryBook"))}</option>`;
+    content += `<label for="archive-lore-consolidation-lorebook"><strong>${escapeHtml(translate("Memory Book to consolidate", "ArchiveLore_Consolidation_SourceMemoryBook"))}:</strong></label>`;
+    content += '<select id="archive-lore-consolidation-lorebook" class="text_pole">';
+    content += `<option value=""${lorebookName ? "" : " selected"} disabled>${escapeHtml(translate("Select a Memory Book...", "ArchiveLore_Consolidation_SelectMemoryBook"))}</option>`;
     for (const name of selectableLorebooks) {
       const selected = name === lorebookName ? " selected" : "";
       content += `<option value="${escapeHtml(name)}"${selected}>${escapeHtml(name)}</option>`;
     }
     content += "</select>";
-    content += `<small class="opacity70p al-optional-help">${escapeHtml(translate("Choose the Memory Book whose eligible entries should be consolidated. This choice applies only to this run.", "STMemoryBooks_Consolidation_SourceMemoryBookDesc"))}</small>`;
+    content += `<small class="opacity70p al-optional-help">${escapeHtml(translate("Choose the Memory Book whose eligible entries should be consolidated. This choice applies only to this run.", "ArchiveLore_Consolidation_SourceMemoryBookDesc"))}</small>`;
     content += "</div>";
 
     // Preset selector
     content += '<div class="world_entry_form_control">';
-    content += `<label><strong>${escapeHtml(translate("Preset", "STMemoryBooks_ConsolidateArcs_Preset"))}:</strong> `;
-    content += '<select id="stmb-arc-preset" class="text_pole">';
+    content += `<label><strong>${escapeHtml(translate("Preset", "ArchiveLore_ConsolidateArcs_Preset"))}:</strong> `;
+    content += '<select id="archive-lore-arc-preset" class="text_pole">';
     for (const p of presets.filter(p => !simpleMode(settings).enabled || p.key === ARCHIVE_CONSOLIDATION_PRESET_KEY)) {
       const key = String(p.key || "");
       const name = String(p.displayName || key);
@@ -6621,91 +6615,91 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
 
     // Options row
     content += '<div class="flex-container">';
-    content += `<label><span id="stmb-summary-maxpass-label">${escapeHtml(tr("STMemoryBooks_Arc_MaxPerPass", "Maximum number of {{stmbchildtier}} entries to process in each pass", { stmbchildtier: "memory" }))}</span> <input id="stmb-arc-maxpass" type="number" min="1" max="100" value="15" class="text_pole" style="width:80px"/></label>`;
-    content += `<label>${escapeHtml(translate("Token Budget", "STMemoryBooks_Arc_TokenBudget"))} <input id="stmb-arc-token" type="number" min="1000" max="150000" value="${tokenThreshold}" class="text_pole" style="width:120px"/></label>`;
-    content += `<label>${escapeHtml(translate("Number of automatic summary attempts", "STMemoryBooks_Arc_MaxPasses"))} <input id="stmb-arc-maxpasses" type="number" min="1" max="50" value="10" class="text_pole" style="width:100px"/></label>`;
+    content += `<label><span id="archive-lore-summary-maxpass-label">${escapeHtml(tr("ArchiveLore_Arc_MaxPerPass", "Maximum number of {{stmbchildtier}} entries to process in each pass", { stmbchildtier: "memory" }))}</span> <input id="archive-lore-arc-maxpass" type="number" min="1" max="100" value="15" class="text_pole" style="width:80px"/></label>`;
+    content += `<label>${escapeHtml(translate("Token Budget", "ArchiveLore_Arc_TokenBudget"))} <input id="archive-lore-arc-token" type="number" min="1000" max="150000" value="${tokenThreshold}" class="text_pole" style="width:120px"/></label>`;
+    content += `<label>${escapeHtml(translate("Number of automatic summary attempts", "ArchiveLore_Arc_MaxPasses"))} <input id="archive-lore-arc-maxpasses" type="number" min="1" max="50" value="10" class="text_pole" style="width:100px"/></label>`;
     content += "</div>";
 
     // Saved lorebook entry settings for summaries
     content += '<div class="world_entry_form_control">';
-    content += `<div><h4 class="stmb-section-title">${escapeHtml(translate("Lorebook Entry Settings", "STMemoryBooks_LorebookEntrySettings"))}</h4></div>`;
-    content += `<small class="opacity70p al-optional-help">${escapeHtml(translate("These settings control how the generated summary is saved into the lorebook.", "STMemoryBooks_ConsolidateArcs_LorebookEntrySettingsDesc"))}</small>`;
+    content += `<div><h4 class="archive-lore-section-title">${escapeHtml(translate("Lorebook Entry Settings", "ArchiveLore_LorebookEntrySettings"))}</h4></div>`;
+    content += `<small class="opacity70p al-optional-help">${escapeHtml(translate("These settings control how the generated summary is saved into the lorebook.", "ArchiveLore_ConsolidateArcs_LorebookEntrySettingsDesc"))}</small>`;
     content += '</div>';
 
     content += '<div class="world_entry_form_control">';
-    content += `<label for="stmb-summary-entry-const-vect"><strong>${escapeHtml(translate("Activation Mode", "STMemoryBooks_ActivationMode"))}:</strong></label>`;
-    content += `<small class="opacity70p">${escapeHtml(translate("Vectorized is recommended for summaries.", "STMemoryBooks_ConsolidateArcs_ActivationModeDesc"))}</small>`;
-    content += '<select id="stmb-summary-entry-const-vect" class="text_pole">';
-    content += `<option value="link"${summaryEntrySettings.constVectMode === "link" ? " selected" : ""}>${escapeHtml(translate("Vectorized (Default)", "STMemoryBooks_Vectorized"))}</option>`;
-    content += `<option value="blue"${summaryEntrySettings.constVectMode === "blue" ? " selected" : ""}>${escapeHtml(translate("Constant", "STMemoryBooks_Constant"))}</option>`;
-    content += `<option value="green"${summaryEntrySettings.constVectMode === "green" ? " selected" : ""}>${escapeHtml(translate("Normal", "STMemoryBooks_Normal"))}</option>`;
+    content += `<label for="archive-lore-summary-entry-const-vect"><strong>${escapeHtml(translate("Activation Mode", "ArchiveLore_ActivationMode"))}:</strong></label>`;
+    content += `<small class="opacity70p">${escapeHtml(translate("Vectorized is recommended for summaries.", "ArchiveLore_ConsolidateArcs_ActivationModeDesc"))}</small>`;
+    content += '<select id="archive-lore-summary-entry-const-vect" class="text_pole">';
+    content += `<option value="link"${summaryEntrySettings.constVectMode === "link" ? " selected" : ""}>${escapeHtml(translate("Vectorized (Default)", "ArchiveLore_Vectorized"))}</option>`;
+    content += `<option value="blue"${summaryEntrySettings.constVectMode === "blue" ? " selected" : ""}>${escapeHtml(translate("Constant", "ArchiveLore_Constant"))}</option>`;
+    content += `<option value="green"${summaryEntrySettings.constVectMode === "green" ? " selected" : ""}>${escapeHtml(translate("Normal", "ArchiveLore_Normal"))}</option>`;
     content += "</select>";
     content += "</div>";
 
     content += '<div class="world_entry_form_control">';
-    content += `<label for="stmb-summary-entry-position"><strong>${escapeHtml(translate("Insertion Position", "STMemoryBooks_InsertionPosition"))}:</strong></label>`;
-    content += `<small class="opacity70p al-optional-help">${escapeHtml(translate("Choose where consolidated summaries should be inserted in the lorebook.", "STMemoryBooks_ConsolidateArcs_InsertionPositionDesc"))}</small>`;
-    content += '<select id="stmb-summary-entry-position" class="text_pole">';
-    content += `<option value="0"${summaryEntrySettings.position === 0 ? " selected" : ""}>${escapeHtml(translate("↑Char", "STMemoryBooks_CharUp"))}</option>`;
-    content += `<option value="1"${summaryEntrySettings.position === 1 ? " selected" : ""}>${escapeHtml(translate("↓Char", "STMemoryBooks_CharDown"))}</option>`;
-    content += `<option value="5"${summaryEntrySettings.position === 5 ? " selected" : ""}>${escapeHtml(translate("↑EM", "STMemoryBooks_EMUp"))}</option>`;
-    content += `<option value="6"${summaryEntrySettings.position === 6 ? " selected" : ""}>${escapeHtml(translate("↓EM", "STMemoryBooks_EMDown"))}</option>`;
-    content += `<option value="2"${summaryEntrySettings.position === 2 ? " selected" : ""}>${escapeHtml(translate("↑AN", "STMemoryBooks_ANUp"))}</option>`;
-    content += `<option value="3"${summaryEntrySettings.position === 3 ? " selected" : ""}>${escapeHtml(translate("↓AN", "STMemoryBooks_ANDown"))}</option>`;
-    content += `<option value="7"${summaryEntrySettings.position === 7 ? " selected" : ""}>${escapeHtml(translate("Outlet", "STMemoryBooks_Outlet"))}</option>`;
+    content += `<label for="archive-lore-summary-entry-position"><strong>${escapeHtml(translate("Insertion Position", "ArchiveLore_InsertionPosition"))}:</strong></label>`;
+    content += `<small class="opacity70p al-optional-help">${escapeHtml(translate("Choose where consolidated summaries should be inserted in the lorebook.", "ArchiveLore_ConsolidateArcs_InsertionPositionDesc"))}</small>`;
+    content += '<select id="archive-lore-summary-entry-position" class="text_pole">';
+    content += `<option value="0"${summaryEntrySettings.position === 0 ? " selected" : ""}>${escapeHtml(translate("↑Char", "ArchiveLore_CharUp"))}</option>`;
+    content += `<option value="1"${summaryEntrySettings.position === 1 ? " selected" : ""}>${escapeHtml(translate("↓Char", "ArchiveLore_CharDown"))}</option>`;
+    content += `<option value="5"${summaryEntrySettings.position === 5 ? " selected" : ""}>${escapeHtml(translate("↑EM", "ArchiveLore_EMUp"))}</option>`;
+    content += `<option value="6"${summaryEntrySettings.position === 6 ? " selected" : ""}>${escapeHtml(translate("↓EM", "ArchiveLore_EMDown"))}</option>`;
+    content += `<option value="2"${summaryEntrySettings.position === 2 ? " selected" : ""}>${escapeHtml(translate("↑AN", "ArchiveLore_ANUp"))}</option>`;
+    content += `<option value="3"${summaryEntrySettings.position === 3 ? " selected" : ""}>${escapeHtml(translate("↓AN", "ArchiveLore_ANDown"))}</option>`;
+    content += `<option value="7"${summaryEntrySettings.position === 7 ? " selected" : ""}>${escapeHtml(translate("Outlet", "ArchiveLore_Outlet"))}</option>`;
     content += "</select>";
     content += "</div>";
 
-    content += `<div id="stmb-summary-entry-outlet-name-container" class="world_entry_form_control${summaryEntrySettings.position === 7 ? "" : " displayNone"}">`;
-    content += `<label for="stmb-summary-entry-outlet-name"><strong>${escapeHtml(translate("Outlet Name", "STMemoryBooks_OutletName"))}:</strong></label>`;
-    content += `<input type="text" id="stmb-summary-entry-outlet-name" class="text_pole" placeholder="${escapeHtml(translate("Outlet name", "STMemoryBooks_OutletNamePlaceholder"))}" value="${escapeHtml(summaryEntrySettings.outletName || "")}">`;
+    content += `<div id="archive-lore-summary-entry-outlet-name-container" class="world_entry_form_control${summaryEntrySettings.position === 7 ? "" : " displayNone"}">`;
+    content += `<label for="archive-lore-summary-entry-outlet-name"><strong>${escapeHtml(translate("Outlet Name", "ArchiveLore_OutletName"))}:</strong></label>`;
+    content += `<input type="text" id="archive-lore-summary-entry-outlet-name" class="text_pole" placeholder="${escapeHtml(translate("Outlet name", "ArchiveLore_OutletNamePlaceholder"))}" value="${escapeHtml(summaryEntrySettings.outletName || "")}">`;
     content += "</div>";
 
     content += '<div class="world_entry_form_control">';
-    content += `<div><h4 class="stmb-section-title">${escapeHtml(translate("Insertion Order", "STMemoryBooks_InsertionOrder"))}</h4></div>`;
-    content += `<small class="opacity70p">${escapeHtml(translate("Controls the lorebook 'order' for newly created summaries only.", "STMemoryBooks_Arc_Order_Help"))}</small>`;
+    content += `<div><h4 class="archive-lore-section-title">${escapeHtml(translate("Insertion Order", "ArchiveLore_InsertionOrder"))}</h4></div>`;
+    content += `<small class="opacity70p">${escapeHtml(translate("Controls the lorebook 'order' for newly created summaries only.", "ArchiveLore_Arc_Order_Help"))}</small>`;
     content += '<div style="display:flex; flex-direction:column; gap:6px; margin-top:6px">';
-    content += `<label class="checkbox_label"><input type="radio" name="stmb-arc-order-mode" value="auto"${
+    content += `<label class="checkbox_label"><input type="radio" name="archive-lore-arc-order-mode" value="auto"${
       summaryEntrySettings.orderMode === "auto" ? " checked" : ""
-    }> <span>${escapeHtml(translate("Auto (uses summary #)", "STMemoryBooks_Arc_AutoOrder"))}</span></label>`;
-    content += `<label class="checkbox_label"><input type="radio" name="stmb-arc-order-mode" value="reverse"${
+    }> <span>${escapeHtml(translate("Auto (uses summary #)", "ArchiveLore_Arc_AutoOrder"))}</span></label>`;
+    content += `<label class="checkbox_label"><input type="radio" name="archive-lore-arc-order-mode" value="reverse"${
       summaryEntrySettings.orderMode === "reverse" ? " checked" : ""
-    }> <span>${escapeHtml(translate("Reverse (only use with Outlets)", "STMemoryBooks_ReverseOrder"))}</span> <input type="number" id="stmb-arc-reverse-start" value="${escapeHtml(String(summaryEntrySettings.reverseStart))}" class="text_pole ${
+    }> <span>${escapeHtml(translate("Reverse (only use with Outlets)", "ArchiveLore_ReverseOrder"))}</span> <input type="number" id="archive-lore-arc-reverse-start" value="${escapeHtml(String(summaryEntrySettings.reverseStart))}" class="text_pole ${
       summaryEntrySettings.orderMode === "reverse" ? "" : "displayNone"
     } width100px" min="100" max="9999" step="1" style="margin-left: auto;"></label>`;
-    content += `<label class="checkbox_label"><input type="radio" name="stmb-arc-order-mode" value="manual"${
+    content += `<label class="checkbox_label"><input type="radio" name="archive-lore-arc-order-mode" value="manual"${
       summaryEntrySettings.orderMode === "manual" ? " checked" : ""
-    }> <span>${escapeHtml(translate("Manual", "STMemoryBooks_ManualOrder"))}</span> <input type="number" id="stmb-arc-order-value" value="${escapeHtml(String(summaryEntrySettings.orderValue))}" class="text_pole ${
+    }> <span>${escapeHtml(translate("Manual", "ArchiveLore_ManualOrder"))}</span> <input type="number" id="archive-lore-arc-order-value" value="${escapeHtml(String(summaryEntrySettings.orderValue))}" class="text_pole ${
       summaryEntrySettings.orderMode === "manual" ? "" : "displayNone"
     } width100px" min="0" max="9999" step="1" style="margin-left: auto;"></label>`;
     content += "</div>";
     content += "</div>";
 
     content += '<div class="world_entry_form_control">';
-    content += `<div><h4 class="stmb-section-title">${escapeHtml(translate("Recursion Settings", "STMemoryBooks_RecursionSettings"))}</h4></div>`;
+    content += `<div><h4 class="archive-lore-section-title">${escapeHtml(translate("Recursion Settings", "ArchiveLore_RecursionSettings"))}</h4></div>`;
     content += '<div class="buttons_block justifyCenter">';
-    content += `<label class="checkbox_label"><input type="checkbox" id="stmb-summary-entry-prevent-recursion"${
+    content += `<label class="checkbox_label"><input type="checkbox" id="archive-lore-summary-entry-prevent-recursion"${
       summaryEntrySettings.preventRecursion ? " checked" : ""
-    }> <span>${escapeHtml(translate("Prevent Recursion", "STMemoryBooks_PreventRecursion"))}</span></label>`;
-    content += `<label class="checkbox_label"><input type="checkbox" id="stmb-summary-entry-delay-recursion"${
+    }> <span>${escapeHtml(translate("Prevent Recursion", "ArchiveLore_PreventRecursion"))}</span></label>`;
+    content += `<label class="checkbox_label"><input type="checkbox" id="archive-lore-summary-entry-delay-recursion"${
       summaryEntrySettings.delayUntilRecursion ? " checked" : ""
-    }> <span>${escapeHtml(translate("Delay Until Recursion", "STMemoryBooks_DelayUntilRecursion"))}</span></label>`;
+    }> <span>${escapeHtml(translate("Delay Until Recursion", "ArchiveLore_DelayUntilRecursion"))}</span></label>`;
     content += '</div>';
     content += '</div>';
 
     // Disable originals toggle
     content += '<div class="world_entry_form_control" class="flex-container"><div class="flex flexFlowRow alignItemsBaseline">';
-    content += `<label class="checkbox_label"><input id="stmb-arc-disable-originals" type="checkbox" checked /> ${escapeHtml(translate("Disable selected source entries after creating summaries", "STMemoryBooks_ConsolidateArcs_DisableOriginals"))}</label>`;
+    content += `<label class="checkbox_label"><input id="archive-lore-arc-disable-originals" type="checkbox" checked /> ${escapeHtml(translate("Disable selected source entries after creating summaries", "ArchiveLore_ConsolidateArcs_DisableOriginals"))}</label>`;
     content += "</div></div>";
 
     // Entries checklist
-    content += `<div class="world_entry_form_control"><div id="stmb-summary-lock-status" class="opacity70p marginBot5"></div>`;
-    content += `<div class="stmb-button-row marginBot5">`;
-    content += `<button id="stmb-arc-select-all" class="menu_button stmb-nowrap-button">${escapeHtml(translate("Select All", "STMemoryBooks_SelectAll"))}</button>`;
-    content += `<button id="stmb-arc-deselect-all" class="menu_button stmb-nowrap-button">${escapeHtml(translate("Deselect All", "STMemoryBooks_DeselectAll"))}</button>`;
+    content += `<div class="world_entry_form_control"><div id="archive-lore-summary-lock-status" class="opacity70p marginBot5"></div>`;
+    content += `<div class="archive-lore-button-row marginBot5">`;
+    content += `<button id="archive-lore-arc-select-all" class="menu_button archive-lore-nowrap-button">${escapeHtml(translate("Select All", "ArchiveLore_SelectAll"))}</button>`;
+    content += `<button id="archive-lore-arc-deselect-all" class="menu_button archive-lore-nowrap-button">${escapeHtml(translate("Deselect All", "ArchiveLore_DeselectAll"))}</button>`;
     content += `</div>`;
-    content += `<div id="stmb-arc-list" style="max-height:300px; overflow-y:auto; border:1px solid var(--SmartHover2); padding:6px"></div>`;
-    content += `<small id="stmb-summary-tip" class="opacity70p al-optional-help">${escapeHtml(translate("Tip: uncheck entries that should not be included.", "STMemoryBooks_ConsolidateArcs_Tip"))}</small>`;
+    content += `<div id="archive-lore-arc-list" style="max-height:300px; overflow-y:auto; border:1px solid var(--SmartHover2); padding:6px"></div>`;
+    content += `<small id="archive-lore-summary-tip" class="opacity70p al-optional-help">${escapeHtml(translate("Tip: uncheck entries that should not be included.", "ArchiveLore_ConsolidateArcs_Tip"))}</small>`;
     content += "</div>";
 
     let popup;
@@ -6750,14 +6744,14 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       wide: true,
       large: true,
       allowVerticalScrolling: true,
-      okButton: translate("Run", "STMemoryBooks_Run"),
-      cancelButton: translate("Cancel", "STMemoryBooks_Cancel"),
+      okButton: translate("Run", "ArchiveLore_Run"),
+      cancelButton: translate("Cancel", "ArchiveLore_Cancel"),
       onClose: () => {
         try {
           persistSummaryConsolidationPopupSettings(popup?.dlg);
         } catch (error) {
           console.error(
-            "STMemoryBooks: Failed to save consolidation popup settings:",
+            "ArchiveLore: Failed to save consolidation popup settings:",
             error,
           );
         }
@@ -6778,7 +6772,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     let isSourceLorebookLoading = false;
     let sourceLorebookLoadSequence = 0;
     if (simpleMode(settings).enabled) {
-      dlg.querySelectorAll('#stmb-summary-entry-const-vect, #stmb-summary-entry-position, #stmb-summary-entry-prevent-recursion, #stmb-arc-order-value, input[name="stmb-arc-order-mode"]')
+      dlg.querySelectorAll('#archive-lore-summary-entry-const-vect, #archive-lore-summary-entry-position, #archive-lore-summary-entry-prevent-recursion, #archive-lore-arc-order-value, input[name="archive-lore-arc-order-mode"]')
         .forEach(control => { control.disabled = true; });
     }
     try {
@@ -6800,54 +6794,54 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       normalizeLorebookEntrySettings(
         {
           constVectMode:
-            dlg.querySelector("#stmb-summary-entry-const-vect")?.value ||
+            dlg.querySelector("#archive-lore-summary-entry-const-vect")?.value ||
             summaryEntrySettings.constVectMode,
           position: readIntInput(
-            dlg.querySelector("#stmb-summary-entry-position"),
+            dlg.querySelector("#archive-lore-summary-entry-position"),
             summaryEntrySettings.position,
           ),
           outletName:
-            dlg.querySelector("#stmb-summary-entry-outlet-name")?.value || "",
+            dlg.querySelector("#archive-lore-summary-entry-outlet-name")?.value || "",
           orderMode:
-            dlg.querySelector('input[name="stmb-arc-order-mode"]:checked')?.value ||
+            dlg.querySelector('input[name="archive-lore-arc-order-mode"]:checked')?.value ||
             summaryEntrySettings.orderMode,
           orderValue: readIntInput(
-            dlg.querySelector("#stmb-arc-order-value"),
+            dlg.querySelector("#archive-lore-arc-order-value"),
             summaryEntrySettings.orderValue,
           ),
           reverseStart: readIntInput(
-            dlg.querySelector("#stmb-arc-reverse-start"),
+            dlg.querySelector("#archive-lore-arc-reverse-start"),
             summaryEntrySettings.reverseStart,
           ),
           preventRecursion:
-            !!dlg.querySelector("#stmb-summary-entry-prevent-recursion")?.checked,
+            !!dlg.querySelector("#archive-lore-summary-entry-prevent-recursion")?.checked,
           delayUntilRecursion:
-            !!dlg.querySelector("#stmb-summary-entry-delay-recursion")?.checked,
+            !!dlg.querySelector("#archive-lore-summary-entry-delay-recursion")?.checked,
           ...(simpleMode(settings).enabled ? SIMPLE_CONSOLIDATION_ENTRY_SETTINGS : {}),
         },
         summaryEntrySettings,
       );
     const updateCompressionSelection = (preferredUid = null) => {
-      const checkedIds = new Set(Array.from(dlg.querySelectorAll('.stmb-arc-item'))
+      const checkedIds = new Set(Array.from(dlg.querySelectorAll('.archive-lore-arc-item'))
         .filter(cb => cb.checked).map(cb => cb.value));
       const selectedIds = new Set(selectNonOverlappingCompressionEntries(
         getCandidates().filter(entry => checkedIds.has(String(entry.uid))), lorebookData, preferredUid,
       ).map(entry => String(entry.uid)));
-      dlg.querySelectorAll('.stmb-arc-item').forEach(cb => { cb.checked = selectedIds.has(cb.value); });
+      dlg.querySelectorAll('.archive-lore-arc-item').forEach(cb => { cb.checked = selectedIds.has(cb.value); });
       if (popup.okButton) {
         popup.okButton.disabled = isSourceLorebookLoading || !lorebookName || selectedIds.size === 0;
       }
     };
     const renderCompressionEntries = () => {
       const candidates = getCandidates();
-      const statusEl = dlg.querySelector("#stmb-summary-lock-status");
+      const statusEl = dlg.querySelector("#archive-lore-summary-lock-status");
       if (statusEl) {
         statusEl.textContent = isSourceLorebookLoading
-          ? translate("Loading Memory Book...", "STMemoryBooks_Consolidation_LoadingMemoryBook")
+          ? translate("Loading Memory Book...", "ArchiveLore_Consolidation_LoadingMemoryBook")
           : candidates.length === 0
-            ? translate("No entries found", "STMemoryBooks_Profile_AlsoIncludeNoEntries") : "";
+            ? translate("No entries found", "ArchiveLore_Profile_AlsoIncludeNoEntries") : "";
       }
-      const listEl = dlg.querySelector("#stmb-arc-list");
+      const listEl = dlg.querySelector("#archive-lore-arc-list");
       if (listEl) {
         listEl.innerHTML = "";
         if (!isSourceLorebookLoading) {
@@ -6856,20 +6850,20 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             row.className = "flex-container flexGap10";
             row.style.alignItems = "center";
             row.style.margin = "2px 0";
-            row.innerHTML = `<input type="checkbox" class="stmb-arc-item" value="${escapeHtml(String(entry.uid))}" checked /> <span>${escapeHtml(entry.comment || "(untitled)")}</span>`;
+            row.innerHTML = `<input type="checkbox" class="archive-lore-arc-item" value="${escapeHtml(String(entry.uid))}" checked /> <span>${escapeHtml(entry.comment || "(untitled)")}</span>`;
             listEl.appendChild(row);
           }
         }
       }
       updateCompressionSelection();
     };
-    dlg.querySelector('#stmb-arc-list')?.addEventListener('change', event => {
-      if (event.target.matches('.stmb-arc-item')) {
+    dlg.querySelector('#archive-lore-arc-list')?.addEventListener('change', event => {
+      if (event.target.matches('.archive-lore-arc-item')) {
         updateCompressionSelection(event.target.checked ? event.target.value : null);
       }
     });
     dlg
-      .querySelector("#stmb-consolidation-lorebook")
+      .querySelector("#archive-lore-consolidation-lorebook")
       ?.addEventListener("change", async (event) => {
         const selectedLorebookName = String(event.target.value || "").trim();
         if (!selectedLorebookName || selectedLorebookName === lorebookName) return;
@@ -6896,17 +6890,17 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         } catch (error) {
           if (loadSequence !== sourceLorebookLoadSequence) return;
           console.error(
-            `STMemoryBooks: Failed to load consolidation Memory Book "${selectedLorebookName}":`,
+            `ArchiveLore: Failed to load consolidation Memory Book "${selectedLorebookName}":`,
             error,
           );
           event.target.value = lorebookName || "";
           toastr.error(
             tr(
-              "STMemoryBooks_Consolidation_LoadFailed",
+              "ArchiveLore_Consolidation_LoadFailed",
               'Could not load Memory Book "{{name}}".',
               { name: selectedLorebookName },
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         } finally {
           if (loadSequence === sourceLorebookLoadSequence) {
@@ -6916,20 +6910,20 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         }
       });
     dlg
-      .querySelector("#stmb-arc-select-all")
+      .querySelector("#archive-lore-arc-select-all")
       ?.addEventListener("click", (e) => {
         e.preventDefault();
         dlg
-          .querySelectorAll(".stmb-arc-item")
+          .querySelectorAll(".archive-lore-arc-item")
           .forEach((cb) => (cb.checked = true));
         updateCompressionSelection();
       });
     dlg
-      .querySelector("#stmb-arc-deselect-all")
+      .querySelector("#archive-lore-arc-deselect-all")
       ?.addEventListener("click", (e) => {
         e.preventDefault();
         dlg
-          .querySelectorAll(".stmb-arc-item")
+          .querySelectorAll(".archive-lore-arc-item")
           .forEach((cb) => (cb.checked = false));
         updateCompressionSelection();
       });
@@ -6937,39 +6931,39 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     // Arc order mode visibility
     const syncSummaryEntrySettingsVisibility = () => {
       const mode =
-        dlg.querySelector('input[name="stmb-arc-order-mode"]:checked')?.value ||
+        dlg.querySelector('input[name="archive-lore-arc-order-mode"]:checked')?.value ||
         "auto";
       const position = readIntInput(
-        dlg.querySelector("#stmb-summary-entry-position"),
+        dlg.querySelector("#archive-lore-summary-entry-position"),
         summaryEntrySettings.position,
       );
       dlg
-        .querySelector("#stmb-summary-entry-outlet-name-container")
+        .querySelector("#archive-lore-summary-entry-outlet-name-container")
         ?.classList.toggle("displayNone", position !== 7);
       dlg
-        .querySelector("#stmb-arc-reverse-start")
+        .querySelector("#archive-lore-arc-reverse-start")
         ?.classList.toggle("displayNone", mode !== "reverse");
       dlg
-        .querySelector("#stmb-arc-order-value")
+        .querySelector("#archive-lore-arc-order-value")
         ?.classList.toggle("displayNone", mode !== "manual");
     };
     dlg
-      .querySelector("#stmb-summary-entry-position")
+      .querySelector("#archive-lore-summary-entry-position")
       ?.addEventListener("change", syncSummaryEntrySettingsVisibility);
     dlg
-      .querySelectorAll('input[name="stmb-arc-order-mode"]')
+      .querySelectorAll('input[name="archive-lore-arc-order-mode"]')
       .forEach((el) => el.addEventListener("change", syncSummaryEntrySettingsVisibility));
     dlg
       .querySelectorAll(
         [
-          "#stmb-summary-entry-const-vect",
-          "#stmb-summary-entry-position",
-          "#stmb-summary-entry-outlet-name",
-          "#stmb-arc-reverse-start",
-          "#stmb-arc-order-value",
-          "#stmb-summary-entry-prevent-recursion",
-          "#stmb-summary-entry-delay-recursion",
-          'input[name="stmb-arc-order-mode"]',
+          "#archive-lore-summary-entry-const-vect",
+          "#archive-lore-summary-entry-position",
+          "#archive-lore-summary-entry-outlet-name",
+          "#archive-lore-arc-reverse-start",
+          "#archive-lore-arc-order-value",
+          "#archive-lore-summary-entry-prevent-recursion",
+          "#archive-lore-summary-entry-delay-recursion",
+          'input[name="archive-lore-arc-order-mode"]',
         ].join(", "),
       )
       .forEach((el) =>
@@ -6985,14 +6979,14 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
 
     const candidates = getCandidates();
     const requiredMin = 1;
-    const sourceLabel = translate("Entries", "STMemoryBooks_ContextSettings_Entries");
-    const selected = Array.from(dlg.querySelectorAll(".stmb-arc-item"))
+    const sourceLabel = translate("Entries", "ArchiveLore_ContextSettings_Entries");
+    const selected = Array.from(dlg.querySelectorAll(".archive-lore-arc-item"))
       .filter((cb) => cb.checked)
       .map((cb) => cb.value);
     if (selected.length === 0) {
       toastr.error(
         "압축할 로어북 항목을 하나 이상 선택해 주세요.",
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -7000,7 +6994,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     if (!lorebookName) {
       toastr.info(
         "압축할 로어북을 먼저 선택해 주세요.",
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -7008,22 +7002,22 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
     const entryMap = new Map(candidates.map(entry => [String(entry.uid), entry]));
     const selectedEntries = selected.map(id => entryMap.get(String(id))).filter(Boolean);
     if (selectedEntries.length === 0) return;
-    const targetLabel = translate("Compress Memories", "STMemoryBooks_ConsolidateArcs_Title");
+    const targetLabel = translate("Compress Memories", "ArchiveLore_ConsolidateArcs_Title");
     const presetKey = String(
-      dlg.querySelector("#stmb-arc-preset")?.value || defaultPresetKey,
+      dlg.querySelector("#archive-lore-arc-preset")?.value || defaultPresetKey,
     );
     const options = {
       presetKey,
       manualCompression: true,
-      maxItemsPerPass: clampInt(readIntInput(dlg.querySelector("#stmb-arc-maxpass"), 15), 1, 100),
-      maxPasses: clampInt(readIntInput(dlg.querySelector("#stmb-arc-maxpasses"), 10), 1, 50),
+      maxItemsPerPass: clampInt(readIntInput(dlg.querySelector("#archive-lore-arc-maxpass"), 15), 1, 100),
+      maxPasses: clampInt(readIntInput(dlg.querySelector("#archive-lore-arc-maxpasses"), 10), 1, 50),
       minAssigned: 0,
       tokenTarget: Math.max(
         1000,
-        readIntInput(dlg.querySelector("#stmb-arc-token"), tokenThreshold),
+        readIntInput(dlg.querySelector("#archive-lore-arc-token"), tokenThreshold),
       ),
     };
-    const disableOriginals = !!dlg.querySelector("#stmb-arc-disable-originals")
+    const disableOriginals = !!dlg.querySelector("#archive-lore-arc-disable-originals")
       ?.checked;
 
     const chosenSummaryEntrySettings = readSummaryEntrySettings();
@@ -7105,7 +7099,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         consolidationWorkItems = readyItems;
       }
     } catch (error) {
-      toastr.error(`압축할 원본 항목을 준비하지 못했어요. 오류 상세(원문): ${error.message || error}`, "STMemoryBooks");
+      toastr.error(`압축할 원본 항목을 준비하지 못했어요. 오류 상세(원문): ${error.message || error}`, "ArchiveLore");
       return;
     }
 
@@ -7175,16 +7169,16 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       }
       toastr.info(
         consolidationWorkItems.length === 1
-          ? translate("Consolidation job queued.", "STMemoryBooks_Jobs_ConsolidationQueued")
-          : tr("STMemoryBooks_Jobs_ConsolidationQueuedMany", "{{count}} consolidation jobs queued.", { count: consolidationWorkItems.length }),
-        "STMemoryBooks",
+          ? translate("Consolidation job queued.", "ArchiveLore_Jobs_ConsolidationQueued")
+          : tr("ArchiveLore_Jobs_ConsolidationQueuedMany", "{{count}} consolidation jobs queued.", { count: consolidationWorkItems.length }),
+        "ArchiveLore",
       );
       return;
     }
 
     compressionProgressToast = toastr.info(
       "선택한 로어북 항목을 압축하고 있어요…",
-      "STMemoryBooks",
+      "ArchiveLore",
       { timeOut: 0 },
     );
 
@@ -7200,14 +7194,14 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           );
         } catch (e) {
           if (isStmbStopError(e)) return;
-          toastr.error(`「${workItem.lorebookName}」 압축에 실패했어요. 오류 상세(원문): ${e.message}`, "STMemoryBooks");
+          toastr.error(`「${workItem.lorebookName}」 압축에 실패했어요. 오류 상세(원문): ${e.message}`, "ArchiveLore");
           return;
         }
         const itemCandidates = Array.isArray(itemAnalysis?.summaryCandidates)
           ? itemAnalysis.summaryCandidates
           : [];
         if (itemCandidates.length === 0) {
-          toastr.warning(`「${workItem.lorebookName}」에서 저장할 수 있는 압축 결과를 만들지 못했어요.`, "STMemoryBooks");
+          toastr.warning(`「${workItem.lorebookName}」에서 저장할 수 있는 압축 결과를 만들지 못했어요.`, "ArchiveLore");
           continue;
         }
         try {
@@ -7241,13 +7235,13 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           totalCreated += Array.isArray(result?.results) ? result.results.length : itemCandidates.length;
         } catch (e) {
           if (isStmbStopError(e)) return;
-          toastr.error(`「${workItem.lorebookName}」의 압축 결과를 저장하지 못했어요. 오류 상세(원문): ${e.message}`, "STMemoryBooks");
+          toastr.error(`「${workItem.lorebookName}」의 압축 결과를 저장하지 못했어요. 오류 상세(원문): ${e.message}`, "ArchiveLore");
           return;
         }
       }
       toastr.success(
-        tr("STMemoryBooks_GroupConsolidation_CreatedMany", "Created {{count}} consolidated summaries across bound lorebooks.", { count: totalCreated }),
-        "STMemoryBooks",
+        tr("ArchiveLore_GroupConsolidation_CreatedMany", "Created {{count}} consolidated summaries across bound lorebooks.", { count: totalCreated }),
+        "ArchiveLore",
       );
       return;
     }
@@ -7264,14 +7258,14 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
           );
         } catch (e) {
           if (isStmbStopError(e)) return;
-          toastr.error(`「${workItem.lorebookName}」 압축에 실패했어요. 오류 상세(원문): ${e.message}`, "STMemoryBooks");
+          toastr.error(`「${workItem.lorebookName}」 압축에 실패했어요. 오류 상세(원문): ${e.message}`, "ArchiveLore");
           return;
         }
         const itemCandidates = Array.isArray(itemAnalysis?.summaryCandidates)
           ? itemAnalysis.summaryCandidates
           : [];
         if (itemCandidates.length === 0) {
-          toastr.warning(`「${workItem.lorebookName}」에서 저장할 수 있는 압축 결과를 만들지 못했어요.`, "STMemoryBooks");
+          toastr.warning(`「${workItem.lorebookName}」에서 저장할 수 있는 압축 결과를 만들지 못했어요.`, "ArchiveLore");
           continue;
         }
 
@@ -7336,18 +7330,18 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
             });
           }
           if (previewResult?.canceled) {
-            toastr.info(translate("Remaining consolidation canceled.", "STMemoryBooks_GroupConsolidation_RemainingCanceled"), "STMemoryBooks");
+            toastr.info(translate("Remaining consolidation canceled.", "ArchiveLore_GroupConsolidation_RemainingCanceled"), "ArchiveLore");
             return;
           }
         } catch (e) {
           if (isStmbStopError(e)) return;
-          toastr.error(`「${workItem.lorebookName}」의 압축 미리보기를 열지 못했어요. 오류 상세(원문): ${e.message || e}`, "STMemoryBooks");
+          toastr.error(`「${workItem.lorebookName}」의 압축 미리보기를 열지 못했어요. 오류 상세(원문): ${e.message || e}`, "ArchiveLore");
           return;
         }
       }
       toastr.success(
-        tr("STMemoryBooks_GroupConsolidation_CreatedMany", "Created {{count}} consolidated summaries across bound lorebooks.", { count: totalCreated }),
-        "STMemoryBooks",
+        tr("ArchiveLore_GroupConsolidation_CreatedMany", "Created {{count}} consolidated summaries across bound lorebooks.", { count: totalCreated }),
+        "ArchiveLore",
       );
       return;
     }
@@ -7386,7 +7380,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       if (e?.name === "ArcAIResponseError") {
         lastArcFailureToast = toastr.error(
           `압축 응답의 형식이 올바르지 않아요. 알림을 눌러 응답을 확인해 주세요. 오류 상세(원문): ${e.message}`,
-          "STMemoryBooks",
+          "ArchiveLore",
           {
             timeOut: 0,
             extendedTimeOut: 0,
@@ -7404,7 +7398,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       } else {
         toastr.error(
           `압축에 실패했어요. 오류 상세(원문): ${e.message}`,
-          "STMemoryBooks",
+          "ArchiveLore",
         );
       }
       return;
@@ -7420,7 +7414,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         code: "SUMMARY_NO_USABLE_SUMMARIES",
         message: translate(
           "No usable summaries were produced from the model response.",
-          "STMemoryBooks_ArcAnalysis_NoUsableArcs",
+          "ArchiveLore_ArcAnalysis_NoUsableArcs",
         ),
         rawText: analysis?.rawText || "",
         retryRawText: analysis?.retryRawText || "",
@@ -7446,7 +7440,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       } catch (e2) {}
       lastArcFailureToast = toastr.warning(
         "저장할 수 있는 압축 결과가 없어요. 알림을 눌러 AI 응답을 확인하거나 수정해 주세요.",
-        "STMemoryBooks",
+        "ArchiveLore",
         {
           timeOut: 0,
           extendedTimeOut: 0,
@@ -7522,7 +7516,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         });
         const created = Number(previewResult?.created || 0);
         if (created > 0) {
-          toastr.success(formatCompressionResult(created, previewResult?.leftovers?.length || 0, previewResult?.canceled), "STMemoryBooks");
+          toastr.success(formatCompressionResult(created, previewResult?.leftovers?.length || 0, previewResult?.canceled), "ArchiveLore");
           await runPostConsolidationCommitFlow({
             created,
             manualCompression: true,
@@ -7542,7 +7536,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
         }
         toastr.error(
           `압축 미리보기를 열지 못했어요. 오류 상세(원문): ${e.message || e}`,
-          "STMemoryBooks",
+          "ArchiveLore",
         );
       }
       return;
@@ -7565,7 +7559,7 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       const created = Array.isArray(res2?.results)
         ? res2.results.length
         : summaryCandidates.length;
-      toastr.success(formatCompressionResult(created, leftovers?.length || 0), "STMemoryBooks");
+      toastr.success(formatCompressionResult(created, leftovers?.length || 0), "ArchiveLore");
       lastFailedArcError = null;
       lastFailedArcContext = null;
       try {
@@ -7584,14 +7578,14 @@ async function showSummaryConsolidationPopup(popupOptions = {}) {
       }
       toastr.error(
         `압축 결과를 저장하지 못했어요. 오류 상세(원문): ${e.message}`,
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     }
   } catch (error) {
-    console.error("STMemoryBooks: showSummaryConsolidationPopup failed:", error);
+    console.error("ArchiveLore: showSummaryConsolidationPopup failed:", error);
     toastr.error(
       `여러 기억 압축 창을 열지 못했어요. 오류 상세(원문): ${error.message}`,
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   } finally {
     if (compressionProgressToast) toastr.clear(compressionProgressToast);
@@ -7636,7 +7630,7 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
       });
     });
   } catch (e) {
-    console.warn("STMemoryBooks: Failed to enumerate Regex scripts for UI", e);
+    console.warn("ArchiveLore: Failed to enumerate Regex scripts for UI", e);
   }
 
   const selectedProfile = settings.profiles[settings.defaultProfile];
@@ -7656,7 +7650,7 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
         key: "",
         name: translate(
           "Use individually-enabled side prompts",
-          "STMemoryBooks_UseIndividuallyEnabledSidePrompts",
+          "ArchiveLore_UseIndividuallyEnabledSidePrompts",
         ),
         isSelected: !normalizedSelectedKey,
       },
@@ -7664,7 +7658,7 @@ async function buildSettingsTemplateData({ includeSidePromptSets = false } = {})
         ? [{
             key: normalizedSelectedKey,
             name: tr(
-              "STMemoryBooks_MissingSidePromptSetOption",
+              "ArchiveLore_MissingSidePromptSetOption",
               "Missing set: {{key}}",
               { key: normalizedSelectedKey },
             ),
@@ -7782,11 +7776,11 @@ function mountArchiveLoreLazyDetails(popup) {
   const settings=initializeSettings(),profile=settings.profiles[settings.defaultProfile];
   const markers=getSceneMarkers(),start=markers?.sceneStart,end=markers?.sceneEnd;
   const context=getContext(),chatId=context.chatId,chatRef=chat;
-  const selectedIndex=popup.content.querySelector('#stmb-profile-select')?.value;
-  const isCurrent=()=>currentPopupInstance===popup && popup.dlg.hasAttribute('open') && chat===chatRef && getContext().chatId===chatId && popup.content.querySelector('#stmb-profile-select')?.value===selectedIndex && settings.profiles[settings.defaultProfile]===profile && getSceneMarkers()?.sceneStart===start && getSceneMarkers()?.sceneEnd===end;
+  const selectedIndex=popup.content.querySelector('#archive-lore-profile-select')?.value;
+  const isCurrent=()=>currentPopupInstance===popup && popup.dlg.hasAttribute('open') && chat===chatRef && getContext().chatId===chatId && popup.content.querySelector('#archive-lore-profile-select')?.value===selectedIndex && settings.profiles[settings.defaultProfile]===profile && getSceneMarkers()?.sceneStart===start && getSceneMarkers()?.sceneEnd===end;
   mountLazyDetails(popup.content,{
     isCurrent,
-    hiddenSceneWarning:translate('More than 50% of the messages in this scene are hidden. Please ensure that the scene selection is correct.','STMemoryBooks_MostlyHiddenSceneWarning'),
+    hiddenSceneWarning:translate('More than 50% of the messages in this scene are hidden. Please ensure that the scene selection is correct.','ArchiveLore_MostlyHiddenSceneWarning'),
     loadPrompt:async()=>{await SummaryPromptManager.firstRunInitIfMissing(settings);return getEffectivePromptAsync(profile);},
     loadScene:()=>{
       const current=getSceneMarkers();
@@ -7840,11 +7834,12 @@ async function showArchiveLorePreferences() {
     await refreshPopupContent();
     return getCurrentCanonicalLorebookName();
   }});
-  popup=markStmbPopup(new Popup(panel,POPUP_TYPE.TEXT,'',{wide:true,allowVerticalScrolling:true,okButton:false,cancelButton:translate('Close','STMemoryBooks_Close')}));
+  popup=markStmbPopup(new Popup(panel,POPUP_TYPE.TEXT,'',{wide:true,allowVerticalScrolling:true,okButton:false,cancelButton:translate('Close','ArchiveLore_Close')}));
   await popup.show();
 }
 
 async function showSettingsPopup() {
+  adoptArchiveChat({claimed:true});
   const settings = initializeSettings();
   if(currentPopupInstance?.dlg?.hasAttribute('open'))return;
   const templateData = await buildSettingsTemplateData();
@@ -7858,7 +7853,7 @@ async function showSettingsPopup() {
     large: true,
     allowVerticalScrolling: true,
     customButtons: [],
-    cancelButton: translate("Close", "STMemoryBooks_Close"),
+    cancelButton: translate("Close", "ArchiveLore_Close"),
     okButton: false,
     onClose: handleSettingsPopupClose,
   };
@@ -7881,7 +7876,7 @@ async function showSettingsPopup() {
     }
     await closed;
   } catch (error) {
-    console.error("STMemoryBooks: Error showing settings popup:", error);
+    console.error("ArchiveLore: Error showing settings popup:", error);
     currentPopupInstance = null;
   }
 }
@@ -7894,7 +7889,7 @@ async function showGeneralSettingsPopup(options = {}) {
       wide: true,
       large: true,
       allowVerticalScrolling: true,
-      cancelButton: translate("Close", "STMemoryBooks_Close"),
+      cancelButton: translate("Close", "ArchiveLore_Close"),
       okButton: false,
       onClose: handleSettingsFormPopupClose,
     });
@@ -7914,13 +7909,13 @@ async function showGeneralSettingsPopup(options = {}) {
     updateLorebookStatusDisplay();
     await closed;
   } catch (error) {
-    console.error("STMemoryBooks: Error showing general settings popup:", error);
+    console.error("ArchiveLore: Error showing general settings popup:", error);
     toastr.error(
       translate(
         "Failed to open settings",
-        "STMemoryBooks_FailedToOpenSettings",
+        "ArchiveLore_FailedToOpenSettings",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -7939,15 +7934,15 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
 
   // Use full event delegation for all interactions
   popupElement.addEventListener("click", async (e) => {
-    const hideButton = e.target.closest('#stmb-apply-auto-hide-now');
+    const hideButton = e.target.closest('#archive-lore-apply-auto-hide-now');
     if (hideButton) {
       e.preventDefault();
       hideButton.disabled = true;
       try {
         if (isMemoryProcessing()) throw new Error('진행 중인 수집이 끝난 뒤 적용해 주세요.');
         const settings = initializeSettings();
-        const mode = popupElement.querySelector('#stmb-auto-hide-mode')?.value || 'none';
-        const keep = Number(popupElement.querySelector('#stmb-unhidden-entries-count')?.value);
+        const mode = popupElement.querySelector('#archive-lore-auto-hide-mode')?.value || 'none';
+        const keep = Number(popupElement.querySelector('#archive-lore-unhidden-entries-count')?.value);
         if (mode === 'none') throw new Error('자동 숨기기 방식을 먼저 선택해 주세요.');
         if (!Number.isInteger(keep) || keep < 0 || keep > 50) throw new Error('남길 메시지 수는 0~50 사이 정수로 입력해 주세요.');
         const markers = getSceneMarkers();
@@ -7960,7 +7955,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
           const data = name ? await loadWorldInfo(name) : null;
           const memory = identifyMemoryEntries(data || { entries: {} }).find(({ entry }) => {
             const range = getRangeFromMemoryEntry(entry);
-            return range?.end === end && String(entry.STMB_chatId || '') === String(getCurrentChatId() || '');
+            return range?.end === end && String(entry.ARCHIVE_LORE_chatId || '') === String(getCurrentChatId() || '');
           });
           const range = memory && getRangeFromMemoryEntry(memory.entry);
           if (!range) throw new Error('현재 채팅의 마지막 기억 범위를 확인할 수 없습니다.');
@@ -7984,12 +7979,12 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
     const settings = initializeSettings();
 
     // Regex selection button (visible only when "Use regex" is checked)
-    if (e.target && e.target.matches("#stmb-configure-regex")) {
+    if (e.target && e.target.matches("#archive-lore-configure-regex")) {
       e.preventDefault();
       try {
         await showRegexSelectionPopup();
       } catch (err) {
-        console.warn("STMemoryBooks: showRegexSelectionPopup failed", err);
+        console.warn("ArchiveLore: showRegexSelectionPopup failed", err);
       }
       return;
     }
@@ -8002,19 +7997,19 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
     try {
     const settings = initializeSettings();
 
-    if (e.target.matches("#stmb-show-memory-previews")) {
+    if (e.target.matches("#archive-lore-show-memory-previews")) {
       settings.moduleSettings.showMemoryPreviews = e.target.checked;
       saveSettingsDebounced();
       return;
     }
 
-    if (e.target.matches("#stmb-show-consolidation-previews")) {
+    if (e.target.matches("#archive-lore-show-consolidation-previews")) {
       settings.moduleSettings.showConsolidationPreviews = e.target.checked;
       saveSettingsDebounced();
       return;
     }
 
-    if (e.target.matches("#stmb-default-solo-side-prompt-set")) {
+    if (e.target.matches("#archive-lore-default-solo-side-prompt-set")) {
       settings.moduleSettings.defaultSoloSidePromptSetKey = normalizeSidePromptSetKey(
         e.target.value,
       );
@@ -8023,16 +8018,16 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
     }
 
     // Use regex gate
-    if (e.target.matches("#stmb-use-regex")) {
+    if (e.target.matches("#archive-lore-use-regex")) {
       settings.moduleSettings.useRegex = e.target.checked;
       saveSettingsDebounced();
-      const btn = popupElement.querySelector("#stmb-configure-regex");
+      const btn = popupElement.querySelector("#archive-lore-configure-regex");
       if (btn) btn.style.display = e.target.checked ? "" : "none";
       return;
     }
 
     // Regex multi-selects
-    if (e.target.matches("#stmb-regex-outgoing")) {
+    if (e.target.matches("#archive-lore-regex-outgoing")) {
       try {
         const values = Array.from(e.target.selectedOptions || []).map(
           (o) => o.value,
@@ -8041,13 +8036,13 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
         saveSettingsDebounced();
       } catch (err) {
         console.warn(
-          "STMemoryBooks: failed to save selectedRegexOutgoing",
+          "ArchiveLore: failed to save selectedRegexOutgoing",
           err,
         );
       }
       return;
     }
-    if (e.target.matches("#stmb-regex-incoming")) {
+    if (e.target.matches("#archive-lore-regex-incoming")) {
       try {
         const values = Array.from(e.target.selectedOptions || []).map(
           (o) => o.value,
@@ -8056,20 +8051,20 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
         saveSettingsDebounced();
       } catch (err) {
         console.warn(
-          "STMemoryBooks: failed to save selectedRegexIncoming",
+          "ArchiveLore: failed to save selectedRegexIncoming",
           err,
         );
       }
       return;
     }
 
-    if (e.target.matches("#stmb-copy-memory-books-on-branch")) {
+    if (e.target.matches("#archive-lore-copy-memory-books-on-branch")) {
       settings.moduleSettings.copyMemoryBooksOnBranch = e.target.checked;
       saveSettingsDebounced();
       return;
     }
 
-    if (e.target.matches("#stmb-auto-hide-mode")) {
+    if (e.target.matches("#archive-lore-auto-hide-mode")) {
       settings.moduleSettings.autoHideMode = e.target.value;
       delete settings.moduleSettings.autoHideAllMessages;
       delete settings.moduleSettings.autoHideLastMemory;
@@ -8077,16 +8072,16 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-profile-select")) {
+    if (e.target.matches("#archive-lore-profile-select")) {
       const newIndex = clampInt(readIntInput(e.target), 0, settings.profiles.length - 1);
       if (newIndex >= 0 && newIndex < settings.profiles.length) {
         const selectedProfile = settings.profiles[newIndex];
-        const summaryApi = popupElement.querySelector("#stmb-summary-api");
-        const summaryModel = popupElement.querySelector("#stmb-summary-model");
-        const summaryTemp = popupElement.querySelector("#stmb-summary-temp");
-        const summaryTitle = popupElement.querySelector("#stmb-summary-title");
+        const summaryApi = popupElement.querySelector("#archive-lore-summary-api");
+        const summaryModel = popupElement.querySelector("#archive-lore-summary-model");
+        const summaryTemp = popupElement.querySelector("#archive-lore-summary-temp");
+        const summaryTitle = popupElement.querySelector("#archive-lore-summary-title");
         const summaryPrompt = popupElement.querySelector(
-          "#stmb-summary-prompt",
+          "#archive-lore-summary-prompt",
         );
 
         if (
@@ -8103,7 +8098,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
           if (summaryModel)
             summaryModel.textContent =
               currentSettings.model ||
-              translate("Not Set", "STMemoryBooks_NotSet");
+              translate("Not Set", "ArchiveLore_NotSet");
           if (summaryTemp)
             summaryTemp.textContent = Number(currentSettings.temperature ?? 0.7);
         } else {
@@ -8114,7 +8109,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
           if (summaryModel)
             summaryModel.textContent =
               selectedProfile.connection?.model ||
-              translate("Not Set", "STMemoryBooks_NotSet");
+              translate("Not Set", "ArchiveLore_NotSet");
           if (summaryTemp)
             summaryTemp.textContent =
               selectedProfile.connection?.temperature !== undefined
@@ -8132,11 +8127,11 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-title-format-select")) {
+    if (e.target.matches("#archive-lore-title-format-select")) {
       const customInput = popupElement.querySelector(
-        "#stmb-custom-title-format",
+        "#archive-lore-custom-title-format",
       );
-      const summaryTitle = popupElement.querySelector("#stmb-summary-title");
+      const summaryTitle = popupElement.querySelector("#archive-lore-summary-title");
 
       if (e.target.value === "custom") {
         customInput.classList.remove("displayNone");
@@ -8148,7 +8143,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
 
         // Update the preview
         if (summaryTitle) {
-          const profileSelect = popupElement.querySelector("#stmb-profile-select");
+          const profileSelect = popupElement.querySelector("#archive-lore-profile-select");
           const selectedIndex = clampInt(readIntInput(profileSelect, settings.defaultProfile), 0, settings.profiles.length - 1);
           summaryTitle.textContent =
             selectedIndex === settings.defaultProfile
@@ -8159,14 +8154,14 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-default-memory-count")) {
+    if (e.target.matches("#archive-lore-default-memory-count")) {
       const value = clampInt(readIntInput(e.target, settings.moduleSettings.defaultMemoryCount ?? 0), 0, 7);
       settings.moduleSettings.defaultMemoryCount = value;
       saveSettingsDebounced();
       return;
     }
 
-    if (e.target.matches("#stmb-auto-create-lorebook")) {
+    if (e.target.matches("#archive-lore-auto-create-lorebook")) {
       const isEnabling = e.target.checked;
 
       // Mutual exclusion: If enabling auto-create, disable manual mode
@@ -8178,7 +8173,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-max-tokens")) {
+    if (e.target.matches("#archive-lore-max-tokens")) {
       const value = readIntInput(e.target, DEFAULT_MAX_TOKENS);
       settings.moduleSettings.maxTokens =
         Number.isFinite(value) && value >= 0 ? value : DEFAULT_MAX_TOKENS;
@@ -8186,13 +8181,13 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-lorebook-name-template")) {
+    if (e.target.matches("#archive-lore-lorebook-name-template")) {
       settings.moduleSettings.lorebookNameTemplate = e.target.value.trim();
       saveSettingsDebounced();
       return;
     }
 
-    if (e.target.matches("#stmb-token-warning-threshold")) {
+    if (e.target.matches("#archive-lore-token-warning-threshold")) {
       const value = parseInt(e.target.value);
       if (!isNaN(value) && value >= 1000 && value <= 100000) {
         settings.moduleSettings.tokenWarningThreshold = value;
@@ -8201,7 +8196,7 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-unhidden-entries-count")) {
+    if (e.target.matches("#archive-lore-unhidden-entries-count")) {
       const value = parseInt(e.target.value);
       if (!isNaN(value) && value >= 0 && value <= 50) {
         settings.moduleSettings.unhiddenEntriesCount = value;
@@ -8210,15 +8205,15 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    if (e.target.matches("#stmb-custom-title-format")) {
+    if (e.target.matches("#archive-lore-custom-title-format")) {
       const value = e.target.value.trim();
       if (value) {
         setDefaultProfileTitleFormat(settings, value);
         saveSettingsDebounced();
 
-        const summaryTitle = popupElement.querySelector("#stmb-summary-title");
+        const summaryTitle = popupElement.querySelector("#archive-lore-summary-title");
         if (summaryTitle) {
-          const profileSelect = popupElement.querySelector("#stmb-profile-select");
+          const profileSelect = popupElement.querySelector("#archive-lore-profile-select");
           const selectedIndex = clampInt(readIntInput(profileSelect, settings.defaultProfile), 0, settings.profiles.length - 1);
           summaryTitle.textContent =
             selectedIndex === settings.defaultProfile
@@ -8230,14 +8225,14 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
     } finally {
       // Selecting Custom only reveals the input; its value is committed on edit
       // or close, so keep that selection dirty until then.
-      if (!(e.target.matches('#stmb-title-format-select') && e.target.value === 'custom')) {
+      if (!(e.target.matches('#archive-lore-title-format-select') && e.target.value === 'custom')) {
         acknowledgeSettingsControl(popupElement, e.target);
       }
     }
   });
 
   popupElement.addEventListener("input", (e) => {
-    if (!e.target.matches("#stmb-custom-title-format")) {
+    if (!e.target.matches("#archive-lore-custom-title-format")) {
       return;
     }
 
@@ -8246,10 +8241,10 @@ function setupSettingsEventListeners(popupInstance = currentPopupInstance) {
       return;
     }
 
-    const summaryTitle = popupElement.querySelector("#stmb-summary-title");
+    const summaryTitle = popupElement.querySelector("#archive-lore-summary-title");
     if (summaryTitle) {
       const settings = initializeSettings();
-      const profileSelect = popupElement.querySelector("#stmb-profile-select");
+      const profileSelect = popupElement.querySelector("#archive-lore-profile-select");
       const selectedIndex = clampInt(readIntInput(profileSelect, settings.defaultProfile), 0, settings.profiles.length - 1);
       if (selectedIndex === settings.defaultProfile) {
         summaryTitle.textContent = value;
@@ -8270,48 +8265,48 @@ function persistMainPopupSettings(popupElement) {
   let hasChanges = false;
 
   const showMemoryPreviews =
-    popupElement.querySelector("#stmb-show-memory-previews")?.checked ??
+    popupElement.querySelector("#archive-lore-show-memory-previews")?.checked ??
     settings.moduleSettings.showMemoryPreviews;
   const showConsolidationPreviews =
-    popupElement.querySelector("#stmb-show-consolidation-previews")?.checked ??
+    popupElement.querySelector("#archive-lore-show-consolidation-previews")?.checked ??
     settings.moduleSettings.showConsolidationPreviews;
 
   const defaultSoloSidePromptSetKey = normalizeSidePromptSetKey(
-    popupElement.querySelector("#stmb-default-solo-side-prompt-set")?.value ??
+    popupElement.querySelector("#archive-lore-default-solo-side-prompt-set")?.value ??
       settings.moduleSettings.defaultSoloSidePromptSetKey,
   );
 
   const autoCreateLorebook =
-    popupElement.querySelector("#stmb-auto-create-lorebook")?.checked ??
+    popupElement.querySelector("#archive-lore-auto-create-lorebook")?.checked ??
     settings.moduleSettings.autoCreateLorebook;
   const copyMemoryBooksOnBranch =
-    popupElement.querySelector("#stmb-copy-memory-books-on-branch")?.checked ??
+    popupElement.querySelector("#archive-lore-copy-memory-books-on-branch")?.checked ??
     (settings.moduleSettings.copyMemoryBooksOnBranch !== false);
   const autoHideMode =
-    popupElement.querySelector("#stmb-auto-hide-mode")?.value ??
+    popupElement.querySelector("#archive-lore-auto-hide-mode")?.value ??
     getAutoHideMode(settings.moduleSettings);
   const lorebookNameTemplate =
-    popupElement.querySelector("#stmb-lorebook-name-template")?.value?.trim() ??
+    popupElement.querySelector("#archive-lore-lorebook-name-template")?.value?.trim() ??
     (settings.moduleSettings.lorebookNameTemplate || "");
   const tokenWarningThreshold = readIntInput(
-    popupElement.querySelector("#stmb-token-warning-threshold"),
+    popupElement.querySelector("#archive-lore-token-warning-threshold"),
     settings.moduleSettings.tokenWarningThreshold ?? 50000,
   );
   const defaultMemoryCount = clampInt(
     readIntInput(
-      popupElement.querySelector("#stmb-default-memory-count"),
+      popupElement.querySelector("#archive-lore-default-memory-count"),
       settings.moduleSettings.defaultMemoryCount ?? 0,
     ),
     0,
     7,
   );
   const unhiddenEntriesCount = readIntInput(
-    popupElement.querySelector("#stmb-unhidden-entries-count"),
+    popupElement.querySelector("#archive-lore-unhidden-entries-count"),
     settings.moduleSettings.unhiddenEntriesCount ?? 0,
   );
 
   const maxTokens = readIntInput(
-    popupElement.querySelector("#stmb-max-tokens"),
+    popupElement.querySelector("#archive-lore-max-tokens"),
     settings.moduleSettings.maxTokens ?? DEFAULT_MAX_TOKENS,
   );
   const maxTokensNormalized =
@@ -8394,9 +8389,9 @@ function persistMainPopupSettings(popupElement) {
     hasChanges = true;
   }
 
-  const titleFormatSelect = popupElement.querySelector("#stmb-title-format-select");
+  const titleFormatSelect = popupElement.querySelector("#archive-lore-title-format-select");
   const customTitleFormat = popupElement
-    .querySelector("#stmb-custom-title-format")
+    .querySelector("#archive-lore-custom-title-format")
     ?.value?.trim();
   let nextTitleFormat = getDefaultProfileTitleFormat(settings);
   if (titleFormatSelect?.value === "custom") {
@@ -8431,13 +8426,13 @@ function handleSettingsFormPopupClose(popup) {
   try {
     persistMainPopupSettings(popup.dlg);
   } catch (error) {
-    console.error("STMemoryBooks: Failed to save settings:", error);
+    console.error("ArchiveLore: Failed to save settings:", error);
     toastr.warning(
       translate(
         "Failed to save settings. Please try again.",
-        "STMemoryBooks_FailedToSaveSettings",
+        "ArchiveLore_FailedToSaveSettings",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   }
 }
@@ -8474,7 +8469,7 @@ async function refreshPopupContent() {
 
     // After updating content, refresh the profile dropdown selection
     const profileSelect = currentPopupInstance.content.querySelector(
-      "#stmb-profile-select",
+      "#archive-lore-profile-select",
     );
     if (profileSelect) {
       profileSelect.value = settings.defaultProfile;
@@ -8483,7 +8478,7 @@ async function refreshPopupContent() {
     }
 
     const requiredClasses = [
-      "stmb-popup",
+      "archive-lore-popup",
       "wide_dialogue_popup",
       "large_dialogue_popup",
       "vertical_scrolling_dialogue_popup",
@@ -8496,7 +8491,7 @@ async function refreshPopupContent() {
     captureSettingsForm(currentPopupInstance.dlg);
     if(globalThis.archiveLoreFork)mountArchiveLoreLazyDetails(currentPopupInstance);
   } catch (error) {
-    console.error("STMemoryBooks: Error refreshing popup content:", error);
+    console.error("ArchiveLore: Error refreshing popup content:", error);
   }
 }
 
@@ -8507,26 +8502,26 @@ async function refreshPopupContent() {
  */
 function registerSlashCommands() {
   const createMemoryCmd = SlashCommand.fromProps({
-    name: "creatememory",
+    name: "archive-lore-creatememory",
     callback: handleCreateMemoryCommand,
     helpString: translate(
       "Create memory from marked scene",
-      "STMemoryBooks_Slash_CreateMemory_Help",
+      "ArchiveLore_Slash_CreateMemory_Help",
     ),
   });
 
   const sceneMemoryCmd = SlashCommand.fromProps({
-    name: "scenememory",
+    name: "archive-lore-scenememory",
     callback: handleSceneMemoryCommand,
     helpString: translate(
-      "Set scene range and create memory (e.g., /scenememory 10-15)",
-      "STMemoryBooks_Slash_SceneMemory_Help",
+      "Set scene range and create memory (e.g., /archive-lore-scenememory 10-15)",
+      "ArchiveLore_Slash_SceneMemory_Help",
     ),
     unnamedArgumentList: [
       SlashCommandArgument.fromProps({
         description: translate(
           "Message range (X-Y format)",
-          "STMemoryBooks_Slash_SceneMemory_ArgRangeDesc",
+          "ArchiveLore_Slash_SceneMemory_ArgRangeDesc",
         ),
         typeList: [ARGUMENT_TYPE.STRING],
         isRequired: true,
@@ -8535,27 +8530,27 @@ function registerSlashCommands() {
   });
 
   const nextMemoryCmd = SlashCommand.fromProps({
-    name: "nextmemory",
+    name: "archive-lore-nextmemory",
     callback: handleNextMemoryCommand,
     helpString: translate(
       "Create memory from end of last memory to current message",
-      "STMemoryBooks_Slash_NextMemory_Help",
+      "ArchiveLore_Slash_NextMemory_Help",
     ),
   });
 
   const stmbCatchupCmd = SlashCommand.fromProps({
-    name: "stmb-catchup",
+    name: "archive-lore-catchup",
     callback: handleStmbCatchupCommand,
     helpString: translate(
-      "Create scene memories over a message range in chunks. Usage: /stmb-catchup interval=50 start=0 end=600",
-      "STMemoryBooks_Slash_Catchup_Help",
+      "Create scene memories over a message range in chunks. Usage: /archive-lore-catchup interval=50 start=0 end=600",
+      "ArchiveLore_Slash_Catchup_Help",
     ),
     namedArgumentList: [
       SlashCommandNamedArgument.fromProps({
         name: "interval",
         description: translate(
           "How many memories per chunk?",
-          "STMemoryBooks_Slash_Catchup_ArgIntervalDesc",
+          "ArchiveLore_Slash_Catchup_ArgIntervalDesc",
         ),
         typeList: [ARGUMENT_TYPE.NUMBER],
         isRequired: true,
@@ -8564,7 +8559,7 @@ function registerSlashCommands() {
         name: "start",
         description: translate(
           "start from which message id?",
-          "STMemoryBooks_Slash_Catchup_ArgStartDesc",
+          "ArchiveLore_Slash_Catchup_ArgStartDesc",
         ),
         typeList: [ARGUMENT_TYPE.NUMBER],
         isRequired: true,
@@ -8573,7 +8568,7 @@ function registerSlashCommands() {
         name: "end",
         description: translate(
           "End at which message id?",
-          "STMemoryBooks_Slash_Catchup_ArgEndDesc",
+          "ArchiveLore_Slash_Catchup_ArgEndDesc",
         ),
         typeList: [ARGUMENT_TYPE.NUMBER],
         isRequired: true,
@@ -8582,18 +8577,18 @@ function registerSlashCommands() {
   });
 
   const sidePromptCmd = SlashCommand.fromProps({
-    name: "sideprompt",
+    name: "archive-lore-sideprompt",
     callback: handleSidePromptCommand,
     rawQuotes: true,
     helpString: translate(
-      'Run side prompt. Usage: /sideprompt "Name" {{macro}}="value" [X-Y]',
-      "STMemoryBooks_Slash_SidePrompt_Help",
+      'Run side prompt. Usage: /archive-lore-sideprompt "Name" {{macro}}="value" [X-Y]',
+      "ArchiveLore_Slash_SidePrompt_Help",
     ),
     unnamedArgumentList: [
       SlashCommandArgument.fromProps({
         description: translate(
           'Quoted template name, then any required {{macro}}="value" assignments, optionally followed by X-Y range',
-          "STMemoryBooks_Slash_SidePrompt_ArgDesc",
+          "ArchiveLore_Slash_SidePrompt_ArgDesc",
         ),
         typeList: [ARGUMENT_TYPE.STRING],
         isRequired: true,
@@ -8603,18 +8598,18 @@ function registerSlashCommands() {
   });
 
   const sidePromptSetCmd = SlashCommand.fromProps({
-    name: "sideprompt-set",
+    name: "archive-lore-sideprompt-set",
     callback: handleSidePromptSetCommand,
     rawQuotes: true,
     helpString: translate(
-      'Run side prompt set. Usage: /sideprompt-set "Name" [X-Y]',
-      "STMemoryBooks_Slash_SidePromptSet_Help",
+      'Run side prompt set. Usage: /archive-lore-sideprompt-set "Name" [X-Y]',
+      "ArchiveLore_Slash_SidePromptSet_Help",
     ),
     unnamedArgumentList: [
       SlashCommandArgument.fromProps({
         description: translate(
           'Quoted set name, optionally followed by X-Y range',
-          "STMemoryBooks_Slash_SidePromptSet_ArgDesc",
+          "ArchiveLore_Slash_SidePromptSet_ArgDesc",
         ),
         typeList: [ARGUMENT_TYPE.STRING],
         isRequired: true,
@@ -8624,18 +8619,18 @@ function registerSlashCommands() {
   });
 
   const sidePromptMacroSetCmd = SlashCommand.fromProps({
-    name: "sideprompt-macroset",
+    name: "archive-lore-sideprompt-macroset",
     callback: handleSidePromptMacroSetCommand,
     rawQuotes: true,
     helpString: translate(
-      'Run side prompt set with runtime macros. Usage: /sideprompt-macroset "Name" {{macro}}="value" [X-Y]',
-      "STMemoryBooks_Slash_SidePromptMacroSet_Help",
+      'Run side prompt set with runtime macros. Usage: /archive-lore-sideprompt-macroset "Name" {{macro}}="value" [X-Y]',
+      "ArchiveLore_Slash_SidePromptMacroSet_Help",
     ),
     unnamedArgumentList: [
       SlashCommandArgument.fromProps({
         description: translate(
           'Quoted set name, then any required {{macro}}="value" assignments, optionally followed by X-Y range',
-          "STMemoryBooks_Slash_SidePromptMacroSet_ArgDesc",
+          "ArchiveLore_Slash_SidePromptMacroSet_ArgDesc",
         ),
         typeList: [ARGUMENT_TYPE.STRING],
         isRequired: true,
@@ -8646,17 +8641,17 @@ function registerSlashCommands() {
 
   // Register enable/disable sideprompt commands
   const sidePromptOnCmd = SlashCommand.fromProps({
-    name: "sideprompt-on",
+    name: "archive-lore-sideprompt-on",
     callback: handleSidePromptOnCommand,
     helpString: translate(
-      'Enable a Side Prompt by name or all. Usage: /sideprompt-on "Name" | all',
-      "STMemoryBooks_Slash_SidePromptOn_Help",
+      'Enable a Side Prompt by name or all. Usage: /archive-lore-sideprompt-on "Name" | all',
+      "ArchiveLore_Slash_SidePromptOn_Help",
     ),
     unnamedArgumentList: [
       SlashCommandArgument.fromProps({
         description: translate(
           'Template name (quote if contains spaces) or "all"',
-          "STMemoryBooks_Slash_SidePromptOn_ArgDesc",
+          "ArchiveLore_Slash_SidePromptOn_ArgDesc",
         ),
         typeList: [ARGUMENT_TYPE.STRING],
         isRequired: true,
@@ -8669,17 +8664,17 @@ function registerSlashCommands() {
   });
 
   const sidePromptOffCmd = SlashCommand.fromProps({
-    name: "sideprompt-off",
+    name: "archive-lore-sideprompt-off",
     callback: handleSidePromptOffCommand,
     helpString: translate(
-      'Disable a Side Prompt by name or all. Usage: /sideprompt-off "Name" | all',
-      "STMemoryBooks_Slash_SidePromptOff_Help",
+      'Disable a Side Prompt by name or all. Usage: /archive-lore-sideprompt-off "Name" | all',
+      "ArchiveLore_Slash_SidePromptOff_Help",
     ),
     unnamedArgumentList: [
       SlashCommandArgument.fromProps({
         description: translate(
           'Template name (quote if contains spaces) or "all"',
-          "STMemoryBooks_Slash_SidePromptOff_ArgDesc",
+          "ArchiveLore_Slash_SidePromptOff_ArgDesc",
         ),
         typeList: [ARGUMENT_TYPE.STRING],
         isRequired: true,
@@ -8692,27 +8687,27 @@ function registerSlashCommands() {
   });
 
   const highestMemCmd = SlashCommand.fromProps({
-    name: "stmb-highest",
+    name: "archive-lore-highest",
     callback: handleHighestMemoryProcessedCommand,
     helpString: translate(
-      "Return the highest message index for processed memories in this chat. Usage: /stmb-highest",
-      "STMemoryBooks_Slash_Highest_Help",
+      "Return the highest message index for processed memories in this chat. Usage: /archive-lore-highest",
+      "ArchiveLore_Slash_Highest_Help",
     ),
     returns: "Highest memory processed message index as a string.",
   });
 
   const setHighestMemCmd = SlashCommand.fromProps({
-    name: "stmb-set-highest",
+    name: "archive-lore-set-highest",
     callback: handleSetHighestMemoryProcessedCommand,
     helpString: translate(
-      "Manually set the highest processed message index for this chat. Usage: /stmb-set-highest <N|none>",
-      "STMemoryBooks_Slash_SetHighest_Help",
+      "Manually set the highest processed message index for this chat. Usage: /archive-lore-set-highest <N|none>",
+      "ArchiveLore_Slash_SetHighest_Help",
     ),
     unnamedArgumentList: [
       SlashCommandArgument.fromProps({
         description: translate(
           'Message index (0-based) or "none" to reset',
-          "STMemoryBooks_Slash_SetHighest_ArgDesc",
+          "ArchiveLore_Slash_SetHighest_ArgDesc",
         ),
         typeList: [ARGUMENT_TYPE.STRING],
         isRequired: true,
@@ -8721,11 +8716,11 @@ function registerSlashCommands() {
   });
 
   const stmbStopCmd = SlashCommand.fromProps({
-    name: "stmb-stop",
+    name: "archive-lore-stop",
     callback: handleStmbStopCommand,
     helpString: translate(
-      "Stop all in-flight STMB generation everywhere. Usage: /stmb-stop",
-      "STMemoryBooks_Slash_Stop_Help",
+      "Stop all in-flight STMB generation everywhere. Usage: /archive-lore-stop",
+      "ArchiveLore_Slash_Stop_Help",
     ),
   });
 
@@ -8749,23 +8744,23 @@ function registerSlashCommands() {
 function createUI() {
   const menuItem = $(
     `
-        <div id="stmb-menu-item-container" class="extension_container interactable" tabindex="0">
-            <div id="stmb-menu-item" class="list-group-item flex-container flexGap5 interactable" tabindex="0">
+        <div id="archive-lore-menu-item-container" class="extension_container interactable" tabindex="0">
+            <div id="archive-lore-menu-item" class="list-group-item flex-container flexGap5 interactable" tabindex="0">
                 <div class="fa-fw fa-solid fa-book extensionsMenuExtensionButton"></div>
-                <span data-i18n="STMemoryBooks_MenuItem">Memory Books</span>
+                <span data-i18n="ArchiveLore_MenuItem">Memory Books</span>
             </div>
         </div>
         `,
   );
 
-  if(globalThis.archiveLoreFork) menuItem.find("[data-i18n=STMemoryBooks_MenuItem]").removeAttr("data-i18n").text("Archive Lore");
+  if(globalThis.archiveLoreFork) menuItem.find("[data-i18n=ArchiveLore_MenuItem]").removeAttr("data-i18n").text("Archive Lore");
   const extensionsMenu = $("#extensionsMenu");
   if (extensionsMenu.length > 0) {
     extensionsMenu.append(menuItem);
     applyLocale(menuItem[0]);
   } else {
     console.warn(
-      "STMemoryBooks: Extensions menu not found - retrying initialization",
+      "ArchiveLore: Extensions menu not found - retrying initialization",
     );
   }
 }
@@ -8793,7 +8788,7 @@ async function loadArchiveCollectionBooks(search, settings, markers, assertCurre
       const inventory=collectionResetInventory([book],identity);
       const pending=data[COLLECTION_UNDO_PENDING];
       if(book.allowUnverified || inventory.items.length || (pending?.chatKey===identity.chatKey && pending?.chatId===identity.chatId))books.push(book);
-      for(const item of inventory.items){const entry=data.entries[item.key];if(entry.STMB_canonicalLorebook)names.add(entry.STMB_canonicalLorebook);}
+      for(const item of inventory.items){const entry=data.entries[item.key];if(entry.ARCHIVE_LORE_canonicalLorebook)names.add(entry.ARCHIVE_LORE_canonicalLorebook);}
     }
     catch(error) {if(error.status!==404)throw error;if(connectedNames.has(name))missing.push(name);}
   }
@@ -9005,7 +9000,7 @@ async function undoLastArchiveCollection() {
 
 function setupEventListeners() {
   $(document).on("click", SELECTORS.menuItem, showSettingsPopup);
-  $(document).on("click", ".stmb-regenerate-entry", function (event) {
+  $(document).on("click", ".archive-lore-regenerate-entry", function (event) {
     event.preventDefault();
     event.stopPropagation();
     void handleLorebookEntryRegeneration(this);
@@ -9136,9 +9131,9 @@ async function applyManualFixedJson(correctedRaw) {
     toastr.warning(
       translate(
         "Memory generation is already in progress.",
-        "STMemoryBooks_ManualFix_InProgress",
+        "ArchiveLore_ManualFix_InProgress",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
     return;
   }
@@ -9160,9 +9155,9 @@ async function applyManualFixedJson(correctedRaw) {
       toastr.error(
         translate(
           "Missing failure context; cannot apply corrected JSON.",
-          "STMemoryBooks_ManualFix_NoContext",
+          "ArchiveLore_ManualFix_NoContext",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9175,9 +9170,9 @@ async function applyManualFixedJson(correctedRaw) {
       toastr.error(
         translate(
           "Missing scene range; cannot apply corrected JSON.",
-          "STMemoryBooks_ManualFix_NoSceneRange",
+          "ArchiveLore_ManualFix_NoSceneRange",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9187,9 +9182,9 @@ async function applyManualFixedJson(correctedRaw) {
       toastr.error(
         translate(
           "Corrected JSON is empty.",
-          "STMemoryBooks_ManualFix_EmptyJson",
+          "ArchiveLore_ManualFix_EmptyJson",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9202,7 +9197,7 @@ async function applyManualFixedJson(correctedRaw) {
       const code = error?.code ? ` [${error.code}]` : "";
       toastr.error(
         __st_t_tag`Corrected JSON is still invalid${code}: ${msg}`,
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9211,9 +9206,9 @@ async function applyManualFixedJson(correctedRaw) {
       toastr.error(
         translate(
           "Corrected JSON is missing content.",
-          "STMemoryBooks_ManualFix_MissingContent",
+          "ArchiveLore_ManualFix_MissingContent",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9221,9 +9216,9 @@ async function applyManualFixedJson(correctedRaw) {
       toastr.error(
         translate(
           "Corrected JSON is missing title.",
-          "STMemoryBooks_ManualFix_MissingTitle",
+          "ArchiveLore_ManualFix_MissingTitle",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9231,9 +9226,9 @@ async function applyManualFixedJson(correctedRaw) {
       toastr.error(
         translate(
           "Corrected JSON is missing keywords array.",
-          "STMemoryBooks_ManualFix_MissingKeywords",
+          "ArchiveLore_ManualFix_MissingKeywords",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9338,7 +9333,7 @@ async function applyManualFixedJson(correctedRaw) {
         range:{sceneStart:context.sceneData.sceneStart,sceneEnd:context.sceneData.sceneEnd},memoryCount:1+(addResult.copiedCount||0),
         hide:addResult.autoHideResult,side:{updated:0,failed:0},complete:false,
       });
-      console.debug("STMemoryBooks: Passing profile to runAfterMemory", {
+      console.debug("ArchiveLore: Passing profile to runAfterMemory", {
         api: connDbg.api,
         model: connDbg.model,
         temperature: connDbg.temperature,
@@ -9355,7 +9350,7 @@ async function applyManualFixedJson(correctedRaw) {
       });
     } catch (e) {
       if(collectionReceipt)collectionReceipt.side={updated:0,failed:1,failures:[{name:'사이드 작업',message:String(e?.message || e)}]};
-      console.warn("STMemoryBooks: runAfterMemory failed:", e);
+      console.warn("ArchiveLore: runAfterMemory failed:", e);
     }
     throwIfStmbStopped(runEpoch);
 
@@ -9368,7 +9363,7 @@ async function applyManualFixedJson(correctedRaw) {
 
     } catch (e) {
       console.warn(
-        "STMemoryBooks: Failed to update highestMemoryProcessed baseline:",
+        "ArchiveLore: Failed to update highestMemoryProcessed baseline:",
         e,
       );
     }
@@ -9384,17 +9379,17 @@ async function applyManualFixedJson(correctedRaw) {
     lastFailedAIContext = null;
     if (!collectionReceipt) toastr.success(
       __st_t_tag`Memory "${addResult.entryTitle}" created successfully${contextMsg}!`,
-      "STMemoryBooks",
+      "ArchiveLore",
     );
 
   } catch (error) {
     if (isStmbStopError(error)) {
       return;
     }
-    console.error("STMemoryBooks: Manual JSON repair failed:", error);
+    console.error("ArchiveLore: Manual JSON repair failed:", error);
     toastr.error(
       __st_t_tag`Failed to create memory from corrected JSON: ${error.message}`,
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   } finally {
     stmbTask.finish();
@@ -9411,9 +9406,9 @@ async function applyManualFixedSummaryJson(correctedRaw) {
     toastr.warning(
       translate(
         "Summary consolidation is already in progress.",
-        "STMemoryBooks_ArcManualFix_InProgress",
+        "ArchiveLore_ArcManualFix_InProgress",
       ),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
     return;
   }
@@ -9430,9 +9425,9 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       toastr.error(
         translate(
           "Missing failure context; cannot apply corrected summary JSON.",
-          "STMemoryBooks_ArcManualFix_NoContext",
+          "ArchiveLore_ArcManualFix_NoContext",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9442,9 +9437,9 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       toastr.error(
         translate(
           "Corrected JSON is empty.",
-          "STMemoryBooks_ArcManualFix_EmptyJson",
+          "ArchiveLore_ArcManualFix_EmptyJson",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9457,7 +9452,7 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       const code = error?.code ? ` [${error.code}]` : "";
       toastr.error(
         `수정한 압축 응답의 형식이 올바르지 않아요${code}. 오류 상세(원문): ${msg}`,
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9467,9 +9462,9 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       toastr.error(
         translate(
           "Corrected JSON is missing summaries.",
-          "STMemoryBooks_ArcManualFix_MissingArcs",
+          "ArchiveLore_ArcManualFix_MissingArcs",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9481,9 +9476,9 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       toastr.error(
         translate(
           "Multiple summaries require member_ids to avoid ambiguous assignment. Add member_ids or reduce to one summary.",
-          "STMemoryBooks_ArcManualFix_MultiArcNeedsMemberIds",
+          "ArchiveLore_ArcManualFix_MultiArcNeedsMemberIds",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
       return;
     }
@@ -9596,7 +9591,7 @@ async function applyManualFixedSummaryJson(correctedRaw) {
       : summaryCandidates.length;
     toastr.success(
       formatCompressionResult(created, selectedUids.length - summaryCandidates[0].memberIds.length),
-      "STMemoryBooks",
+      "ArchiveLore",
     );
 
     lastFailedArcError = null;
@@ -9615,10 +9610,10 @@ async function applyManualFixedSummaryJson(correctedRaw) {
     if (isStmbStopError(e)) {
       return;
     }
-    console.error("STMemoryBooks: applyManualFixedSummaryJson failed:", e);
+    console.error("ArchiveLore: applyManualFixedSummaryJson failed:", e);
     toastr.error(
       `수정한 압축 응답을 적용하지 못했어요. 오류 상세(원문): ${e.message}`,
-      "STMemoryBooks",
+      "ArchiveLore",
     );
   } finally {
     isProcessingArc = false;
@@ -9630,7 +9625,7 @@ function showFailedSummaryResponsePopup(error) {
     const esc = (s) => escapeHtml(String(s ?? ""));
     const message = esc(
       error?.message ||
-        translate("Unknown error", "STMemoryBooks_UnknownError"),
+        translate("Unknown error", "ArchiveLore_UnknownError"),
     );
     const code = esc(error?.code || "");
     const rawPrimary = String(error?.retryRawText || error?.rawText || "").trim();
@@ -9714,42 +9709,42 @@ function showFailedSummaryResponsePopup(error) {
     const prefill = rawPrimary ? extractArcFieldsFromText(rawPrimary) : null;
 
     let content = "";
-    content += `<h3>${esc(translate("Review Failed Summary Response", "STMemoryBooks_ReviewFailedArc_Title"))}</h3>`;
-    content += `<div><strong>${esc(translate("Error", "STMemoryBooks_ReviewFailedArc_ErrorLabel"))}:</strong> ${message}</div>`;
+    content += `<h3>${esc(translate("Review Failed Summary Response", "ArchiveLore_ReviewFailedArc_Title"))}</h3>`;
+    content += `<div><strong>${esc(translate("Error", "ArchiveLore_ReviewFailedArc_ErrorLabel"))}:</strong> ${message}</div>`;
     if (code) {
-      content += `<div><strong>${esc(translate("Code", "STMemoryBooks_ReviewFailedArc_CodeLabel"))}:</strong> ${code}</div>`;
+      content += `<div><strong>${esc(translate("Code", "ArchiveLore_ReviewFailedArc_CodeLabel"))}:</strong> ${code}</div>`;
     }
 
     if (rawPrimary) {
       content += `<div class="world_entry_form_control">`;
-      content += `<h4>${esc(translate("Raw AI Response", "STMemoryBooks_ReviewFailedArc_RawLabel"))}</h4>`;
-      content += `<textarea id="stmb-arc-corrected-raw" class="text_pole" style="width: 100%; min-height: 220px; max-height: 360px; white-space: pre; overflow:auto;">${escapeHtml(rawPrimary)}</textarea>`;
+      content += `<h4>${esc(translate("Raw AI Response", "ArchiveLore_ReviewFailedArc_RawLabel"))}</h4>`;
+      content += `<textarea id="archive-lore-arc-corrected-raw" class="text_pole" style="width: 100%; min-height: 220px; max-height: 360px; white-space: pre; overflow:auto;">${escapeHtml(rawPrimary)}</textarea>`;
       content += `<div class="buttons_block gap10px">`;
-      content += `<button id="stmb-arc-copy-raw" class="menu_button">${esc(translate("Copy Raw", "STMemoryBooks_ReviewFailedArc_CopyRaw"))}</button>`;
-      content += `<button id="stmb-arc-extract-fields" class="menu_button">${esc(translate("Extract Title/Summary/Keywords", "STMemoryBooks_ReviewFailedArc_ExtractFields"))}</button>`;
-      content += `<button id="stmb-arc-fill-json" class="menu_button">${esc(translate("Fill JSON from fields", "STMemoryBooks_ReviewFailedArc_FillJson"))}</button>`;
-      content += `<button id="stmb-arc-apply-corrected-raw" class="menu_button" ${canManualFix ? "" : "disabled"}>${esc(translate("Create summaries from corrected JSON", "STMemoryBooks_ReviewFailedArc_CreateArcs"))}</button>`;
+      content += `<button id="archive-lore-arc-copy-raw" class="menu_button">${esc(translate("Copy Raw", "ArchiveLore_ReviewFailedArc_CopyRaw"))}</button>`;
+      content += `<button id="archive-lore-arc-extract-fields" class="menu_button">${esc(translate("Extract Title/Summary/Keywords", "ArchiveLore_ReviewFailedArc_ExtractFields"))}</button>`;
+      content += `<button id="archive-lore-arc-fill-json" class="menu_button">${esc(translate("Fill JSON from fields", "ArchiveLore_ReviewFailedArc_FillJson"))}</button>`;
+      content += `<button id="archive-lore-arc-apply-corrected-raw" class="menu_button" ${canManualFix ? "" : "disabled"}>${esc(translate("Create summaries from corrected JSON", "ArchiveLore_ReviewFailedArc_CreateArcs"))}</button>`;
       content += `</div>`;
 
       content += `<div class="world_entry_form_control">`;
-      content += `<h4>${esc(translate("Extractable Fields", "STMemoryBooks_ReviewFailedArc_FieldsTitle"))}</h4>`;
-      content += `<div class="opacity70p">${esc(translate("Use Extract to populate fields from the raw response, then Fill JSON to generate valid summary JSON.", "STMemoryBooks_ReviewFailedArc_FieldsDesc"))}</div>`;
-      content += `<div class="world_entry_form_control"><label>${esc(translate("Title", "STMemoryBooks_Title"))}</label><input id="stmb-arc-field-title" class="text_pole" style="width:100%" value="${escapeHtml(String(prefill?.title || ""))}"></div>`;
-      content += `<div class="world_entry_form_control"><label>${esc(translate("Summary", "STMemoryBooks_Summary"))}</label><textarea id="stmb-arc-field-summary" class="text_pole" style="width:100%; min-height: 110px; white-space: pre-wrap;">${escapeHtml(String(prefill?.summary || ""))}</textarea></div>`;
-      content += `<div class="world_entry_form_control"><label>${esc(translate("Keywords (one per line or comma-separated)", "STMemoryBooks_Keywords"))}</label><textarea id="stmb-arc-field-keywords" class="text_pole" style="width:100%; min-height: 90px; white-space: pre-wrap;">${escapeHtml(Array.isArray(prefill?.keywords) ? prefill.keywords.join("\n") : "")}</textarea></div>`;
+      content += `<h4>${esc(translate("Extractable Fields", "ArchiveLore_ReviewFailedArc_FieldsTitle"))}</h4>`;
+      content += `<div class="opacity70p">${esc(translate("Use Extract to populate fields from the raw response, then Fill JSON to generate valid summary JSON.", "ArchiveLore_ReviewFailedArc_FieldsDesc"))}</div>`;
+      content += `<div class="world_entry_form_control"><label>${esc(translate("Title", "ArchiveLore_Title"))}</label><input id="archive-lore-arc-field-title" class="text_pole" style="width:100%" value="${escapeHtml(String(prefill?.title || ""))}"></div>`;
+      content += `<div class="world_entry_form_control"><label>${esc(translate("Summary", "ArchiveLore_Summary"))}</label><textarea id="archive-lore-arc-field-summary" class="text_pole" style="width:100%; min-height: 110px; white-space: pre-wrap;">${escapeHtml(String(prefill?.summary || ""))}</textarea></div>`;
+      content += `<div class="world_entry_form_control"><label>${esc(translate("Keywords (one per line or comma-separated)", "ArchiveLore_Keywords"))}</label><textarea id="archive-lore-arc-field-keywords" class="text_pole" style="width:100%; min-height: 90px; white-space: pre-wrap;">${escapeHtml(Array.isArray(prefill?.keywords) ? prefill.keywords.join("\n") : "")}</textarea></div>`;
       content += `</div>`;
 
       if (!canManualFix) {
-        content += `<div class="opacity70p">${esc(translate("Unable to apply corrected JSON because the original consolidation context is missing.", "STMemoryBooks_ReviewFailedArc_NoContext"))}</div>`;
+        content += `<div class="opacity70p">${esc(translate("Unable to apply corrected JSON because the original consolidation context is missing.", "ArchiveLore_ReviewFailedArc_NoContext"))}</div>`;
       }
       if (rawOriginal && rawOriginal !== rawPrimary) {
-        content += `<details class="world_entry_form_control"><summary class="opacity70p">${esc(translate("Show original (pre-retry) response", "STMemoryBooks_ReviewFailedArc_ShowOriginal"))}</summary>`;
+        content += `<details class="world_entry_form_control"><summary class="opacity70p">${esc(translate("Show original (pre-retry) response", "ArchiveLore_ReviewFailedArc_ShowOriginal"))}</summary>`;
         content += `<textarea class="text_pole" style="width: 100%; min-height: 160px; max-height: 260px; white-space: pre; overflow:auto;">${escapeHtml(rawOriginal)}</textarea>`;
         content += `</details>`;
       }
       content += `</div>`;
     } else {
-      content += `<div class="world_entry_form_control opacity70p">${esc(translate("No raw response was captured.", "STMemoryBooks_ReviewFailedArc_NoRaw"))}</div>`;
+      content += `<div class="world_entry_form_control opacity70p">${esc(translate("No raw response was captured.", "ArchiveLore_ReviewFailedArc_NoRaw"))}</div>`;
     }
 
     const popup = new Popup(DOMPurify.sanitize(content), POPUP_TYPE.TEXT, "", {
@@ -9757,40 +9752,40 @@ function showFailedSummaryResponsePopup(error) {
       large: true,
       allowVerticalScrolling: true,
       okButton: false,
-      cancelButton: translate("Close", "STMemoryBooks_Close"),
+      cancelButton: translate("Close", "ArchiveLore_Close"),
     });
 
     markStmbPopup(popup);
     popup.dlg?.classList.add("al-compression-popup");
     const dlg = popup.dlg;
     dlg
-      .querySelector("#stmb-arc-copy-raw")
+      .querySelector("#archive-lore-arc-copy-raw")
       ?.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(rawPrimary || rawOriginal);
           toastr.success(
-            translate("Copied raw response", "STMemoryBooks_CopiedRaw"),
-            "STMemoryBooks",
+            translate("Copied raw response", "ArchiveLore_CopiedRaw"),
+            "ArchiveLore",
           );
         } catch (e) {
           toastr.error(
-            translate("Copy failed", "STMemoryBooks_CopyFailed"),
-            "STMemoryBooks",
+            translate("Copy failed", "ArchiveLore_CopyFailed"),
+            "ArchiveLore",
           );
         }
       });
     dlg
-      .querySelector("#stmb-arc-extract-fields")
+      .querySelector("#archive-lore-arc-extract-fields")
       ?.addEventListener("click", async () => {
         try {
           const rawNow =
-            dlg.querySelector("#stmb-arc-corrected-raw")?.value ??
+            dlg.querySelector("#archive-lore-arc-corrected-raw")?.value ??
             rawPrimary ??
             rawOriginal;
           const extracted = extractArcFieldsFromText(rawNow);
-          const titleEl = dlg.querySelector("#stmb-arc-field-title");
-          const summaryEl = dlg.querySelector("#stmb-arc-field-summary");
-          const kwEl = dlg.querySelector("#stmb-arc-field-keywords");
+          const titleEl = dlg.querySelector("#archive-lore-arc-field-title");
+          const summaryEl = dlg.querySelector("#archive-lore-arc-field-summary");
+          const kwEl = dlg.querySelector("#archive-lore-arc-field-keywords");
           if (titleEl) titleEl.value = extracted?.title || "";
           if (summaryEl) summaryEl.value = extracted?.summary || "";
           if (kwEl)
@@ -9800,40 +9795,40 @@ function showFailedSummaryResponsePopup(error) {
           toastr.success(
             translate(
               "Extracted fields from response",
-              "STMemoryBooks_ReviewFailedArc_ExtractedFieldsToast",
+              "ArchiveLore_ReviewFailedArc_ExtractedFieldsToast",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         } catch (e) {
           toastr.error(
             translate(
               "Failed to extract fields",
-              "STMemoryBooks_ReviewFailedArc_ExtractFieldsFailed",
+              "ArchiveLore_ReviewFailedArc_ExtractFieldsFailed",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
       });
     dlg
-      .querySelector("#stmb-arc-fill-json")
+      .querySelector("#archive-lore-arc-fill-json")
       ?.addEventListener("click", async () => {
         try {
           const title = String(
-            dlg.querySelector("#stmb-arc-field-title")?.value || "",
+            dlg.querySelector("#archive-lore-arc-field-title")?.value || "",
           ).trim();
           const summary = String(
-            dlg.querySelector("#stmb-arc-field-summary")?.value || "",
+            dlg.querySelector("#archive-lore-arc-field-summary")?.value || "",
           ).trim();
-          const kwRaw = dlg.querySelector("#stmb-arc-field-keywords")?.value || "";
+          const kwRaw = dlg.querySelector("#archive-lore-arc-field-keywords")?.value || "";
           const keywords = splitKeywords(kwRaw);
 
           if (!title || !summary) {
             toastr.warning(
               translate(
                 "Title and Summary are required to build a summary.",
-                "STMemoryBooks_ReviewFailedArc_TitleSummaryRequired",
+                "ArchiveLore_ReviewFailedArc_TitleSummaryRequired",
               ),
-              "STMemoryBooks",
+              "ArchiveLore",
             );
             return;
           }
@@ -9843,30 +9838,30 @@ function showFailedSummaryResponsePopup(error) {
             unassigned_items: [],
           };
           const json = JSON.stringify(obj, null, 2);
-          const rawEl = dlg.querySelector("#stmb-arc-corrected-raw");
+          const rawEl = dlg.querySelector("#archive-lore-arc-corrected-raw");
           if (rawEl) rawEl.value = json;
           toastr.success(
             translate(
               "Filled JSON from fields",
-              "STMemoryBooks_ReviewFailedArc_FilledJsonToast",
+              "ArchiveLore_ReviewFailedArc_FilledJsonToast",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         } catch (e) {
           toastr.error(
             translate(
               "Failed to build JSON",
-              "STMemoryBooks_ReviewFailedArc_FillJsonFailed",
+              "ArchiveLore_ReviewFailedArc_FillJsonFailed",
             ),
-            "STMemoryBooks",
+            "ArchiveLore",
           );
         }
       });
     dlg
-      .querySelector("#stmb-arc-apply-corrected-raw")
+      .querySelector("#archive-lore-arc-apply-corrected-raw")
       ?.addEventListener("click", async () => {
         const corrected =
-          dlg.querySelector("#stmb-arc-corrected-raw")?.value ??
+          dlg.querySelector("#archive-lore-arc-corrected-raw")?.value ??
           rawPrimary ??
           rawOriginal;
         void applyManualFixedSummaryJson(corrected);
@@ -9874,7 +9869,7 @@ function showFailedSummaryResponsePopup(error) {
 
     void popup.show();
   } catch (e) {
-    console.error("STMemoryBooks: Failed to show failed summary response popup:", e);
+    console.error("ArchiveLore: Failed to show failed summary response popup:", e);
   }
 }
 
@@ -9898,41 +9893,41 @@ function showFailedAIResponsePopup(error) {
       !!lastFailedAIContext?.compiledScene &&
       !!lastFailedAIContext?.lorebookValidation?.valid;
     let content = "";
-    content += `<h3>${esc(translate("Review Failed AI Response", "STMemoryBooks_ReviewFailedAI_Title"))}</h3>`;
+    content += `<h3>${esc(translate("Review Failed AI Response", "ArchiveLore_ReviewFailedAI_Title"))}</h3>`;
     content += `<div class="world_entry_form_control">`;
-    content += `<div><strong>${esc(translate("Error", "STMemoryBooks_ReviewFailedAI_ErrorLabel"))}:</strong> ${message}</div>`;
+    content += `<div><strong>${esc(translate("Error", "ArchiveLore_ReviewFailedAI_ErrorLabel"))}:</strong> ${message}</div>`;
     if (code)
-      content += `<div><strong>${esc(translate("Code", "STMemoryBooks_ReviewFailedAI_CodeLabel"))}:</strong> ${code}</div>`;
+      content += `<div><strong>${esc(translate("Code", "ArchiveLore_ReviewFailedAI_CodeLabel"))}:</strong> ${code}</div>`;
     content += `</div>`;
 
     if (chatCompletionServiceError) {
       content += `<div class="world_entry_form_control">`;
       content += `<h4>ChatCompletionService</h4>`;
-      content += `<div><strong>${esc(translate("Error", "STMemoryBooks_ReviewFailedAI_ErrorLabel"))}:</strong> ${esc(chatCompletionServiceError)}</div>`;
+      content += `<div><strong>${esc(translate("Error", "ArchiveLore_ReviewFailedAI_ErrorLabel"))}:</strong> ${esc(chatCompletionServiceError)}</div>`;
       content += `</div>`;
     }
 
     if (raw) {
       content += `<div class="world_entry_form_control">`;
-      content += `<h4>${esc(translate("Raw AI Response", "STMemoryBooks_ReviewFailedAI_RawLabel"))}</h4>`;
-      content += `<textarea id="stmb-corrected-raw" class="text_pole" style="width: 100%; min-height: 220px; max-height: 360px; white-space: pre; overflow:auto;">${escapeHtml(raw)}</textarea>`;
+      content += `<h4>${esc(translate("Raw AI Response", "ArchiveLore_ReviewFailedAI_RawLabel"))}</h4>`;
+      content += `<textarea id="archive-lore-corrected-raw" class="text_pole" style="width: 100%; min-height: 220px; max-height: 360px; white-space: pre; overflow:auto;">${escapeHtml(raw)}</textarea>`;
       content += `<div class="buttons_block gap10px">`;
-      content += `<button id="stmb-copy-raw" class="menu_button">${esc(translate("Copy Raw", "STMemoryBooks_ReviewFailedAI_CopyRaw"))}</button>`;
-      content += `<button id="stmb-apply-corrected-raw" class="menu_button" ${canManualFix ? "" : "disabled"}>${esc(translate("Create Memory from corrected JSON", "STMemoryBooks_ReviewFailedAI_CreateMemory"))}</button>`;
+      content += `<button id="archive-lore-copy-raw" class="menu_button">${esc(translate("Copy Raw", "ArchiveLore_ReviewFailedAI_CopyRaw"))}</button>`;
+      content += `<button id="archive-lore-apply-corrected-raw" class="menu_button" ${canManualFix ? "" : "disabled"}>${esc(translate("Create Memory from corrected JSON", "ArchiveLore_ReviewFailedAI_CreateMemory"))}</button>`;
       content += `</div>`;
       if (!canManualFix) {
-        content += `<div class="opacity70p">${esc(translate("Unable to apply corrected JSON because the original generation context is missing.", "STMemoryBooks_ReviewFailedAI_NoContext"))}</div>`;
+        content += `<div class="opacity70p">${esc(translate("Unable to apply corrected JSON because the original generation context is missing.", "ArchiveLore_ReviewFailedAI_NoContext"))}</div>`;
       }
       content += `</div>`;
     } else {
-      content += `<div class="world_entry_form_control opacity70p">${esc(translate("No raw response was captured.", "STMemoryBooks_ReviewFailedAI_NoRaw"))}</div>`;
+      content += `<div class="world_entry_form_control opacity70p">${esc(translate("No raw response was captured.", "ArchiveLore_ReviewFailedAI_NoRaw"))}</div>`;
     }
 
     if (providerBody) {
       content += `<div class="world_entry_form_control">`;
-      content += `<h4>${esc(translate("Provider Error Body", "STMemoryBooks_ReviewFailedAI_ProviderBody"))}</h4>`;
+      content += `<h4>${esc(translate("Provider Error Body", "ArchiveLore_ReviewFailedAI_ProviderBody"))}</h4>`;
       content += `<pre class="text_pole" style="white-space: pre-wrap; max-height: 200px; overflow:auto;"><code>${escapeHtml(providerBody)}</code></pre>`;
-      content += `<div class="buttons_block gap10px"><button id="stmb-copy-provider" class="menu_button">${esc(translate("Copy Provider Body", "STMemoryBooks_ReviewFailedAI_CopyProvider"))}</button></div>`;
+      content += `<div class="buttons_block gap10px"><button id="archive-lore-copy-provider" class="menu_button">${esc(translate("Copy Provider Body", "ArchiveLore_ReviewFailedAI_CopyProvider"))}</button></div>`;
       content += `</div>`;
     }
 
@@ -9941,45 +9936,45 @@ function showFailedAIResponsePopup(error) {
       large: true,
       allowVerticalScrolling: true,
       okButton: false,
-      cancelButton: translate("Close", "STMemoryBooks_Close"),
+      cancelButton: translate("Close", "ArchiveLore_Close"),
     });
 
     // Attach handlers before showing the popup so they are active immediately
     const dlg = popup.dlg;
-    dlg.querySelector("#stmb-copy-raw")?.addEventListener("click", async () => {
+    dlg.querySelector("#archive-lore-copy-raw")?.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(raw);
         toastr.success(
-          translate("Copied raw response", "STMemoryBooks_CopiedRaw"),
-          "STMemoryBooks",
+          translate("Copied raw response", "ArchiveLore_CopiedRaw"),
+          "ArchiveLore",
         );
       } catch (e) {
         toastr.error(
-          translate("Copy failed", "STMemoryBooks_CopyFailed"),
-          "STMemoryBooks",
+          translate("Copy failed", "ArchiveLore_CopyFailed"),
+          "ArchiveLore",
         );
       }
     });
     dlg
-      .querySelector("#stmb-apply-corrected-raw")
+      .querySelector("#archive-lore-apply-corrected-raw")
       ?.addEventListener("click", async () => {
         const correctedRaw =
-          dlg.querySelector("#stmb-corrected-raw")?.value ?? raw;
+          dlg.querySelector("#archive-lore-corrected-raw")?.value ?? raw;
         void applyManualFixedJson(correctedRaw);
       });
     dlg
-      .querySelector("#stmb-copy-provider")
+      .querySelector("#archive-lore-copy-provider")
       ?.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(providerBody);
           toastr.success(
-            translate("Copied provider body", "STMemoryBooks_CopiedProvider"),
-            "STMemoryBooks",
+            translate("Copied provider body", "ArchiveLore_CopiedProvider"),
+            "ArchiveLore",
           );
         } catch (e) {
           toastr.error(
-            translate("Copy failed", "STMemoryBooks_CopyFailed"),
-            "STMemoryBooks",
+            translate("Copy failed", "ArchiveLore_CopyFailed"),
+            "ArchiveLore",
           );
         }
       });
@@ -9987,7 +9982,7 @@ function showFailedAIResponsePopup(error) {
     // Now show the popup
     void popup.show();
   } catch (e) {
-    console.error("STMemoryBooks: Failed to show failed AI response popup:", e);
+    console.error("ArchiveLore: Failed to show failed AI response popup:", e);
   }
 }
 
@@ -9997,7 +9992,7 @@ function showFailedAIResponsePopup(error) {
 async function init() {
   if (hasBeenInitialized) return;
   hasBeenInitialized = true;
-  console.log("STMemoryBooks: Initializing");
+  console.log("ArchiveLore: Initializing");
   // Merge this extension's locale data into SillyTavern's current locale:
   // - Do not reinitialize ST i18n (host owns init)
   // - Load JSON for current locale if available, then ensure English fallback exists
@@ -10011,7 +10006,7 @@ async function init() {
         addLocaleData(current, jsonData);
       }
     } catch (e) {
-      console.warn("STMemoryBooks: Failed to load JSON locale bundle:", e);
+      console.warn("ArchiveLore: Failed to load JSON locale bundle:", e);
     }
 
     // Merge statically-bundled locales (English fallback, and any inline bundles)
@@ -10029,7 +10024,7 @@ async function init() {
       }
     }
   } catch (e) {
-    console.warn("STMemoryBooks: Failed to merge plugin locales:", e);
+    console.warn("ArchiveLore: Failed to merge plugin locales:", e);
   }
   // Wait for SillyTavern to be ready
   let attempts = 0;
@@ -10076,7 +10071,7 @@ async function init() {
 
   if (!profileValidation.valid) {
     console.warn(
-      "STMemoryBooks: Profile validation issues found:",
+      "ArchiveLore: Profile validation issues found:",
       profileValidation.issues,
     );
     if (profileValidation.fixes.length > 0) {
@@ -10109,7 +10104,7 @@ async function init() {
   try {
     progressChatLoaded();
   } catch (error) {
-    console.error("STMemoryBooks: Error restoring collection progress during init:", error);
+    console.error("ArchiveLore: Error restoring collection progress during init:", error);
   }
 
   // Add CSS classes helper for Handlebars
@@ -10117,7 +10112,7 @@ async function init() {
     return a === b;
   });
 
-  console.log("STMemoryBooks: Extension loaded successfully");
+  console.log("ArchiveLore: Extension loaded successfully");
 }
 
 /**
@@ -10133,7 +10128,7 @@ function buildFlatRegexOptions() {
       list.push({ key, label });
     });
   } catch (e) {
-    console.warn("STMemoryBooks: buildFlatRegexOptions failed", e);
+    console.warn("ArchiveLore: buildFlatRegexOptions failed", e);
   }
   return list;
 }
@@ -10150,15 +10145,15 @@ async function showRegexSelectionPopup() {
 
   let content = "";
   content +=
-    '<h3 data-i18n="STMemoryBooks_RegexSelection_Title">📐 Regex selection</h3>';
+    '<h3 data-i18n="ArchiveLore_RegexSelection_Title">📐 Regex selection</h3>';
   content +=
-    '<div class="world_entry_form_control"><small class="opacity70p" data-i18n="STMemoryBooks_RegexSelection_Desc">Selecting a regex here will run it REGARDLESS of whether it is enabled or disabled.</small></div>';
+    '<div class="world_entry_form_control"><small class="opacity70p" data-i18n="ArchiveLore_RegexSelection_Desc">Selecting a regex here will run it REGARDLESS of whether it is enabled or disabled.</small></div>';
 
   // Outgoing
   content += '<div class="world_entry_form_control">';
   content +=
-    '<h4 data-i18n="STMemoryBooks_RegexSelection_Outgoing">Run regex before sending to AI</h4>';
-  content += '<select id="stmb-regex-outgoing" multiple style="width:100%">';
+    '<h4 data-i18n="ArchiveLore_RegexSelection_Outgoing">Run regex before sending to AI</h4>';
+  content += '<select id="archive-lore-regex-outgoing" multiple style="width:100%">';
   for (const o of allOptions) {
     const sel = selOut.includes(o.key) ? " selected" : "";
     content += `<option value="${escapeHtml(o.key)}"${sel}>${escapeHtml(o.label)}</option>`;
@@ -10169,8 +10164,8 @@ async function showRegexSelectionPopup() {
   // Incoming
   content += '<div class="world_entry_form_control">';
   content +=
-    '<h4 data-i18n="STMemoryBooks_RegexSelection_Incoming">Run regex before adding to lorebook (before previews)</h4>';
-  content += '<select id="stmb-regex-incoming" multiple style="width:100%">';
+    '<h4 data-i18n="ArchiveLore_RegexSelection_Incoming">Run regex before adding to lorebook (before previews)</h4>';
+  content += '<select id="archive-lore-regex-incoming" multiple style="width:100%">';
   for (const o of allOptions) {
     const sel = selIn.includes(o.key) ? " selected" : "";
     content += `<option value="${escapeHtml(o.key)}"${sel}>${escapeHtml(o.label)}</option>`;
@@ -10182,8 +10177,8 @@ async function showRegexSelectionPopup() {
     wide: true,
     large: true,
     allowVerticalScrolling: true,
-    okButton: translate("Save", "STMemoryBooks_Save"),
-    cancelButton: translate("Close", "STMemoryBooks_Close"),
+    okButton: translate("Save", "ArchiveLore_Save"),
+    cancelButton: translate("Close", "ArchiveLore_Close"),
   });
   // Apply i18n to the newly created popup content
   try {
@@ -10196,20 +10191,20 @@ async function showRegexSelectionPopup() {
     try {
       if (window.jQuery && typeof window.jQuery.fn.select2 === "function") {
         const $parent = window.jQuery(popup.dlg);
-        window.jQuery("#stmb-regex-outgoing").select2({
+        window.jQuery("#archive-lore-regex-outgoing").select2({
           width: "100%",
           placeholder: translate(
             "Select outgoing regex…",
-            "STMemoryBooks_RegexSelect_PlaceholderOutgoing",
+            "ArchiveLore_RegexSelect_PlaceholderOutgoing",
           ),
           closeOnSelect: false,
           dropdownParent: $parent,
         });
-        window.jQuery("#stmb-regex-incoming").select2({
+        window.jQuery("#archive-lore-regex-incoming").select2({
           width: "100%",
           placeholder: translate(
             "Select incoming regex…",
-            "STMemoryBooks_RegexSelect_PlaceholderIncoming",
+            "ArchiveLore_RegexSelect_PlaceholderIncoming",
           ),
           closeOnSelect: false,
           dropdownParent: $parent,
@@ -10217,7 +10212,7 @@ async function showRegexSelectionPopup() {
       }
     } catch (e) {
       console.warn(
-        "STMemoryBooks: Select2 initialization failed (using native selects)",
+        "ArchiveLore: Select2 initialization failed (using native selects)",
         e,
       );
     }
@@ -10228,10 +10223,10 @@ async function showRegexSelectionPopup() {
   if (res === POPUP_RESULT.AFFIRMATIVE) {
     try {
       const outVals = Array.from(
-        popup.dlg?.querySelector("#stmb-regex-outgoing")?.selectedOptions || [],
+        popup.dlg?.querySelector("#archive-lore-regex-outgoing")?.selectedOptions || [],
       ).map((o) => o.value);
       const inVals = Array.from(
-        popup.dlg?.querySelector("#stmb-regex-incoming")?.selectedOptions || [],
+        popup.dlg?.querySelector("#archive-lore-regex-incoming")?.selectedOptions || [],
       ).map((o) => o.value);
       settings.moduleSettings.selectedRegexOutgoing = outVals;
       settings.moduleSettings.selectedRegexIncoming = inVals;
@@ -10239,18 +10234,18 @@ async function showRegexSelectionPopup() {
       toastr.success(
         translate(
           "Regex selections saved",
-          "STMemoryBooks_RegexSelectionsSaved",
+          "ArchiveLore_RegexSelectionsSaved",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     } catch (e) {
-      console.warn("STMemoryBooks: Failed to save regex selections", e);
+      console.warn("ArchiveLore: Failed to save regex selections", e);
       toastr.error(
         translate(
           "Failed to save regex selections",
-          "STMemoryBooks_FailedToSaveRegexSelections",
+          "ArchiveLore_FailedToSaveRegexSelections",
         ),
-        "STMemoryBooks",
+        "ArchiveLore",
       );
     }
   }
@@ -10289,3 +10284,4 @@ if (globalThis.archiveLoreFork) globalThis.archiveLoreMemoryBooks = {
   collectionKey:getStmbChatKey,
   subscribeJobs:subscribeToStmbJobs,
 };
+import {adoptArchiveChat} from './lore-namespace-host.js';

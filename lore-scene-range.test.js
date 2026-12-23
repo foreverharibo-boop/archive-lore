@@ -11,7 +11,7 @@ test('explicit collection ranges survive button removal without touching message
     const chat = Array.from({ length: 6 }, (_, i) => ({ mes: `Message ${i}`, name: 'Speaker' }));
     let saves = 0;
     const context = vm.createContext({
-        chat, getContext: () => ({ chatMetadata: { STMemoryBooks: markers } }),
+        chat, getContext: () => ({ chatMetadata: { ArchiveLore: markers } }),
         saveMetadataDebounced: () => saves++,
         isGroupChatContext: () => false, translate: value => value,
         toastr: { warning() {}, error() {} }, console,

@@ -2,8 +2,8 @@
 import { isRollbackBaseMemory, getRollbackEntryRange, fingerprintRollbackEntry } from './memoryRollback.js';
 
 const itemId=(book,key)=>JSON.stringify([book,String(key)]);
-const summary=entry=>entry?.stmbSummary===true || entry?.stmbArc===true;
-const sources=entry=>Array.isArray(entry?.stmbSourceEntryUids)?entry.stmbSourceEntryUids.map(String):[];
+const summary=entry=>entry?.archiveLoreSummary===true || entry?.archiveLoreArc===true;
+const sources=entry=>Array.isArray(entry?.archiveLoreSourceEntryUids)?entry.archiveLoreSourceEntryUids.map(String):[];
 
 function matchesSideHistoryChatKey(stored,{chatId,chatKey}) {
     if(!stored || stored===chatKey)return true;
@@ -18,9 +18,9 @@ function matchesSideHistoryChatKey(stored,{chatId,chatKey}) {
 }
 
 function hasConflictingChat(entry,{chatId,chatKey}) {
-    const h=entry.STMB_sidePromptHistory,s=entry.STMB_sidePromptRegeneration;
-    return [entry.STMB_chatId,h?.chatId,s?.chatId].filter(Boolean).some(id=>id!==chatId)
-        || !!(entry.STMB_chatKey && entry.STMB_chatKey!==chatKey)
+    const h=entry.ARCHIVE_LORE_sidePromptHistory,s=entry.ARCHIVE_LORE_sidePromptRegeneration;
+    return [entry.ARCHIVE_LORE_chatId,h?.chatId,s?.chatId].filter(Boolean).some(id=>id!==chatId)
+        || !!(entry.ARCHIVE_LORE_chatKey && entry.ARCHIVE_LORE_chatKey!==chatKey)
         || !matchesSideHistoryChatKey(h?.chatKey,{chatId,chatKey});
 }
 
@@ -42,11 +42,11 @@ export function collectionResetInventory(books,{chatId,chatKey}) {
                 range:getRollbackEntryRange(entry),summary:summary(entry)});
         };
         for(const [key,entry] of entries) {
-            const h=entry.STMB_sidePromptHistory,s=entry.STMB_sidePromptRegeneration;
+            const h=entry.ARCHIVE_LORE_sidePromptHistory,s=entry.ARCHIVE_LORE_sidePromptRegeneration;
             if(hasConflictingChat(entry,{chatId,chatKey}))continue;
-            if(isRollbackBaseMemory(entry) && entry.STMB_chatId===chatId && !h?.templateKey && !s?.templateKey){add(key,entry,'memory');continue;}
+            if(isRollbackBaseMemory(entry) && entry.ARCHIVE_LORE_chatId===chatId && !h?.templateKey && !s?.templateKey){add(key,entry,'memory');continue;}
             if(!h?.templateKey && !s?.templateKey)continue;
-            const identities=[entry.STMB_chatId,h?.chatId,s?.chatId].filter(Boolean);
+            const identities=[entry.ARCHIVE_LORE_chatId,h?.chatId,s?.chatId].filter(Boolean);
             if(identities.length && identities.every(id=>id===chatId) && matchesSideHistoryChatKey(h?.chatKey,{chatId,chatKey}))add(key,entry,'side');
         }
         // Older summaries lack chat identity. Accept only a complete source chain
@@ -63,8 +63,8 @@ export function collectionResetInventory(books,{chatId,chatKey}) {
         }
         for(const [key,entry] of entries) {
             if(!allowUnverified || owned.has(String(entry.uid??key)) || hasConflictingChat(entry,{chatId,chatKey}))continue;
-            const h=entry.STMB_sidePromptHistory,s=entry.STMB_sidePromptRegeneration;
-            if(entry.STMB_chatId===chatId || (!entry.STMB_chatId && (entry.stmemorybooks || summary(entry) || entry.archiveLore?.source || h?.templateKey || s?.templateKey))) {
+            const h=entry.ARCHIVE_LORE_sidePromptHistory,s=entry.ARCHIVE_LORE_sidePromptRegeneration;
+            if(entry.ARCHIVE_LORE_chatId===chatId || (!entry.ARCHIVE_LORE_chatId && (entry.archiveLoreMemory || summary(entry) || entry.archiveLore?.source || h?.templateKey || s?.templateKey))) {
                 excluded.push({id:itemId(name,key),book:name,key,uid:String(entry.uid??key),title:String(entry.comment || key),
                     kind:h?.templateKey || s?.templateKey || entry.archiveLore?.sideCategory?'side':'memory',
                     range:getRollbackEntryRange(entry),summary:summary(entry),unverified:true,selectable:true,
@@ -87,10 +87,10 @@ export function planCollectionReset(books,identity,selectedIds,{allowUnverified=
     const need=record=>{if(record && !wanted.has(record.id))required.add(`${record.entry.comment || record.uid} (${record.book})`);};
     for(const record of records) {
         const e=record.entry;byUid.set(itemId(record.book,record.uid),record);
-        const canonical=e.STMB_canonicalLorebook && e.STMB_canonicalEntryUid!=null
-            ? itemId(e.STMB_canonicalLorebook,e.STMB_canonicalEntryUid) : itemId(record.book,record.uid);
+        const canonical=e.ARCHIVE_LORE_canonicalLorebook && e.ARCHIVE_LORE_canonicalEntryUid!=null
+            ? itemId(e.ARCHIVE_LORE_canonicalLorebook,e.ARCHIVE_LORE_canonicalEntryUid) : itemId(record.book,record.uid);
         addGroup(canonicalGroups,canonical,record);
-        if(e.STMB_inclusionGroup)addGroup(inclusionGroups,e.STMB_inclusionGroup,record);
+        if(e.ARCHIVE_LORE_inclusionGroup)addGroup(inclusionGroups,e.ARCHIVE_LORE_inclusionGroup,record);
     }
     for(const map of [canonicalGroups,inclusionGroups])for(const group of map.values()) {
         if(group.some(record=>wanted.has(record.id)))for(const record of group)need(record);

@@ -13,7 +13,7 @@ export function migrateBookState(doc,name,data,originKey='',mappings=[]) {
     const rows=new Map(Object.values(data.entries || {}).map(entry=>[entryId(name,entry.uid),entry]));
     const evidence=value=>{
         if(!value?.anchors?.length || !value.anchors.every(a=>rows.has(a.id)))return null;
-        const order=Math.max(0,...value.anchors.map(a=>Date.parse(rows.get(a.id)?.STMB_collectedAt || rows.get(a.id)?.archiveLore?.collectedAt || '') || 0));
+        const order=Math.max(0,...value.anchors.map(a=>Date.parse(rows.get(a.id)?.ARCHIVE_LORE_collectedAt || rows.get(a.id)?.archiveLore?.collectedAt || '') || 0));
         const next={...value,owner:bookStateOwner(name),bookScoped:true,originKey:value.originKey || value.owner || originKey,
             order:order || value.order || value.source?.end || 0};
         return validEvidence(next,[],rows)?next:null;
@@ -63,14 +63,15 @@ export function createBookStateManager(host){
     function get(name=selected()){
         if(!name)throw Error('상태 인덱스를 사용할 로어북을 먼저 연결해 주세요.');
         if(managers.has(name))return managers.get(name);
-        const record={name,metadata:{},expected:undefined,loaded:false,syncing:null};
+        const record={name,metadata:{},expected:undefined,virtual:undefined,loaded:false,syncing:null};
+        const persistedBase=value=>record.expected===undefined&&value===record.virtual?undefined:value;
         const owner=bookStateOwner(name);
         const write=async(next,expected=record.expected)=>host.writeLane(name,async()=>{
             const data=await host.loadBook(name);
             if(JSON.stringify(data[STATE_KEY])!==expected)throw Error('다른 작업에서 이 로어북의 상태가 변경됐어요. 다시 열어 주세요.');
             const scoped={...next,bookScope:{version:1,name}};
             await host.saveBook(name,{...data,[STATE_KEY]:scoped});
-            record.expected=JSON.stringify(scoped);record.loaded=true;
+            record.expected=JSON.stringify(scoped);record.virtual=undefined;record.loaded=true;
             record.metadata[STATE_KEY]=scoped;
         });
         async function sync(){
@@ -78,15 +79,18 @@ export function createBookStateManager(host){
             record.syncing=(async()=>{
                 const data=await host.loadBook(name),saved=data[STATE_KEY];
                 if(saved && (saved.version!==1 || !Array.isArray(saved.changes)))throw Error('로어북의 상태 인덱스 버전을 확인해 주세요.');
-                let doc=saved;
+                let doc=saved,persist=true;
                 if(!saved){
                     const live=host.context();
                     const legacy=await host.legacyStates?.(name,data,live) || [{doc:live.metadata?.[STATE_KEY],key:live.key}];
+                    // Merely visiting a chat must not write empty Archive state
+                    // into a lorebook owned by another extension.
+                    persist=legacy.some(item=>!!item.doc);
                     doc={...blankState(),bookScope:{version:1,name}};
                     const changes=new Map(),processed=new Map();
                     for(const item of legacy){
                         let value=migrateBookState(item.doc,name,data,item.key,item.mappings || []);
-                        const branch=live.metadata.STMemoryBooks?.branchLorebookCopies;
+                        const branch=live.metadata.ArchiveLore?.branchLorebookCopies;
                         if(branch?.mappings?.some(m=>m.copyName===name))value=copyBookState({...data,[STATE_KEY]:value},
                             {sourceName:name,copyName:name,parentChatId:branch.parentChatId,messages:live.messages})[STATE_KEY];
                         for(const c of value.changes)changes.set(JSON.stringify([c.id,c.evidence.key,c.quote]),c);
@@ -101,7 +105,8 @@ export function createBookStateManager(host){
                     doc=migrateBookState(saved,name,data,'',sourceName?[{sourceName,copyName:name}]:[]);
                 }
                 record.expected=JSON.stringify(saved);
-                if(JSON.stringify(doc)!==record.expected)await write(doc);
+                record.virtual=!saved&&!persist?JSON.stringify(doc):undefined;
+                if(persist && JSON.stringify(doc)!==record.expected)await write(doc);
                 else {
                     // Keep task identity stable when opening a saved draft again.
                     if(JSON.stringify(record.metadata[STATE_KEY])!==JSON.stringify(doc))record.metadata[STATE_KEY]=doc;
@@ -114,15 +119,15 @@ export function createBookStateManager(host){
             const live=host.context();
             return {...live,key:owner,originKey:live.key,name,metadata:record.metadata,
                 stateSequence:Math.max(0,...(record.metadata[STATE_KEY]?.changes || []).map(c=>c.evidence.order || 0))+1,
-                save:previous=>write(record.metadata[STATE_KEY],JSON.stringify(previous))};
+                save:previous=>write(record.metadata[STATE_KEY],persistedBase(JSON.stringify(previous)))};
         };
         const manager=createStateManager({...host,bookScoped:true,context,books:()=>[name],beforeRead:sync,
             stateSaves:{read:async()=>null,write:async(_key,bases,doc)=>{
                 const data=await host.loadBook(name);
-                if(!bases.includes(JSON.stringify(data[STATE_KEY])))throw Error('분석 이후 로어북의 상태가 바뀌었어요. 최신 상태를 확인해 주세요.');
+                if(!bases.map(persistedBase).includes(JSON.stringify(data[STATE_KEY])))throw Error('분석 이후 로어북의 상태가 바뀌었어요. 최신 상태를 확인해 주세요.');
                 await write(doc,JSON.stringify(data[STATE_KEY]));
             }},
-            persistDetached:async(ctx,next)=>write(next,JSON.stringify(ctx.metadata[STATE_KEY])),
+            persistDetached:async(ctx,next)=>write(next,persistedBase(JSON.stringify(ctx.metadata[STATE_KEY]))),
             changed:()=>host.changed?.(),
         });
         manager.subscribeReady(draft=>{draft.book=name;for(const fn of ready)fn(draft);});

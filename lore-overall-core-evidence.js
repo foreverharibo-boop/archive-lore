@@ -42,7 +42,7 @@ export function coreSource(entry,proofs=[],depth=0){
         if(ref.spans)ranges.push(...ref.spans);
         else if(ref.length>0 && ref.length<=limit.length)ranges.push({from:0,to:ref.length});
     }
-    const state=entry.STMB_simpleDateMemory;
+    const state=entry.ARCHIVE_LORE_simpleDateMemory;
     if(depth<32 && state?.undo?.before?.length){
         try{
             const restored=simpleDateRestorations(entry);
@@ -67,7 +67,7 @@ export function coreSource(entry,proofs=[],depth=0){
     if(!merged.length)return null;
     const spans=merged.map(span=>({...span,digest:coreBodyDigest(entry.content.slice(span.from,span.to))}));
     return {...entry,content:spans.map(s=>entry.content.slice(s.from,s.to)).join('\n\n'),coreSourceSpans:spans,
-        STMB_end:spans.some(s=>s.to>(limit.spans?.at(-1)?.to ?? limit.length))?entry.STMB_end:limit.end};
+        ARCHIVE_LORE_end:spans.some(s=>s.to>(limit.spans?.at(-1)?.to ?? limit.length))?entry.ARCHIVE_LORE_end:limit.end};
 }
 
 // Existing title+body checksums cannot distinguish an already-edited title

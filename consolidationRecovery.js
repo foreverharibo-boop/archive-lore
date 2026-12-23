@@ -3,7 +3,7 @@
 
 import { eventSource, event_types, getRequestHeaders, saveSettings } from '../../../../script.js';
 import { extension_settings } from '../../../extensions.js';
-import { loadWorldInfo } from '../../../world-info.js';
+import {loadWorldInfo} from './lore-world-info.js';
 import { translate } from '../../../i18n.js';
 import { getCompressionTitle } from './manualCompressionPolicy.js';
 import { commitSummaryEntries, prepareSummaryCandidateKeywords, prepareSummaryCandidateTitle } from './arcanalysis.js';
@@ -14,12 +14,12 @@ const KEY = 'consolidationCheckpoints';
 let settingsWrite = Promise.resolve();
 
 function records() {
-    const settings = extension_settings.STMemoryBooks ||= {};
+    const settings = extension_settings.ArchiveLore ||= {};
     return settings[KEY] ||= [];
 }
 
 function makeId() {
-    return globalThis.crypto?.randomUUID?.() || `stmb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return globalThis.crypto?.randomUUID?.() || `archive-lore-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function sourceSnapshot(lorebook, candidate) {
@@ -51,7 +51,7 @@ async function persist() {
                 body: '{}', signal: controller.signal,
             });
             if (!response.ok) throw new Error('Checkpoint settings could not be checked');
-            const saved = JSON.parse((await response.json()).settings).extension_settings?.STMemoryBooks?.[KEY] || [];
+            const saved = JSON.parse((await response.json()).settings).extension_settings?.ArchiveLore?.[KEY] || [];
             if (JSON.stringify(saved) !== expected) throw new Error('Checkpoint settings were not saved');
         } finally {
             clearTimeout(timer);
@@ -69,12 +69,12 @@ export async function resumeConsolidationCheckpoint(checkpoint) {
     // Keep already-saved legacy receipts readable, but never create a new tiered entry.
     if (!checkpoint.options.manualCompression && !['needsReview', 'dismissed'].includes(checkpoint.status)) {
         const book = await loadWorldInfo(checkpoint.lorebookName);
-        if (book?.entries && !Object.values(book.entries).some(entry => entry?.STMB_consolidationCommitId === checkpoint.id)) {
+        if (book?.entries && !Object.values(book.entries).some(entry => entry?.ARCHIVE_LORE_consolidationCommitId === checkpoint.id)) {
             const oldOptions = checkpoint.options;
             const oldCandidate = checkpoint.candidate;
             checkpoint.options = { ...oldOptions, manualCompression: true };
             delete checkpoint.options.targetTier;
-            checkpoint.candidate = { ...oldCandidate, STMB_commitTitle: getCompressionTitle(oldCandidate.title) };
+            checkpoint.candidate = { ...oldCandidate, ARCHIVE_LORE_commitTitle: getCompressionTitle(oldCandidate.title) };
             try { await persist(); }
             catch (error) {
                 checkpoint.options = oldOptions;
@@ -89,11 +89,11 @@ export async function resumeConsolidationCheckpoint(checkpoint) {
         commit: lorebook => commitSummaryEntries({
             ...checkpoint.options, lorebookName: checkpoint.lorebookName, lorebookData: lorebook,
             summaryCandidates: [checkpoint.candidate],
-            entryMetadata: { ...(checkpoint.options.entryMetadata || {}), STMB_consolidationCommitId: checkpoint.id },
+            entryMetadata: { ...(checkpoint.options.entryMetadata || {}), ARCHIVE_LORE_consolidationCommitId: checkpoint.id },
         }),
     }); } catch (error) {
-        if (error?.code === 'STMB_CONSOLIDATION_NEEDS_REVIEW') {
-            error.message = translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'STMemoryBooks_Consolidation_ReviewRequired');
+        if (error?.code === 'ARCHIVE_LORE_CONSOLIDATION_NEEDS_REVIEW') {
+            error.message = translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'ArchiveLore_Consolidation_ReviewRequired');
         }
         throw error;
     }

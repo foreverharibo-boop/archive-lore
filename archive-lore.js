@@ -1,4 +1,5 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
+import { convertLegacyData, archiveBook } from './lore-namespace.js';
 import { createBookStateManager } from './lore-book-state.js';
 import { createLegacyStateReader } from './lore-state-legacy.js';
 import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
@@ -59,7 +60,7 @@ const simulationCapture=createSimulationCapture();
 await globalThis.archiveLoreMemoryBooks?.sideTemplates?.();
 const settings = () => {
     const {characterSearchPolicies,...general}=extension_settings[NS] || {};
-    return simpleSearchSettings({...general,...searchPolicy.effective(),excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []}, extension_settings.STMemoryBooks);
+    return simpleSearchSettings({...general,...searchPolicy.effective(),excludedSidePromptKeys:globalThis.archiveLoreMemoryBooks?.sideSearchExclusions?.() || []}, extension_settings.ArchiveLore);
 };
 function saveSettings(patch = {}) {
     if(Object.hasOwn(patch,'serverEnabled') && controller.state().busy)throw Error('진행 중인 작업이 끝난 뒤 실행 위치를 바꿔 줘.');
@@ -71,14 +72,14 @@ function saveSettings(patch = {}) {
 function chatContext() {
     const c = getContext(), char = c.characters?.[c.characterId];
     const id = c.getCurrentChatId?.() || c.chatId;
-    const branch=c.chatMetadata?.STMemoryBooks?.branchLorebookCopies;
+    const branch=c.chatMetadata?.ArchiveLore?.branchLorebookCopies;
     return { key: id && (c.groupId || char?.avatar) ? JSON.stringify([c.groupId || char.avatar, id]) : '',
         name: c.groupId ? c.name2 || '그룹 대화' : `${c.name2 || ''} × ${c.name1 || ''}`, messages: c.chat || [],
         ...(branch?.status==='completed' && branch.branchChatId===id?{branchCopies:Object.fromEntries((branch.mappings || []).map(m=>[m.copyName,branch.parentChatId]))}:{}) };
 }
 function chatSettings() { return getContext().chatMetadata?.[NS] || {}; }
 function stateProfile(){
-    const native=extension_settings.STMemoryBooks;
+    const native=extension_settings.ArchiveLore;
     return native?.moduleSettings?.archiveLoreSimple?.enabled
         ? native.moduleSettings.archiveLoreSimple.connectionId
         : native?.profiles?.[native.defaultProfile]?.archiveLoreConnectionProfileId || settings().profile;
@@ -93,8 +94,8 @@ const coreJobs=new Set();
 const coreEvidence=createCoreEvidenceUpgrade({loadBook,saveBook,
     writeLane:(name,work)=>globalThis.archiveLoreMemoryBooks?.writeLane(name,work) || work()});
 const upgradeOverallCoreBooks=()=>Promise.all(storedSearchBooks().map(name=>coreEvidence.ensure(name)));
-const overallCorePrompt=()=>resolveOverallCorePrompt(extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreOverallCorePrompt);
-const automaticOverallCore=()=>overallCoreAutomatic(chatSettings(),extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true);
+const overallCorePrompt=()=>resolveOverallCorePrompt(extension_settings.ArchiveLore?.moduleSettings?.archiveLoreOverallCorePrompt);
+const automaticOverallCore=()=>overallCoreAutomatic(chatSettings(),extension_settings.ArchiveLore?.moduleSettings?.archiveLoreSimple?.enabled===true);
 function overallCoreContext(book=target()){
     const c=getContext();
     return {...chatContext(),chatId:c.getCurrentChatId?.() || c.chatId,book};
@@ -113,12 +114,12 @@ async function updateOverallCore(book=target(),ids){
     if(!origin.key || !book)throw Error('전체 코어를 저장할 채팅과 로어북을 먼저 연결해 주세요.');
     if(coreJobs.has(book))throw Error('이 로어북의 전체 코어를 갱신 중이에요.');
     const task=globalThis.archiveLoreMemoryBooks.coreTask();
-    const simple=extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true;
+    const simple=extension_settings.ArchiveLore?.moduleSettings?.archiveLoreSimple?.enabled===true;
     coreJobs.add(book);
     try{
         const request=snapshotStateAsk();
         const prompt=overallCorePrompt();
-        const threshold=simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold;
+        const threshold=simpleSettings(extension_settings.ArchiveLore)?.moduleSettings?.tokenWarningThreshold;
         await coreEvidence.ensure(book);
         task.throwIfStopped();
         const entries=Object.values((await loadBook(book)).entries);
@@ -162,7 +163,7 @@ globalThis.archiveLoreOverallCore={
     },
     prompt:overallCorePrompt,defaultPrompt:OVERALL_CORE_PROMPT,
     savePrompt:value=>{
-        const settings=extension_settings.STMemoryBooks;
+        const settings=extension_settings.ArchiveLore;
         settings.moduleSettings ||= {};
         settings.moduleSettings.archiveLoreOverallCorePrompt=value.trim();
         saveSettingsDebounced();
@@ -179,7 +180,7 @@ const stateIndex=createBookStateManager({
         return {...chatContext(),chatId:c.getCurrentChatId?.() || c.chatId,metadata:c.chatMetadata,save:()=>c.saveMetadata()};
     },
     books:()=>baseBooks(),loadBook,bookExists:name=>world_names.includes(name),
-    tokenThreshold:()=>simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold,
+    tokenThreshold:()=>simpleSettings(extension_settings.ArchiveLore)?.moduleSettings?.tokenWarningThreshold,
     canBuild:()=>!globalThis.archiveLoreMemoryBooks?.busy?.() && !controller.state().busy && !generationInFlight && !writing,
     ask:(system,data,signal,maxTokens=5500)=>ask(getContext(),stateProfile(),system,data,signal,maxTokens),
     snapshotAsk:snapshotStateAsk,
@@ -286,7 +287,7 @@ async function loadBook(name) {
     const response = await fetch('/api/worldinfo/get', { method:'POST', headers:getRequestHeaders(), body:JSON.stringify({name}), cache:'no-cache' });
     if (!response.ok) throw Object.assign(new Error(`로어북을 읽을 수 없어 (${response.status}): ${name}`),{status:response.status});
     const data = await response.json(); if (!data?.entries || typeof data.entries !== 'object') throw new Error('로어북 형식을 확인해 줘.');
-    return data;
+    return archiveBook(data,name)?convertLegacyData(data):data;
 }
 async function saveBook(name, data) {
     if(name?.startsWith('weave-kit/') && name.endsWith('/archive'))throw Error('이 항목은 Weave Kit 슬롯에서 편집하세요.');
@@ -427,7 +428,7 @@ const controller=createServerController({local:localController,enabled:()=>!!set
     },
 });
 const injectionRecorder=createInjectionRecorder({
-    enabled:()=>extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreShowInjection===true,
+    enabled:()=>extension_settings.ArchiveLore?.moduleSettings?.archiveLoreShowInjection===true,
     key:()=>chatContext().key,read:()=>chatSettings().lastInjection,
     settings:()=>extension_settings,countTokens:text=>getContext().getTokenCountAsync(text,0),
     write:async snapshot=>{const c=getContext();c.chatMetadata[NS]={...chatSettings(),lastInjection:snapshot};await c.saveMetadata();},

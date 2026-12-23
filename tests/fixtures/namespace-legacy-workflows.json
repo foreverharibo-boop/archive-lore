@@ -1,0 +1,140 @@
+{
+  "producer": "88a8c4c125a61f792378b655905a6f00506928d8",
+  "data": {
+    "entries": {
+      "0": {
+        "uid": 0,
+        "comment": "Memory 0",
+        "content": "Original story 0",
+        "stmemorybooks": true,
+        "STMB_chatId": "legacy-chat",
+        "STMB_start": 0,
+        "STMB_end": 1,
+        "STMB_collectedAt": "2026-01-02T00:00:00Z",
+        "position": 1,
+        "order": 100
+      },
+      "1": {
+        "uid": 1,
+        "comment": "Memory 1",
+        "content": "Original story 1",
+        "stmemorybooks": true,
+        "STMB_chatId": "legacy-chat",
+        "STMB_start": 2,
+        "STMB_end": 3,
+        "STMB_collectedAt": "2026-01-02T00:00:00Z",
+        "position": 1,
+        "order": 100
+      },
+      "2": {
+        "uid": 2,
+        "comment": "Edited side title",
+        "content": "Latest side",
+        "STMB_chatId": "legacy-chat",
+        "STMB_start": 2,
+        "STMB_end": 3,
+        "STMB_sp_test_lastRunAt": "2026-01-02T00:00:00Z",
+        "STMB_sidePromptRegeneration": {
+          "version": 2,
+          "templateKey": "test",
+          "priorContent": "",
+          "priorEntryExisted": true,
+          "priorEntryState": {
+            "uid": 2,
+            "comment": "Edited side title",
+            "content": "Previous side",
+            "STMB_chatId": "legacy-chat",
+            "STMB_start": 0,
+            "STMB_end": 1
+          },
+          "writtenFingerprint": "{\"STMB_chatId\":\"legacy-chat\",\"STMB_end\":3,\"STMB_sp_test_lastRunAt\":\"2026-01-02T00:00:00Z\",\"STMB_start\":2,\"comment\":\"Edited side title\",\"content\":\"Latest side\",\"uid\":2}",
+          "sceneStart": 2,
+          "sceneEnd": 3,
+          "chatId": "legacy-chat",
+          "runtimeMacros": {}
+        }
+      },
+      "3": {
+        "uid": 3,
+        "content": "User note",
+        "constant": true
+      }
+    }
+  },
+  "metadata": {
+    "integrity": "legacy-integrity",
+    "world_info": "Archive Lore - Legacy",
+    "STMemoryBooks": {
+      "highestMemoryProcessed": 1,
+      "progressRevision": "legacy-revision",
+      "sceneStart": 2,
+      "sceneEnd": 3,
+      "custom": "keep"
+    }
+  },
+  "messages": [
+    {
+      "name": "Audit",
+      "mes": "Message 0",
+      "is_user": false,
+      "is_system": true,
+      "send_date": "2026-01-01"
+    },
+    {
+      "name": "Audit",
+      "mes": "Message 1",
+      "is_user": false,
+      "is_system": true,
+      "send_date": "2026-01-01"
+    },
+    {
+      "name": "Audit",
+      "mes": "Message 2",
+      "is_user": false,
+      "is_system": true,
+      "send_date": "2026-01-01"
+    },
+    {
+      "name": "Audit",
+      "mes": "Message 3",
+      "is_user": false,
+      "is_system": true,
+      "send_date": "2026-01-01"
+    },
+    {
+      "name": "Audit",
+      "mes": "Message 4",
+      "is_user": false,
+      "is_system": false,
+      "send_date": "2026-01-01"
+    },
+    {
+      "name": "Audit",
+      "mes": "Message 5",
+      "is_user": false,
+      "is_system": false,
+      "send_date": "2026-01-01"
+    }
+  ],
+  "record": {
+    "version": 1,
+    "id": "legacy-job",
+    "jobId": "legacy-job",
+    "chatKey": "character:Audit.png:legacy-chat",
+    "chatRef": {
+      "type": "character",
+      "avatarUrl": "Audit.png",
+      "fileName": "legacy-chat"
+    },
+    "end": 3,
+    "origin": {
+      "chatKey": "character:Audit.png:legacy-chat",
+      "integrity": "legacy-integrity",
+      "revision": "legacy-revision",
+      "highest": 1,
+      "manuallySet": false,
+      "fingerprint": "8c9e49e0c0c26e53bef06106cc4f5dbdd859850a9eddc39f071b4d444df90b43"
+    }
+  },
+  "consolidationHash": "98d1c736"
+}

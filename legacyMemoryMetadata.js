@@ -8,13 +8,13 @@ export function collectNarratorSourceMetadata(entries, sourceIds) {
     const participantIds = [];
     for (const entry of Array.isArray(entries) ? entries : []) {
         if (!ids.has(cleanString(entry?.uid))) continue;
-        ownerIds.push(...uniqueStrings(entry?.STMB_narratorOwnerIds));
-        participantIds.push(...uniqueStrings(entry?.STMB_narratorParticipantIds));
+        ownerIds.push(...uniqueStrings(entry?.ARCHIVE_LORE_narratorOwnerIds));
+        participantIds.push(...uniqueStrings(entry?.ARCHIVE_LORE_narratorParticipantIds));
     }
     const result = {};
     const owners = uniqueStrings(ownerIds);
     const participants = uniqueStrings(participantIds);
-    if (owners.length > 0) result.STMB_narratorOwnerIds = owners;
-    if (participants.length > 0) result.STMB_narratorParticipantIds = participants;
+    if (owners.length > 0) result.ARCHIVE_LORE_narratorOwnerIds = owners;
+    if (participants.length > 0) result.ARCHIVE_LORE_narratorParticipantIds = participants;
     return result;
 }

@@ -7,7 +7,7 @@ import { getContext } from '../../../extensions.js';
 import { createNewWorldInfo, METADATA_KEY, world_names } from '../../../world-info.js';
 import { translate } from '../../../i18n.js';
 
-const MODULE_NAME = 'STMemoryBooks-AutoCreate';
+const MODULE_NAME = 'ArchiveLore-AutoCreate';
 const creating = new WeakMap();
 
 /**
@@ -32,13 +32,13 @@ function i18n(key, fallback, params) {
 export function generateLorebookName(template) {
     // Validate template - fallback to default if empty
     if (!template || template.trim() === '') {
-        template = i18n('STMemoryBooks_LorebookNameTemplatePlaceholder', 'LTM - {{char}} - {{chat}}');
+        template = i18n('ArchiveLore_LorebookNameTemplatePlaceholder', 'LTM - {{char}} - {{chat}}');
     }
 
     // Template substitutions
-    const chatId = getCurrentChatId() || i18n('common.unknown', 'Unknown');
-    const charName = name2 || i18n('common.unknown', 'Unknown');
-    const userName = name1 || i18n('addlore.defaults.user', 'User');
+    const chatId = getCurrentChatId() || i18n('archiveLoreUI.common.unknown', 'Unknown');
+    const charName = name2 || i18n('archiveLoreUI.common.unknown', 'Unknown');
+    const userName = name1 || i18n('archiveLoreUI.addlore.defaults.user', 'User');
 
     let name = template
         .replace(/\{\{chat\}\}/g, chatId)
@@ -91,7 +91,7 @@ async function createAndBindLorebook(template, context, { mode, canBind = () => 
         }
         const newLorebookName = generateLorebookName(template);
 
-        console.log(i18n('autocreate.log.creating', `${MODULE_NAME}: Auto-creating lorebook "{{name}}" for {{context}}`, { name: newLorebookName, context }));
+        console.log(i18n('archiveLoreUI.autocreate.log.creating', `${MODULE_NAME}: Auto-creating lorebook "{{name}}" for {{context}}`, { name: newLorebookName, context }));
         const created = await createNewWorldInfo(newLorebookName);
 
         if (created) {
@@ -130,16 +130,16 @@ async function createAndBindLorebook(template, context, { mode, canBind = () => 
                 $('.chat_lorebook_button').addClass('world_set');
             }
 
-            console.log(i18n('autocreate.log.created', `${MODULE_NAME}: Successfully created and bound lorebook "{{name}}"`, { name: newLorebookName }));
-            toastr.success(i18n('autocreate.toast.createdBound', 'Created and bound lorebook "{{name}}"', { name: newLorebookName }), i18n('autocreate.toast.title', 'STMemoryBooks'));
+            console.log(i18n('archiveLoreUI.autocreate.log.created', `${MODULE_NAME}: Successfully created and bound lorebook "{{name}}"`, { name: newLorebookName }));
+            toastr.success(i18n('archiveLoreUI.autocreate.toast.createdBound', 'Created and bound lorebook "{{name}}"', { name: newLorebookName }), i18n('archiveLoreUI.autocreate.toast.title', 'ArchiveLore'));
 
             return { success: true, name: newLorebookName };
         } else {
-            console.error(i18n('autocreate.log.createFailed', `${MODULE_NAME}: Failed to create lorebook`));
-            return { success: false, error: i18n('autocreate.errors.failedAutoCreate', 'Failed to auto-create lorebook.') };
+            console.error(i18n('archiveLoreUI.autocreate.log.createFailed', `${MODULE_NAME}: Failed to create lorebook`));
+            return { success: false, error: i18n('archiveLoreUI.autocreate.errors.failedAutoCreate', 'Failed to auto-create lorebook.') };
         }
     } catch (error) {
-        console.error(i18n('autocreate.log.createError', `${MODULE_NAME}: Error creating lorebook:`), error);
-        return { success: false, error: i18n('autocreate.errors.failedAutoCreateWithMessage', 'Failed to auto-create lorebook: {{message}}', { message: error.message }) };
+        console.error(i18n('archiveLoreUI.autocreate.log.createError', `${MODULE_NAME}: Error creating lorebook:`), error);
+        return { success: false, error: i18n('archiveLoreUI.autocreate.errors.failedAutoCreateWithMessage', 'Failed to auto-create lorebook: {{message}}', { message: error.message }) };
     }
 }

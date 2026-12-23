@@ -9,7 +9,7 @@ import { getBuiltInPresetPrompts } from './utils.js';
 import { FILE_NAMES, SCHEMA, DISPLAY_NAME_DEFAULTS, DISPLAY_NAME_I18N_KEYS } from './constants.js';
 import { translate } from '../../../i18n.js';
 
-const MODULE_NAME = 'STMemoryBooks-SummaryPromptManager';
+const MODULE_NAME = 'ArchiveLore-SummaryPromptManager';
 const PROMPTS_FILE = FILE_NAMES.PROMPTS_FILE;
 
 /**
@@ -184,7 +184,7 @@ async function saveOverrides(doc) {
 
         cachedOverrides = doc;
         // Publish after the cache is committed, including imports and programmatic saves.
-        globalThis.window?.dispatchEvent(new CustomEvent('stmb-presets-updated'));
+        globalThis.window?.dispatchEvent(new CustomEvent('archive-lore-presets-updated'));
         console.log(`${MODULE_NAME}: Prompts saved successfully`);
     } catch (error) {
         console.error(`${MODULE_NAME}: Error saving overrides:`, error);
@@ -435,7 +435,7 @@ export async function exportToJSON() {
  */
 export async function importFromJSON(jsonString) {
     try {
-        const data = JSON.parse(jsonString);
+        const data = convertLegacyMacros(convertLegacyData(JSON.parse(jsonString)));
 
         // Validate structure using the validation function
         if (!validatePromptsFile(data)) {
@@ -456,3 +456,4 @@ export function clearCache() {
     cachedOverrides = null;
     hasInitialized = false;
 }
+import {convertLegacyData,convertLegacyMacros} from './lore-namespace.js';

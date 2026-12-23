@@ -12,7 +12,7 @@ function canonical(value) {
 }
 
 export function consolidationSourceHash(entry) {
-    return stableHashString(JSON.stringify(canonical(entry)));
+    return stableHashString(JSON.stringify(canonical(legacyFingerprintData(entry))));
 }
 
 export function consolidationSourceContentHash(entry) {
@@ -22,16 +22,16 @@ export function consolidationSourceContentHash(entry) {
 
 export function inspectConsolidationReceipt(lorebook, checkpoint) {
     const entries = Object.values(lorebook?.entries || {});
-    const matches = entries.filter(entry => entry.STMB_consolidationCommitId === checkpoint.id);
+    const matches = entries.filter(entry => entry.ARCHIVE_LORE_consolidationCommitId === checkpoint.id);
     if (matches.length > 1) return { kind: 'conflict', reason: 'Duplicate consolidation receipts were found. Review the Memory Book.' };
     const entry = matches[0];
     if (!entry) return { kind: 'missing' };
     const wrongKind = checkpoint.options.manualCompression
-        ? entry.stmbCompression !== true || entry.stmbSummaryTier !== undefined || entry.stmbSummary === true
-        : Number(entry.stmbSummaryTier) !== Number(checkpoint.options.targetTier);
+        ? entry.archiveLoreCompression !== true || entry.archiveLoreSummaryTier !== undefined || entry.archiveLoreSummary === true
+        : Number(entry.archiveLoreSummaryTier) !== Number(checkpoint.options.targetTier);
     if (wrongKind
         || String(entry.content || '') !== String(checkpoint.candidate.summary || '')
-        || JSON.stringify((entry.stmbSourceEntryUids || []).map(String).sort())
+        || JSON.stringify((entry.archiveLoreSourceEntryUids || []).map(String).sort())
             !== JSON.stringify(Array.from(new Set((checkpoint.candidate.memberIds || []).map(String).filter(Boolean))).sort())) {
         return { kind: 'conflict', reason: 'A saved consolidation was edited. Review the Memory Book.' };
     }
@@ -51,7 +51,7 @@ export async function reconcileConsolidationCheckpoint(checkpoint, { load, persi
         checkpoint.status = 'needsReview';
         checkpoint.error = reason;
         await persist();
-        throw Object.assign(new Error(reason), { code: 'STMB_CONSOLIDATION_NEEDS_REVIEW' });
+        throw Object.assign(new Error(reason), { code: 'ARCHIVE_LORE_CONSOLIDATION_NEEDS_REVIEW' });
     };
     if (checkpoint.status === 'needsReview' || checkpoint.status === 'dismissed') {
         throw new Error(checkpoint.error || 'Consolidation requires review');
@@ -80,3 +80,4 @@ export async function reconcileConsolidationCheckpoint(checkpoint, { load, persi
         ...(checkpoint.options.manualCompression ? { manualCompression: true }
             : { targetTier: Number(checkpoint.options.targetTier) }) };
 }
+import {legacyFingerprintData} from './lore-namespace.js';

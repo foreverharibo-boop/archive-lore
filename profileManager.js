@@ -15,7 +15,7 @@ import * as SummaryPromptManager from './summaryPromptManager.js';
 import { translate } from "../../../i18n.js";
 
 
-const MODULE_NAME = 'STMemoryBooks-ProfileManager';
+const MODULE_NAME = 'ArchiveLore-ProfileManager';
 const BUILTIN_CURRENT_ST_NAME = 'Current SillyTavern Settings';
 const DEFAULT_REVERSE_START = 9999;
 
@@ -34,110 +34,110 @@ const profileEditTemplate = Handlebars.compile(`
         </label>
     </div>
     <div class="world_entry_form_control marginTop5">
-        <label for="stmb-profile-name">
-            <h4 data-i18n="STMemoryBooks_ProfileName">Profile Name:</h4>
-            <input type="text" id="stmb-profile-name" value="{{name}}" class="text_pole" data-i18n="[placeholder]STMemoryBooks_ProfileNamePlaceholder" placeholder="Profile name">
+        <label for="archive-lore-profile-name">
+            <h4 data-i18n="ArchiveLore_ProfileName">Profile Name:</h4>
+            <input type="text" id="archive-lore-profile-name" value="{{name}}" class="text_pole" data-i18n="[placeholder]ArchiveLore_ProfileNamePlaceholder" placeholder="Profile name">
         </label>
     </div>
 
 
     <div class="world_entry_form_control marginTop5">
-        <label for="stmb-profile-preset">
-            <h4 data-i18n="STMemoryBooks_Profile_MemoryMethod">Memory Creation Method:</h4>
-            <small data-i18n="STMemoryBooks_Profile_PresetSelectDesc">Choose a summary prompt. Edit or create custom prompts in the Summary Prompt Manager to see them in this list.</small>
-            <select id="stmb-profile-preset" class="text_pole">
+        <label for="archive-lore-profile-preset">
+            <h4 data-i18n="ArchiveLore_Profile_MemoryMethod">Memory Creation Method:</h4>
+            <small data-i18n="ArchiveLore_Profile_PresetSelectDesc">Choose a summary prompt. Edit or create custom prompts in the Summary Prompt Manager to see them in this list.</small>
+            <select id="archive-lore-profile-preset" class="text_pole">
                 {{#each presetOptions}}
                 <option value="{{value}}" {{#if selected}}selected{{/if}}>{{displayName}}</option>
                 {{/each}}
             </select>
         </label>
         {{#if hasLegacyCustomPrompt}}
-        <div id="stmb-legacy-custom-prompt" class="displayNone">{{prompt}}</div>
+        <div id="archive-lore-legacy-custom-prompt" class="displayNone">{{prompt}}</div>
         {{/if}}
     </div>
 
     {{#if hasLegacyCustomPrompt}}
     <div class="world_entry_form_control marginTop5">
         <div class="buttons_block justifyCenter gap10px whitespacenowrap">
-            <div id="stmb-move-to-preset" class="menu_button interactable" data-i18n="STMemoryBooks_MoveToPreset">📌 Move Current Custom Prompt to Preset</div>
+            <div id="archive-lore-move-to-preset" class="menu_button interactable" data-i18n="ArchiveLore_MoveToPreset">📌 Move Current Custom Prompt to Preset</div>
         </div>
     </div>
     {{/if}}
 
     <div class="world_entry_form_control marginTop5">
-        <h4 data-i18n="STMemoryBooks_TitleFormat">Memory Title Format:</h4>
-        <select id="stmb-profile-title-format-select" class="text_pole">
+        <h4 data-i18n="ArchiveLore_TitleFormat">Memory Title Format:</h4>
+        <select id="archive-lore-profile-title-format-select" class="text_pole">
             {{#each titleFormats}}
             <option value="{{value}}" {{#if isSelected}}selected{{/if}}>{{#if label}}{{label}}{{else}}{{value}}{{/if}}</option>
             {{/each}}
-            <option value="custom" {{#if isCustomTitleFormat}}selected{{/if}} data-i18n="STMemoryBooks_CustomTitleFormat">Custom Title Format...</option>
+            <option value="custom" {{#if isCustomTitleFormat}}selected{{/if}} data-i18n="ArchiveLore_CustomTitleFormat">Custom Title Format...</option>
         </select>
-        <input type="text" id="stmb-profile-custom-title-format" class="text_pole marginTop5 {{#unless showCustomTitleInput}}displayNone{{/unless}}"
-            data-i18n="[placeholder]STMemoryBooks_EnterCustomFormat" placeholder="Enter custom format" value="{{titleFormat}}">
+        <input type="text" id="archive-lore-profile-custom-title-format" class="text_pole marginTop5 {{#unless showCustomTitleInput}}displayNone{{/unless}}"
+            data-i18n="[placeholder]ArchiveLore_EnterCustomFormat" placeholder="Enter custom format" value="{{titleFormat}}">
     </div>
 
     <hr>
-    <h4 data-i18n="STMemoryBooks_LorebookEntrySettings">Lorebook Entry Settings</h4>
-    <div class="info-block hint marginBot10" data-i18n="STMemoryBooks_LorebookEntrySettingsDesc">
+    <h4 data-i18n="ArchiveLore_LorebookEntrySettings">Lorebook Entry Settings</h4>
+    <div class="info-block hint marginBot10" data-i18n="ArchiveLore_LorebookEntrySettingsDesc">
         These settings control how the generated memory is saved into the lorebook.
     </div>
 
     <div class="world_entry_form_control marginTop5">
-        <label for="stmb-profile-const-vect">
-            <h4 data-i18n="STMemoryBooks_ActivationMode">Activation Mode:</h4>
-            <small data-i18n="STMemoryBooks_ActivationModeDesc">🔗 Vectorized is recommended for memories.</small>
-            <select id="stmb-profile-const-vect" class="text_pole">
-                <option value="link" {{#if (eq constVectMode "link")}}selected{{/if}} data-i18n="STMemoryBooks_Vectorized">🔗 Vectorized (Default)</option>
-                <option value="blue" {{#if (eq constVectMode "blue")}}selected{{/if}} data-i18n="STMemoryBooks_Constant">🔵 Constant</option>
-                <option value="green" {{#if (eq constVectMode "green")}}selected{{/if}} data-i18n="STMemoryBooks_Normal">🟢 Normal</option>
+        <label for="archive-lore-profile-const-vect">
+            <h4 data-i18n="ArchiveLore_ActivationMode">Activation Mode:</h4>
+            <small data-i18n="ArchiveLore_ActivationModeDesc">🔗 Vectorized is recommended for memories.</small>
+            <select id="archive-lore-profile-const-vect" class="text_pole">
+                <option value="link" {{#if (eq constVectMode "link")}}selected{{/if}} data-i18n="ArchiveLore_Vectorized">🔗 Vectorized (Default)</option>
+                <option value="blue" {{#if (eq constVectMode "blue")}}selected{{/if}} data-i18n="ArchiveLore_Constant">🔵 Constant</option>
+                <option value="green" {{#if (eq constVectMode "green")}}selected{{/if}} data-i18n="ArchiveLore_Normal">🟢 Normal</option>
             </select>
         </label>
     </div>
 
     <div class="world_entry_form_control marginTop5">
-        <label for="stmb-profile-position">
-            <h4 data-i18n="STMemoryBooks_InsertionPosition">Insertion Position:</h4>
-            <small data-i18n="STMemoryBooks_InsertionPositionDesc">Default: ↓Char (World Info after). You can choose another position.</small>
-            <select id="stmb-profile-position" class="text_pole">
-                <option value="0" {{#if (eq position 0)}}selected{{/if}} data-i18n="STMemoryBooks_CharUp">↑Char</option>
-                <option value="1" {{#if (eq position 1)}}selected{{/if}} data-i18n="STMemoryBooks_CharDown">↓Char</option>
-                <option value="5" {{#if (eq position 5)}}selected{{/if}} data-i18n="STMemoryBooks_EMUp">↑EM</option>
-                <option value="6" {{#if (eq position 6)}}selected{{/if}} data-i18n="STMemoryBooks_EMDown">↓EM</option>
-                <option value="2" {{#if (eq position 2)}}selected{{/if}} data-i18n="STMemoryBooks_ANUp">↑AN</option>
-                <option value="3" {{#if (eq position 3)}}selected{{/if}} data-i18n="STMemoryBooks_ANDown">↓AN</option>
-                <option value="7" {{#if (eq position 7)}}selected{{/if}} data-i18n="STMemoryBooks_Outlet">Outlet</option>
+        <label for="archive-lore-profile-position">
+            <h4 data-i18n="ArchiveLore_InsertionPosition">Insertion Position:</h4>
+            <small data-i18n="ArchiveLore_InsertionPositionDesc">Default: ↓Char (World Info after). You can choose another position.</small>
+            <select id="archive-lore-profile-position" class="text_pole">
+                <option value="0" {{#if (eq position 0)}}selected{{/if}} data-i18n="ArchiveLore_CharUp">↑Char</option>
+                <option value="1" {{#if (eq position 1)}}selected{{/if}} data-i18n="ArchiveLore_CharDown">↓Char</option>
+                <option value="5" {{#if (eq position 5)}}selected{{/if}} data-i18n="ArchiveLore_EMUp">↑EM</option>
+                <option value="6" {{#if (eq position 6)}}selected{{/if}} data-i18n="ArchiveLore_EMDown">↓EM</option>
+                <option value="2" {{#if (eq position 2)}}selected{{/if}} data-i18n="ArchiveLore_ANUp">↑AN</option>
+                <option value="3" {{#if (eq position 3)}}selected{{/if}} data-i18n="ArchiveLore_ANDown">↓AN</option>
+                <option value="7" {{#if (eq position 7)}}selected{{/if}} data-i18n="ArchiveLore_Outlet">Outlet</option>
             </select>
         </label>
     </div>
 
-    <div id="stmb-profile-outlet-name-container" class="world_entry_form_control marginTop5 {{#unless (eq position 7)}}displayNone{{/unless}}">
-        <label for="stmb-profile-outlet-name">
-            <h4 data-i18n="STMemoryBooks_OutletName">Outlet Name:</h4>
-            <input type="text" id="stmb-profile-outlet-name" class="text_pole" data-i18n="[placeholder]STMemoryBooks_OutletNamePlaceholder" placeholder="Outlet name" value="{{outletName}}">
+    <div id="archive-lore-profile-outlet-name-container" class="world_entry_form_control marginTop5 {{#unless (eq position 7)}}displayNone{{/unless}}">
+        <label for="archive-lore-profile-outlet-name">
+            <h4 data-i18n="ArchiveLore_OutletName">Outlet Name:</h4>
+            <input type="text" id="archive-lore-profile-outlet-name" class="text_pole" data-i18n="[placeholder]ArchiveLore_OutletNamePlaceholder" placeholder="Outlet name" value="{{outletName}}">
         </label>
     </div>
 
     <div class="world_entry_form_control marginTop5">
-        <h4 data-i18n="STMemoryBooks_InsertionOrder">Insertion Order:</h4>
+        <h4 data-i18n="ArchiveLore_InsertionOrder">Insertion Order:</h4>
         <div class="buttons_block justifyCenter gap10px">
-            <label class="checkbox_label"><input type="radio" name="order-mode" value="auto" {{#if (eq orderMode 'auto')}}checked{{/if}}> <span data-i18n="STMemoryBooks_AutoOrder">Auto (uses memory #)</span></label>
-            <label class="checkbox_label"><input type="radio" name="order-mode" value="reverse" {{#if (eq orderMode 'reverse')}}checked{{/if}}> <span data-i18n="STMemoryBooks_ReverseOrder">Reverse (only use with Outlets)</span> 
-                <input type="number" id="stmb-profile-reverse-start" value="{{reverseStart}}" class="text_pole {{#unless (eq orderMode 'reverse')}}displayNone{{/unless}} width100px" min="100" max="9999" step="1" style="margin-left: auto;"></label>
-            <label class="checkbox_label"><input type="radio" name="order-mode" value="manual" {{#if (eq orderMode 'manual')}}checked{{/if}}> <span data-i18n="STMemoryBooks_ManualOrder">Manual</span> 
-                <input type="number" id="stmb-profile-order-value" value="{{orderValue}}" class="text_pole {{#unless (eq orderMode 'manual')}}displayNone{{/unless}} width100px" min="1" max="9999" step="1" style="margin-left: auto;"></label>
+            <label class="checkbox_label"><input type="radio" name="order-mode" value="auto" {{#if (eq orderMode 'auto')}}checked{{/if}}> <span data-i18n="ArchiveLore_AutoOrder">Auto (uses memory #)</span></label>
+            <label class="checkbox_label"><input type="radio" name="order-mode" value="reverse" {{#if (eq orderMode 'reverse')}}checked{{/if}}> <span data-i18n="ArchiveLore_ReverseOrder">Reverse (only use with Outlets)</span>
+                <input type="number" id="archive-lore-profile-reverse-start" value="{{reverseStart}}" class="text_pole {{#unless (eq orderMode 'reverse')}}displayNone{{/unless}} width100px" min="100" max="9999" step="1" style="margin-left: auto;"></label>
+            <label class="checkbox_label"><input type="radio" name="order-mode" value="manual" {{#if (eq orderMode 'manual')}}checked{{/if}}> <span data-i18n="ArchiveLore_ManualOrder">Manual</span>
+                <input type="number" id="archive-lore-profile-order-value" value="{{orderValue}}" class="text_pole {{#unless (eq orderMode 'manual')}}displayNone{{/unless}} width100px" min="1" max="9999" step="1" style="margin-left: auto;"></label>
         </div>
     </div>
 
     <div class="world_entry_form_control marginTop5">
-        <h4 data-i18n="STMemoryBooks_RecursionSettings">Recursion Settings:</h4>
+        <h4 data-i18n="ArchiveLore_RecursionSettings">Recursion Settings:</h4>
         <div class="buttons_block justifyCenter">
             <label class="checkbox_label">
-                <input type="checkbox" id="stmb-profile-prevent-recursion" {{#if preventRecursion}}checked{{/if}}>
-                <span data-i18n="STMemoryBooks_PreventRecursion">Prevent Recursion</span>
+                <input type="checkbox" id="archive-lore-profile-prevent-recursion" {{#if preventRecursion}}checked{{/if}}>
+                <span data-i18n="ArchiveLore_PreventRecursion">Prevent Recursion</span>
             </label>
             <label class="checkbox_label">
-                <input type="checkbox" id="stmb-profile-delay-recursion" {{#if delayUntilRecursion}}checked{{/if}}>
-                <span data-i18n="STMemoryBooks_DelayUntilRecursion">Delay Until Recursion</span>
+                <input type="checkbox" id="archive-lore-profile-delay-recursion" {{#if delayUntilRecursion}}checked{{/if}}>
+                <span data-i18n="ArchiveLore_DelayUntilRecursion">Delay Until Recursion</span>
             </label>
         </div>
     </div>
@@ -201,9 +201,9 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
 
         const content = DOMPurify.sanitize(profileEditTemplate(templateData));
 
-        const popupInstance = new Popup(`<h3>${translate('Edit Profile', 'STMemoryBooks_ProfileEditTitle')}</h3>${content}`, POPUP_TYPE.TEXT, '', {
-            okButton: translate('Save', 'STMemoryBooks_Save'),
-            cancelButton: translate('Cancel/Close', 'STMemoryBooks_CancelClose'),
+        const popupInstance = new Popup(`<h3>${translate('Edit Profile', 'ArchiveLore_ProfileEditTitle')}</h3>${content}`, POPUP_TYPE.TEXT, '', {
+            okButton: translate('Save', 'ArchiveLore_Save'),
+            cancelButton: translate('Cancel/Close', 'ArchiveLore_CancelClose'),
             wide: true,
             large: true,
             allowVerticalScrolling: true,
@@ -228,7 +228,7 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
             }
 
             if (!validateProfile(updatedProfile)) {
-                toastr.error(translate('Invalid profile data', 'STMemoryBooks_InvalidProfileData'), 'STMemoryBooks');
+                toastr.error(translate('Invalid profile data', 'ArchiveLore_InvalidProfileData'), 'ArchiveLore');
                 return;
             }
 
@@ -237,11 +237,11 @@ export async function editProfile(settings, profileIndex, refreshCallback) {
 
             if (refreshCallback) await refreshCallback();
 
-            toastr.success(translate('Profile updated successfully', 'STMemoryBooks_ProfileUpdatedSuccess'), 'STMemoryBooks');
+            toastr.success(translate('Profile updated successfully', 'ArchiveLore_ProfileUpdatedSuccess'), 'ArchiveLore');
         }
     } catch (error) {
         console.error(`${MODULE_NAME}: Error editing profile:`, error);
-        toastr.error(translate('Failed to edit profile', 'STMemoryBooks_FailedToEditProfile'), 'STMemoryBooks');
+        toastr.error(translate('Failed to edit profile', 'ArchiveLore_FailedToEditProfile'), 'ArchiveLore');
     }
 }
 
@@ -296,9 +296,9 @@ export async function newProfile(settings, refreshCallback) {
 
         const content = DOMPurify.sanitize(profileEditTemplate(templateData));
 
-        const popupInstance = new Popup(`<h3>${translate('New Profile', 'STMemoryBooks_NewProfileTitle')}</h3>${content}`, POPUP_TYPE.TEXT, '', {
-            okButton: translate('Create', 'STMemoryBooks_Create'),
-            cancelButton: translate('Cancel/Close', 'STMemoryBooks_CancelClose'),
+        const popupInstance = new Popup(`<h3>${translate('New Profile', 'ArchiveLore_NewProfileTitle')}</h3>${content}`, POPUP_TYPE.TEXT, '', {
+            okButton: translate('Create', 'ArchiveLore_Create'),
+            cancelButton: translate('Cancel/Close', 'ArchiveLore_CancelClose'),
             wide: true,
             large: true,
             allowVerticalScrolling: true,
@@ -317,7 +317,7 @@ export async function newProfile(settings, refreshCallback) {
             newProfileData.name = finalName;
 
             if (!validateProfile(newProfileData)) {
-                toastr.error(translate('Invalid profile data', 'STMemoryBooks_InvalidProfileData'), 'STMemoryBooks');
+                toastr.error(translate('Invalid profile data', 'ArchiveLore_InvalidProfileData'), 'ArchiveLore');
                 return;
             }
 
@@ -326,11 +326,11 @@ export async function newProfile(settings, refreshCallback) {
 
             if (refreshCallback) await refreshCallback();
 
-            toastr.success(translate('Profile created successfully', 'STMemoryBooks_ProfileCreatedSuccess'), 'STMemoryBooks');
+            toastr.success(translate('Profile created successfully', 'ArchiveLore_ProfileCreatedSuccess'), 'ArchiveLore');
         }
     } catch (error) {
         console.error(`${MODULE_NAME}: Error creating profile:`, error);
-        toastr.error(translate('Failed to create profile', 'STMemoryBooks_FailedToCreateProfile'), 'STMemoryBooks');
+        toastr.error(translate('Failed to create profile', 'ArchiveLore_FailedToCreateProfile'), 'ArchiveLore');
     }
 }
 
@@ -343,11 +343,11 @@ function mountProfileDeleteButton(popup, settings, profile, refreshCallback) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'menu_button al-profile-delete';
-    button.textContent = translate('Delete', 'STMemoryBooks_Delete');
+    button.textContent = translate('Delete', 'ArchiveLore_Delete');
     button.disabled = !!profile.isBuiltinCurrentST || settings.profiles.length <= 1;
     if (button.disabled) button.title = profile.isBuiltinCurrentST
-        ? translate('Cannot delete the "Current SillyTavern Settings" profile - it is required for the extension to work', 'STMemoryBooks_CannotDeleteDefaultProfile')
-        : translate('Cannot delete the last profile', 'STMemoryBooks_CannotDeleteLastProfile');
+        ? translate('Cannot delete the "Current SillyTavern Settings" profile - it is required for the extension to work', 'ArchiveLore_CannotDeleteDefaultProfile')
+        : translate('Cannot delete the last profile', 'ArchiveLore_CannotDeleteLastProfile');
     button.addEventListener('click', async (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -368,7 +368,7 @@ function mountProfileDeleteButton(popup, settings, profile, refreshCallback) {
 /** Delete an existing profile after confirmation, retaining required profiles. */
 export async function deleteProfile(settings, profileIndex, refreshCallback) {
     if (settings.profiles.length <= 1) {
-        toastr.error(translate('Cannot delete the last profile', 'STMemoryBooks_CannotDeleteLastProfile'), 'STMemoryBooks');
+        toastr.error(translate('Cannot delete the last profile', 'ArchiveLore_CannotDeleteLastProfile'), 'ArchiveLore');
         return;
     }
 
@@ -377,12 +377,12 @@ export async function deleteProfile(settings, profileIndex, refreshCallback) {
 
     // Prevent deletion of the required default profile
     if (profile?.isBuiltinCurrentST) {
-        toastr.error(translate('Cannot delete the "Current SillyTavern Settings" profile - it is required for the extension to work', 'STMemoryBooks_CannotDeleteDefaultProfile'), 'STMemoryBooks');
+        toastr.error(translate('Cannot delete the "Current SillyTavern Settings" profile - it is required for the extension to work', 'ArchiveLore_CannotDeleteDefaultProfile'), 'ArchiveLore');
         return;
     }
 
     try {
-        const confirmText = translate('Delete profile "{{name}}"?', 'STMemoryBooks_DeleteProfileConfirm').replace('{{name}}', profile.name);
+        const confirmText = translate('Delete profile "{{name}}"?', 'ArchiveLore_DeleteProfileConfirm').replace('{{name}}', profile.name);
         const result = await new Popup(confirmText, POPUP_TYPE.CONFIRM, '').show();
 
         if (result === POPUP_RESULT.AFFIRMATIVE) {
@@ -404,11 +404,11 @@ export async function deleteProfile(settings, profileIndex, refreshCallback) {
 
             if (refreshCallback) await refreshCallback();
 
-            toastr.success(translate('Profile deleted successfully', 'STMemoryBooks_ProfileDeletedSuccess'), 'STMemoryBooks');
+            toastr.success(translate('Profile deleted successfully', 'ArchiveLore_ProfileDeletedSuccess'), 'ArchiveLore');
         }
     } catch (error) {
         console.error(`${MODULE_NAME}: Error deleting profile:`, error);
-        toastr.error(translate('Failed to delete profile', 'STMemoryBooks_FailedToDeleteProfile'), 'STMemoryBooks');
+        toastr.error(translate('Failed to delete profile', 'ArchiveLore_FailedToDeleteProfile'), 'ArchiveLore');
     }
 }
 
@@ -435,7 +435,7 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
 
     async function refreshSummaryPresetSelects() {
         const selectors = [
-            '#stmb-profile-preset',
+            '#archive-lore-profile-preset',
         ];
         const previousValues = new Map();
         for (const selector of selectors) {
@@ -471,35 +471,35 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
             console.error(`${MODULE_NAME}: Error auto-refreshing presets on update:`, e);
         }
     };
-    window.addEventListener('stmb-presets-updated', stmbOnPresetsUpdated);
+    window.addEventListener('archive-lore-presets-updated', stmbOnPresetsUpdated);
     popupInstance?.dlg?.addEventListener('close', () => {
-        window.removeEventListener('stmb-presets-updated', stmbOnPresetsUpdated);
+        window.removeEventListener('archive-lore-presets-updated', stmbOnPresetsUpdated);
     });
 
     // Move legacy custom prompt to a new preset and select it
-    popupElement.querySelector('#stmb-move-to-preset')?.addEventListener('click', async () => {
+    popupElement.querySelector('#archive-lore-move-to-preset')?.addEventListener('click', async () => {
         try {
-            const legacyPromptEl = popupElement.querySelector('#stmb-legacy-custom-prompt');
+            const legacyPromptEl = popupElement.querySelector('#archive-lore-legacy-custom-prompt');
             const legacyPrompt = legacyPromptEl ? legacyPromptEl.textContent : '';
             if (!legacyPrompt || !legacyPrompt.trim()) {
-                toastr.error(t('STMemoryBooks_NoCustomPromptToMigrate', 'No custom prompt to migrate'), 'STMemoryBooks');
+                toastr.error(t('ArchiveLore_NoCustomPromptToMigrate', 'No custom prompt to migrate'), 'ArchiveLore');
                 return;
             }
-            const profileNameInput = popupElement.querySelector('#stmb-profile-name');
+            const profileNameInput = popupElement.querySelector('#archive-lore-profile-name');
             const profileName = profileNameInput?.value?.trim() || 'Profile';
             const displayName = `Custom: ${profileName}`;
 
             const newKey = await SummaryPromptManager.upsertPreset(null, legacyPrompt, displayName);
 
             const confirmPopup = new Popup(
-                '<h3 data-i18n="STMemoryBooks_MoveToPresetConfirmTitle">Move to Preset</h3><p data-i18n="STMemoryBooks_MoveToPresetConfirmDesc">Create a preset from this profile\'s custom prompt, set the preset on this profile, and clear the custom prompt?</p>',
+                '<h3 data-i18n="ArchiveLore_MoveToPresetConfirmTitle">Move to Preset</h3><p data-i18n="ArchiveLore_MoveToPresetConfirmDesc">Create a preset from this profile\'s custom prompt, set the preset on this profile, and clear the custom prompt?</p>',
                 POPUP_TYPE.CONFIRM,
                 '',
-                { okButton: translate('Apply', 'STMemoryBooks_Apply'), cancelButton: translate('Cancel', 'STMemoryBooks_Cancel') }
+                { okButton: translate('Apply', 'ArchiveLore_Apply'), cancelButton: translate('Cancel', 'ArchiveLore_Cancel') }
             );
             const res = await confirmPopup.show();
             if (res === POPUP_RESULT.AFFIRMATIVE) {
-                const presetSelect = popupElement.querySelector('#stmb-profile-preset');
+                const presetSelect = popupElement.querySelector('#archive-lore-profile-preset');
                 if (presetSelect) {
                     if (![...presetSelect.options].some(o => o.value === newKey)) {
                         const opt = document.createElement('option');
@@ -510,18 +510,18 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
                     presetSelect.value = newKey;
                 }
                 legacyPromptEl?.remove();
-                popupElement.querySelector('#stmb-move-to-preset')?.remove();
-                toastr.success(translate('Preset created and selected. Remember to Save.', 'STMemoryBooks_CustomPromptMigrated'), 'STMemoryBooks');
+                popupElement.querySelector('#archive-lore-move-to-preset')?.remove();
+                toastr.success(translate('Preset created and selected. Remember to Save.', 'ArchiveLore_CustomPromptMigrated'), 'ArchiveLore');
             }
         } catch (error) {
             console.error(`${MODULE_NAME}: Error moving custom prompt to preset:`, error);
-            toastr.error(translate('Failed to move custom prompt to preset', 'STMemoryBooks_FailedToMigrateCustomPrompt'), 'STMemoryBooks');
+            toastr.error(translate('Failed to move custom prompt to preset', 'ArchiveLore_FailedToMigrateCustomPrompt'), 'ArchiveLore');
         }
     });
 
     // Handler for the new title format dropdown
-    popupElement.querySelector('#stmb-profile-title-format-select')?.addEventListener('change', (e) => {
-        const customInput = popupElement.querySelector('#stmb-profile-custom-title-format');
+    popupElement.querySelector('#archive-lore-profile-title-format-select')?.addEventListener('change', (e) => {
+        const customInput = popupElement.querySelector('#archive-lore-profile-custom-title-format');
         if (e.target.value === 'custom') {
             customInput.classList.remove('displayNone');
             customInput.focus();
@@ -531,8 +531,8 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
     });
 
     function syncOrderModeInputs(mode) {
-        const orderValueInput = popupElement.querySelector('#stmb-profile-order-value');
-        const reverseStartInput = popupElement.querySelector('#stmb-profile-reverse-start');
+        const orderValueInput = popupElement.querySelector('#archive-lore-profile-order-value');
+        const reverseStartInput = popupElement.querySelector('#archive-lore-profile-reverse-start');
 
         if (orderValueInput) orderValueInput.classList.toggle('displayNone', mode !== 'manual');
         if (reverseStartInput) reverseStartInput.classList.toggle('displayNone', mode !== 'reverse');
@@ -548,7 +548,7 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
     syncOrderModeInputs(popupElement.querySelector('input[name="order-mode"]:checked')?.value);
 
     // Sanitize reverse start input: integer clamp 100-9999
-    const reverseStartInput = popupElement.querySelector('#stmb-profile-reverse-start');
+    const reverseStartInput = popupElement.querySelector('#archive-lore-profile-reverse-start');
     if (reverseStartInput) {
         reverseStartInput.addEventListener('input', () => {
             reverseStartInput.value = String(reverseStartInput.value ?? '').replace(/[^\d]/g, '');
@@ -560,15 +560,15 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
     }
 
     // Toggle outlet name visibility based on position
-    const positionSelect = popupElement.querySelector('#stmb-profile-position');
+    const positionSelect = popupElement.querySelector('#archive-lore-profile-position');
     positionSelect?.addEventListener('change', () => {
-        const cont = popupElement.querySelector('#stmb-profile-outlet-name-container');
+        const cont = popupElement.querySelector('#archive-lore-profile-outlet-name-container');
         if (cont) cont.classList.toggle('displayNone', positionSelect.value !== '7');
     });
 
     // Initial sync for outlet name visibility on open
     (function() {
-        const cont = popupElement.querySelector('#stmb-profile-outlet-name-container');
+        const cont = popupElement.querySelector('#archive-lore-profile-outlet-name-container');
         if (positionSelect && cont) {
             cont.classList.toggle('displayNone', positionSelect.value !== '7');
         }
@@ -576,20 +576,20 @@ function setupProfileEditEventHandlers(popupInstance, settings, options = {}) {
 
     // Inject global "Also convert recursion settings on existing entries" checkbox into Recursion Settings block
     try {
-        const recursionHeader = popupElement.querySelector('h4[data-i18n="STMemoryBooks_RecursionSettings"]');
+        const recursionHeader = popupElement.querySelector('h4[data-i18n="ArchiveLore_RecursionSettings"]');
         const recursionBlock = recursionHeader ? recursionHeader.parentElement?.querySelector('.buttons_block') : null;
-        if (recursionBlock && !popupElement.querySelector('#stmb-convert-existing-recursion')) {
+        if (recursionBlock && !popupElement.querySelector('#archive-lore-convert-existing-recursion')) {
             const lbl = document.createElement('label');
             lbl.className = 'checkbox_label';
 
             const input = document.createElement('input');
             input.type = 'checkbox';
-            input.id = 'stmb-convert-existing-recursion';
+            input.id = 'archive-lore-convert-existing-recursion';
             input.checked = !!(settings && settings.moduleSettings && settings.moduleSettings.convertExistingRecursion);
 
             const span = document.createElement('span');
             span.textContent = 'Also convert recursion settings on existing entries';
-            try { span.setAttribute('data-i18n', 'STMemoryBooks_ConvertExistingRecursion'); } catch (e) { /* noop */ }
+            try { span.setAttribute('data-i18n', 'ArchiveLore_ConvertExistingRecursion'); } catch (e) { /* noop */ }
 
             lbl.appendChild(input);
             lbl.appendChild(span);
@@ -618,15 +618,15 @@ function buildProfileFromForm(popupElement, fallbackName, existingProfile = {}) 
     const data = {
 
         profileKey: existingProfile?.profileKey,
-        name: popupElement.querySelector('#stmb-profile-name')?.value.trim() || fallbackName,
+        name: popupElement.querySelector('#archive-lore-profile-name')?.value.trim() || fallbackName,
         connection: existingProfile.connection || { api: 'current_st', temperature: 0.7 },
-        constVectMode: popupElement.querySelector('#stmb-profile-const-vect')?.value,
-        position: popupElement.querySelector('#stmb-profile-position')?.value,
+        constVectMode: popupElement.querySelector('#archive-lore-profile-const-vect')?.value,
+        position: popupElement.querySelector('#archive-lore-profile-position')?.value,
         orderMode: popupElement.querySelector('input[name="order-mode"]:checked')?.value,
-        orderValue: popupElement.querySelector('#stmb-profile-order-value')?.value,
-        reverseStart: popupElement.querySelector('#stmb-profile-reverse-start')?.value,
-        preventRecursion: popupElement.querySelector('#stmb-profile-prevent-recursion')?.checked,
-        delayUntilRecursion: popupElement.querySelector('#stmb-profile-delay-recursion')?.checked,
+        orderValue: popupElement.querySelector('#archive-lore-profile-order-value')?.value,
+        reverseStart: popupElement.querySelector('#archive-lore-profile-reverse-start')?.value,
+        preventRecursion: popupElement.querySelector('#archive-lore-profile-prevent-recursion')?.checked,
+        delayUntilRecursion: popupElement.querySelector('#archive-lore-profile-delay-recursion')?.checked,
         skipStructuredOutput: existingProfile.skipStructuredOutput,
         useChatCompletionService: existingProfile.useChatCompletionService,
         chatCompletionPreset: existingProfile.chatCompletionPreset,
@@ -634,21 +634,21 @@ function buildProfileFromForm(popupElement, fallbackName, existingProfile = {}) 
 
 
     // Step 2: Intelligently determine whether to use the selected preset or the custom prompt.
-    const presetSelect = popupElement.querySelector('#stmb-profile-preset');
+    const presetSelect = popupElement.querySelector('#archive-lore-profile-preset');
     data.prompt = '';
     data.preset = presetSelect?.value || '';
 
     // Handle the title format dropdown logic
-    const titleFormatSelect = popupElement.querySelector('#stmb-profile-title-format-select');
+    const titleFormatSelect = popupElement.querySelector('#archive-lore-profile-title-format-select');
     if (titleFormatSelect?.value === 'custom') {
-        data.titleFormat = popupElement.querySelector('#stmb-profile-custom-title-format')?.value;
+        data.titleFormat = popupElement.querySelector('#archive-lore-profile-custom-title-format')?.value;
     } else if (titleFormatSelect) {
         data.titleFormat = titleFormatSelect.value;
     }
 
     // Step 3: Call the centralized creator function with the gathered and cleaned data.
     if (data.position === '7' || data.position === 7) {
-        data.outletName = popupElement.querySelector('#stmb-profile-outlet-name')?.value?.trim() || '';
+        data.outletName = popupElement.querySelector('#archive-lore-profile-outlet-name')?.value?.trim() || '';
     }
     const result=createProfileObject(data);
     if(globalThis.archiveLoreFork) {

@@ -26,8 +26,8 @@ test('legacy queued append requests preserve prior bytes and only appends the ne
 test('unset and invalid modes preserve previous update behavior', () => {
     for (const settings of [undefined, {}, {sideWriteMode:'unknown'}, {sideWriteMode:'update'}, {sideWriteMode:'append'}, {sideWriteMode:'continue'}]) assert.equal(sideWriteMode(settings), 'continue');
     assert.equal(sideWriteMode({sideWriteMode:'refresh'}), 'refresh');
-    assert.match(sideWriteModeControl('stmb-sp-edit', {sideWriteMode:'refresh'}), /value="refresh" selected/);
-    assert.match(sideWriteModeControl('stmb-sp-new'), /value="continue" selected/);
+    assert.match(sideWriteModeControl('archive-lore-sp-edit', {sideWriteMode:'refresh'}), /value="refresh" selected/);
+    assert.match(sideWriteModeControl('archive-lore-sp-new'), /value="continue" selected/);
 });
 
 test('legacy queued append remains compatible; new continue and refresh requests store the complete generated record', async () => {

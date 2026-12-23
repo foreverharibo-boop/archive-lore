@@ -16,10 +16,10 @@ function memory(uid, start, end, extra = {}) {
         uid,
         comment: `Memory ${uid}`,
         content: `Content ${uid}`,
-        stmemorybooks: true,
-        STMB_start: start,
-        STMB_end: end,
-        STMB_chatId: 'chat-a',
+        archiveLoreMemory: true,
+        ARCHIVE_LORE_start: start,
+        ARCHIVE_LORE_end: end,
+        ARCHIVE_LORE_chatId: 'chat-a',
         ...extra,
     };
 }
@@ -29,10 +29,10 @@ function summary(uid, tier, sources, extra = {}) {
         uid,
         comment: `Summary ${uid}`,
         content: `Summary content ${uid}`,
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: tier,
-        stmbSourceEntryUids: sources,
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: tier,
+        archiveLoreSourceEntryUids: sources,
         ...extra,
     };
 }
@@ -89,16 +89,16 @@ test('message deletion tracker survives a chat reload that replaces message obje
 
 test('linked canonical and group copies expand as one rollback unit and missing canonicals abort', () => {
     const canonical = memory(1, 10, 19, {
-        STMB_canonical: true,
-        STMB_canonicalLorebook: 'Book A',
-        STMB_canonicalEntryUid: 1,
-        STMB_inclusionGroup: 'Chat-Memory-001',
+        ARCHIVE_LORE_canonical: true,
+        ARCHIVE_LORE_canonicalLorebook: 'Book A',
+        ARCHIVE_LORE_canonicalEntryUid: 1,
+        ARCHIVE_LORE_inclusionGroup: 'Chat-Memory-001',
     });
     const copy = memory(8, 10, 19, {
-        STMB_canonical: false,
-        STMB_canonicalLorebook: 'Book A',
-        STMB_canonicalEntryUid: 1,
-        STMB_inclusionGroup: 'Chat-Memory-001',
+        ARCHIVE_LORE_canonical: false,
+        ARCHIVE_LORE_canonicalLorebook: 'Book A',
+        ARCHIVE_LORE_canonicalEntryUid: 1,
+        ARCHIVE_LORE_inclusionGroup: 'Chat-Memory-001',
     });
     const states = [
         { name: 'Book A', data: { entries: { 1: canonical } } },
@@ -129,7 +129,7 @@ test('consolidation preflight walks nested parents and rejects missing dependenc
     assert.deepEqual(plan.parents.map(parent => parent.uid), ['20', '10']);
     assert.deepEqual(plan.issues, []);
 
-    lorebook.entries[20].stmbSourceEntryUids.push('missing');
+    lorebook.entries[20].archiveLoreSourceEntryUids.push('missing');
     const invalid = collectConsolidationRollbackPlan(lorebook, new Set(['1']));
     assert.equal(invalid.issues.some(issue => issue.reason === 'missing-source-entries'), true);
 });
@@ -150,7 +150,7 @@ test('rollback reconciliation enables the newest version and groups renamed name
     const makeVersion = (sequence, titleSource = 'name', titleBase = 'Prompt') => ({
         comment: `${titleBase}-${sequence}`,
         disable: sequence === 2,
-        STMB_sidePromptHistory: {
+        ARCHIVE_LORE_sidePromptHistory: {
             version: 1, templateKey: 'prompt', chatKey: '["character","avatar","chat"]',
             titleSource, titleBase, sequence,
         },
@@ -175,9 +175,9 @@ test('rollback reconciliation enables the newest version and groups renamed name
 
 test('rollback follows tierless compression ancestry without inventing tiers',()=>{
     const book={entries:{
-        1:{uid:1,stmemorybooks:true,comment:'Source',content:'source'},
-        2:{uid:2,stmemorybooks:true,stmbCompression:true,comment:'Combined',stmbSourceEntryUids:['1']},
-        3:{uid:3,stmemorybooks:true,stmbCompression:true,comment:'Combined again',stmbSourceEntryUids:['2']},
+        1:{uid:1,archiveLoreMemory:true,comment:'Source',content:'source'},
+        2:{uid:2,archiveLoreMemory:true,archiveLoreCompression:true,comment:'Combined',archiveLoreSourceEntryUids:['1']},
+        3:{uid:3,archiveLoreMemory:true,archiveLoreCompression:true,comment:'Combined again',archiveLoreSourceEntryUids:['2']},
     }};
     const plan=collectConsolidationRollbackPlan(book,['1']);
     assert.deepEqual([...plan.parentUids],['2','3']);assert.deepEqual(plan.issues,[]);
@@ -187,7 +187,7 @@ test('rollback follows tierless compression ancestry without inventing tiers',()
 test('side rollback accepts inactive host default normalization but rejects changed content or active settings',async()=>{
  const {fingerprintRollbackEntry,sideRollbackFingerprintMatches,applySidePromptRestoration}=await import('./memoryRollback.js');
  const entry={uid:1,position:1,role:0,content:'current',comment:'Side'};
- entry.STMB_sidePromptRegeneration={version:2,priorEntryExisted:true,priorEntryState:{uid:1,content:'prior'},writtenFingerprint:fingerprintRollbackEntry(entry)};
+ entry.ARCHIVE_LORE_sidePromptRegeneration={version:2,priorEntryExisted:true,priorEntryState:{uid:1,content:'prior'},writtenFingerprint:fingerprintRollbackEntry(entry)};
  const written=structuredClone(entry);Object.assign(entry,{role:null,outletName:'',characterFilter:[]});
  assert(sideRollbackFingerprintMatches(entry));
  const data={entries:{1:entry}};assert(applySidePromptRestoration(data,{entryKey:'1'}).changed);assert.equal(data.entries[1].content,'prior');

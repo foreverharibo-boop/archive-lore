@@ -4,7 +4,7 @@
 export const MIN_SUMMARY_CHILDREN = 1;
 const DEFAULT_MIN_CHILDREN = 5;
 
-export const STMB_SUMMARY_TIERS = [
+export const ARCHIVE_LORE_SUMMARY_TIERS = [
   { tier: 0, key: "memory", label: "Memory" },
   { tier: 1, key: "arc", label: "Arc" },
   { tier: 2, key: "chapter", label: "Chapter" },
@@ -14,7 +14,7 @@ export const STMB_SUMMARY_TIERS = [
   { tier: 6, key: "epic", label: "Epic" },
 ];
 
-const TIER_MAP = new Map(STMB_SUMMARY_TIERS.map((cfg) => [cfg.tier, cfg]));
+const TIER_MAP = new Map(ARCHIVE_LORE_SUMMARY_TIERS.map((cfg) => [cfg.tier, cfg]));
 
 function normalizeTier(tier) {
   const num = Number(tier);
@@ -70,17 +70,17 @@ export function normalizeSummaryMinChildren(value, fallback = DEFAULT_MIN_CHILDR
 }
 
 export function isSummaryEntry(entry) {
-  return !!entry && entry.stmbSummary === true;
+  return !!entry && entry.archiveLoreSummary === true;
 }
 
 export function getEntrySummaryTier(entry) {
   if (!entry || typeof entry !== "object") return 0;
-  if (entry.stmbCompression === true) return null;
-  if (entry.stmbSummary === true) {
-    const tier = normalizeTier(entry.stmbSummaryTier);
+  if (entry.archiveLoreCompression === true) return null;
+  if (entry.archiveLoreSummary === true) {
+    const tier = normalizeTier(entry.archiveLoreSummaryTier);
     return tier > 0 ? tier : 1;
   }
-  if (entry.stmbArc === true || String(entry.type || "").toLowerCase() === "arc") {
+  if (entry.archiveLoreArc === true || String(entry.type || "").toLowerCase() === "arc") {
     return 1;
   }
   return 0;
@@ -88,8 +88,8 @@ export function getEntrySummaryTier(entry) {
 
 export function isEligibleSummarySourceEntry(entry, sourceTier) {
   if (!entry || typeof entry !== "object") return false;
-  if (entry.stmbCompression === true) return false;
-  if (entry.stmemorybooks !== true) return false;
+  if (entry.archiveLoreCompression === true) return false;
+  if (entry.archiveLoreMemory !== true) return false;
   if (entry.disable) return false;
   return getEntrySummaryTier(entry) === normalizeTier(sourceTier);
 }
@@ -101,14 +101,14 @@ export function migrateLorebookSummarySchema(lorebookData) {
     if (!entry || typeof entry !== "object") continue;
 
     const isLegacyArc =
-      entry.stmbArc === true || String(entry.type || "").toLowerCase() === "arc";
+      entry.archiveLoreArc === true || String(entry.type || "").toLowerCase() === "arc";
     if (isLegacyArc) {
-      if (entry.stmbSummary !== true) {
-        entry.stmbSummary = true;
+      if (entry.archiveLoreSummary !== true) {
+        entry.archiveLoreSummary = true;
         changed = true;
       }
-      if (normalizeTier(entry.stmbSummaryTier) !== 1) {
-        entry.stmbSummaryTier = 1;
+      if (normalizeTier(entry.archiveLoreSummaryTier) !== 1) {
+        entry.archiveLoreSummaryTier = 1;
         changed = true;
       }
       if (entry.type !== "arc") {
@@ -122,8 +122,8 @@ export function migrateLorebookSummarySchema(lorebookData) {
       changed = true;
     }
 
-    if ("stmbArc" in entry) {
-      delete entry.stmbArc;
+    if ("archiveLoreArc" in entry) {
+      delete entry.archiveLoreArc;
       changed = true;
     }
     if ("disabledByArcId" in entry) {

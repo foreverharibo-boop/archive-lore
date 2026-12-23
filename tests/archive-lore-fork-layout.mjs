@@ -48,7 +48,7 @@ window.mountPreferences=()=>{
  host.append(createNativePreferences({settings:prefsSettings,books:['공용 기억','캐릭터 기억'],activeBook:'공용 기억',save:patch=>{Object.assign(prefsSettings.moduleSettings,patch);applyNativeTheme(host,prefsSettings);}}));
 };
 window.mountLazy=()=>{
- const host=document.querySelector('#content');host.innerHTML='<details id="lazy-prompt"><summary>Prompt</summary><code id="stmb-summary-prompt"></code></details><details id="lazy-scene"><summary>Scene</summary><span data-al-scene-tokens>…</span></details>';
+ const host=document.querySelector('#content');host.innerHTML='<details id="lazy-prompt"><summary>Prompt</summary><code id="archive-lore-summary-prompt"></code></details><details id="lazy-scene"><summary>Scene</summary><span data-al-scene-tokens>…</span></details>';
  window.promptReads=0;window.sceneReads=0;window.current=true;
  mountLazyDetails(host,{isCurrent:()=>window.current,loadPrompt:()=>{promptReads++;return new Promise(resolve=>window.finishPrompt=resolve);},loadScene:async()=>{sceneReads++;return {estimatedTokens:1234};}});
 };
@@ -64,8 +64,8 @@ import {installSettingsHelp} from '/lore-help.js';
 window.collectionSettings={defaultProfile:0,profiles:[{name:'기본 수집',connection:{model:'old'}},{name:'다른 수집',connection:{model:'other'}}]};
 const root=document.querySelector('#content');root.innerHTML=settingsTemplate({profiles:[{name:'기본 수집',isDefault:true}],selectedProfile:{connection:{api:'현재 프로필',model:'연결 모델'},effectivePrompt:'Preserve established facts.'},currentLorebookName:'기존 기억',highestMemoryProcessed:2105,hasHighestMemoryProcessed:true});
 window.clicks=[];
-function populate(){for(const [, ,features] of FEATURE_GROUPS)for(const [id] of features)if(id.startsWith('stmb-')){const b=document.createElement('div');b.id=id;b.textContent=id;b.onclick=()=>clicks.push(id);root.querySelector('#stmb-prompt-manager-buttons').append(b);}}
-window.paint=()=>{restoreFeatureButtons(root);root.querySelector('#stmb-prompt-manager-buttons').replaceChildren();populate();const actions=Object.fromEntries(FEATURE_GROUPS.flatMap(g=>g[2]).filter(f=>f[0].startsWith('al-')).map(f=>[f[0],()=>clicks.push(f[0])]));actions['al-context-panel']=()=>createHomeContext({settings:collectionSettings,markers:{highestMemoryProcessed:2105},length:2120,book:'현재 연결된 테스트 로어북 이름',books:['현재 연결된 테스트 로어북 이름'],changeBook:()=>clicks.push('book'),changeProfile:index=>{collectionSettings.defaultProfile=index;paint();},editProfile:()=>clicks.push('edit-profile'),newProfile:()=>clicks.push('new-profile'),connection:createConnectionPicker({settings:collectionSettings,profiles:[{id:'saved',name:'저장된 제미나이'}],service:{getProfile:id=>({id,model:'stored-model'}),validateProfile:()=>({selected:'openai',source:'makersuite'}),sendRequest(){}},save:()=>window.savedConnection=true,compact:true})});organizeMemoryBooks(root,actions,root);};paint();installSettingsHelp({read:()=>true,write:()=>{}});window.ready=true;
+function populate(){for(const [, ,features] of FEATURE_GROUPS)for(const [id] of features)if(id.startsWith('archive-lore-')){const b=document.createElement('div');b.id=id;b.textContent=id;b.onclick=()=>clicks.push(id);root.querySelector('#archive-lore-prompt-manager-buttons').append(b);}}
+window.paint=()=>{restoreFeatureButtons(root);root.querySelector('#archive-lore-prompt-manager-buttons').replaceChildren();populate();const actions=Object.fromEntries(FEATURE_GROUPS.flatMap(g=>g[2]).filter(f=>f[0].startsWith('al-')).map(f=>[f[0],()=>clicks.push(f[0])]));actions['al-context-panel']=()=>createHomeContext({settings:collectionSettings,markers:{highestMemoryProcessed:2105},length:2120,book:'현재 연결된 테스트 로어북 이름',books:['현재 연결된 테스트 로어북 이름'],changeBook:()=>clicks.push('book'),changeProfile:index=>{collectionSettings.defaultProfile=index;paint();},editProfile:()=>clicks.push('edit-profile'),newProfile:()=>clicks.push('new-profile'),connection:createConnectionPicker({settings:collectionSettings,profiles:[{id:'saved',name:'저장된 제미나이'}],service:{getProfile:id=>({id,model:'stored-model'}),validateProfile:()=>({selected:'openai',source:'makersuite'}),sendRequest(){}},save:()=>window.savedConnection=true,compact:true})});organizeMemoryBooks(root,actions,root);};paint();installSettingsHelp({read:()=>true,write:()=>{}});window.ready=true;
 </script>`;
 const server=http.createServer(async(req,res)=>{try{
     const pathname=new URL(req.url,'http://local').pathname;
@@ -87,7 +87,7 @@ try{
         assert(actionsBox.y<profileSelect.y,'profile actions must stay next to heading, above select/help');
         assert(profileHeading.y<actionsBox.y+actionsBox.height && profileHeading.y+profileHeading.height>actionsBox.y);
 
-        assert.equal(await page.locator('.al-home-pane:not([hidden]) .al-feature-card').count(),4);
+        assert.equal(await page.locator('.al-home-pane:not([hidden]) .al-feature-card').count(),6);
         assert(await page.getByRole('button',{name:'지금 수집',exact:true}).isVisible());
         await page.getByRole('button',{name:'수집 복구·초기화',exact:true}).click();
         assert.equal(await page.evaluate(()=>clicks.at(-1)),'al-native-recover');
@@ -100,11 +100,11 @@ try{
         assert.equal(await page.locator('.al-native-advanced').count(),0);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.getByRole('button',{name:'개별 기억 압축',exact:true}).click();
-        assert.equal(await page.evaluate(()=>clicks.at(-1)),'stmb-compact-review');
+        assert.equal(await page.evaluate(()=>clicks.at(-1)),'archive-lore-compact-review');
         await page.evaluate(()=>paint());
-        assert.equal(await page.locator('#stmb-profile-select').count(),1);
+        assert.equal(await page.locator('#archive-lore-profile-select').count(),1);
         assert.equal(await page.locator('.al-feature-home').getAttribute('data-tab'),'records');
-        assert.equal(await page.locator('#stmb-compact-review').count(),1);
+        assert.equal(await page.locator('#archive-lore-compact-review').count(),1);
         await page.getByRole('button',{name:'개별 기억 압축',exact:true}).focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>clicks.length),3);
         await page.locator('[data-home-tab=settings]').click();
         assert(await page.locator('#al-home-connection').isVisible());
@@ -135,11 +135,11 @@ try{
     const sideStart=sideSource.indexOf(sideMarker)+sideMarker.length;
     const sideTemplate=Handlebars.compile(sideSource.slice(sideStart,sideSource.indexOf('`);',sideStart)));
     await page.setViewportSize({width:320,height:900});
-    await page.locator('#content').evaluate((el,html)=>{el.innerHTML='<div id="stmb-sp-list">'+html+'</div>';},sideTemplate({items:[{key:'relationship',name:'Relationship Turning Points',enabled:true,badges:['메모리 후','수동']}]}));
-    assert(await page.locator('.stmb-sp-action-edit').first().isVisible());
-    assert(await page.locator('.stmb-sp-action-delete').isVisible());
+    await page.locator('#content').evaluate((el,html)=>{el.innerHTML='<div id="archive-lore-sp-list">'+html+'</div>';},sideTemplate({items:[{key:'relationship',name:'Relationship Turning Points',enabled:true,badges:['메모리 후','수동']}]}));
+    assert(await page.locator('.archive-lore-sp-action-edit').first().isVisible());
+    assert(await page.locator('.archive-lore-sp-action-delete').isVisible());
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    assert(await page.locator('.stmb-sp-action-delete').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+    assert(await page.locator('.archive-lore-sp-action-delete').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
     // Render the real native profile template, not a replacement UI.
     Handlebars.registerHelper('eq',(a,b)=>a===b);
     const source=await fs.readFile(root+'profileManager.js','utf8');
@@ -149,9 +149,9 @@ try{
     await page.setContent(template({archiveLoreFork:true,titleFormats:[{value:ARCHIVE_LORE_TITLE_FORMAT,label:titleFormatLabel(ARCHIVE_LORE_TITLE_FORMAT),isSelected:true}],name:'기본 수집',connection:{api:'current_st',model:'hidden-model'},archiveLoreConnections:[{id:'saved',name:'저장된 제미나이',selected:true}]}));
     assert(await page.locator('#al-native-connection').isVisible());
     assert.equal(await page.locator('#al-native-connection').inputValue(),'saved');
-    assert.equal(await page.locator('#stmb-profile-title-format-select').inputValue(),ARCHIVE_LORE_TITLE_FORMAT);
-    assert.equal(await page.locator('#stmb-profile-title-format-select option:checked').textContent(),titleFormatLabel(ARCHIVE_LORE_TITLE_FORMAT));
-    assert.equal(await page.locator('#stmb-profile-model').isVisible(),false);
+    assert.equal(await page.locator('#archive-lore-profile-title-format-select').inputValue(),ARCHIVE_LORE_TITLE_FORMAT);
+    assert.equal(await page.locator('#archive-lore-profile-title-format-select option:checked').textContent(),titleFormatLabel(ARCHIVE_LORE_TITLE_FORMAT));
+    assert.equal(await page.locator('#archive-lore-profile-model').isVisible(),false);
     assert.equal(await page.locator('.al-legacy-connection').count(),0, 'retired manual connection UI stays absent');
     await page.setViewportSize({width:390,height:900});
     await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
@@ -213,7 +213,7 @@ try{
     await page.locator('#lazy-prompt summary').click();await page.waitForFunction(()=>promptReads===1);
     await page.locator('#lazy-prompt summary').click();await page.locator('#lazy-prompt summary').click();assert.equal(await page.evaluate(()=>promptReads),1);
     await page.evaluate(()=>{current=false;finishPrompt('Stale prompt');});
-    assert.notEqual(await page.locator('#stmb-summary-prompt').textContent(),'Stale prompt');
+    assert.notEqual(await page.locator('#archive-lore-summary-prompt').textContent(),'Stale prompt');
     await page.evaluate(()=>current=true);await page.locator('#lazy-scene summary').click();await page.getByText('1234',{exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>sceneReads),1);
     await page.evaluate(()=>mountTools());

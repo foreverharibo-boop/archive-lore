@@ -31,7 +31,7 @@ function harness(profile, { response = { choices: [{ message: { content: 'Compac
     const settings = { defaultProfile: 0, profiles: [{ name: 'Other profile', connection: { api: 'openai', model: 'other-model' } }, profile], moduleSettings: { maxTokens: 1800 } };
     const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,
         console: { error() {}, warn() {} }, Error, MODULE_NAME: 'test',
-        extension_settings: { STMemoryBooks: settings }, oai_settings: { stream_openai: false, openai_max_tokens: 900 },
+        extension_settings: { ArchiveLore: settings }, oai_settings: { stream_openai: false, openai_max_tokens: 900 },
         getContext: () => context, getSelectedConnectionProfile, prepareConnectionProfileRequest,
         applyOpenRouterRoutingSettings, attachChatCompletionServiceError,
         getCurrentCompletionEndpoint: () => '/generate', getRequestHeaders: () => ({}),
@@ -42,7 +42,7 @@ function harness(profile, { response = { choices: [{ message: { content: 'Compac
         shouldForwardReverseProxy: () => false,
         parseCompletionResponse: async () => response,
         fetch: async (url, options) => { direct.push({ url, body: JSON.parse(options.body), headers: options.headers }); return { ok: true }; },
-        tr: (key, fallback) => key === 'STMemoryBooks_Compaction_Empty' ? '압축 결과가 빈 내용입니다.' : fallback,
+        tr: (key, fallback) => key === 'ArchiveLore_Compaction_Empty' ? '압축 결과가 빈 내용입니다.' : fallback,
         getCompactionPromptTemplate: () => template,
         getDefaultCompactionPromptTemplate: () => template,
         getCompactionEntryKindLabel: kind => kind,

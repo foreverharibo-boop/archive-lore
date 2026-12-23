@@ -16,7 +16,7 @@ test('message deletion maintains selection indexes without rolling back saved me
     const tracker = createMessageDeletionTracker();
     tracker.snapshot('chat', chat);
     chat.pop();
-    const book = { entries: { 0: { content: 'Saved memory', STMB_start: 0, STMB_end: 1 } } };
+    const book = { entries: { 0: { content: 'Saved memory', ARCHIVE_LORE_start: 0, ARCHIVE_LORE_end: 1 } } };
     const before = structuredClone(book);
     let handler, adjustment;
     const scope = {
@@ -54,11 +54,11 @@ test('retired saved switches are discarded while previews, branch copying and st
 });
 
 test('legacy ownership metadata is preserved during consolidation without narrator routing', () => {
-    const entries = [{ uid: 1, STMB_narratorOwnerIds: ['a'], STMB_narratorParticipantIds: ['a', 'b'] },
-        { uid: 2, STMB_narratorOwnerIds: ['c'] }];
+    const entries = [{ uid: 1, ARCHIVE_LORE_narratorOwnerIds: ['a'], ARCHIVE_LORE_narratorParticipantIds: ['a', 'b'] },
+        { uid: 2, ARCHIVE_LORE_narratorOwnerIds: ['c'] }];
     const before = structuredClone(entries);
     assert.deepEqual(collectNarratorSourceMetadata(entries, ['1']), {
-        STMB_narratorOwnerIds: ['a'], STMB_narratorParticipantIds: ['a', 'b'],
+        ARCHIVE_LORE_narratorOwnerIds: ['a'], ARCHIVE_LORE_narratorParticipantIds: ['a', 'b'],
     });
     assert.deepEqual(entries, before);
 });

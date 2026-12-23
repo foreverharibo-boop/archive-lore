@@ -26,7 +26,7 @@ export {
   isRegenerationOnlyPreset,
 };
 
-const MODULE_NAME = 'STMemoryBooks-ArcAnalysisPromptManager';
+const MODULE_NAME = 'ArchiveLore-ArcAnalysisPromptManager';
 const PROMPTS_FILE = FILE_NAMES.ARC_PROMPTS_FILE;
 
 // Preferred translation keys for built-in consolidation presets.
@@ -37,23 +37,23 @@ const BUILTIN_DISPLAY_NAMES = {
   },
   arc_default: {
     fallback: 'Multi-Consolidation Analysis',
-    key: 'STMemoryBooks_ArcPrompt_DisplayName_Default',
+    key: 'ArchiveLore_ArcPrompt_DisplayName_Default',
   },
   arc_alternate: {
     fallback: 'Single Consolidation Analysis',
-    key: 'STMemoryBooks_ArcPrompt_DisplayName_Alternate',
+    key: 'ArchiveLore_ArcPrompt_DisplayName_Alternate',
   },
   arc_tiny: {
     fallback: 'Tiny Consolidation Analysis',
-    key: 'STMemoryBooks_ArcPrompt_DisplayName_Tiny',
+    key: 'ArchiveLore_ArcPrompt_DisplayName_Tiny',
   },
   [GROUP_CHAT_CONSOLIDATION_PRESET_KEY]: {
     fallback: 'Group Chat Consolidation Analysis (Automatic)',
-    key: 'STMemoryBooks_ArcPrompt_DisplayName_GroupChat',
+    key: 'ArchiveLore_ArcPrompt_DisplayName_GroupChat',
   },
   [CONSOLIDATION_REGENERATION_PRESET_KEY]: {
     fallback: 'Regenerate Consolidation',
-    key: 'STMemoryBooks_ArcPrompt_DisplayName_Regenerate',
+    key: 'ArchiveLore_ArcPrompt_DisplayName_Regenerate',
   },
 };
 
@@ -210,11 +210,11 @@ async function saveOverrides(doc) {
     }),
   });
   if (!response.ok) {
-    const msg = translate("Failed to save consolidation prompts", "STMemoryBooks_ArcPromptManager_SaveFailed");
+    const msg = translate("Failed to save consolidation prompts", "ArchiveLore_ArcPromptManager_SaveFailed");
     throw new Error(`${msg}: ${response.statusText}`);
   }
   cachedOverrides = doc;
-  globalThis.window?.dispatchEvent(new CustomEvent("stmb-presets-updated"));
+  globalThis.window?.dispatchEvent(new CustomEvent("archive-lore-presets-updated"));
   console.log(`${MODULE_NAME}: Consolidation prompts saved`);
 }
 
@@ -450,7 +450,7 @@ export async function exportToJSON() {
  * @returns {Promise<void>}
  */
 export async function importFromJSON(jsonString) {
-  const obj = JSON.parse(jsonString);
+  const obj = convertLegacyMacros(convertLegacyData(JSON.parse(jsonString)));
   if (!validatePromptsFile(obj)) {
     throw new Error('Invalid consolidation prompts file structure.');
   }
@@ -464,3 +464,4 @@ export async function importFromJSON(jsonString) {
 export function clearCache() {
   cachedOverrides = null;
 }
+import {convertLegacyData,convertLegacyMacros} from './lore-namespace.js';

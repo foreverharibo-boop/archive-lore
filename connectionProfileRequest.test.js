@@ -21,7 +21,7 @@ function fixture(source = 'nanogpt') {
         },
     };
     const body = {
-        chat_completion_source: source, model: 'stmb-model', temperature: 0.4,
+        chat_completion_source: source, model: 'archive-lore-model', temperature: 0.4,
         messages: [{ role: 'user', content: 'Summarize this scene' }],
         max_tokens: 1200, stream: false,
     };
@@ -39,7 +39,7 @@ test('uses connected profile and its preset, overriding only generation fields',
     assert.equal(messages, body.messages);
     assert.equal(tokens, 1200);
     assert.deepEqual(options, { stream: false, signal, extractData: false, includePreset: true });
-    assert.equal(overrides.model, 'stmb-model');
+    assert.equal(overrides.model, 'archive-lore-model');
     assert.equal(overrides.temperature, 0.4);
     for (const field of ['chat_completion_source', 'custom_url', 'reverse_proxy', 'secret_id']) {
         assert.equal(Object.hasOwn(overrides, field), false);
@@ -98,7 +98,7 @@ for(const source of ['vertexai','makersuite'])test(`${source} schema override su
 
 test('active Custom profile owns its credentials instead of STMB routing fields', async () => {
     const { context, body, calls } = fixture('custom');
-    body.secret_id = 'stmb-keyless:explicit';
+    body.secret_id = 'archive-lore-keyless:explicit';
     await prepareConnectionProfileRequest(getSelectedConnectionProfile(context), body, null)();
     assert.equal(calls[0][0], 'active');
     assert.equal(Object.hasOwn(calls[0][4], 'secret_id'), false);
@@ -168,10 +168,10 @@ function senderHarness(context) {
 test('checked sender uses active connection even with a separate STMB preset and provider', async () => {
     const { context, calls: connectionCalls } = fixture();
     const { send, calls } = senderHarness(context);
-    await send({ api: 'openai', model: 'stmb-model', temperature: 0, prompt: 'scene', useChatCompletionService: true, chatCompletionPreset: 'ignored' });
+    await send({ api: 'openai', model: 'archive-lore-model', temperature: 0, prompt: 'scene', useChatCompletionService: true, chatCompletionPreset: 'ignored' });
     assert.equal(connectionCalls.length, 1);
     assert.equal(connectionCalls[0][0], 'active');
-    assert.equal(connectionCalls[0][4].model, 'stmb-model');
+    assert.equal(connectionCalls[0][4].model, 'archive-lore-model');
     assert.equal(connectionCalls[0][4].temperature, 0);
     assert.equal(connectionCalls[0][4].max_tokens, 1500);
     assert.equal(calls.length, 0);

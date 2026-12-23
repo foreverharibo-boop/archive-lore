@@ -5,7 +5,7 @@ import { entryAvailable, estimateTokens } from './lore-core.js';
 
 const context={key:'room-A',chatId:'chat-A',messages:[]};
 const memory=(uid,text,chatId='chat-A')=>({uid,comment:'Memory '+uid,content:text,
-    stmemorybooks:true,STMB_chatId:chatId,STMB_start:uid,STMB_end:uid});
+    archiveLoreMemory:true,ARCHIVE_LORE_chatId:chatId,ARCHIVE_LORE_start:uid,ARCHIVE_LORE_end:uid});
 const newEntry=data=>(data.entries[9]={uid:9});
 
 test('automatic core refresh defaults on in old and new chats, preserving explicit off outside simple mode',()=>{
@@ -17,14 +17,14 @@ test('automatic core refresh defaults on in old and new chats, preserving explic
 });
 
 test('a new room continues the old lorebook core and preserves user placement without a duplicate',async()=>{
-    const data={entries:{1:{...memory(1,'They began the journey.'),STMB_collectedAt:'2026-01-01',STMB_start:80,STMB_end:90}}};
+    const data={entries:{1:{...memory(1,'They began the journey.'),ARCHIVE_LORE_collectedAt:'2026-01-01',ARCHIVE_LORE_start:80,ARCHIVE_LORE_end:90}}};
     const original=await draftOverallCore({entries:Object.values(data.entries),context,request:async()=>({outline:'The journey began.'})});
     const core=applyOverallCore(data,context,original,newEntry);
     delete core.archiveLoreOverallCore.bookScoped;delete core.archiveLoreOverallCore.updatedAt;
     Object.assign(core,{position:4,order:42});
     const next={key:'room-B',chatId:'chat-B',messages:[]};
     assert.equal(materializeOverallCore(core,Object.values(data.entries),next).content,original.outline);
-    data.entries[2]={...memory(2,'They reached the coast.','chat-B'),STMB_start:0,STMB_end:0,STMB_collectedAt:'2026-01-02'};
+    data.entries[2]={...memory(2,'They reached the coast.','chat-B'),ARCHIVE_LORE_start:0,ARCHIVE_LORE_end:0,ARCHIVE_LORE_collectedAt:'2026-01-02'};
     const draft=await draftOverallCore({entries:Object.values(data.entries),context:next,entryIds:new Set(['2']),request:async(_system,payload)=>{
         assert.equal(payload.previousOutline,original.outline);
         assert.deepEqual(payload.memories,[{title:'Memory 2',text:'They reached the coast.'}]);
@@ -55,15 +55,15 @@ test('legacy per-room core duplicates remain stored but only one is rendered and
 test('copied branch cores and rebuild inputs exclude parent future even after the branch grows',async()=>{
     const parent={key:JSON.stringify(['char.png','parent']),chatId:'parent',messages:[
         {mes:'The voyage begins.',name:'Narrator'},{mes:'The ship sinks.',name:'Narrator'}]};
-    const data={entries:{0:{...memory(0,parent.messages[0].mes,'parent'),STMB_start:0,STMB_end:0}}};
+    const data={entries:{0:{...memory(0,parent.messages[0].mes,'parent'),ARCHIVE_LORE_start:0,ARCHIVE_LORE_end:0}}};
     const first=await draftOverallCore({entries:Object.values(data.entries),context:parent,request:async()=>({outline:'Voyage began.'})});
     applyOverallCore(data,parent,first,newEntry);
-    data.entries[1]={...memory(1,parent.messages[1].mes,'parent'),STMB_start:1,STMB_end:1};
+    data.entries[1]={...memory(1,parent.messages[1].mes,'parent'),ARCHIVE_LORE_start:1,ARCHIVE_LORE_end:1};
     const second=await draftOverallCore({entries:Object.values(data.entries),context:parent,entryIds:new Set(['1']),request:async()=>({outline:'Ship sank.'})});
     applyOverallCore(data,parent,second,newEntry);
     const original=structuredClone(data);
     const copy=trimOverallCoresForBranch(structuredClone(data),{parentChatId:'parent',messages:parent.messages.slice(0,1)});
-    for(const entry of Object.values(copy.entries))if(entry.STMB_chatId==='parent')entry.STMB_chatId='child';
+    for(const entry of Object.values(copy.entries))if(entry.ARCHIVE_LORE_chatId==='parent')entry.ARCHIVE_LORE_chatId='child';
     const child={key:JSON.stringify(['char.png','child']),chatId:'child',book:'Copy',branchCopies:{Copy:'parent'},messages:[parent.messages[0],{mes:'A calm day.',name:'Narrator'}]};
     assert.equal(materializeOverallCore(copy.entries[9],Object.values(copy.entries),child).content,'Voyage began.');
     const rebuilt=await draftOverallCore({entries:Object.values(copy.entries),context:child,request:async(_s,payload)=>{
@@ -119,7 +119,7 @@ test('overall core creates one lorebook entry and refreshes it from newly saved 
     assert.equal(materializeOverallCore(entry,Object.values(data.entries),context).disable,false);
     assert.equal(materializeOverallCore(entry,Object.values(data.entries),{...context,key:'room-B'}).content,first.outline);
     data.entries[2].content+='\n\nNew evidence';
-    data.entries[2].STMB_end=3;
+    data.entries[2].ARCHIVE_LORE_end=3;
     const second=await build();
     assert.deepEqual(calls[1],{previousOutline:first.outline,memories:[{title:'Memory 2',text:'New evidence'}]});
     assert.equal(applyOverallCore(data,context,second,()=>assert.fail('Must reuse the existing entry')),entry);

@@ -29,6 +29,7 @@ test('localized legacy consolidation resources and shipped English variants reti
 function manager(initial = null, readStatus = null) {
   let disk = structuredClone(initial), writes = 0;
   const scope = {
+    convertLegacyData,convertLegacyMacros,
     ...policy, retireStockPromptOverrides, getBuiltInArcPrompts, getDefaultArcPrompt,
     SCHEMA, FILE_NAMES, CONSOLIDATION_REGENERATION_PRESET_KEY, GROUP_CHAT_CONSOLIDATION_PRESET_KEY,
     structuredClone, Date, btoa, unescape, encodeURIComponent,
@@ -135,3 +136,4 @@ test('builtin selection retention is opt-in and does not change summary-manager 
   assert.equal(await retireStockPromptOverrides(doc, getBuiltInArcPrompts()), null);
   assert.equal((await retireStockPromptOverrides(doc)).defaultPresetKey, '');
 });
+import {convertLegacyData,convertLegacyMacros} from './lore-namespace.js';

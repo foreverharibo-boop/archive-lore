@@ -47,7 +47,7 @@ for(const explicit of [false,true])test(`real consolidation writer stores the si
     const snapshot=structuredClone(simpleSettings(saved).moduleSettings.summaryEntrySettings);
     // A resumed job keeps its captured settings even after simple mode is turned off.
     if(explicit)saved.moduleSettings.archiveLoreSimple.enabled=false;
-    const scope={simpleSettings,structuredClone,extension_settings:{STMemoryBooks:saved},console:{info(){}},
+    const scope={simpleSettings,structuredClone,extension_settings:{ArchiveLore:saved},console:{info(){}},
         normalizeLorebookEntrySettings:x=>x,computeLorebookEntryOrder:(s,n)=>s.orderMode==='manual'?s.orderValue:n,
         CONTROLLED_WORLD_INFO_DEFAULT_FIELDS:[],getWorldInfoDefaultValue:()=>null,
         getCompressionTitle:()=>'Combined',collectNarratorSourceMetadata:()=>({}),collectSummarySourceCharacterFilter:()=>null,

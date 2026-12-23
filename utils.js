@@ -19,7 +19,7 @@ import { DISPLAY_NAME_DEFAULTS, DISPLAY_NAME_I18N_KEYS, MEMORY_TIER_CACHE_REFRES
 import { translate } from '../../../i18n.js';
 import { escapeHtml } from '../../../utils.js';
 
-const MODULE_NAME = 'STMemoryBooks-Utils';
+const MODULE_NAME = 'ArchiveLore-Utils';
 const $ = window.jQuery;
 
 // Prefer the first selector that exists in the DOM
@@ -47,8 +47,8 @@ export function clampInt(n, min, max) {
 }
 
 export function markStmbPopup(popup) {
-    popup?.dlg?.classList?.add('stmb-popup');
-    if (globalThis.archiveLoreFork) applyNativeTheme(popup?.dlg, extension_settings.STMemoryBooks);
+    popup?.dlg?.classList?.add('archive-lore-popup');
+    if (globalThis.archiveLoreFork) applyNativeTheme(popup?.dlg, extension_settings.ArchiveLore);
     return popup;
 }
 
@@ -58,7 +58,7 @@ export function withGoBackButton(options = {}) {
         customButtons: [
             ...(Array.isArray(options.customButtons) ? options.customButtons : []),
             {
-                text: translate('Go back', 'STMemoryBooks_GoBack'),
+                text: translate('Go back', 'ArchiveLore_GoBack'),
                 result: POPUP_RESULT.CANCELLED,
                 classes: ['menu_button'],
             },
@@ -69,7 +69,7 @@ export function withGoBackButton(options = {}) {
 // Centralized DOM selectors - single source of truth
 export const SELECTORS = {
     extensionsMenu: '#extensionsMenu .list-group',
-    menuItem: '#stmb-menu-item',
+    menuItem: '#archive-lore-menu-item',
     chatContainer: '#chat',
     // API and model selectors for profile settings
     mainApi: '#main_api',
@@ -340,7 +340,7 @@ export function getCurrentMemoryBooksContext() {
 export function getArchiveLoreBookRoute() {
     if (!globalThis.archiveLoreFork) return null;
     const context = getContext();
-    return resolveBookPreference(simpleSettings(extension_settings.STMemoryBooks), {
+    return resolveBookPreference(simpleSettings(extension_settings.ArchiveLore), {
         chatBook: chat_metadata?.[METADATA_KEY] || '',
         characterBook: characters?.[this_chid]?.data?.extensions?.world || '',
         isGroup: !!context?.groupId,
@@ -378,15 +378,15 @@ export async function showLorebookSelectionPopup(currentLorebook = null, options
 
     // Check if lorebooks are available
     if (availableLorebooks.length === 0) {
-        toastr.error('No lorebooks found to select from.', 'STMemoryBooks');
+        toastr.error('No lorebooks found to select from.', 'ArchiveLore');
         return null;
     }
 
     const lorebookOptions = [
         currentLorebook && excludedLorebooks.has(currentLorebook)
-            ? `<option value="${escapeHtml(currentLorebook)}" selected disabled>${translate('Unavailable character Memory Book: {{name}}', 'STMemoryBooks_ManualLorebookUnavailableCharacterBook').replace('{{name}}', escapeHtml(currentLorebook))}</option>`
+            ? `<option value="${escapeHtml(currentLorebook)}" selected disabled>${translate('Unavailable character Memory Book: {{name}}', 'ArchiveLore_ManualLorebookUnavailableCharacterBook').replace('{{name}}', escapeHtml(currentLorebook))}</option>`
             : !currentLorebook
-            ? `<option value="" selected disabled>${translate('None selected', 'STMemoryBooks_NoneSelected')}</option>`
+            ? `<option value="" selected disabled>${translate('None selected', 'ArchiveLore_NoneSelected')}</option>`
             : '',
         ...availableLorebooks.map(name => {
         const selected = name === currentLorebook ? ' selected' : '';
@@ -413,13 +413,13 @@ export async function showLorebookSelectionPopup(currentLorebook = null, options
         if(globalThis.archiveLoreFork && getContext().chatMetadata !== originMetadata)throw new Error('채팅이 변경되었습니다. 해당 채팅에서 로어북을 다시 선택해 주세요.');
         const selectedLorebook = popup.dlg.querySelector('#al-storage-lorebook-select').value;
         if (!selectedLorebook) {
-            toastr.error(translate('Select Lorebook', 'STMemoryBooks_Button_SelectLorebook'), 'STMemoryBooks');
+            toastr.error(translate('Select Lorebook', 'ArchiveLore_Button_SelectLorebook'), 'ArchiveLore');
             return null;
         }
         if (excludedLorebooks.has(selectedLorebook)) {
             toastr.error(
-                translate('A character Memory Book cannot also be the main group Memory Book.', 'STMemoryBooks_ManualLorebookCharacterConflict'),
-                'STMemoryBooks',
+                translate('A character Memory Book cannot also be the main group Memory Book.', 'ArchiveLore_ManualLorebookCharacterConflict'),
+                'ArchiveLore',
             );
             return null;
         }
@@ -430,7 +430,7 @@ export async function showLorebookSelectionPopup(currentLorebook = null, options
             saveMetadataForCurrentContext();
             void eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT);
 
-            toastr.success(`저장할 로어북을 변경했어: ${selectedLorebook}`, 'STMemoryBooks');
+            toastr.success(`저장할 로어북을 변경했어: ${selectedLorebook}`, 'ArchiveLore');
             return selectedLorebook;
         } else {
             // Same lorebook selected, no need to save or show success
@@ -984,7 +984,7 @@ export function createStmbInFlightTask(label = 'STMB') {
         label: entry.label,
         epoch,
         signal: controller.signal,
-        abort: (reason = 'stmb-stop') => {
+        abort: (reason = 'archive-lore-stop') => {
             try {
                 controller.abort(reason);
             } catch { /* noop */ }
@@ -998,7 +998,7 @@ export function createStmbInFlightTask(label = 'STMB') {
  * Panic-stop: abort all tracked in-flight STMB tasks and advance the stop epoch.
  * Returns how many tasks were in-flight at the moment of stopping.
  */
-export function stmbStopAllInFlight(reason = 'stmb-stop') {
+export function stmbStopAllInFlight(reason = 'archive-lore-stop') {
     stmbStopEpoch++;
     const entries = Array.from(stmbInFlight.values());
     stmbInFlight.clear();

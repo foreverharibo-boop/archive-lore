@@ -45,7 +45,7 @@ test('missing name, missing lorebook, and rejected read retain a distinct failur
         const result = await scope.collectContext();
         assert.equal(result.previousMemories.length, 0);
         assert.equal(result.memoryFetchResult.readFailed, true);
-        assert.deepEqual(state.warnings, ['STMemoryBooks_Error_FailedToLoadSelectedLorebook']);
+        assert.deepEqual(state.warnings, ['ArchiveLore_Error_FailedToLoadSelectedLorebook']);
     }
 });
 
@@ -71,7 +71,7 @@ test('existing context keeps its latest records and partial-availability warning
 test('simple context follows the latest collected fragment without resending the accumulated day; ordinary mode keeps full content',async()=>{
     const data={entries:{}};
     const add=(uid,start,day,content)=>{
-        data.entries[uid]={uid,stmemorybooks:true,STMB_chatId:'chat',STMB_start:start,STMB_end:start+1,comment:day,content};
+        data.entries[uid]={uid,archiveLoreMemory:true,ARCHIVE_LORE_chatId:'chat',ARCHIVE_LORE_start:start,ARCHIVE_LORE_end:start+1,comment:day,content};
         appendSimpleDateMemory(data,uid,day,{id:'run',start:0,end:start+1});
     };
     add(0,0,'2028-11-12','Long earlier memory. '.repeat(500));

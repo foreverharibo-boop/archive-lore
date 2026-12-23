@@ -2,14 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {convertLegacyData} from './lore-namespace.js';
 import {draftOverallCore,applyOverallCore,materializeOverallCore,trimOverallCoresForBranch} from './lore-overall-core.js';
 import {appendSimpleDateMemory,finishSimpleDateBatch,simpleDateRestorations} from './lore-simple-date-memory.js';
 import {coreSource,upgradeOverallCoreEvidence,createCoreEvidenceUpgrade} from './lore-overall-core-evidence.js';
 
 const context={key:JSON.stringify(['char.png','parent']),chatId:'parent',messages:[
     {mes:'They sailed.',name:'Narrator'},{mes:'The ship sank.',name:'Narrator'}]};
-const memory=(uid,content,start,end,chat='parent')=>({uid,content,comment:'2026-01-01',stmemorybooks:true,
-    STMB_chatId:chat,STMB_start:start,STMB_end:end});
+const memory=(uid,content,start,end,chat='parent')=>({uid,content,comment:'2026-01-01',archiveLoreMemory:true,
+    ARCHIVE_LORE_chatId:chat,ARCHIVE_LORE_start:start,ARCHIVE_LORE_end:end});
 const create=data=>(data.entries[9]={uid:9});
 const build=(data,ctx,request,extra={})=>draftOverallCore({entries:Object.values(data.entries),context:ctx,request,...extra});
 
@@ -26,10 +27,10 @@ test('always-active collected and consolidated memories supply the core, without
     const data={entries:{
         0:{...memory(0,'Disabled original.',0,0),disable:true,disabledBySummaryId:'2'},
         1:{...memory(1,'Second disabled original.',1,1),disable:true,disabledBySummaryId:'2'},
-        2:{uid:2,comment:'Consolidated',content:'The voyage ended safely.',stmbCompression:true,constant:true,stmbSourceEntryUids:['0','1'],STMB_chatId:'parent'},
+        2:{uid:2,comment:'Consolidated',content:'The voyage ended safely.',archiveLoreCompression:true,constant:true,archiveLoreSourceEntryUids:['0','1'],ARCHIVE_LORE_chatId:'parent'},
         3:{...memory(3,'A new destination.',1,1),constant:true},
         4:{uid:4,comment:'Character',content:'Unrelated character definition.',constant:true},
-        5:{...memory(5,'Side preferences.',1,1),constant:true,STMB_sidePromptHistory:{key:'side'}},
+        5:{...memory(5,'Side preferences.',1,1),constant:true,ARCHIVE_LORE_sidePromptHistory:{key:'side'}},
     }};
     const before=structuredClone(data);
     const draft=await build(data,context,async(_s,payload)=>{
@@ -44,10 +45,10 @@ test('always-active collected and consolidated memories supply the core, without
 test('same-date collection after a branch reaches core without the parent future and can be undone',async()=>{
     const data={entries:{0:memory(0,'They sailed.',0,0)}};
     applyOverallCore(data,context,await build(data,context,async()=>({outline:'The voyage began.'})),create);
-    data.entries[0].content+='\n\nThe ship sank.';data.entries[0].STMB_end=1;
+    data.entries[0].content+='\n\nThe ship sank.';data.entries[0].ARCHIVE_LORE_end=1;
     applyOverallCore(data,context,await build(data,context,async()=>({outline:'The ship sank.'})),create);
     const copy=trimOverallCoresForBranch(structuredClone(data),{parentChatId:'parent',messages:context.messages.slice(0,1)});
-    copy.entries[0].STMB_chatId='child';
+    copy.entries[0].ARCHIVE_LORE_chatId='child';
     const child={key:JSON.stringify(['char.png','child']),chatId:'child',messages:[context.messages[0],
         {mes:'A different course.',name:'Narrator'},{mes:'They reached land.',name:'Narrator'}]};
     const run={id:'child-run',start:2,end:2};
@@ -68,7 +69,7 @@ test('same-date collection after a branch reaches core without the parent future
 });
 
 test('already-appended legacy branch memory recovers its verified child additions without parent future',async()=>{
-    const {data,child}=JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url)));
+    const {data,child}=convertLegacyData(JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url))));
     let calls=0;
     const draft=await build(data,child,async(_s,payload)=>{
         calls++;assert.match(JSON.stringify(payload),/They reached land/);
@@ -81,7 +82,7 @@ test('already-appended legacy branch memory recovers its verified child addition
 });
 
 test('legacy evidence migration survives title edits without changing source bodies or their undo snapshots',()=>{
-    const {data,child}=JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url)));
+    const {data,child}=convertLegacyData(JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url))));
     const source=structuredClone(data.entries[0]),restored=simpleDateRestorations(source);
     assert.equal(upgradeOverallCoreEvidence(data),true);
     assert.deepEqual(data.entries[0],source);
@@ -97,7 +98,7 @@ test('legacy evidence migration survives title edits without changing source bod
 });
 
 test('legacy evidence that no longer verifies is not silently upgraded or trusted',()=>{
-    const {data,child}=JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url)));
+    const {data,child}=convertLegacyData(JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url))));
     data.entries[0].content='A different story.';
     const before=structuredClone(data);
     assert.equal(upgradeOverallCoreEvidence(data),false);
@@ -114,7 +115,7 @@ test('title edits during a draft do not block its save or cause another AI reque
 });
 
 test('verified legacy child slices survive title edits and another branch without the forbidden parent events',async()=>{
-    const {data,child}=JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url)));
+    const {data,child}=convertLegacyData(JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url))));
     upgradeOverallCoreEvidence(data);
     const draft=await build(data,child,async()=>({outline:'The voyage reached land.'}));
     applyOverallCore(data,child,draft,create);
@@ -123,7 +124,7 @@ test('verified legacy child slices survive title edits and another branch withou
     assert.equal(materializeOverallCore(data.entries[9],rows,child)?.content,draft.outline);
     assert.equal(coreSource(data.entries[0],draft.refs)?.content,'They sailed.\n\nThey reached land.');
     const copy=trimOverallCoresForBranch(structuredClone(data),{parentChatId:'child',messages:child.messages});
-    copy.entries[0].STMB_chatId='grandchild';
+    copy.entries[0].ARCHIVE_LORE_chatId='grandchild';
     const grandchild={...child,key:JSON.stringify(['char.png','grandchild']),chatId:'grandchild'};
     await build(copy,grandchild,async(_s,payload)=>{
         assert.match(JSON.stringify(payload),/They reached land/);
@@ -159,7 +160,7 @@ test('a branch with no safe parent prefix still collects its own new daily entry
 });
 
 test('evidence migration persists once under the book write lane and retries failed saves',async()=>{
-    const {data}=JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url)));
+    const {data}=convertLegacyData(JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-legacy-append.json',import.meta.url))));
     let saved=structuredClone(data),inLane=false,loads=0,saves=0,fail=true;
     const upgrade=createCoreEvidenceUpgrade({
         writeLane:async(name,work)=>{assert.equal(name,'Book');assert.equal(inLane,false);inLane=true;try{return await work();}finally{inLane=false;}},

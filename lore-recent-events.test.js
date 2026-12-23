@@ -31,7 +31,7 @@ test('current room uses hiding flags; the same book in another room carries save
 });
 
 test('current-room events win the unchanged recent budget and inherited source numbers do not reorder new events',async()=>{
-    const old=fixture();old.entry.STMB_collectedAt='2026-01-01T00:00:00Z';
+    const old=fixture();old.entry.ARCHIVE_LORE_collectedAt='2026-01-01T00:00:00Z';
     const messages=[{mes:'They arrived at their destination.',name:'Narrator',send_date:'new',is_system:true}];
     const key='new-room',text=messages[0].mes;
     const current={id:'book:1',book:'book',entry:{uid:1,content:text,comment:'Arrival',
@@ -51,7 +51,7 @@ test('current-room events win the unchanged recent budget and inherited source n
 });
 
 test('inherited rooms use saved collection chronology, not unrelated message counts, and corrupt metadata stays excluded',()=>{
-    const a=fixture(),b=fixture();a.entry.STMB_collectedAt='2025-01-01';b.entry.STMB_collectedAt='2026-01-01';
+    const a=fixture(),b=fixture();a.entry.ARCHIVE_LORE_collectedAt='2025-01-01';b.entry.ARCHIVE_LORE_collectedAt='2026-01-01';
     b.meta.key='later-room';b.entry.uid=1;b.row.id='book:1';
     const units=recentEventCandidates([a.row,b.row],{key:'new',messages:[]}).units;
     assert.equal(units[0].sourceKey,'later-room');
@@ -204,5 +204,5 @@ test('actual native compiler captures original fingerprints and entry save retai
     const f=fixture(),entry={};
     populate(entry,{content:f.content,metadata:{sceneRange:'0-7',chatId:'chat',[EVENT_FIELD]:f.meta}},'Title',{});
     assert.deepEqual(entry[EVENT_FIELD],f.meta);assert.notEqual(entry[EVENT_FIELD],f.meta);
-    assert.equal(entry.content,f.content);assert.equal(entry.STMB_end,7);
+    assert.equal(entry.content,f.content);assert.equal(entry.ARCHIVE_LORE_end,7);
 });

@@ -3,7 +3,7 @@
 
 import { CONSOLIDATION_REGENERATION_PRESET_KEY } from './constants.js';
 
-export const SIDE_PROMPT_REGENERATION_METADATA_KEY = 'STMB_sidePromptRegeneration';
+export const SIDE_PROMPT_REGENERATION_METADATA_KEY = 'ARCHIVE_LORE_sidePromptRegeneration';
 export const SIDE_PROMPT_REGENERATION_SNAPSHOT_VERSION = 2;
 export const LEGACY_SIDE_PROMPT_REGENERATION_SNAPSHOT_VERSION = 1;
 
@@ -109,12 +109,12 @@ export function buildRegenerationIndexes(lorebookData) {
     };
 
     for (const candidate of entries) {
-        if (candidate?.stmbCompression !== true && getEntryTier(candidate) <= 0) continue;
+        if (candidate?.archiveLoreCompression !== true && getEntryTier(candidate) <= 0) continue;
         const candidateUid = getEntryUid(candidate);
         if (candidateUid === null) continue;
 
-        if (Array.isArray(candidate.stmbSourceEntryUids)) {
-            for (const sourceUid of candidate.stmbSourceEntryUids) {
+        if (Array.isArray(candidate.archiveLoreSourceEntryUids)) {
+            for (const sourceUid of candidate.archiveLoreSourceEntryUids) {
                 addParent(String(sourceUid), candidate);
             }
         }
@@ -146,21 +146,21 @@ export function getEntryByUid(lorebookData, uid, indexes = null) {
 
 export function getEntryTier(entry) {
     if (!entry || typeof entry !== 'object') return 0;
-    if (entry.stmbCompression === true) return null;
-    if (entry.stmbSummary === true) {
-        const tier = Number(entry.stmbSummaryTier);
+    if (entry.archiveLoreCompression === true) return null;
+    if (entry.archiveLoreSummary === true) {
+        const tier = Number(entry.archiveLoreSummaryTier);
         return Number.isFinite(tier) && tier > 0 ? Math.trunc(tier) : 1;
     }
-    if (entry.stmbArc === true) return 1;
+    if (entry.archiveLoreArc === true) return 1;
     return CONSOLIDATION_TYPE_TIERS[String(entry.type || '').trim().toLowerCase()] || 0;
 }
 
 export function isBaseMemoryEntry(entry) {
-    return !!entry && entry.stmemorybooks === true && getEntryTier(entry) === 0;
+    return !!entry && entry.archiveLoreMemory === true && getEntryTier(entry) === 0;
 }
 
 export function extractEntrySequenceNumber(entry) {
-    const directValue = entry?.STMB_canonicalMemoryNumber ?? entry?.STMB_memoryNumber;
+    const directValue = entry?.ARCHIVE_LORE_canonicalMemoryNumber ?? entry?.ARCHIVE_LORE_memoryNumber;
     const direct = Number(directValue);
     if (directValue !== undefined && directValue !== null && directValue !== '' &&
         Number.isFinite(direct) && direct >= 0) {
@@ -244,8 +244,8 @@ export function hasSequenceNumberPlaceholder(titleFormat) {
 }
 
 export function getConsolidationSourceUids(entry, lorebookData, indexes = null) {
-    const explicit = Array.isArray(entry?.stmbSourceEntryUids)
-        ? entry.stmbSourceEntryUids.map(String).filter(Boolean)
+    const explicit = Array.isArray(entry?.archiveLoreSourceEntryUids)
+        ? entry.archiveLoreSourceEntryUids.map(String).filter(Boolean)
         : [];
     if (explicit.length > 0) {
         return { uids: Array.from(new Set(explicit)), source: 'stored' };
@@ -278,11 +278,11 @@ export function findActiveParentConsolidations(entry, lorebookData, indexes = nu
     }
     const parents = [];
     for (const candidate of Object.values(lorebookData?.entries || {})) {
-        if (candidate?.stmbCompression !== true && getEntryTier(candidate) <= 0) continue;
+        if (candidate?.archiveLoreCompression !== true && getEntryTier(candidate) <= 0) continue;
         const candidateUid = getEntryUid(candidate);
         if (candidateUid === null) continue;
-        const linked = Array.isArray(candidate.stmbSourceEntryUids)
-            && candidate.stmbSourceEntryUids.some(uid => String(uid) === entryUid);
+        const linked = Array.isArray(candidate.archiveLoreSourceEntryUids)
+            && candidate.archiveLoreSourceEntryUids.some(uid => String(uid) === entryUid);
         const legacyLinked = String(entry?.disabledBySummaryId ?? '') === candidateUid;
         if (linked || legacyLinked) parents.push(candidate);
     }
@@ -304,10 +304,10 @@ export function getRegenerationEligibility(entry, lorebookData, indexes = null) 
             snapshot,
         };
     }
-    if (!entry || entry.stmemorybooks !== true) {
+    if (!entry || entry.archiveLoreMemory !== true) {
         return { eligible: false, reason: 'not-memory' };
     }
-    if (entry.stmbCompression === true) {
+    if (entry.archiveLoreCompression === true) {
         const activeParents = findActiveParentConsolidations(entry, lorebookData, indexes);
         if (activeParents.length > 0) return { eligible: false, reason: 'active-parent', activeParents };
         const sourceResult = getConsolidationSourceUids(entry, lorebookData, indexes);
@@ -349,8 +349,8 @@ export function getRegenerationEligibility(entry, lorebookData, indexes = null) 
         };
     }
 
-    const start = Number(entry.STMB_start);
-    const end = Number(entry.STMB_end);
+    const start = Number(entry.ARCHIVE_LORE_start);
+    const end = Number(entry.ARCHIVE_LORE_end);
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) {
         return { eligible: false, reason: 'missing-range', tier: 0, sequenceNumber };
     }
@@ -404,7 +404,7 @@ export function fingerprintRegenerationValue(value) {
                 .map(key => [key, normalize(value[key])]),
         );
     };
-    return JSON.stringify(normalize(value));
+    return JSON.stringify(normalize(legacyFingerprintData(value)));
 }
 
 export function fingerprintRegenerationEntry(entry) {
@@ -443,12 +443,12 @@ export function focusRegenerationSetting(root, controlId, options = {}) {
     control.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     control.focus?.({ preventScroll: true });
     const highlightTarget = control.closest?.('label') || control;
-    highlightTarget.classList?.add?.('stmb-setting-focus-highlight');
+    highlightTarget.classList?.add?.('archive-lore-setting-focus-highlight');
     const removeDelay = Number.isFinite(Number(options.removeDelay))
         ? Number(options.removeDelay)
         : 4000;
     const schedule = typeof options.schedule === 'function' ? options.schedule : setTimeout;
-    schedule(() => highlightTarget.classList?.remove?.('stmb-setting-focus-highlight'), removeDelay);
+    schedule(() => highlightTarget.classList?.remove?.('archive-lore-setting-focus-highlight'), removeDelay);
     return true;
 }
 
@@ -483,29 +483,29 @@ export function normalizeConsolidationRegenerationResponse(value) {
 
 export function hasLinkedManualGroupMetadata(entry) {
     return !!(
-        entry?.STMB_inclusionGroup ||
-        entry?.STMB_canonicalLorebook ||
-        entry?.STMB_canonicalEntryUid !== undefined
+        entry?.ARCHIVE_LORE_inclusionGroup ||
+        entry?.ARCHIVE_LORE_canonicalLorebook ||
+        entry?.ARCHIVE_LORE_canonicalEntryUid !== undefined
     );
 }
 
 export function isCanonicalLinkedGroupMemory(entry, lorebookName) {
     if (!isBaseMemoryEntry(entry) || !hasLinkedManualGroupMetadata(entry)) return false;
-    if (entry.STMB_canonical === true) return true;
-    if (entry.STMB_canonical === false) return false;
+    if (entry.ARCHIVE_LORE_canonical === true) return true;
+    if (entry.ARCHIVE_LORE_canonical === false) return false;
 
-    const canonicalLorebook = String(entry.STMB_canonicalLorebook || '').trim();
+    const canonicalLorebook = String(entry.ARCHIVE_LORE_canonicalLorebook || '').trim();
     return !!canonicalLorebook && canonicalLorebook === String(lorebookName || '').trim();
 }
 
 export function isLinkedManualGroupEntry(sourceEntry, candidateEntry, sourceLorebookName) {
-    const inclusionGroup = String(sourceEntry?.STMB_inclusionGroup || '').trim();
-    const canonicalUid = String(sourceEntry?.STMB_canonicalEntryUid ?? sourceEntry?.uid ?? '').trim();
+    const inclusionGroup = String(sourceEntry?.ARCHIVE_LORE_inclusionGroup || '').trim();
+    const canonicalUid = String(sourceEntry?.ARCHIVE_LORE_canonicalEntryUid ?? sourceEntry?.uid ?? '').trim();
     const canonicalLorebook = String(
-        sourceEntry?.STMB_canonicalLorebook || sourceLorebookName || '',
+        sourceEntry?.ARCHIVE_LORE_canonicalLorebook || sourceLorebookName || '',
     ).trim();
-    const candidateCanonicalUid = String(candidateEntry?.STMB_canonicalEntryUid ?? '').trim();
-    const candidateCanonicalLorebook = String(candidateEntry?.STMB_canonicalLorebook || '').trim();
+    const candidateCanonicalUid = String(candidateEntry?.ARCHIVE_LORE_canonicalEntryUid ?? '').trim();
+    const candidateCanonicalLorebook = String(candidateEntry?.ARCHIVE_LORE_canonicalLorebook || '').trim();
     const hasCanonicalIdentity = !!canonicalUid && !!canonicalLorebook &&
         !!candidateCanonicalUid && !!candidateCanonicalLorebook;
     const sameCanonicalIdentity = hasCanonicalIdentity &&
@@ -514,7 +514,7 @@ export function isLinkedManualGroupEntry(sourceEntry, candidateEntry, sourceLore
 
     if (
         inclusionGroup &&
-        String(candidateEntry?.STMB_inclusionGroup || '').trim() === inclusionGroup
+        String(candidateEntry?.ARCHIVE_LORE_inclusionGroup || '').trim() === inclusionGroup
     ) {
         return hasCanonicalIdentity ? sameCanonicalIdentity : true;
     }
@@ -544,7 +544,7 @@ export function applyRegenerationReplacement(entry, review, options = {}) {
         ? options.sourceUids.map(String)
         : [];
     if (sourceUids.length > 0) {
-        entry.stmbSourceEntryUids = [...sourceUids];
+        entry.archiveLoreSourceEntryUids = [...sourceUids];
     }
     clearStaleParentDisableState(entry, options.lorebookData);
     return entry;
@@ -556,7 +556,7 @@ export function isRegenerationSourceChatCurrent(
     currentChatId,
     currentLorebookNames,
 ) {
-    const storedChatId = entry?.STMB_chatId;
+    const storedChatId = entry?.ARCHIVE_LORE_chatId;
     if (
         storedChatId !== undefined &&
         storedChatId !== null &&
@@ -571,3 +571,4 @@ export function isRegenerationSourceChatCurrent(
             .filter(Boolean),
     ).has(String(lorebookName || '').trim());
 }
+import {legacyFingerprintData} from './lore-namespace.js';

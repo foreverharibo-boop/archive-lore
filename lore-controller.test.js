@@ -56,7 +56,7 @@ for(const enabled of [false,true])test(`shared overall core stays outside recall
     if(enabled)f.host.lookupStates=async()=>({states:[{id:'maren',type:'person',subject:'Maren',aliases:['Maren'],
         facet:'role',status:'Retired',description:'No longer at the palace.',history:[]}],books:new Map()});
     const context={...f.host.context(),chatId:'first'};
-    f.book={entries:{0:{uid:0,comment:'Start',content:'The original story begins.',stmemorybooks:true,STMB_chatId:'first'}}};
+    f.book={entries:{0:{uid:0,comment:'Start',content:'The original story begins.',archiveLoreMemory:true,ARCHIVE_LORE_chatId:'first'}}};
     const outline='Maren left the palace. '.repeat(70).trim();
     const draft=await draftOverallCore({entries:Object.values(f.book.entries),context,request:async()=>({outline})});
     applyOverallCore(f.book,context,draft,f.host.newEntry);
@@ -130,7 +130,7 @@ for(const generousRecall of [false,true])test(`completed return is atomic with a
     f.book={entries:{
         0:{uid:0,comment:'Expenses',content:'Morgan paid to clean the borrowed raincoat.'},
         1:{uid:1,comment:'Monday',content:'Morgan brought the coat back to Lee. Lee took the hanger and put the coat in his locker.'},
-        2:{uid:2,comment:'Excluded',content:'PRIVATE unrelated outcome.',STMB_sidePromptHistory:{templateKey:'private'}},
+        2:{uid:2,comment:'Excluded',content:'PRIVATE unrelated outcome.',ARCHIVE_LORE_sidePromptHistory:{templateKey:'private'}},
     }};
     f.config={excludedSidePromptKeys:['private']};
     let planners=0,selectors=0;
@@ -157,7 +157,7 @@ for(const generousRecall of [false,true])test(`completed return is atomic with a
 });
 for(const mode of ['dialogue','questions','embedding'])test(`generous recall includes related background, respects side exclusions and bypasses plain embedding in ${mode}`,async()=>{
     const f=fixture();f.config={mode,generousRecall:true,candidateCount:2,excludedSidePromptKeys:['private'],selectionFocus:['meaning'],injectionTokens:3000};
-    f.book={entries:{0:{uid:0,content:'They had a reassuring hospital visit.'},1:{uid:1,content:'She liked having him beside her at the hospital.'},2:{uid:2,content:'PRIVATE record.',STMB_sidePromptHistory:{templateKey:'private'}}}};
+    f.book={entries:{0:{uid:0,content:'They had a reassuring hospital visit.'},1:{uid:1,content:'She liked having him beside her at the hospital.'},2:{uid:2,content:'PRIVATE record.',ARCHIVE_LORE_sidePromptHistory:{templateKey:'private'}}}};
     let selectors=0;
     f.host.ask=async(_p,system,data)=>{
         assert(!JSON.stringify(data).includes('PRIVATE'));
@@ -594,10 +594,10 @@ test('cached server indexing yields to other requests and does not reread contex
 test('native Memory Books entries index without legacy metadata; cache skips unchanged and constant records',async()=>{
     const f=fixture();
     f.book={entries:{
-        0:{uid:0,stmemorybooks:true,comment:'[001] First',content:'An established event.',constant:false},
-        1:{uid:1,stmemorybooks:true,comment:'Relationship',content:'Married.',constant:false},
-        2:{uid:2,stmemorybooks:true,content:'Always included core fact.',constant:true},
-        3:{uid:3,stmemorybooks:true,content:'Disabled fact.',disable:true},
+        0:{uid:0,archiveLoreMemory:true,comment:'[001] First',content:'An established event.',constant:false},
+        1:{uid:1,archiveLoreMemory:true,comment:'Relationship',content:'Married.',constant:false},
+        2:{uid:2,archiveLoreMemory:true,content:'Always included core fact.',constant:true},
+        3:{uid:3,archiveLoreMemory:true,content:'Disabled fact.',disable:true},
     }};
     await f.controller.index();assert.equal(f.calls.filter(x=>x==='document').length,2);
     await f.controller.index();assert.equal(f.calls.filter(x=>x==='document').length,2);
@@ -768,8 +768,8 @@ for (const mode of ['dialogue','questions','embedding']) test(`side search exclu
     const f=fixture();f.config={mode,excludedSidePromptKeys:['private']};
     f.book={entries:{
         0:{uid:0,content:'PUBLIC hospital memory.'},
-        1:{uid:1,content:'PRIVATE side record.',STMB_sidePromptHistory:{templateKey:'private'}},
-        2:{uid:2,constant:true,content:'PRIVATE constant side.',STMB_sidePromptRegeneration:{templateKey:'private'}},
+        1:{uid:1,content:'PRIVATE side record.',ARCHIVE_LORE_sidePromptHistory:{templateKey:'private'}},
+        2:{uid:2,constant:true,content:'PRIVATE constant side.',ARCHIVE_LORE_sidePromptRegeneration:{templateKey:'private'}},
         3:{uid:3,constant:true,content:'PUBLIC core.'},
     }};
     const before=structuredClone(f.book);await f.controller.index();
@@ -797,7 +797,7 @@ for(const mode of ['dialogue','questions','embedding'])for(const generousRecall 
     const f=fixture();f.config={mode,generousRecall,excludedSidePromptKeys:['private'],selectionFocus:['meaning']};
     if(scenario==='core')f.book={entries:{0:{uid:0,constant:true,content:'Always retained core.'}}};
     if(scenario==='excluded'){
-        f.book={entries:{0:{uid:0,content:'Private memory.',STMB_sidePromptHistory:{templateKey:'private'}},1:{uid:1,content:'Disabled memory.',disable:true},2:{uid:2,content:'   '}}};
+        f.book={entries:{0:{uid:0,content:'Private memory.',ARCHIVE_LORE_sidePromptHistory:{templateKey:'private'}},1:{uid:1,content:'Disabled memory.',disable:true},2:{uid:2,content:'   '}}};
         await f.controller.index();f.calls.length=0;
     }
     if(scenario==='unindexed')f.book={entries:{0:{uid:0,content:'A real memory awaiting indexing.'}}};

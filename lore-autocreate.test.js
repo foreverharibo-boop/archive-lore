@@ -18,7 +18,7 @@ function harness({mode='chat',name='',enabled=true,manual=false,group=false}={})
   translate:s=>s,console:{log(){},warn(){},error(){}},toastr:{success(){}},document:{querySelector:()=>null},$:()=>({addClass(){}}),
   createNewWorldInfo:async name=>{calls.push(['create',name]);worlds.push(name);return true;},
   saveMetadata:async()=>calls.push(['metadata']),getRequestHeaders:()=>({}),fetch:async(url,options)=>{calls.push(['request',url,JSON.parse(options.body)]);return{ok:true};},
-  extension_settings:{STMemoryBooks:settings},getArchiveLoreBookRoute:()=>route && {...route,name:route.mode==='character'?character.data.extensions.world||route.name:route.mode==='chat'?ctx.chatMetadata.world_info||route.name:route.name},
+  extension_settings:{ArchiveLore:settings},getArchiveLoreBookRoute:()=>route && {...route,name:route.mode==='character'?character.data.extensions.world||route.name:route.mode==='chat'?ctx.chatMetadata.world_info||route.name:route.name},
   loadWorldInfo:async name=>{calls.push(['load',name]);return{entries:{}};},getDefaultRetryText:()=>'',getSceneMarkers:()=>({}),
   getCurrentManualLorebookResolution:()=>({lorebookName:'',source:'none'}),showLorebookRecoveryPopup:async()=>({type:'handled',error:'select'}),tr:(_k,f)=>f,
  };

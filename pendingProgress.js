@@ -29,7 +29,7 @@ export function validatePendingProgress(record, current, hash) {
         || typeof record.origin.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(record.origin.fingerprint)) return 'invalid';
     if (!current || record.chatKey !== current.chatKey || !current.loaded) return 'chat';
     if (!record.origin.integrity || record.origin.integrity !== current.metadata?.integrity) return 'identity';
-    const markers = current.metadata?.STMemoryBooks || {};
+    const markers = current.metadata?.ArchiveLore || {};
     if (record.invalidated || (record.origin.revision || '') !== (markers.progressRevision || '')) return 'marker';
     if (record.origin.fingerprint !== progressFingerprint(current.messages, record.end, hash)) return 'messages';
     const previous = record.origin.highest;
@@ -137,8 +137,8 @@ export function createPendingProgressController({ settings, current, hash, persi
                 throw new Error('Progress save could not be verified');
             }
         }
-        if (records.some(record => !Number.isFinite(saved.metadata.STMemoryBooks?.highestMemoryProcessed)
-            || saved.metadata.STMemoryBooks.highestMemoryProcessed < record.end)) {
+        if (records.some(record => !Number.isFinite(saved.metadata.ArchiveLore?.highestMemoryProcessed)
+            || saved.metadata.ArchiveLore.highestMemoryProcessed < record.end)) {
             const error = new Error('Progress marker has not been saved');
             error.code = 'marker';
             throw error;
@@ -149,7 +149,7 @@ export function createPendingProgressController({ settings, current, hash, persi
         let check = checkCurrent(records);
         if (check.reason) return { status: check.reason === 'busy' ? 'pending' : 'conflict', reason: check.reason };
         const target = Math.max(...records.map(record => record.end));
-        const markers = check.live.metadata.STMemoryBooks || {};
+        const markers = check.live.metadata.ArchiveLore || {};
         const alreadyApplied = Number.isFinite(markers.highestMemoryProcessed) && markers.highestMemoryProcessed >= target;
         try {
             let verified = false;
@@ -161,12 +161,12 @@ export function createPendingProgressController({ settings, current, hash, persi
                 // No await between final identity check, mutation, and invoking core save.
                 check = checkCurrent(records);
                 if (check.reason) return { status: 'conflict', reason: check.reason };
-                const latestMarkers = check.live.metadata.STMemoryBooks || {};
-                check.live.metadata.STMemoryBooks = {
+                const latestMarkers = check.live.metadata.ArchiveLore || {};
+                check.live.metadata.ArchiveLore = {
                     ...latestMarkers,
                     highestMemoryProcessed: Math.max(target, Number.isFinite(latestMarkers.highestMemoryProcessed) ? latestMarkers.highestMemoryProcessed : -1),
                 };
-                delete check.live.metadata.STMemoryBooks.highestMemoryProcessedManuallySet;
+                delete check.live.metadata.ArchiveLore.highestMemoryProcessedManuallySet;
                 await saveCurrent(check.live);
                 await verify(records);
             }

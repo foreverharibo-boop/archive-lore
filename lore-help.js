@@ -3,9 +3,9 @@ import { helpFor } from './lore-help-catalog.js';
 
 const SURFACE='.al-fork-surface,.al-search-tools,.al-fork-settings,.al-settings,.al-settings-dialog,.al-help-surface';
 const CONTROL='input:not([type=hidden]):not([type=file]),select,textarea';
-const MARKER='[id^="stmb-"],[data-memory-reminder],#al-native-connection';
+const MARKER='[id^="archive-lore-"],[data-memory-reminder],#al-native-connection';
 const OWN='[data-al-help],.al-help-switch';
-const SAFE_NOTE='[data-i18n],.al-feature-card>small,.al-home-intro,.stmb-help-drawer,.al-native-connection>small,label:has(#al-native-connection)>small';
+const SAFE_NOTE='[data-i18n],.al-feature-card>small,.al-home-intro,.archive-lore-help-drawer,.al-native-connection>small,label:has(#al-native-connection)>small';
 
 /** One observer for newly mounted setting panels. No polling, network or chat scans. */
 export function installSettingsHelp({document:doc=globalThis.document,read,write}) {

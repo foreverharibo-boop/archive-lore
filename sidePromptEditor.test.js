@@ -25,7 +25,7 @@ function harness(enabled) {
   toastr:{error:msg=>errors.push(msg),info(){},success(){}},console,
   Popup:class{
    constructor(content){html.push(content);this.dlg={querySelector:selector=>{
-    const id=selector.slice(1), prefix=id.startsWith('stmb-sp-edit')?'stmb-sp-edit':'stmb-sp-new';
+    const id=selector.slice(1), prefix=id.startsWith('archive-lore-sp-edit')?'archive-lore-sp-edit':'archive-lore-sp-new';
     if(!content.includes(`id="${id}"`))return null;
     const suffix=id.slice(prefix.length),values={'-name':'Edited name','-prompt':'Updated instructions','-response-format':'Plain text',
      '-lb-target-select':'__memory__','-write-mode':'refresh','-lb-mode':'blue','-lb-position':'0','-lb-order-value':'100','-lb-entry-keywords':'relationship'};
@@ -47,9 +47,9 @@ for(const enabled of [true,false])test(`saving simplified editor preserves outsi
  assert.equal(result.triggers.onAfterMemory.enabled,true);
  assert.equal(result.triggers.onInterval,undefined);
  assert(!h.html[0].includes('trg-interval'));assert(!h.html[0].includes('interval-container'));
- assert(!/id="stmb-sp-edit-(enabled|save-all-versions|trg-manual|prev-mem-count|ac-enabled|override-enabled|lb-entry-title-override)"/.test(h.html[0]));
+ assert(!/id="archive-lore-sp-edit-(enabled|save-all-versions|trg-manual|prev-mem-count|ac-enabled|override-enabled|lb-entry-title-override)"/.test(h.html[0]));
  assert.equal((h.html[0].match(/class="al-side-heading"/g)||[]).length,2);
- assert(h.html[0].includes('id="stmb-sp-edit-lb-target-select"'));
+ assert(h.html[0].includes('id="archive-lore-sp-edit-lb-target-select"'));
 });
 test('new editor works without removed controls and leaves activation to the outer power button',async()=>{
  const h=harness();await h.scope.openNewTemplate({});
@@ -63,7 +63,7 @@ test('Run now is accessible and disabled with power off',()=>{
  const scope={Handlebars};vm.createContext(scope);
  vm.runInContext(templateSource.replace(/import .*?;\n/,'').replace('export const sidePromptsTableTemplate =','globalThis.render ='),scope);
  const render=enabled=>scope.render({items:[{key:'a',name:'A',enabled}]});
- assert.match(render(true),/stmb-sp-action-run[^>]*aria-label="지금 실행"\s*>/);
- assert.match(render(false),/stmb-sp-action-run[^>]*disabled/);
- assert(!render(true).includes('stmb-sp-special-mode'));
+ assert.match(render(true),/archive-lore-sp-action-run[^>]*aria-label="지금 실행"\s*>/);
+ assert.match(render(false),/archive-lore-sp-action-run[^>]*disabled/);
+ assert(!render(true).includes('archive-lore-sp-special-mode'));
 });

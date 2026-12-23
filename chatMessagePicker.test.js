@@ -106,7 +106,7 @@ async function withPicker(options, run) {
         const find = predicate => popup.content.find(predicate);
         const click = label => find(element => element.tag === 'button' && element.textContent === label).trigger('click');
         const select = index => {
-            const row = find(element => element.className === 'stmb-extract-result'
+            const row = find(element => element.className === 'archive-lore-extract-result'
                 && element.children[1].children[0].children[0].textContent.startsWith(`#${index} ·`));
             row.children[0].checked = true;
             row.children[0].trigger('change');

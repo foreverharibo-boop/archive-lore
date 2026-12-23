@@ -130,7 +130,7 @@ export function createStateManager(host) {
             (!change.evidence.owner || (change.evidence.owner===ctx.key &&
                 change.evidence.anchors.every(anchor=>bound.has(JSON.parse(anchor.id)[0])))));
         const names = [...new Set(candidates.flatMap(change=>change.evidence.anchors.map(anchor=>JSON.parse(anchor.id)[0])))];
-        const mappings = ctx.metadata.STMemoryBooks?.branchLorebookCopies?.mappings || [];
+        const mappings = ctx.metadata.ArchiveLore?.branchLorebookCopies?.mappings || [];
         const rows = await loadBooks(ctx,[...names,...mappings.map(mapping=>mapping.copyName)].filter(name=>host.bookExists(name)));
         // The child must validate against its copy, even when the parent's book
         // still exists. Retain the original key for the evidence lookup.
@@ -149,10 +149,10 @@ export function createStateManager(host) {
         for (const [id,entry] of rows) {
             const [name,uid] = JSON.parse(id);
             if ((book && name!==book) || (ids && !ids.has(uid)) || !entry.content?.trim())continue;
-            if(range && (isCore(entry) || entry.stmbCompression || entry.stmbSummary || entry.STMB_sidePromptHistory))continue;
+            if(range && (isCore(entry) || entry.archiveLoreCompression || entry.archiveLoreSummary || entry.ARCHIVE_LORE_sidePromptHistory))continue;
             const owner=entry.archiveLoreRecentEvents?.key;
             const sameChat = (!owner || owner===ctx.key || entry.archiveLoreRecentEvents.events?.some(event=>matchesRange(event,ctx.messages))) &&
-                (entry.archiveLore?.source ? matchesRange(entry.archiveLore.source,ctx.messages) : String(entry.STMB_chatId || '')===String(ctx.chatId));
+                (entry.archiveLore?.source ? matchesRange(entry.archiveLore.source,ctx.messages) : String(entry.ARCHIVE_LORE_chatId || '')===String(ctx.chatId));
             const evidence = ((range || sameChat) && evidenceFor(name,entry,ctx.messages)) ||
                 (!range && bookEvidenceFor(name,entry,ctx.key,ordinal));
             if (!evidence) continue;
@@ -165,12 +165,12 @@ export function createStateManager(host) {
                 const direct = ctx.messages.slice(start,end+1).map((message,i)=>!messageIds||messageIds.has(start+i)?message.mes || '':'').join('\n');
                 if (!direct.trim()) continue;
                 text = direct;
-                const part = evidenceFor(name,{...entry,STMB_start:start,STMB_end:end},ctx.messages);
+                const part = evidenceFor(name,{...entry,ARCHIVE_LORE_start:start,ARCHIVE_LORE_end:end},ctx.messages);
                 Object.assign(evidence,part);
             }
             if(host.bookScoped){
                 Object.assign(evidence,{owner:ctx.key,bookScoped:true,originKey:range?ctx.originKey:(owner || ctx.originKey),
-                    order:Date.parse(entry.STMB_collectedAt || entry.archiveLore?.collectedAt || '') || (range?ctx.stateSequence:evidence.order) || 0});
+                    order:Date.parse(entry.ARCHIVE_LORE_collectedAt || entry.archiveLore?.collectedAt || '') || (range?ctx.stateSequence:evidence.order) || 0});
             }
             const title = String(entry.comment || '').slice(0,240);
             const date = normalizeStoryDate(title);
@@ -199,7 +199,7 @@ export function createStateManager(host) {
         const detached=options.stage===true && !options.range && !!host.snapshotAsk;
         const ctx=detached?{...live,detached:true,messages:structuredClone(live.messages),
             books:options.book?[options.book]:host.books(),metadata:{[STATE_KEY]:live.metadata[STATE_KEY],
-                STMemoryBooks:structuredClone(live.metadata.STMemoryBooks)},check:()=>{}}:live;
+                ArchiveLore:structuredClone(live.metadata.ArchiveLore)},check:()=>{}}:live;
         const request=detached?host.snapshotAsk():host.ask;
         const controller = new AbortController();
         active = controller;
@@ -500,7 +500,7 @@ export function createStateManager(host) {
         }),
         backup:()=>JSON.stringify({...readState(host.context().metadata),task:null},null,2),
         restore:raw=>mutate((_,ctx)=>{
-            const doc=JSON.parse(raw);
+            const doc=convertLegacyData(JSON.parse(raw));
             if(doc.version!==1 || !Array.isArray(doc.changes) || !Array.isArray(doc.processed) ||
                 !doc.overrides || !doc.processed.every(e=>validEvidence(e,ctx.messages)) ||
                 !doc.changes.every(c=>typeof c.id==='string' && typeof c.subject==='string' && typeof c.facet==='string' &&
@@ -512,3 +512,4 @@ export function createStateManager(host) {
         prune:range=>mutate((doc,ctx)=>pruneState(doc,ctx.messages,range,ctx.originKey)),
     };
 }
+import {convertLegacyData} from './lore-namespace.js';

@@ -20,7 +20,7 @@ window.renderHome=()=>{document.querySelector('#home')?.remove();const home=crea
 Handlebars.registerHelper('eq',(a,b)=>a===b);
 window.errors=[];window.saves=0;window.pickerCalls=0;
 window.settings={moduleSettings:{manualModeEnabled:true,autoCreateLorebook:false,showNotifications:true,showMemoryPreviews:true,showConsolidationPreviews:true,archiveLoreBookMode:'fixed',archiveLoreBook:'Main'},profiles:[{name:"내 수집",isBuiltinCurrentST:true}],defaultProfile:0};
-const extension_settings={STMemoryBooks:settings},markers={manualLorebook:'Main'},narrator={enabled:false,members:[]};
+const extension_settings={ArchiveLore:settings},markers={manualLorebook:'Main'},narrator={enabled:false,members:[]};
 const initializeSettings=()=>settings,getSceneMarkers=()=>markers,getCurrentNarratorConfig=()=>narrator;
 const getCurrentMemoryBooksContext=()=>({}),getCurrentCanonicalLorebookName=()=>markers.manualLorebook,getArchiveLoreBookRoute=()=>null;
 const getCharacterMemoryBookLock=()=>null,characters=[],this_chid=0,chat_metadata={},METADATA_KEY='world_info';
@@ -32,7 +32,7 @@ const showLorebookSelectionPopup=async()=>{pickerCalls++;markers.manualLorebook=
 const POPUP_TYPE={TEXT:1},POPUP_RESULT={AFFIRMATIVE:1};
 const buildSettingsTemplateData=async()=>({...settings.moduleSettings,narratorModeEnabled:narrator.enabled});
 class Popup{
- constructor(content,_type,_value,options){this.options=options;this.dlg=document.createElement('dialog');this.dlg.className='stmb-popup al-fork-surface';this.dlg.innerHTML=content;const close=document.createElement('button');close.textContent='닫기';close.onclick=()=>this.complete();this.dlg.append(close);}
+ constructor(content,_type,_value,options){this.options=options;this.dlg=document.createElement('dialog');this.dlg.className='archive-lore-popup al-fork-surface';this.dlg.innerHTML=content;const close=document.createElement('button');close.textContent='닫기';close.onclick=()=>this.complete();this.dlg.append(close);}
  show(){document.body.append(this.dlg);this.dlg.showModal();return new Promise(r=>this.resolve=r);}
  complete(){this.options.onClose?.(this);this.dlg.close();this.dlg.remove();this.resolve();}
 }
@@ -44,7 +44,7 @@ ${recovery}
 window.openGeneral=()=>showGeneralSettingsPopup();
 window.showRecovery=(hasCheckpoints,hasPending)=>{
  checkpoints=hasCheckpoints?[{}]:[];pending=hasPending;
- if(!document.querySelector('#recovery')){const root=document.createElement('div');root.id='recovery';root.innerHTML='<div class="al-feature-card"><button id="stmb-consolidation-recovery">복구</button><small>설명</small></div><div class="al-feature-card"><button id="stmb-pending-progress">대기</button><small>설명</small></div>';document.body.append(root);currentPopupInstance={dlg:root};}
+ if(!document.querySelector('#recovery')){const root=document.createElement('div');root.id='recovery';root.innerHTML='<div class="al-feature-card"><button id="archive-lore-consolidation-recovery">복구</button><small>설명</small></div><div class="al-feature-card"><button id="archive-lore-pending-progress">대기</button><small>설명</small></div>';document.body.append(root);currentPopupInstance={dlg:root};}
  refreshRecoveryActions();
 };
 window.openPreferences=()=>{
@@ -68,23 +68,23 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 try{for(const width of [320,390,1000]){
  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')console.error(m.text());});
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
- await page.evaluate(()=>{void openGeneral();});await page.locator('#stmb-show-memory-previews').waitFor();
- await page.locator('#stmb-show-memory-previews').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showMemoryPreviews),false);
- await page.locator('#stmb-show-consolidation-previews').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showConsolidationPreviews),false);
- assert.equal(await page.locator('#stmb-manual-mode-enabled,#stmb-narrator-mode-enabled,#stmb-show-notifications,#stmb-refresh-editor,#stmb-allow-scene-overlap,#stmb-unhide-before-memory,#stmb-auto-rollback-enabled,#stmb-show-floating-clip-button,#stmb-memory-boundary-mode').count(),0);
+ await page.evaluate(()=>{void openGeneral();});await page.locator('#archive-lore-show-memory-previews').waitFor();
+ await page.locator('#archive-lore-show-memory-previews').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showMemoryPreviews),false);
+ await page.locator('#archive-lore-show-consolidation-previews').uncheck();assert.equal(await page.evaluate(()=>settings.moduleSettings.showConsolidationPreviews),false);
+ assert.equal(await page.locator('#archive-lore-manual-mode-enabled,#archive-lore-narrator-mode-enabled,#archive-lore-show-notifications,#archive-lore-refresh-editor,#archive-lore-allow-scene-overlap,#archive-lore-unhide-before-memory,#archive-lore-auto-rollback-enabled,#archive-lore-show-floating-clip-button,#archive-lore-memory-boundary-mode').count(),0);
  assert.equal(await page.locator('#al-show-scene-buttons').count(),0);
  await page.locator('#al-show-injection').check();assert.equal(await page.evaluate(()=>settings.moduleSettings.archiveLoreShowInjection),true);
  await page.locator('#al-collection-no-keywords').check();assert.equal(await page.evaluate(()=>settings.moduleSettings.archiveLoreCollectionNoKeywords),true);
  assert.equal(await page.locator('#al-collection-no-keywords-help').isVisible(),false);
  await page.evaluate(()=>document.documentElement.classList.remove('al-detailed-help-off'));assert(await page.locator('#al-collection-no-keywords-help').isVisible());
  await page.evaluate(()=>document.documentElement.classList.add('al-detailed-help-off'));assert.equal(await page.locator('#al-collection-no-keywords-help').isVisible(),false);
- await page.locator('#stmb-auto-create-lorebook').check();await page.locator('#stmb-lorebook-name-template').fill('My {{char}}');await page.locator('#stmb-lorebook-name-template').dispatchEvent('change');assert.equal(await page.evaluate(()=>settings.moduleSettings.lorebookNameTemplate),'My {{char}}');
- assert.equal(await page.locator('#stmb-always-use-default,[data-memory-reminder],#stmb-auto-summary-enabled').count(),0);
- await page.getByRole('button',{name:'닫기',exact:true}).click();await page.evaluate(()=>{void openGeneral();});assert.equal(await page.inputValue('#stmb-lorebook-name-template'),'My {{char}}');await page.getByRole('button',{name:'닫기',exact:true}).click();
+ await page.locator('#archive-lore-auto-create-lorebook').check();await page.locator('#archive-lore-lorebook-name-template').fill('My {{char}}');await page.locator('#archive-lore-lorebook-name-template').dispatchEvent('change');assert.equal(await page.evaluate(()=>settings.moduleSettings.lorebookNameTemplate),'My {{char}}');
+ assert.equal(await page.locator('#archive-lore-always-use-default,[data-memory-reminder],#archive-lore-auto-summary-enabled').count(),0);
+ await page.getByRole('button',{name:'닫기',exact:true}).click();await page.evaluate(()=>{void openGeneral();});assert.equal(await page.inputValue('#archive-lore-lorebook-name-template'),'My {{char}}');await page.getByRole('button',{name:'닫기',exact:true}).click();
  await page.evaluate(()=>renderHome());assert.equal(await page.locator('#al-quick-profile option:checked').innerText(),'내 수집');
  await page.evaluate(()=>{settings.profiles[0].name='변경한 프로필';renderHome();});assert.equal(await page.locator('#al-quick-profile option:checked').innerText(),'변경한 프로필');
- await page.evaluate(()=>showRecovery(false,false));assert(!await page.locator('#stmb-consolidation-recovery').isVisible());assert(!await page.locator('#stmb-pending-progress').isVisible());
- await page.evaluate(()=>showRecovery(true,true));assert(await page.locator('#stmb-consolidation-recovery').isVisible());assert(await page.locator('#stmb-pending-progress').isVisible());
+ await page.evaluate(()=>showRecovery(false,false));assert(!await page.locator('#archive-lore-consolidation-recovery').isVisible());assert(!await page.locator('#archive-lore-pending-progress').isVisible());
+ await page.evaluate(()=>showRecovery(true,true));assert(await page.locator('#archive-lore-consolidation-recovery').isVisible());assert(await page.locator('#archive-lore-pending-progress').isVisible());
  await page.evaluate(()=>showRecovery(false,false));assert(!await page.locator('#recovery small').first().isVisible());
  await page.evaluate(()=>openPreferences());assert.equal(await page.getByRole('button',{name:'적용',exact:true}).count(),0);
  await page.evaluate(()=>{for(const value of ['sage','lavender','midnight']){const s=document.querySelector('#al-palette');s.value=value;s.dispatchEvent(new Event('change'));}});

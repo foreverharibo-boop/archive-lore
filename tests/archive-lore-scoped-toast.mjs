@@ -141,7 +141,7 @@ try {
         await page.locator('#range input').focus();
         await page.evaluate(()=>{
             window.hostBeforeNotify=hostContainer.outerHTML;window.hostParent=hostContainer.parentElement;
-            toast.clear();for(const level of ['info','success','warning','error'])toast[level](level,'STMemoryBooks',{timeOut:0});
+            toast.clear();for(const level of ['info','success','warning','error'])toast[level](level,'ArchiveLore',{timeOut:0});
         });
         assert.equal(await page.locator('.al-toast').count(),4);
         assert.deepEqual(await page.locator('.al-toast-body > strong').allTextContents(),Array(4).fill('아카이브 로어'));
@@ -170,10 +170,10 @@ try {
         // Actual AI-response link binding and reminder jQuery API remain supported.
         await page.evaluate(()=>{
             toast.clear();window.hidden=0;window.linkClicks=0;
-            window.linkToast=toast.error('Failure<br><a href="#" class="stmb-raw-response-link">Raw response</a>','Archive Lore',{timeOut:0,extendedTimeOut:0,tapToDismiss:false,escapeHtml:false,onHidden:()=>hidden++});
+            window.linkToast=toast.error('Failure<br><a href="#" class="archive-lore-raw-response-link">Raw response</a>','Archive Lore',{timeOut:0,extendedTimeOut:0,tapToDismiss:false,escapeHtml:false,onHidden:()=>hidden++});
             linkToast.find('a').on('click',e=>{e.preventDefault();e.stopPropagation();linkClicks++;});linkToast.stop(true,true);
         });
-        await page.locator('.stmb-raw-response-link').click();
+        await page.locator('.archive-lore-raw-response-link').click();
         assert.equal(await page.evaluate(()=>linkClicks),1);
         await page.evaluate(()=>{toast.clear(linkToast,{force:true});toast.clear(linkToast);});
         assert.equal(await page.evaluate(()=>hidden),1);

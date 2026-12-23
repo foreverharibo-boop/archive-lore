@@ -4,7 +4,7 @@ import { EVENT_FIELD, contentFingerprint } from './lore-recent-events.js';
 import { isRollbackBaseMemory, getRollbackEntryRange, collectConsolidationRollbackPlan, fingerprintRollbackEntry, rollbackEntryVariants } from './memoryRollback.js';
 import { sha256Bytes } from './lore-sha256.js';
 
-export const SIMPLE_DATE_MEMORY = 'STMB_simpleDateMemory';
+export const SIMPLE_DATE_MEMORY = 'ARCHIVE_LORE_simpleDateMemory';
 
 function digest(entry) {
     const value = {...entry};
@@ -61,14 +61,14 @@ export function appendSimpleDateMemory(data, freshUid, date, batch) {
     const freshPair = Object.entries(data.entries).find(([key,e])=>String(e.uid??key)===String(freshUid));
     if (!freshPair) throw Error('이어 붙일 새 기억을 찾지 못했습니다.');
     const [freshKey,fresh] = freshPair, freshRange = getRollbackEntryRange(fresh);
-    if (!fresh.STMB_chatId || !freshRange) throw Error('기억의 원본 채팅과 메시지 범위를 확인하지 못했습니다.');
+    if (!fresh.ARCHIVE_LORE_chatId || !freshRange) throw Error('기억의 원본 채팅과 메시지 범위를 확인하지 못했습니다.');
     const matches = Object.entries(data.entries).filter(([key,e])=>key !== freshKey && isRollbackBaseMemory(e)
         && !e.archiveLoreOverallCoreLimit
-        && e.STMB_chatId === fresh.STMB_chatId && savedDate(e) === date
+        && e.ARCHIVE_LORE_chatId === fresh.ARCHIVE_LORE_chatId && savedDate(e) === date
         && !(e[EVENT_FIELD]?.key && fresh[EVENT_FIELD]?.key && e[EVENT_FIELD].key !== fresh[EVENT_FIELD].key))
         .sort((a,b)=>(getRollbackEntryRange(a[1])?.start??Infinity)-(getRollbackEntryRange(b[1])?.start??Infinity));
     for (const [,entry] of matches) {
-        if (entry.STMB_canonicalLorebook || entry.STMB_canonicalEntryUid || entry.STMB_inclusionGroup)
+        if (entry.ARCHIVE_LORE_canonicalLorebook || entry.ARCHIVE_LORE_canonicalEntryUid || entry.ARCHIVE_LORE_inclusionGroup)
             throw Error('다른 로어북과 연결된 기억은 자동으로 이어 붙일 수 없습니다. 기존 기억은 유지됩니다.');
         if (!getRollbackEntryRange(entry) || typeof entry.content !== 'string') throw Error('같은 날짜 기억의 원본 범위를 확인해 주세요.');
         if (sourceSegments(entry).some(r=>r.start<=freshRange.end && r.end>=freshRange.start))
@@ -98,10 +98,10 @@ export function appendSimpleDateMemory(data, freshUid, date, batch) {
     const segments = sources.flatMap(sourceSegments);
     const bookmarks = combineBookmarks(sources,offsets,content);
     target.content = content;
-    target.STMB_start = Math.min(...segments.map(r=>r.start));
-    target.STMB_end = Math.max(...segments.map(r=>r.end));
-    target.STMB_collectedAt = fresh.STMB_collectedAt;
-    target.STMB_dateCollection = {...batch};
+    target.ARCHIVE_LORE_start = Math.min(...segments.map(r=>r.start));
+    target.ARCHIVE_LORE_end = Math.max(...segments.map(r=>r.end));
+    target.ARCHIVE_LORE_collectedAt = fresh.ARCHIVE_LORE_collectedAt;
+    target.ARCHIVE_LORE_dateCollection = {...batch};
     target[EVENT_FIELD] = bookmarks;
     target[SIMPLE_DATE_MEMORY] = {version:1,date,segments,lastFragment:{from:offsets.at(-1),to:content.length},undo:{batch:{...batch},before,afterHash:''}};
     for (const [key] of [...matches,freshPair]) if (key !== targetKey) delete data.entries[key];
@@ -114,7 +114,7 @@ export function finishSimpleDateBatch(data,batch) {
         if (entry[SIMPLE_DATE_MEMORY]?.undo?.batch.id !== batch.id) continue;
         const undo = entry[SIMPLE_DATE_MEMORY].undo;
         if (!matchesDigest(entry)) throw Error('저장 직전에 날짜별 기억이 변경되었습니다.');
-        undo.batch = {...batch}; entry.STMB_dateCollection = {...batch};
+        undo.batch = {...batch}; entry.ARCHIVE_LORE_dateCollection = {...batch};
         undo.afterHash = digest(entry);
     }
 }
@@ -126,7 +126,7 @@ export function simpleDateRestorations(entry) {
     if (!simpleDateUndoRange(entry) || !Array.isArray(state.undo.before) || !matchesDigest(entry))
         throw Error('이어 붙인 기억이 수집 후 수정되어 자동으로 되돌리지 않았습니다.');
     return state.undo.before.map(row=>{
-        if (!row.state || row.state.STMB_chatId !== entry.STMB_chatId || !Number.isInteger(row.from) || !Number.isInteger(row.to)
+        if (!row.state || row.state.ARCHIVE_LORE_chatId !== entry.ARCHIVE_LORE_chatId || !Number.isInteger(row.from) || !Number.isInteger(row.to)
             || row.from<0 || row.to<row.from || row.to>entry.content.length)
             throw Error('이어 붙이기 복원 정보가 올바르지 않습니다.');
         return {key:row.key,entry:{...structuredClone(row.state),content:entry.content.slice(row.from,row.to)}};

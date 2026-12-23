@@ -51,7 +51,7 @@ import { compressionIdResolver, getCompressionTitle, mergeCompressionSummaries }
  *  - commitArcs({ lorebookName, lorebookData, arcCandidates, disableOriginals })
  */
 
-const MODULE_NAME = "STMemoryBooks-ArcAnalysis";
+const MODULE_NAME = "ArchiveLore-ArcAnalysis";
 
 // Utility: normalize text
 function normalizeText(s) {
@@ -321,7 +321,7 @@ export async function generateKeywordsForSummary(summary, conn, options = {}) {
   const keywordPrompt = resolveSummaryPromptPlaceholders(
     translate(
       DEFAULT_CONSOLIDATION_KEYWORD_PROMPT,
-      "STMemoryBooks_Consolidation_KeywordPrompt",
+      "ArchiveLore_Consolidation_KeywordPrompt",
     ),
     { targetTier, manualCompression: options.manualCompression === true },
   );
@@ -330,13 +330,13 @@ export async function generateKeywordsForSummary(summary, conn, options = {}) {
     keywordPrompt,
     "",
     tr(
-      "STMemoryBooks_Consolidation_KeywordSummaryStart",
+      "ArchiveLore_Consolidation_KeywordSummaryStart",
       "=== {{tier}} SUMMARY ===",
       { tier },
     ),
     base,
     tr(
-      "STMemoryBooks_Consolidation_KeywordSummaryEnd",
+      "ArchiveLore_Consolidation_KeywordSummaryEnd",
       "=== END SUMMARY ===",
     ),
   ].join("\n");
@@ -371,7 +371,7 @@ export async function generateKeywordsForSummary(summary, conn, options = {}) {
     // Retry with explicit JSON-only constraint
     const repairPrompt = `${prompt}\n\n${translate(
       "Return ONLY a JSON array of 15-30 strings.",
-      "STMemoryBooks_Consolidation_KeywordRepair",
+      "ArchiveLore_Consolidation_KeywordRepair",
     )}`;
     const retry = await sendRawCompletionRequest({
       model: conn.model,
@@ -418,7 +418,7 @@ async function generateKeywordsForArc(summary, conn, options = {}) {
 /**
  * Build briefs from lorebook memory entries (or pre-filtered selection).
  * Entry is expected to be a lorebook entry object with fields:
- * - uid, content, key (keywords), comment (title), STMB_start/STMB_end optional
+ * - uid, content, key (keywords), comment (title), ARCHIVE_LORE_start/ARCHIVE_LORE_end optional
  */
 export function buildBriefsFromEntries(entries) {
   const briefs = [];
@@ -433,7 +433,7 @@ export function buildBriefsFromEntries(entries) {
           e.title ||
             translate(
               "Chronology gap",
-              "STMemoryBooks_Consolidation_ChronologyGap",
+              "ArchiveLore_Consolidation_ChronologyGap",
             ),
         ).trim(),
         gapMarker: true,
@@ -444,7 +444,7 @@ export function buildBriefsFromEntries(entries) {
     const order = extractNumberFromTitle(e.comment ?? "") ?? 0;
     const content = String(e.content ?? "").trim();
     const title = (
-      e.comment || translate("Untitled", "STMemoryBooks_Untitled")
+      e.comment || translate("Untitled", "ArchiveLore_Untitled")
     )
       .toString()
       .trim(); // preserve the memory title
@@ -496,7 +496,7 @@ export function buildSummaryAnalysisPrompt({
   if (locked.length > 0) {
     lines.push(
       tr(
-        "STMemoryBooks_Consolidation_AcceptedSummariesStart",
+        "ArchiveLore_Consolidation_AcceptedSummariesStart",
         "=== ACCEPTED {{tier}} SUMMARIES (CANON — DO NOT REWRITE, DO NOT DUPLICATE) ===",
         { tier: targetLabel },
       ),
@@ -511,7 +511,7 @@ export function buildSummaryAnalysisPrompt({
     });
     lines.push(
       tr(
-        "STMemoryBooks_Consolidation_AcceptedSummariesEnd",
+        "ArchiveLore_Consolidation_AcceptedSummariesEnd",
         "=== END ACCEPTED {{tier}} SUMMARIES ===",
         { tier: targetLabel },
       ),
@@ -521,7 +521,7 @@ export function buildSummaryAnalysisPrompt({
   if (previousSummary) {
     lines.push(
       tr(
-        "STMemoryBooks_Consolidation_PreviousSummaryStart",
+        "ArchiveLore_Consolidation_PreviousSummaryStart",
         "=== PREVIOUS {{tier}} (CANON — DO NOT REWRITE, DO NOT INCLUDE IN YOUR NEW SUMMARY) ===",
         { tier: targetLabel },
       ),
@@ -532,7 +532,7 @@ export function buildSummaryAnalysisPrompt({
     lines.push(previousSummary.trim());
     lines.push(
       tr(
-        "STMemoryBooks_Consolidation_PreviousSummaryEnd",
+        "ArchiveLore_Consolidation_PreviousSummaryEnd",
         "=== END PREVIOUS {{tier}} ===",
         { tier: targetLabel },
       ),
@@ -542,7 +542,7 @@ export function buildSummaryAnalysisPrompt({
 
   lines.push(
     tr(
-      "STMemoryBooks_Consolidation_SourceEntriesStart",
+      "ArchiveLore_Consolidation_SourceEntriesStart",
       "=== {{tier}} ===",
       { tier: childPluralLabel },
     ),
@@ -554,16 +554,16 @@ export function buildSummaryAnalysisPrompt({
 
     lines.push(`=== ${childTierLabel} ${memNo} ===`);
     lines.push(
-      `${translate("Title", "STMemoryBooks_Consolidation_TitleLabel")}: ${title}`,
+      `${translate("Title", "ArchiveLore_Consolidation_TitleLabel")}: ${title}`,
     );
     lines.push(
       b.gapMarker
-        ? `${translate("Note", "STMemoryBooks_Consolidation_NoteLabel")}: ${content}`
-        : `${translate("Contents", "STMemoryBooks_Consolidation_ContentsLabel")}: ${content}`,
+        ? `${translate("Note", "ArchiveLore_Consolidation_NoteLabel")}: ${content}`
+        : `${translate("Contents", "ArchiveLore_Consolidation_ContentsLabel")}: ${content}`,
     );
     lines.push(
       tr(
-        "STMemoryBooks_Consolidation_SourceEntryEnd",
+        "ArchiveLore_Consolidation_SourceEntryEnd",
         "=== end {{tier}} {{number}} ===",
         { tier: childTierLabel, number: memNo },
       ),
@@ -572,7 +572,7 @@ export function buildSummaryAnalysisPrompt({
   });
   lines.push(
     tr(
-      "STMemoryBooks_Consolidation_SourceEntriesEnd",
+      "ArchiveLore_Consolidation_SourceEntriesEnd",
       "=== END {{tier}} ===",
       { tier: childPluralLabel },
     ),
@@ -611,7 +611,7 @@ export function buildArcAnalysisPrompt({
  */
 export function parseSummaryJsonResponse(text, options = {}) {
   if (!text || typeof text !== "string") {
-    throw new Error(translate("Empty AI response", "STMemoryBooks_ArcAnalysis_EmptyResponse"));
+    throw new Error(translate("Empty AI response", "ArchiveLore_ArcAnalysis_EmptyResponse"));
   }
   const normalized = normalizeText(
     text.trim().replace(/<think>[\s\S]*?<\/think>/gi, ""),
@@ -679,7 +679,7 @@ export function parseSummaryJsonResponse(text, options = {}) {
       // try next candidate
     }
   }
-  throw new Error(translate("Model did not return valid arc JSON", "STMemoryBooks_ArcAnalysis_InvalidJSON"));
+  throw new Error(translate("Model did not return valid arc JSON", "ArchiveLore_ArcAnalysis_InvalidJSON"));
 }
 
 export function parseArcJsonResponse(text) {
@@ -742,7 +742,7 @@ export async function runSummaryAnalysisSequential(
 
   // Resolve base token budget from shared settings (tokenWarningThreshold), with optional override
   const sharedThreshold =
-    simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.tokenWarningThreshold;
+    simpleSettings(extension_settings?.ArchiveLore)?.moduleSettings?.tokenWarningThreshold;
   const baseTokenTarget =
     typeof tokenTarget === "number"
       ? tokenTarget
@@ -953,7 +953,7 @@ export async function runSummaryAnalysisSequential(
       // Single retry with a minimal "return JSON only" reminder
       const repairPrompt = `${prompt}\n\n${translate(
         "Return ONLY the JSON object, nothing else. Ensure arrays and commas are valid.",
-        "STMemoryBooks_Consolidation_JsonRepair",
+        "ArchiveLore_Consolidation_JsonRepair",
       )}`;
       const retry = await (async () => {
         const task = createStmbInFlightTask(`ArcAnalysis:pass:${pass}:retry`);
@@ -1166,7 +1166,7 @@ function resolveConnection(profileOrConnection) {
   // (Arc analysis is typically invoked without an explicit profile from the UI flow.)
   if (!profileOrConnection) {
     try {
-      const settings = simpleSettings(extension_settings?.STMemoryBooks);
+      const settings = simpleSettings(extension_settings?.ArchiveLore);
       const profiles = settings?.profiles;
       if (Array.isArray(profiles) && profiles.length > 0) {
         const rawIndex = settings?.defaultProfile;
@@ -1309,7 +1309,7 @@ export function getNextSummaryNumber(lorebookData, targetTier = 1) {
   for (const e of entries) {
     if (!e || typeof e.comment !== "string") continue;
     if (!isSummaryEntry(e)) continue;
-    if (Number(e.stmbSummaryTier) !== Number(targetTier)) continue;
+    if (Number(e.archiveLoreSummaryTier) !== Number(targetTier)) continue;
     const n = extractSummarySequenceFromTitle(e.comment);
     if (typeof n === "number" && n > maxNum) maxNum = n;
   }
@@ -1320,18 +1320,18 @@ export function prepareSummaryCandidateTitle(candidate, lorebookData, targetTier
   if (manualCompression) {
     return {
       ...candidate,
-      STMB_commitNumber: Object.values(lorebookData?.entries || {}).filter(entry => entry.stmbCompression === true).length + 1,
-      STMB_commitTitle: getCompressionTitle(candidate.title),
+      ARCHIVE_LORE_commitNumber: Object.values(lorebookData?.entries || {}).filter(entry => entry.archiveLoreCompression === true).length + 1,
+      ARCHIVE_LORE_commitTitle: getCompressionTitle(candidate.title),
     };
   }
   const number = getNextSummaryNumber(lorebookData, targetTier);
   const titleFormat = Number(targetTier) === 1
-    ? extension_settings?.STMemoryBooks?.arcTitleFormat || getDefaultSummaryTitleFormat(targetTier)
+    ? extension_settings?.ArchiveLore?.arcTitleFormat || getDefaultSummaryTitleFormat(targetTier)
     : getDefaultSummaryTitleFormat(targetTier);
   return {
     ...candidate,
-    STMB_commitNumber: number,
-    STMB_commitTitle: formatSummaryTitle(targetTier, titleFormat, candidate.title, number),
+    ARCHIVE_LORE_commitNumber: number,
+    ARCHIVE_LORE_commitTitle: formatSummaryTitle(targetTier, titleFormat, candidate.title, number),
   };
 }
 
@@ -1381,18 +1381,18 @@ export async function commitSummaryEntries({
   const runEpoch = parentTask.epoch;
   try {
     if (!lorebookName || !lorebookData) {
-      throw new Error(translate("Missing lorebookName or lorebookData", "STMemoryBooks_ArcAnalysis_MissingLorebookData"));
+      throw new Error(translate("Missing lorebookName or lorebookData", "ArchiveLore_ArcAnalysis_MissingLorebookData"));
     }
     const results = [];
 
     const titleFormat = manualCompression ? null :
       Number(targetTier) === 1
-        ? extension_settings?.STMemoryBooks?.arcTitleFormat ||
+        ? extension_settings?.ArchiveLore?.arcTitleFormat ||
           getDefaultSummaryTitleFormat(targetTier)
         : getDefaultSummaryTitleFormat(targetTier);
     const resolvedSummaryEntrySettings = normalizeLorebookEntrySettings(
       summaryEntrySettings ||
-        simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.summaryEntrySettings ||
+        simpleSettings(extension_settings?.ArchiveLore)?.moduleSettings?.summaryEntrySettings ||
         {
           orderMode,
           orderValue,
@@ -1405,7 +1405,7 @@ export async function commitSummaryEntries({
       },
     );
     let nextSummaryNumber = manualCompression
-      ? Object.values(lorebookData.entries || {}).filter(entry => entry.stmbCompression === true).length + 1
+      ? Object.values(lorebookData.entries || {}).filter(entry => entry.archiveLoreCompression === true).length + 1
       : getNextSummaryNumber(lorebookData, targetTier);
     const tierLabel = manualCompression ? 'compression' : getSummaryTierLabel(targetTier).toLowerCase();
 
@@ -1419,9 +1419,9 @@ export async function commitSummaryEntries({
     } catch {}
     for (const summary of summaryCandidates) {
       throwIfStmbStopped(runEpoch);
-      const summaryNumber = entryMetadata?.STMB_consolidationCommitId && Number.isInteger(summary.STMB_commitNumber)
-        ? summary.STMB_commitNumber : nextSummaryNumber++;
-      const title = manualCompression ? getCompressionTitle(summary.title) : (entryMetadata?.STMB_consolidationCommitId && summary.STMB_commitTitle) || formatSummaryTitle(
+      const summaryNumber = entryMetadata?.ARCHIVE_LORE_consolidationCommitId && Number.isInteger(summary.ARCHIVE_LORE_commitNumber)
+        ? summary.ARCHIVE_LORE_commitNumber : nextSummaryNumber++;
+      const title = manualCompression ? getCompressionTitle(summary.title) : (entryMetadata?.ARCHIVE_LORE_consolidationCommitId && summary.ARCHIVE_LORE_commitTitle) || formatSummaryTitle(
         targetTier,
         titleFormat,
         summary.title,
@@ -1465,13 +1465,13 @@ export async function commitSummaryEntries({
       const defaults = {};
       const entryOverrides = {
         ...summaryEntry,
-        stmemorybooks: true,
-        ...(manualCompression ? { stmbCompression: true } : {
-          stmbSummary: true,
-          stmbSummaryTier: Number(targetTier),
+        archiveLoreMemory: true,
+        ...(manualCompression ? { archiveLoreCompression: true } : {
+          archiveLoreSummary: true,
+          archiveLoreSummaryTier: Number(targetTier),
           type: getSummaryTypeKey(targetTier),
         }),
-        stmbSourceEntryUids: Array.from(
+        archiveLoreSourceEntryUids: Array.from(
           new Set((summary.memberIds || []).map(String).filter(Boolean)),
         ),
         key: Array.isArray(keywords) ? keywords : [],
@@ -1485,8 +1485,8 @@ export async function commitSummaryEntries({
           : {}),
       };
       if (manualCompression) {
-        for (const key of ['stmbSummary', 'stmbSummaryTier', 'stmbArc', 'type']) delete entryOverrides[key];
-        entryOverrides.stmbCompression = true;
+        for (const key of ['archiveLoreSummary', 'archiveLoreSummaryTier', 'archiveLoreArc', 'type']) delete entryOverrides[key];
+        entryOverrides.archiveLoreCompression = true;
       }
       const characterFilter = !applyCharacterFilters ? null : summary.characterFilterNames
         ? makeCharacterFilter(false, summary.characterFilterNames)
@@ -1497,14 +1497,14 @@ export async function commitSummaryEntries({
       if (!applyCharacterFilters) delete entryOverrides.characterFilter;
       if (summary.inclusionGroup) {
         entryOverrides.group = String(summary.inclusionGroup);
-        entryOverrides.STMB_inclusionGroup = String(summary.inclusionGroup);
+        entryOverrides.ARCHIVE_LORE_inclusionGroup = String(summary.inclusionGroup);
       }
       throwIfStmbStopped(runEpoch);
       const existingTitle = Object.values(lorebookData.entries || {})
         .find(entry => String(entry?.comment || '') === title);
-      if (!manualCompression && entryMetadata?.STMB_consolidationCommitId && existingTitle
-          && existingTitle.STMB_consolidationCommitId !== entryMetadata.STMB_consolidationCommitId) {
-        throw new Error(translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'STMemoryBooks_Consolidation_ReviewRequired'));
+      if (!manualCompression && entryMetadata?.ARCHIVE_LORE_consolidationCommitId && existingTitle
+          && existingTitle.ARCHIVE_LORE_consolidationCommitId !== entryMetadata.ARCHIVE_LORE_consolidationCommitId) {
+        throw new Error(translate('Saved consolidation state could not be confirmed. Review the Memory Book before starting again.', 'ArchiveLore_Consolidation_ReviewRequired'));
       }
       const res = await upsertLorebookEntriesBatch(
         lorebookName,
@@ -1535,14 +1535,14 @@ export async function commitSummaryEntries({
       const created = res && res[0];
       const summaryEntryId = created ? created.uid : null;
       if (!summaryEntryId) {
-        throw new Error(translate("Arc upsert returned no entry (commitArcs failed)", "STMemoryBooks_ArcAnalysis_UpsertFailed"));
+        throw new Error(translate("Arc upsert returned no entry (commitArcs failed)", "ArchiveLore_ArcAnalysis_UpsertFailed"));
       }
 
       results.push({ summaryEntryId, title, ...(manualCompression ? { manualCompression: true } : { targetTier: Number(targetTier) }) });
     }
 
     throwIfStmbStopped(runEpoch);
-    if (entryMetadata?.STMB_consolidationCommitId) {
+    if (entryMetadata?.ARCHIVE_LORE_consolidationCommitId) {
       await Promise.resolve(reloadEditor(lorebookName));
     } else {
       await upsertLorebookEntriesBatch(lorebookName, lorebookData, [], { refreshEditor: true });

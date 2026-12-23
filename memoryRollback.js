@@ -4,8 +4,8 @@
 import { getSidePromptHistoryStreamKey } from './sidePromptHistory.js';
 
 
-const SIDE_PROMPT_SNAPSHOT_KEY = 'STMB_sidePromptRegeneration';
-const SIDE_PROMPT_HISTORY_KEY = 'STMB_sidePromptHistory';
+const SIDE_PROMPT_SNAPSHOT_KEY = 'ARCHIVE_LORE_sidePromptRegeneration';
+const SIDE_PROMPT_HISTORY_KEY = 'ARCHIVE_LORE_sidePromptHistory';
 
 function getEntryUid(entry, entryKey = '') {
     const value = entry?.uid ?? entryKey;
@@ -14,23 +14,23 @@ function getEntryUid(entry, entryKey = '') {
 
 function getEntryTier(entry) {
     if (!entry || typeof entry !== 'object') return 0;
-    if (entry.stmbCompression === true) return null;
-    if (entry.stmbSummary === true) {
-        const value = Number(entry.stmbSummaryTier);
+    if (entry.archiveLoreCompression === true) return null;
+    if (entry.archiveLoreSummary === true) {
+        const value = Number(entry.archiveLoreSummaryTier);
         return Number.isFinite(value) && value > 0 ? Math.trunc(value) : 1;
     }
-    if (entry.stmbArc === true) return 1;
+    if (entry.archiveLoreArc === true) return 1;
     const legacy = String(entry.type || '').trim().toLowerCase();
     return ['arc', 'chapter', 'book', 'legend', 'series', 'epic'].indexOf(legacy) + 1;
 }
 
 export function isRollbackBaseMemory(entry) {
-    return !!entry && entry.stmemorybooks === true && getEntryTier(entry) === 0;
+    return !!entry && entry.archiveLoreMemory === true && getEntryTier(entry) === 0;
 }
 
 export function getRollbackEntryRange(entry) {
-    const rawStart = entry?.STMB_start;
-    const rawEnd = entry?.STMB_end;
+    const rawStart = entry?.ARCHIVE_LORE_start;
+    const rawEnd = entry?.ARCHIVE_LORE_end;
     if (rawStart === null || rawStart === undefined || rawStart === ''
         || rawEnd === null || rawEnd === undefined || rawEnd === '') return null;
     const start = Number(rawStart);
@@ -68,7 +68,7 @@ export function fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot = fa
     if (!entry || typeof entry !== 'object') return '';
     const copy = clone(entry);
     if (excludeSidePromptSnapshot) delete copy[SIDE_PROMPT_SNAPSHOT_KEY];
-    return JSON.stringify(stableValue(copy));
+    return JSON.stringify(stableValue(legacyFingerprintData(copy)));
 }
 
 /**
@@ -229,7 +229,7 @@ export function validateAndExpandLinkedRollbackSelections(states, selectionsByBo
     const records = [];
     for (const state of states || []) {
         for (const [entryKey, entry] of Object.entries(state?.data?.entries || {})) {
-            if (!entry?.STMB_canonicalLorebook && !entry?.STMB_canonicalEntryUid && !entry?.STMB_inclusionGroup) continue;
+            if (!entry?.ARCHIVE_LORE_canonicalLorebook && !entry?.ARCHIVE_LORE_canonicalEntryUid && !entry?.ARCHIVE_LORE_inclusionGroup) continue;
             records.push({
                 state,
                 entryKey,
@@ -244,15 +244,15 @@ export function validateAndExpandLinkedRollbackSelections(states, selectionsByBo
     const selectedRecords = records.filter(record =>
         selectionsByBook.get(String(record.state?.name || ''))?.has(record.uid));
     for (const record of selectedRecords) {
-        const canonicalBook = String(record.entry.STMB_canonicalLorebook || '').trim();
-        const canonicalUid = String(record.entry.STMB_canonicalEntryUid ?? '').trim();
-        const inclusionGroup = String(record.entry.STMB_inclusionGroup || '').trim();
+        const canonicalBook = String(record.entry.ARCHIVE_LORE_canonicalLorebook || '').trim();
+        const canonicalUid = String(record.entry.ARCHIVE_LORE_canonicalEntryUid ?? '').trim();
+        const inclusionGroup = String(record.entry.ARCHIVE_LORE_inclusionGroup || '').trim();
         const linked = records.filter(candidate => {
             if (canonicalBook && canonicalUid) {
-                return String(candidate.entry.STMB_canonicalLorebook || '').trim() === canonicalBook
-                    && String(candidate.entry.STMB_canonicalEntryUid ?? candidate.entry.uid ?? candidate.entryKey).trim() === canonicalUid;
+                return String(candidate.entry.ARCHIVE_LORE_canonicalLorebook || '').trim() === canonicalBook
+                    && String(candidate.entry.ARCHIVE_LORE_canonicalEntryUid ?? candidate.entry.uid ?? candidate.entryKey).trim() === canonicalUid;
             }
-            return inclusionGroup && String(candidate.entry.STMB_inclusionGroup || '').trim() === inclusionGroup;
+            return inclusionGroup && String(candidate.entry.ARCHIVE_LORE_inclusionGroup || '').trim() === inclusionGroup;
         });
         const canonical = records.find(candidate =>
             candidate.state.name === canonicalBook && candidate.uid === canonicalUid);
@@ -262,7 +262,7 @@ export function validateAndExpandLinkedRollbackSelections(states, selectionsByBo
         }
         const linkedUnit = Array.from(new Set([...linked, ...(canonical ? [canonical] : [])]));
         for (const candidate of linkedUnit) {
-            const candidateChatId = String(candidate.entry.STMB_chatId || '').trim();
+            const candidateChatId = String(candidate.entry.ARCHIVE_LORE_chatId || '').trim();
             if (!candidateChatId || candidateChatId !== exactChatId || !candidate.range || !record.range
                 || candidate.range.start !== record.range.start || candidate.range.end !== record.range.end) {
                 issues.push(`Incomplete linked entry ${candidate.uid} in ${candidate.state.name}`);
@@ -294,8 +294,8 @@ export function collectConsolidationRollbackPlan(lorebookData, selectedMemoryUid
             backlinks.get(parentUid).add(uid);
             addParent(uid, parentUid);
         }
-        if (entry?.stmbCompression !== true && getEntryTier(entry) <= 0) continue;
-        for (const sourceUid of Array.isArray(entry.stmbSourceEntryUids) ? entry.stmbSourceEntryUids : []) {
+        if (entry?.archiveLoreCompression !== true && getEntryTier(entry) <= 0) continue;
+        for (const sourceUid of Array.isArray(entry.archiveLoreSourceEntryUids) ? entry.archiveLoreSourceEntryUids : []) {
             addParent(String(sourceUid), uid);
         }
     }
@@ -315,12 +315,12 @@ export function collectConsolidationRollbackPlan(lorebookData, selectedMemoryUid
     const parents = [];
     for (const parentUid of parentUids) {
         const record = byUid.get(parentUid);
-        if (!record || (record.entry.stmbCompression !== true && getEntryTier(record.entry) <= 0)) {
+        if (!record || (record.entry.archiveLoreCompression !== true && getEntryTier(record.entry) <= 0)) {
             issues.push({ reason: 'missing-parent', uid: parentUid });
             continue;
         }
-        const explicit = Array.isArray(record.entry.stmbSourceEntryUids)
-            ? Array.from(new Set(record.entry.stmbSourceEntryUids.map(String).filter(Boolean)))
+        const explicit = Array.isArray(record.entry.archiveLoreSourceEntryUids)
+            ? Array.from(new Set(record.entry.archiveLoreSourceEntryUids.map(String).filter(Boolean)))
             : [];
         const sourceUids = Array.from(new Set([
             ...explicit,
@@ -338,7 +338,7 @@ export function collectConsolidationRollbackPlan(lorebookData, selectedMemoryUid
             uid: parentUid,
             key: record.key,
             entry: record.entry,
-            ...(record.entry.stmbCompression ? { manualCompression: true } : { tier: getEntryTier(record.entry) }),
+            ...(record.entry.archiveLoreCompression ? { manualCompression: true } : { tier: getEntryTier(record.entry) }),
             sourceUids,
         });
     }
@@ -425,3 +425,4 @@ export function reconcileSidePromptHistoryStates(lorebookData) {
         }
     }
 }
+import {legacyFingerprintData} from './lore-namespace.js';

@@ -8,9 +8,9 @@ export { createViewSort } from './viewSortPolicy.js';
 function sortStateLabel(state, field) {
     return state.field === field
         ? state.direction === 1
-            ? translate('ascending', 'STMemoryBooks_SortAscending')
-            : translate('descending', 'STMemoryBooks_SortDescending')
-        : translate('unsorted', 'STMemoryBooks_SortUnsorted');
+            ? translate('ascending', 'ArchiveLore_SortAscending')
+            : translate('descending', 'ArchiveLore_SortDescending')
+        : translate('unsorted', 'ArchiveLore_SortUnsorted');
 }
 
 const popupSorts = new WeakMap();
@@ -37,12 +37,12 @@ export function bindTableSort(table, state, fields, refresh) {
         if (translationKey && !translationKey.startsWith('[')) {
             heading.setAttribute('data-i18n', `[aria-label]${translationKey}`);
         }
-        let button = heading.querySelector('.stmb-sort-button');
+        let button = heading.querySelector('.archive-lore-sort-button');
         if (!button) {
             heading.textContent = '';
             button = document.createElement('button');
             button.type = 'button';
-            button.className = 'stmb-sort-button';
+            button.className = 'archive-lore-sort-button';
             heading.append(button);
         }
         button.textContent = `${label} ${state.field === field ? (state.direction === 1 ? '↑' : '↓') : '↕'}`;
@@ -55,11 +55,11 @@ export function bindTableSort(table, state, fields, refresh) {
 export function bindListSort(container, state, fields, refresh) {
     if (!container) return;
     const bar = document.createElement('div');
-    bar.className = 'stmb-sort-bar';
+    bar.className = 'archive-lore-sort-bar';
     for (const [field, label] of Object.entries(fields)) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'menu_button stmb-sort-button';
+        button.className = 'menu_button archive-lore-sort-button';
         button.textContent = `${label} ${state.field === field ? (state.direction === 1 ? '↑' : '↓') : '↕'}`;
         button.setAttribute('aria-label', `${label}: ${sortStateLabel(state, field)}`);
         button.addEventListener('click', () => { state.cycle(field); refresh(); });
@@ -85,7 +85,7 @@ export function mountTableSort(table, state, fields, values) {
 
 export function mountListSort(container, state, labels, values, rowSelector) {
     if (!container) return;
-    container.previousElementSibling?.classList.contains('stmb-sort-bar') && container.previousElementSibling.remove();
+    container.previousElementSibling?.classList.contains('archive-lore-sort-bar') && container.previousElementSibling.remove();
     const original = Array.from(container.querySelectorAll(rowSelector));
     if (original.every(row => row.dataset.originalIndex !== undefined)) {
         original.sort((a, b) => Number(a.dataset.originalIndex) - Number(b.dataset.originalIndex));
@@ -93,7 +93,7 @@ export function mountListSort(container, state, labels, values, rowSelector) {
     const render = () => {
         const ordered = state.order(original.filter(row => row.parentElement === container), values);
         for (const row of ordered) container.append(row);
-        const bar = container.previousElementSibling?.classList.contains('stmb-sort-bar')
+        const bar = container.previousElementSibling?.classList.contains('archive-lore-sort-bar')
             ? container.previousElementSibling : null;
         if (!bar) bindListSort(container, state, labels, render);
         else for (const [index, [field, label]] of Object.entries(labels).entries()) {

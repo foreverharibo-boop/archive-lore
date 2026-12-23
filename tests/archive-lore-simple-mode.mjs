@@ -8,7 +8,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/lore-fork.css">
 <style>*{box-sizing:border-box}body{margin:12px;font:16px Arial;color:#393844;background:#f9f7f0}main{max-width:700px;margin:auto}.text_pole{width:100%;min-width:0;font:inherit}.menu_button{font:inherit;padding:10px;border:1px solid #cac5dd;border-radius:8px;background:#eeebf0}.checkbox_label{display:flex;align-items:center;gap:10px;font-size:var(--mainFontSize,16px)!important}.checkbox_label>span{font-size:var(--mainFontSize,16px)}input[type=checkbox]{width:18px;height:18px}fieldset{border:1px solid #cac5dd;border-radius:8px}</style>
-<main class="al-fork-surface"><h2>Archive Lore</h2><div id="sources"><select id="stmb-profile-select"><option>Personal profile</option></select><button id="stmb-prompt-manager">Prompts</button><button id="stmb-consolidation-recovery" hidden>Recovery</button></div></main><div id="search"></div>
+<aside id="stmb-fixture"><button id="stmb-menu-item">Memory Books</button><select id="stmb-profile-select"><option value="original">Original profile</option></select></aside><main class="al-fork-surface"><h2>Archive Lore</h2><div id="sources"><select id="archive-lore-profile-select"><option>Personal profile</option></select><button id="archive-lore-prompt-manager">Prompts</button><button id="archive-lore-consolidation-recovery" hidden>Recovery</button></div></main><div id="search"></div>
 <script type="module">
 import {organizeMemoryBooks,restoreFeatureButtons} from '/lore-fork-layout.js';
 import {createSimpleHome,createSimpleToggle} from '/lore-simple-ui.js';
@@ -25,7 +25,7 @@ window.archiveLoreMemoryBooks={settings:()=>settings};
 window.searchSettings=normalizeSettings({enabled:false,recentCount:8,embeddingProvider:'gemini'});
 const api={retrievalOnly:true,settings:()=>simpleSearchSettings(searchSettings,settings),saveSettings:patch=>{window.searchSettings=normalizeSettings({...searchSettings,...patch});},profiles:()=>[{id:'collector',name:'Saved AI'}],context:()=>({key:'test'}),error:error=>errors.push(error.message)};
 const root=document.querySelector('main');
-document.querySelector('#stmb-prompt-manager').onclick=()=>calls.push('original-prompt-handler');
+document.querySelector('#archive-lore-prompt-manager').onclick=()=>calls.push('original-prompt-handler');
 function save(patch){if(busy)throw Error('작업이 끝난 뒤 변경해 주세요.');settings.moduleSettings.archiveLoreSimple={...simpleMode(settings),...patch};localStorage.setItem('simple',JSON.stringify(settings));}
 window.paint=()=>{
  restoreFeatureButtons(root);
@@ -57,7 +57,7 @@ window.paint=()=>{
  organizeMemoryBooks(root,actions,root);
 };
 window.mountSearch=()=>{const old=document.querySelector('#search'),next=document.createElement('div');next.id='search';old.replaceWith(next);createLoreUI(api).mountSettings(next);};
-paint();window.ready=true;
+window.originalClicks=0;document.querySelector('#stmb-menu-item').onclick=()=>originalClicks++;paint();window.ready=true;
 </script>`;
 const server=http.createServer(async(req,res)=>{try{const path=new URL(req.url,'http://local').pathname;if(path==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');res.end(fixture);return;}if(path.includes('..'))throw Error('path');res.setHeader('Content-Type',path.endsWith('.css')?'text/css':'text/javascript');res.end(await fs.readFile(root+path.slice(1)));}catch(e){res.statusCode=404;res.end(String(e));}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -66,16 +66,22 @@ try{
  const page=await browser.newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));
  for(const width of [320,390,1000]){
   await page.setViewportSize({width,height:900});await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
+  await page.locator('#stmb-menu-item').click();
+  assert.equal(await page.evaluate(()=>originalClicks),1);
+  assert.deepEqual(await page.evaluate(()=>calls),[]);
+  assert.equal(await page.locator('#stmb-profile-select').inputValue(),'original');
   await page.locator('.al-simple-toggle input').check();
   await page.locator('#al-state-index').click();
   await page.locator('#fixture-state summary').first().click();
   await page.locator('#fixture-state').getByText('기존 로어북으로 상태 인덱스 생성').waitFor();
   const stateList=page.locator('#fixture-state');
   assert.equal(await stateList.getByText(/^Person \d+ · Left$/).count(),18);
-  assert.equal(await stateList.getByRole('heading',{name:'인물',exact:true}).count(),1);
-  assert.equal(await stateList.getByRole('heading',{name:'주요 사건',exact:true}).count(),1);
+  assert.equal(await stateList.getByRole('heading',{name:'인물',exact:true}).count(),0);
+  assert.equal(await stateList.getByRole('heading',{name:'주요 사건',exact:true}).count(),0);
   assert.equal(await stateList.getByRole('textbox',{name:'영어 제목'}).count(),0);
   await stateList.getByRole('button',{name:'수정',exact:true}).first().click();
+  assert.equal(await stateList.getByRole('textbox',{name:'한국어 제목'}).inputValue(),'Person 0');
+  await stateList.getByRole('button',{name:'영어 원문 수정',exact:true}).click();
   assert.equal(await stateList.getByRole('textbox',{name:'영어 제목'}).inputValue(),'Person 0');
   assert.equal(await stateList.getByRole('textbox',{name:'영어 내용'}).inputValue(),'Moved away');
   await page.locator('#fixture-state').evaluate(node=>{node.dispose?.();node.remove();});
@@ -105,7 +111,7 @@ try{
    const calls=[];
    for(const mode of ['simple','advanced']){
     const panel=document.createElement('div');
-    panel.innerHTML='<select id="stmb-profile-select"></select><div id="stmb-scene"><span data-al-scene-tokens></span></div>';
+    panel.innerHTML='<select id="archive-lore-profile-select"></select><div id="archive-lore-scene"><span data-al-scene-tokens></span></div>';
     document.body.append(panel);
     organizeMemoryBooks(panel,mode==='simple'?{'al-simple-panel':()=>document.createElement('section')}:{},panel);
     mountLazyDetails(panel,{isCurrent:()=>true,loadScene:()=>{calls.push(mode);return null;}});
@@ -120,7 +126,7 @@ try{
   });
   assert.deepEqual(previews,['advanced'],'only expanding the visible selection should load the previous range');
   assert.equal(await page.locator('.al-home-tabs').count(),0);assert.equal(await page.locator('[data-simple-side]:checked').count(),3);
-  assert.equal(await page.locator('#stmb-profile-select').isVisible(),false);
+  assert.equal(await page.locator('#archive-lore-profile-select').isVisible(),false);
   assert.equal(await page.locator('#al-native-books').count(),0);
   if(process.env.SIMPLE_MODE_SCREENSHOT && width===320)await page.screenshot({path:process.env.SIMPLE_MODE_SCREENSHOT,fullPage:true});
   assert((await page.locator('.al-simple-sides').boundingBox()).height<=110,'side choices stay compact on mobile');
@@ -131,11 +137,13 @@ try{
   assert.equal(sideStyle.width,'18px');assert.equal(sideStyle.height,'18px');assert.equal(sideStyle.padding,'0px');
   assert.equal(sideStyle.borderRadius,sideStyle.referenceRadius,'side checkboxes keep the same host appearance as the mode checkbox');
   assert(sideStyle.fontSize<=14,'side labels stay compact despite host checkbox label font rules');
-  assert.equal(await page.locator('#stmb-consolidation-recovery').isVisible(),false);
+  assert.equal(await page.locator('#archive-lore-consolidation-recovery').isVisible(),false);
   await page.locator('[data-simple-side="feelings"]').uncheck();await page.locator('#al-home-connection').selectOption('collector');
   await page.evaluate(()=>paint());assert.equal(await page.locator('[data-simple-side="feelings"]').isChecked(),false);assert.equal(await page.locator('#al-home-connection').inputValue(),'collector');
   assert.deepEqual(await page.evaluate(()=>calls),[],'toggling and setup never collect');
   await page.locator('#al-native-collect').click();assert.deepEqual(await page.evaluate(()=>calls),['al-native-collect']);
+  assert.equal(await page.evaluate(()=>originalClicks),1);
+  assert.equal(await page.locator('#stmb-profile-select').inputValue(),'original');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no mobile overflow');
   await page.evaluate(()=>window.busy=true);await page.locator('.al-simple-toggle input').click();assert.equal(await page.locator('.al-simple-toggle input').isChecked(),true);
   await page.evaluate(()=>window.busy=false);
@@ -143,7 +151,7 @@ try{
   await page.locator('#search [name="embeddingProvider"]').selectOption('nanogpt');await page.locator('#search [name="embeddingKey"]').fill('fixture-key');await page.locator('#search [name="embeddingKey"]').dispatchEvent('change');
   assert.equal(await page.evaluate(()=>searchSettings.embeddingKeys.nanogpt),'fixture-key');assert.equal(await page.evaluate(()=>searchSettings.recentCount),8);
   await page.locator('.al-simple-toggle input').uncheck();assert.equal(await page.locator('.al-home-tabs button').count(),3);
-  await page.locator('[data-home-tab="settings"]').click();await page.locator('#stmb-prompt-manager').click();assert.deepEqual(await page.evaluate(()=>calls),['al-native-collect','original-prompt-handler']);
+  await page.locator('[data-home-tab="settings"]').click();await page.locator('#archive-lore-prompt-manager').click();assert.deepEqual(await page.evaluate(()=>calls),['al-native-collect','original-prompt-handler']);
   assert.equal(await page.evaluate(()=>settings.profiles[0].prompt),'User edit');assert.equal(await page.evaluate(()=>settings.moduleSettings.maxTokens),1234);
   await page.evaluate(()=>mountSearch());assert.equal(await page.locator('#search [name="recentCount"]').count(),1);
   // The real detailed-help switch also controls static recent-event explanations.

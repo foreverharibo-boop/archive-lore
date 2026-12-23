@@ -27,11 +27,11 @@ for(const file of ['summaryPromptManager.js','arcAnalysisPromptManager.js'])test
 });
 test('retired controls and transfer APIs are absent; manager creation and transfer actions remain accessible icons',()=>{
  const index=read('./index.js'),profile=read('./profileManager.js'),templates=read('./templates.js'),native=read('./lore-native-preferences.js');
- assert.doesNotMatch(index,/stmb-export-profiles|stmb-import-profiles|stmb-automatic-memories-settings|STMemoryBooks_PromptManager_Hint|stmb-(?:pm|apm)-recreate-builtins/);
- assert.doesNotMatch(profile,/function (?:exportProfiles|importProfiles)|isNameLocked|stmb-profile-additional/);
- assert.doesNotMatch(templates,/stmb-always-use-default|data-memory-reminder|stmb-auto-summary/);
+ assert.doesNotMatch(index,/archive-lore-export-profiles|archive-lore-import-profiles|archive-lore-automatic-memories-settings|ArchiveLore_PromptManager_Hint|archive-lore-(?:pm|apm)-recreate-builtins/);
+ assert.doesNotMatch(profile,/function (?:exportProfiles|importProfiles)|isNameLocked|archive-lore-profile-additional/);
+ assert.doesNotMatch(templates,/archive-lore-always-use-default|data-memory-reminder|archive-lore-auto-summary/);
  assert.doesNotMatch(native,/al-preferences-apply/);
- for(const family of ['pm','apm'])for(const action of ['new','export','import'])assert.match(index,new RegExp('id="stmb-'+family+'-'+action+'"[^>]*aria-label="[^"\\n]+"[^>]*><i [^>]+></i></button>'));
+ for(const family of ['pm','apm'])for(const action of ['new','export','import'])assert.match(index,new RegExp('id="archive-lore-'+family+'-'+action+'"[^>]*aria-label="[^"\\n]+"[^>]*><i [^>]+></i></button>'));
 });
 test('initialization keeps pending-save recovery hooks after removing automatic collection',()=>{
  const source=read('./index.js'),start=source.indexOf('  initializePendingProgress({'),end=source.indexOf('\n  });',start)+6;

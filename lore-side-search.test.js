@@ -10,16 +10,16 @@ import { excludedSidePromptKeys, entrySearchAllowed, normalizeSideSearchExclusio
 test('only explicit opt-out excludes a stable template key, independently of generation and titles',()=>{
     const templates=[{key:'private',enabled:true,settings:{archiveLoreSearchEnabled:false}},{key:'public'},{key:'disabled',enabled:false,settings:{archiveLoreSearchEnabled:false}}];
     const keys=excludedSidePromptKeys(templates);assert.deepEqual(keys,['disabled','private']);
-    for(const field of ['STMB_sidePromptHistory','STMB_sidePromptRegeneration'])for(const title of ['Old name','Renamed','NPC 1','NPC 2']){
+    for(const field of ['ARCHIVE_LORE_sidePromptHistory','ARCHIVE_LORE_sidePromptRegeneration'])for(const title of ['Old name','Renamed','NPC 1','NPC 2']){
         assert.equal(entrySearchAllowed({comment:title,[field]:{templateKey:'private'}},keys),false);
         assert.equal(entrySearchAllowed({comment:title,[field]:{templateKey:'public'}},keys),true);
     }
     assert(entrySearchAllowed({comment:'private'},keys),'ordinary lore is never matched by title');
     assert.deepEqual(normalizeSideSearchExclusions(['private',null,3,'private','']),['private']);
     globalThis.archiveLoreFork=true;
-    assert.match(sideSearchControl('stmb-sp-new'),/checked/);
-    assert.doesNotMatch(sideSearchControl('stmb-sp-edit',{archiveLoreSearchEnabled:false}),/checked/);
-    delete globalThis.archiveLoreFork;assert.equal(sideSearchControl('stmb-sp-new'),'');
+    assert.match(sideSearchControl('archive-lore-sp-new'),/checked/);
+    assert.doesNotMatch(sideSearchControl('archive-lore-sp-edit',{archiveLoreSearchEnabled:false}),/checked/);
+    delete globalThis.archiveLoreFork;assert.equal(sideSearchControl('archive-lore-sp-new'),'');
 });
 
 test('actual template storage preserves opt-out on save, rename, reload, import and generation-enable changes',async()=>{
@@ -50,5 +50,5 @@ test('actual template storage preserves opt-out on save, rename, reload, import 
     fail=false;await m.upsertTemplate({key,settings:{archiveLoreSearchEnabled:true}});
     assert(!m.getSideSearchExclusions().includes(key));
     const source=fs.readFileSync(new URL('./sidePromptsPopup.js',import.meta.url),'utf8');
-    for(const kind of ['edit','new'])assert(source.includes(`settings.archiveLoreSearchEnabled = dlg.querySelector('#stmb-sp-${kind}-archive-search')?.checked !== false`));
+    for(const kind of ['edit','new'])assert(source.includes(`settings.archiveLoreSearchEnabled = dlg.querySelector('#archive-lore-sp-${kind}-archive-search')?.checked !== false`));
 });

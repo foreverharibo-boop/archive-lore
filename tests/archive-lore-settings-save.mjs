@@ -58,43 +58,43 @@ try{
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
  // A nested profile editor saves while the parent still shows its old format.
  await page.evaluate(()=>{try{mount();setTitle('{{archiveLoreTitle}}');flush();reopen();}catch(e){console.error(e.stack||String(e));throw Error(e.message||String(e));}});
- assert.equal(await page.locator('#stmb-title-format-select').inputValue(),'{{archiveLoreTitle}}');
+ assert.equal(await page.locator('#archive-lore-title-format-select').inputValue(),'{{archiveLoreTitle}}');
  // Switching the active profile must preserve both profiles' own formats.
  await page.evaluate(()=>{settings.defaultProfile=1;flush();mount();});
- assert.equal(await page.locator('#stmb-title-format-select').inputValue(),'[[00]] {{title}}');
+ assert.equal(await page.locator('#archive-lore-title-format-select').inputValue(),'[[00]] {{title}}');
  assert.equal(await page.evaluate(()=>settings.profiles[0].titleFormat),'{{archiveLoreTitle}}');
  // Custom native formats support any numbering width, including edits not yet blurred.
- await page.locator('#stmb-title-format-select').selectOption('custom');
- await page.locator('#stmb-custom-title-format').fill('[00] - {{title}}');
+ await page.locator('#archive-lore-title-format-select').selectOption('custom');
+ await page.locator('#archive-lore-custom-title-format').fill('[00] - {{title}}');
  await page.evaluate(()=>flush());assert.equal(await page.evaluate(()=>settings.profiles[1].titleFormat),'[00] - {{title}}');
- await page.locator('#stmb-custom-title-format').fill('[0] - {{title}}');
- await page.locator('#stmb-custom-title-format').dispatchEvent('change');
+ await page.locator('#archive-lore-custom-title-format').fill('[0] - {{title}}');
+ await page.locator('#archive-lore-custom-title-format').dispatchEvent('change');
  assert.equal(await page.evaluate(()=>settings.profiles[1].titleFormat),'[0] - {{title}}');
  // An already-saved edit in the parent must not overwrite a newer child save.
  await page.evaluate(()=>{mount('general');});
- await page.locator('#stmb-show-notifications').check();
+ await page.locator('#archive-lore-show-notifications').check();
  await page.evaluate(()=>{externalSave({showNotifications:false,maxTokens:3072});flush();reopen('general');});
- assert.equal(await page.locator('#stmb-show-notifications').isChecked(),false);
- assert.equal(await page.locator('#stmb-max-tokens').inputValue(),'3072');
+ assert.equal(await page.locator('#archive-lore-show-notifications').isChecked(),false);
+ assert.equal(await page.locator('#archive-lore-max-tokens').inputValue(),'3072');
  // Save, serialize, reopen actual general controls, including unchecked values.
- await page.locator('#stmb-show-memory-previews').check();
- await page.locator('#stmb-unhide-before-memory').check();
- await page.locator('#stmb-allow-scene-overlap').check();
- await page.locator('#stmb-max-tokens').fill('4096'); // No change event yet.
+ await page.locator('#archive-lore-show-memory-previews').check();
+ await page.locator('#archive-lore-unhide-before-memory').check();
+ await page.locator('#archive-lore-allow-scene-overlap').check();
+ await page.locator('#archive-lore-max-tokens').fill('4096'); // No change event yet.
  await page.evaluate(()=>reopen('general'));
- for(const id of ['show-memory-previews','unhide-before-memory','allow-scene-overlap'])assert(await page.locator('#stmb-'+id).isChecked());
- assert.equal(await page.locator('#stmb-max-tokens').inputValue(),'4096');
+ for(const id of ['show-memory-previews','unhide-before-memory','allow-scene-overlap'])assert(await page.locator('#archive-lore-'+id).isChecked());
+ assert.equal(await page.locator('#archive-lore-max-tokens').inputValue(),'4096');
  // Automatic collection, token threshold and multiselect targets persist together.
  await page.evaluate(()=>mount('automatic'));
- await page.locator('#stmb-auto-summary-interval').fill('30');await page.locator('#stmb-auto-summary-interval').dispatchEvent('change');
- await page.locator('#stmb-auto-summary-token-threshold').fill('7000');await page.locator('#stmb-auto-summary-token-threshold').dispatchEvent('change');
- await page.locator('#stmb-auto-summary-enabled').check();
- const tierValues=await page.locator('#stmb-auto-consolidation-target-tier option').evaluateAll(x=>x.slice(0,2).map(o=>o.value));
- await page.locator('#stmb-auto-consolidation-target-tier').selectOption(tierValues);
+ await page.locator('#archive-lore-auto-summary-interval').fill('30');await page.locator('#archive-lore-auto-summary-interval').dispatchEvent('change');
+ await page.locator('#archive-lore-auto-summary-token-threshold').fill('7000');await page.locator('#archive-lore-auto-summary-token-threshold').dispatchEvent('change');
+ await page.locator('#archive-lore-auto-summary-enabled').check();
+ const tierValues=await page.locator('#archive-lore-auto-consolidation-target-tier option').evaluateAll(x=>x.slice(0,2).map(o=>o.value));
+ await page.locator('#archive-lore-auto-consolidation-target-tier').selectOption(tierValues);
  await page.evaluate(()=>reopen('automatic'));
- assert.equal(await page.locator('#stmb-auto-summary-interval').inputValue(),'30');
- assert.equal(await page.locator('#stmb-auto-summary-token-threshold').inputValue(),'7000');
- assert(await page.locator('#stmb-auto-summary-enabled').isChecked());
+ assert.equal(await page.locator('#archive-lore-auto-summary-interval').inputValue(),'30');
+ assert.equal(await page.locator('#archive-lore-auto-summary-token-threshold').inputValue(),'7000');
+ assert(await page.locator('#archive-lore-auto-summary-enabled').isChecked());
  assert.deepEqual(await page.evaluate(()=>settings.moduleSettings.autoConsolidationTargetTiers),tierValues);
  assert.deepEqual(errors,[]);
  console.log('Native settings: nested save, profile switch, custom titles, latest-child-wins, live changes, unblurred edits and general/automatic reload passed.');

@@ -99,7 +99,7 @@ export function recentEventCandidates(records,context) {
         const inherited=meta.key!==context.key,group=JSON.stringify([row.book,meta.key]);
         let sourceRoom;try{sourceRoom=JSON.parse(meta.key).at(-1);}catch{sourceRoom=meta.key;}
         const branchParent=inherited && context.branchCopies?.[row.book]===sourceRoom;
-        const time=Date.parse(entry.STMB_collectedAt || entry.archiveLore?.collectedAt || '') || 0;
+        const time=Date.parse(entry.ARCHIVE_LORE_collectedAt || entry.archiveLore?.collectedAt || '') || 0;
         const uid=Number(entry.uid),order=Number.isSafeInteger(uid)&&uid>=0?uid:0;
         const previous=groups.get(group) || {time:0,order:0};
         groups.set(group,{time:Math.max(previous.time,time),order:Math.max(previous.order,order)});

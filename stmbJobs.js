@@ -16,7 +16,7 @@ import {
     getContext,
     openThirdPartyExtensionMenu,
 } from '../../../extensions.js';
-import { loadWorldInfo } from '../../../world-info.js';
+import {loadWorldInfo} from './lore-world-info.js';
 import { translate } from '../../../i18n.js';
 import { Popup, POPUP_RESULT, POPUP_TYPE } from './lore-popup.js';
 import { guardPendingProgress, isProgressChatLoaded, updateProgress } from './stmbProgress.js';
@@ -28,12 +28,12 @@ import {
     collectCanceledAfterMemoryJobs,
 } from './stmbJobRetryPolicy.js';
 
-const MODULE_NAME = 'STMemoryBooks-Jobs';
+const MODULE_NAME = 'ArchiveLore-Jobs';
 const TOP_INFO_BAR_ID = 'extensionTopBar';
 const TOP_INFO_BAR_CHAT_NAME_ID = 'extensionTopBarChatName';
 const TOP_INFO_BAR_EXTENSION_URL = 'https://github.com/SillyTavern/Extension-TopInfoBar';
-const JOB_BUTTON_ROOT_ID = 'stmb-jobs-topbar';
-const JOB_DRAWER_ID = 'top_chat_stmb_jobs';
+const JOB_BUTTON_ROOT_ID = 'archive-lore-jobs-topbar';
+const JOB_DRAWER_ID = 'top_chat_archive_lore_jobs';
 const INSTALL_TOP_INFO_BAR_RESULT = POPUP_RESULT.CUSTOM1;
 const ACTIVE_STATES = new Set(['queued', 'running', 'capturing_scene', 'assembling_prompt', 'generating', 'awaiting_approval', 'needs_review', 'saving', 'post_save']);
 const TERMINAL_STATES = new Set(['completed', 'failed', 'canceled', 'blocked', 'skipped']);
@@ -42,14 +42,14 @@ const jobsViewSort = createViewSort();
 
 function updateJobsSortButtons() {
     const bar = jobsRows?.previousElementSibling;
-    if (!bar?.classList.contains('stmb-sort-bar')) return;
+    if (!bar?.classList.contains('archive-lore-sort-bar')) return;
     for (const button of bar.querySelectorAll('[data-sort-field]')) {
         const field = button.dataset.sortField;
-        const label = field === 'title' ? tr('STMemoryBooks_Jobs_SortTitle', 'Job title') : tr('STMemoryBooks_Jobs_SortStatus', 'Status');
+        const label = field === 'title' ? tr('ArchiveLore_Jobs_SortTitle', 'Job title') : tr('ArchiveLore_Jobs_SortStatus', 'Status');
         button.textContent = `${label} ${jobsViewSort.field === field ? (jobsViewSort.direction === 1 ? '↑' : '↓') : '↕'}`;
         button.setAttribute('aria-label', `${label}: ${jobsViewSort.field === field
-            ? jobsViewSort.direction === 1 ? tr('STMemoryBooks_SortAscending', 'ascending') : tr('STMemoryBooks_SortDescending', 'descending')
-            : tr('STMemoryBooks_SortUnsorted', 'unsorted')}`);
+            ? jobsViewSort.direction === 1 ? tr('ArchiveLore_SortAscending', 'ascending') : tr('ArchiveLore_SortDescending', 'descending')
+            : tr('ArchiveLore_SortUnsorted', 'unsorted')}`);
     }
 }
 const CONCURRENT_JOB_TYPES = new Set(['sidePrompt']);
@@ -91,13 +91,13 @@ function tr(key, fallback, params = null) {
 }
 
 function getStmbModuleSettings() {
-    if (!extension_settings.STMemoryBooks) {
-        extension_settings.STMemoryBooks = {};
+    if (!extension_settings.ArchiveLore) {
+        extension_settings.ArchiveLore = {};
     }
-    if (!extension_settings.STMemoryBooks.moduleSettings) {
-        extension_settings.STMemoryBooks.moduleSettings = {};
+    if (!extension_settings.ArchiveLore.moduleSettings) {
+        extension_settings.ArchiveLore.moduleSettings = {};
     }
-    return extension_settings.STMemoryBooks.moduleSettings;
+    return extension_settings.ArchiveLore.moduleSettings;
 }
 
 function clampInt(value, min, max) {
@@ -116,7 +116,7 @@ function showMissingTopInfoBarNotice() {
     if (moduleSettings.dismissMissingTopInfoBarJobsNotice === true) return;
     missingTopInfoBarNoticeShown = true;
     const noticeText = tr(
-        'STMemoryBooks_Jobs_TopInfoBarMissingNotice',
+        'ArchiveLore_Jobs_TopInfoBarMissingNotice',
         'Chat Top Bar is either disabled or not installed.\n\nThe optional Memory Books job queue uses Chat Top Bar to show the Jobs button and queue drawer. Chat Top Bar is an official SillyTavern extension by Cohee1207.\n\nInstall or enable Chat Top Bar to use job queueing. If you do not want to use Chat Top Bar, STMB will still work normally; only the job queue function will be unavailable.\n\nOfficial extension:\nhttps://github.com/SillyTavern/Extension-TopInfoBar',
     );
     const noticeHtml = escapeHtml(noticeText)
@@ -129,12 +129,12 @@ function showMissingTopInfoBarNotice() {
         .join('');
 
     const content = `
-        <div class="stmb-jobs-topinfobar-notice">
+        <div class="archive-lore-jobs-topinfobar-notice">
             ${noticeHtml}
-            <label class="checkbox_label stmb-jobs-topinfobar-dismiss">
-                <input type="checkbox" id="stmb-jobs-dismiss-topinfobar-notice">
+            <label class="checkbox_label archive-lore-jobs-topinfobar-dismiss">
+                <input type="checkbox" id="archive-lore-jobs-dismiss-topinfobar-notice">
                 <span>${escapeHtml(tr(
-                    'STMemoryBooks_Jobs_TopInfoBarMissingDismiss',
+                    'ArchiveLore_Jobs_TopInfoBarMissingDismiss',
                     'Dismiss and never show this notification again.',
                 ))}</span>
             </label>
@@ -143,18 +143,18 @@ function showMissingTopInfoBarNotice() {
     setTimeout(async () => {
         try {
             const popup = new Popup(content, POPUP_TYPE.TEXT, '', {
-                okButton: tr('STMemoryBooks_OK', 'OK'),
+                okButton: tr('ArchiveLore_OK', 'OK'),
                 cancelButton: false,
                 wide: false,
                 allowVerticalScrolling: true,
                 customButtons: [{
-                    text: tr('STMemoryBooks_Jobs_TopInfoBarInstall', 'Install Chat Top Bar'),
+                    text: tr('ArchiveLore_Jobs_TopInfoBarInstall', 'Install Chat Top Bar'),
                     result: INSTALL_TOP_INFO_BAR_RESULT,
                     classes: ['menu_button', 'whitespacenowrap'],
                 }],
             });
             const result = await popup.show();
-            if (popup.dlg?.querySelector('#stmb-jobs-dismiss-topinfobar-notice')?.checked) {
+            if (popup.dlg?.querySelector('#archive-lore-jobs-dismiss-topinfobar-notice')?.checked) {
                 moduleSettings.dismissMissingTopInfoBarJobsNotice = true;
                 saveSettingsDebounced();
             }
@@ -198,7 +198,7 @@ function normalizeLaneIdentity(identity) {
             .map(([key, value]) => `${key}:${String(value ?? '')}`)
             .join('|');
     }
-    return String(identity || '').trim() || '__stmb_default_lane__';
+    return String(identity || '').trim() || '__archive_lore_default_lane__';
 }
 
 export async function withStmbWriteLane(identity, task) {
@@ -222,7 +222,7 @@ export async function withStmbWriteLane(identity, task) {
 }
 
 function makeJobId() {
-    return `stmb-job-${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
+    return `archive-lore-job-${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
 }
 
 export function getCurrentStmbChatRef() {
@@ -626,7 +626,7 @@ export function cancelActiveStmbJob(chatKey = null, jobId = null) {
     if (!job) return false;
     job.cancelled = true;
     try {
-        job.abortController.abort('stmb-job-cancel');
+        job.abortController.abort('archive-lore-job-cancel');
     } catch {}
     cancelQueuedAfterMemoryJobs(store, job);
     const approval = pendingApprovals.get(job.id);
@@ -638,7 +638,7 @@ export function cancelActiveStmbJob(chatKey = null, jobId = null) {
     return true;
 }
 
-export function cancelAllStmbJobs(reason = 'stmb-stop') {
+export function cancelAllStmbJobs(reason = 'archive-lore-stop') {
     let count = 0;
     for (const store of jobStores.values()) {
         const runningJobs = getRunningJobs(store);
@@ -669,7 +669,7 @@ export function cancelAllStmbJobs(reason = 'stmb-stop') {
     return count;
 }
 
-export function cancelStmbJobsForChat(chatKey = null, reason = 'stmb-chat-rollback') {
+export function cancelStmbJobsForChat(chatKey = null, reason = 'archive-lore-chat-rollback') {
     const key = String(chatKey || getStmbChatKey()).trim();
     const store = jobStores.get(key);
     if (!store) return 0;
@@ -720,7 +720,7 @@ export async function awaitStmbJobApproval(context, approvalRequest = {}, option
             if (!force && !isCurrentJobChat(job)) {
                 context.patch({
                     state: 'needs_review',
-                    detail: options.detail || tr('STMemoryBooks_Jobs_NeedsReview', 'Needs review'),
+                    detail: options.detail || tr('ArchiveLore_Jobs_NeedsReview', 'Needs review'),
                     approvalRequest: safeClone({
                         kind: approvalRequest.kind || 'approval',
                         title: approvalRequest.title || job.title,
@@ -760,40 +760,40 @@ function getJobLabel(job = {}) {
     const title = String(job.title || '').trim();
     if (title) return title;
     switch (String(job.type || '')) {
-        case 'consolidation': return tr('STMemoryBooks_Jobs_Consolidation', 'Consolidation');
+        case 'consolidation': return tr('ArchiveLore_Jobs_Consolidation', 'Consolidation');
         case 'sidePrompt':
-        case 'sidePromptBatch': return tr('STMemoryBooks_Jobs_SidePrompt', 'Side Prompt');
+        case 'sidePromptBatch': return tr('ArchiveLore_Jobs_SidePrompt', 'Side Prompt');
         case 'memory':
-        default: return tr('STMemoryBooks_Jobs_Memory', 'Memory');
+        default: return tr('ArchiveLore_Jobs_Memory', 'Memory');
     }
 }
 
 function getJobStateLabel(job = {}) {
     switch (String(job.state || '')) {
-        case 'queued': return tr('STMemoryBooks_Jobs_Queued', 'Queued');
-        case 'running': return tr('STMemoryBooks_Jobs_Running', 'Running');
-        case 'capturing_scene': return tr('STMemoryBooks_Jobs_CapturingScene', 'Capturing scene');
-        case 'assembling_prompt': return tr('STMemoryBooks_Jobs_AssemblingPrompt', 'Assembling prompt');
-        case 'generating': return tr('STMemoryBooks_Jobs_Generating', 'Generating');
-        case 'awaiting_approval': return tr('STMemoryBooks_Jobs_AwaitingApproval', 'Awaiting approval');
-        case 'needs_review': return tr('STMemoryBooks_Jobs_NeedsReview', 'Needs review');
-        case 'saving': return tr('STMemoryBooks_Jobs_Saving', 'Saving');
-        case 'post_save': return tr('STMemoryBooks_Jobs_PostSave', 'Post-save');
-        case 'completed': return tr('STMemoryBooks_Jobs_Completed', 'Completed');
-        case 'failed': return tr('STMemoryBooks_Jobs_Failed', 'Failed');
-        case 'blocked': return tr('STMemoryBooks_Jobs_Blocked', 'Blocked');
-        case 'skipped': return tr('STMemoryBooks_Jobs_Skipped', 'Skipped');
-        case 'canceled': return tr('STMemoryBooks_Jobs_Canceled', 'Canceled');
+        case 'queued': return tr('ArchiveLore_Jobs_Queued', 'Queued');
+        case 'running': return tr('ArchiveLore_Jobs_Running', 'Running');
+        case 'capturing_scene': return tr('ArchiveLore_Jobs_CapturingScene', 'Capturing scene');
+        case 'assembling_prompt': return tr('ArchiveLore_Jobs_AssemblingPrompt', 'Assembling prompt');
+        case 'generating': return tr('ArchiveLore_Jobs_Generating', 'Generating');
+        case 'awaiting_approval': return tr('ArchiveLore_Jobs_AwaitingApproval', 'Awaiting approval');
+        case 'needs_review': return tr('ArchiveLore_Jobs_NeedsReview', 'Needs review');
+        case 'saving': return tr('ArchiveLore_Jobs_Saving', 'Saving');
+        case 'post_save': return tr('ArchiveLore_Jobs_PostSave', 'Post-save');
+        case 'completed': return tr('ArchiveLore_Jobs_Completed', 'Completed');
+        case 'failed': return tr('ArchiveLore_Jobs_Failed', 'Failed');
+        case 'blocked': return tr('ArchiveLore_Jobs_Blocked', 'Blocked');
+        case 'skipped': return tr('ArchiveLore_Jobs_Skipped', 'Skipped');
+        case 'canceled': return tr('ArchiveLore_Jobs_Canceled', 'Canceled');
         default: return String(job.state || 'Queued');
     }
 }
 
 function getStateToneClass(job = {}) {
     const state = String(job.state || '');
-    if (state === 'completed') return 'stmb-jobs-tone-completed';
-    if (state === 'failed' || state === 'blocked' || state === 'canceled') return 'stmb-jobs-tone-failed';
-    if (state === 'awaiting_approval' || state === 'needs_review') return 'stmb-jobs-tone-awaiting';
-    if (ACTIVE_STATES.has(state)) return 'stmb-jobs-tone-running';
+    if (state === 'completed') return 'archive-lore-jobs-tone-completed';
+    if (state === 'failed' || state === 'blocked' || state === 'canceled') return 'archive-lore-jobs-tone-failed';
+    if (state === 'awaiting_approval' || state === 'needs_review') return 'archive-lore-jobs-tone-awaiting';
+    if (ACTIVE_STATES.has(state)) return 'archive-lore-jobs-tone-running';
     return '';
 }
 
@@ -815,7 +815,7 @@ function formatMessageRange(job = {}) {
     const end = Number(rawEnd);
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) return '';
     return tr(
-        'STMemoryBooks_Jobs_MessageRange',
+        'ArchiveLore_Jobs_MessageRange',
         'Messages — Start: {{start}} · End: {{end}}',
         { start, end },
     );
@@ -842,24 +842,24 @@ function renderStmbJobsUi() {
     const failureCount = rows.filter(row => ['failed', 'blocked'].includes(String(row.state))).length;
     const totalBadge = activeCount + reviewCount + failureCount;
     const summary = activeCount > 0
-        ? tr('STMemoryBooks_Jobs_ActiveSummary', '{{count}} active job(s)', { count: activeCount })
+        ? tr('ArchiveLore_Jobs_ActiveSummary', '{{count}} active job(s)', { count: activeCount })
         : reviewCount > 0
-            ? tr('STMemoryBooks_Jobs_ReviewSummary', '{{count}} need review', { count: reviewCount })
-            : tr('STMemoryBooks_Jobs_NoActive', 'No active jobs');
+            ? tr('ArchiveLore_Jobs_ReviewSummary', '{{count}} need review', { count: reviewCount })
+            : tr('ArchiveLore_Jobs_NoActive', 'No active jobs');
 
     jobsSummary.textContent = summary;
     topBarButton.title = summary;
-    topBarButton.setAttribute('aria-label', `${tr('STMemoryBooks_Jobs_Title', 'Memory Books Jobs')}. ${summary}`);
+    topBarButton.setAttribute('aria-label', `${tr('ArchiveLore_Jobs_Title', 'Memory Books Jobs')}. ${summary}`);
     topBarBadge.style.display = totalBadge > 0 ? 'inline-flex' : 'none';
     topBarBadge.textContent = totalBadge > 99 ? '99+' : String(totalBadge);
-    topBarBadge.classList.toggle('stmb-jobs-badge-failed', activeCount === 0 && failureCount > 0);
+    topBarBadge.classList.toggle('archive-lore-jobs-badge-failed', activeCount === 0 && failureCount > 0);
 
     jobsActions.innerHTML = rows.some(row => TERMINAL_STATES.has(String(row.state)))
-        ? `<button type="button" class="menu_button stmb-jobs-action-link" data-action="dismiss-terminal">${escapeHtml(tr('STMemoryBooks_Jobs_DismissCompleted', 'Dismiss completed'))}</button>`
+        ? `<button type="button" class="menu_button archive-lore-jobs-action-link" data-action="dismiss-terminal">${escapeHtml(tr('ArchiveLore_Jobs_DismissCompleted', 'Dismiss completed'))}</button>`
         : '';
 
     if (rows.length === 0) {
-        jobsRows.innerHTML = `<div class="stmb-jobs-empty">${escapeHtml(tr('STMemoryBooks_Jobs_Empty', 'No Memory Books jobs.'))}</div>`;
+        jobsRows.innerHTML = `<div class="archive-lore-jobs-empty">${escapeHtml(tr('ArchiveLore_Jobs_Empty', 'No Memory Books jobs.'))}</div>`;
         return;
     }
 
@@ -872,29 +872,29 @@ function renderStmbJobsUi() {
         const canRetry = ['failed', 'blocked', 'canceled'].includes(String(job.state));
         const attrs = canReview ? ` data-action="open-approval" data-job-id="${escapeHtml(job.id)}" tabindex="0"` : '';
         const action = canCancel
-            ? `<button type="button" class="menu_button stmb-jobs-row-action" data-action="cancel-job" data-job-id="${escapeHtml(job.id)}">${escapeHtml(tr('STMemoryBooks_Jobs_Cancel', 'Cancel'))}</button>`
+            ? `<button type="button" class="menu_button archive-lore-jobs-row-action" data-action="cancel-job" data-job-id="${escapeHtml(job.id)}">${escapeHtml(tr('ArchiveLore_Jobs_Cancel', 'Cancel'))}</button>`
             : canRetry
                 ? String(job.type || '') === 'memory'
-                    ? `<button type="button" class="menu_button stmb-jobs-row-action" data-action="retry-all" data-job-id="${escapeHtml(job.id)}">${escapeHtml(tr('STMemoryBooks_Jobs_RetryAll', 'Retry All'))}</button>
-                       <button type="button" class="menu_button stmb-jobs-row-action" data-action="retry-memory" data-job-id="${escapeHtml(job.id)}">${escapeHtml(tr('STMemoryBooks_Jobs_RetryMemory', 'Retry Memory'))}</button>`
-                    : `<button type="button" class="menu_button stmb-jobs-row-action" data-action="retry-job" data-job-id="${escapeHtml(job.id)}">${escapeHtml(tr('STMemoryBooks_Jobs_Retry', 'Retry'))}</button>`
+                    ? `<button type="button" class="menu_button archive-lore-jobs-row-action" data-action="retry-all" data-job-id="${escapeHtml(job.id)}">${escapeHtml(tr('ArchiveLore_Jobs_RetryAll', 'Retry All'))}</button>
+                       <button type="button" class="menu_button archive-lore-jobs-row-action" data-action="retry-memory" data-job-id="${escapeHtml(job.id)}">${escapeHtml(tr('ArchiveLore_Jobs_RetryMemory', 'Retry Memory'))}</button>`
+                    : `<button type="button" class="menu_button archive-lore-jobs-row-action" data-action="retry-job" data-job-id="${escapeHtml(job.id)}">${escapeHtml(tr('ArchiveLore_Jobs_Retry', 'Retry'))}</button>`
                 : '';
         const messageRange = formatMessageRange(job);
         return `
-            <div class="stmb-jobs-row ${getStateToneClass(job)}"${attrs}>
-                <div class="stmb-jobs-row-main">
-                    <div class="stmb-jobs-row-header">
-                        <span class="stmb-jobs-row-icon"></span>
+            <div class="archive-lore-jobs-row ${getStateToneClass(job)}"${attrs}>
+                <div class="archive-lore-jobs-row-main">
+                    <div class="archive-lore-jobs-row-header">
+                        <span class="archive-lore-jobs-row-icon"></span>
                         <strong>${escapeHtml(getJobLabel(job))}</strong>
-                        <span class="stmb-jobs-row-status">${escapeHtml(getJobStateLabel(job))}</span>
+                        <span class="archive-lore-jobs-row-status">${escapeHtml(getJobStateLabel(job))}</span>
                     </div>
-                    ${job.detail ? `<div class="stmb-jobs-row-detail">${escapeHtml(job.detail)}</div>` : ''}
-                    ${job.lorebookName ? `<div class="stmb-jobs-row-meta">${escapeHtml(tr('STMemoryBooks_Jobs_Lorebook', 'Lorebook'))}: ${escapeHtml(job.lorebookName)}</div>` : ''}
-                    ${messageRange ? `<div class="stmb-jobs-row-meta">${escapeHtml(messageRange)}</div>` : ''}
-                    ${formatElapsed(job) ? `<div class="stmb-jobs-row-meta">${escapeHtml(formatElapsed(job))}</div>` : ''}
-                    ${job.error?.message ? `<div class="stmb-jobs-row-error">${escapeHtml(job.error.message)}</div>` : ''}
+                    ${job.detail ? `<div class="archive-lore-jobs-row-detail">${escapeHtml(job.detail)}</div>` : ''}
+                    ${job.lorebookName ? `<div class="archive-lore-jobs-row-meta">${escapeHtml(tr('ArchiveLore_Jobs_Lorebook', 'Lorebook'))}: ${escapeHtml(job.lorebookName)}</div>` : ''}
+                    ${messageRange ? `<div class="archive-lore-jobs-row-meta">${escapeHtml(messageRange)}</div>` : ''}
+                    ${formatElapsed(job) ? `<div class="archive-lore-jobs-row-meta">${escapeHtml(formatElapsed(job))}</div>` : ''}
+                    ${job.error?.message ? `<div class="archive-lore-jobs-row-error">${escapeHtml(job.error.message)}</div>` : ''}
                 </div>
-                ${action ? `<div class="stmb-jobs-row-actions">${action}</div>` : ''}
+                ${action ? `<div class="archive-lore-jobs-row-actions">${action}</div>` : ''}
             </div>`;
     }).join('');
     protectJobsButtonLayout(jobsPanel);
@@ -1027,12 +1027,12 @@ function ensureJobsUiElements() {
     if (!wrapper) {
         wrapper = document.createElement('i');
         wrapper.id = JOB_BUTTON_ROOT_ID;
-        wrapper.className = 'fa-fw fa-solid fa-book right_menu_button stmb-jobs-topbar';
-        wrapper.title = tr('STMemoryBooks_Jobs_NoActive', 'No active jobs');
+        wrapper.className = 'fa-fw fa-solid fa-book right_menu_button archive-lore-jobs-topbar';
+        wrapper.title = tr('ArchiveLore_Jobs_NoActive', 'No active jobs');
         wrapper.tabIndex = 0;
         wrapper.setAttribute('role', 'button');
         wrapper.setAttribute('aria-expanded', 'false');
-        wrapper.innerHTML = '<span id="stmb-jobs-topbar-badge" class="stmb-jobs-badge" style="display:none;"></span>';
+        wrapper.innerHTML = '<span id="archive-lore-jobs-topbar-badge" class="archive-lore-jobs-badge" style="display:none;"></span>';
     }
     placeJobsTopBarButton(topBar, wrapper);
 
@@ -1041,27 +1041,27 @@ function ensureJobsUiElements() {
         drawer = document.createElement('div');
         drawer.id = JOB_DRAWER_ID;
         drawer.innerHTML = `
-            <div class="stmb-jobs-panel-header">
-                <div class="stmb-jobs-drawer-title"><strong>${escapeHtml(tr('STMemoryBooks_Jobs_Title', 'Memory Books Jobs'))}</strong></div>
-                <div id="stmb-jobs-summary" class="stmb-jobs-summary">${escapeHtml(tr('STMemoryBooks_Jobs_NoActive', 'No active jobs'))}</div>
+            <div class="archive-lore-jobs-panel-header">
+                <div class="archive-lore-jobs-drawer-title"><strong>${escapeHtml(tr('ArchiveLore_Jobs_Title', 'Memory Books Jobs'))}</strong></div>
+                <div id="archive-lore-jobs-summary" class="archive-lore-jobs-summary">${escapeHtml(tr('ArchiveLore_Jobs_NoActive', 'No active jobs'))}</div>
             </div>
-            <div id="stmb-jobs-actions" class="stmb-jobs-actions"></div>
-            <div id="stmb-jobs-rows" class="stmb-jobs-rows"></div>`;
+            <div id="archive-lore-jobs-actions" class="archive-lore-jobs-actions"></div>
+            <div id="archive-lore-jobs-rows" class="archive-lore-jobs-rows"></div>`;
         topBar.insertAdjacentElement('afterend', drawer);
     }
 
     topBarButton = wrapper;
-    topBarBadge = wrapper.querySelector('#stmb-jobs-topbar-badge');
+    topBarBadge = wrapper.querySelector('#archive-lore-jobs-topbar-badge');
     jobsPanel = drawer;
-    jobsSummary = drawer.querySelector('#stmb-jobs-summary');
-    jobsRows = drawer.querySelector('#stmb-jobs-rows');
-    if (!jobsRows.previousElementSibling?.classList.contains('stmb-sort-bar')) {
+    jobsSummary = drawer.querySelector('#archive-lore-jobs-summary');
+    jobsRows = drawer.querySelector('#archive-lore-jobs-rows');
+    if (!jobsRows.previousElementSibling?.classList.contains('archive-lore-sort-bar')) {
         const bar = document.createElement('div');
-        bar.className = 'stmb-sort-bar';
+        bar.className = 'archive-lore-sort-bar';
         for (const field of ['title', 'status']) {
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'menu_button stmb-sort-button';
+            button.className = 'menu_button archive-lore-sort-button';
             button.dataset.sortField = field;
             button.addEventListener('click', () => { jobsViewSort.cycle(field); updateJobsSortButtons(); renderStmbJobsUi(); });
             bar.append(button);
@@ -1069,7 +1069,7 @@ function ensureJobsUiElements() {
         jobsRows.before(bar);
     }
     updateJobsSortButtons();
-    jobsActions = drawer.querySelector('#stmb-jobs-actions');
+    jobsActions = drawer.querySelector('#archive-lore-jobs-actions');
     protectJobsButtonLayout(drawer);
     return Boolean(topBarButton && topBarBadge && jobsPanel && jobsSummary && jobsRows && jobsActions);
 }
@@ -1116,15 +1116,15 @@ export async function patchStmbMetadataForChatRef(chatRef, patcher) {
         if (!isProgressChatLoaded(chatRef)) throw new Error('Chat must be loaded before updating metadata.');
         const context = getContext();
         const metadata = context.chatMetadata;
-        const previous = metadata.STMemoryBooks;
+        const previous = metadata.ArchiveLore;
         const current = previous && typeof previous === 'object' ? { ...previous } : {};
         const patched = await patcher(current);
-        if (!isProgressChatLoaded(chatRef) || getContext().chatMetadata !== metadata || metadata.STMemoryBooks !== previous) {
+        if (!isProgressChatLoaded(chatRef) || getContext().chatMetadata !== metadata || metadata.ArchiveLore !== previous) {
             throw new Error('Chat metadata changed during the update.');
         }
-        metadata.STMemoryBooks = patched && typeof patched === 'object' ? patched : current;
+        metadata.ArchiveLore = patched && typeof patched === 'object' ? patched : current;
         await getContext().saveMetadata();
-        return metadata.STMemoryBooks;
+        return metadata.ArchiveLore;
     });
 }
 

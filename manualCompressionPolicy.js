@@ -50,7 +50,7 @@ export function selectNonOverlappingCompressionEntries(entries, lorebookData, pr
     const id = String(entry.uid);
     if (seen.has(id)) return seen;
     seen.add(id);
-    for (const source of entry.stmbSourceEntryUids || []) {
+    for (const source of entry.archiveLoreSourceEntryUids || []) {
       const sourceId = String(source);
       const child = byId.get(sourceId);
       if (child) coverage(child, seen);

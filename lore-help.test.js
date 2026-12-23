@@ -16,16 +16,16 @@ test('every static native setting control has guidance, including reminder data 
  assert(count>0,'setting controls must be discovered');assert.deepEqual(missing,[]);
 });
 test('dynamic side editors and library operation settings resolve to the correct guidance',()=>{
- for(const id of ['stmb-sp-edit-prompt','stmb-sp-new-response-format','stmb-pm-edit-prompt','stmb-apm-new-prompt','stmb-compaction-request-profile-select','stmb-clip-entry-position','stmb-clip-entry-order-mode','stmb-consolidation-preview-content-5'])assert(helpFor(control(id)),id);
- for(const key of ['stmb-sp-set-item-prompt','stmb-sp-set-item-label','stmb-sp-set-item-macro'])assert(helpFor(control('','',{},[key])),key);
+ for(const id of ['archive-lore-sp-edit-prompt','archive-lore-sp-new-response-format','archive-lore-pm-edit-prompt','archive-lore-apm-new-prompt','archive-lore-compaction-request-profile-select','archive-lore-clip-entry-position','archive-lore-clip-entry-order-mode','archive-lore-consolidation-preview-content-5'])assert(helpFor(control(id)),id);
+ for(const key of ['archive-lore-sp-set-item-prompt','archive-lore-sp-set-item-label','archive-lore-sp-set-item-macro'])assert(helpFor(control('','',{},[key])),key);
  assert.match(helpFor(control('','',{alHelpKey:'range-end'})),/끝 번호도 포함/);
  assert.equal(helpFor(control('','',{memoryReminder:'automaticMemoryReminderInterval'})),'');
  assert.equal(helpFor(control('unknown-host-setting')),'');
 });
 test('guidance distinguishes hidden-message inclusion, budgets, profile roles and optional server scope',()=>{
- assert.equal(HELP['stmb-unhide-before-memory'],undefined);
- assert.equal(HELP['stmb-topical-clip-include-hidden-messages'],undefined);
- assert.match(HELP['stmb-max-tokens'],/출력 토큰/);
+ assert.equal(HELP['archive-lore-unhide-before-memory'],undefined);
+ assert.equal(HELP['archive-lore-topical-clip-include-hidden-messages'],undefined);
+ assert.match(HELP['archive-lore-max-tokens'],/출력 토큰/);
  assert.match(HELP.injectionTokens,/최종 토큰 예산/);
  assert.match(HELP.autoEmbed,/API 비용/);
  assert.match(HELP.profile,/기본 검색 AI/);

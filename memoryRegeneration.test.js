@@ -30,7 +30,7 @@ test('builds a compact side-prompt regeneration snapshot from the exact run inpu
         uid: 4,
         comment: 'Relationship tracker',
         content: 'Previous tracker output',
-        STMB_sidePromptRegeneration: { version: 1 },
+        ARCHIVE_LORE_sidePromptRegeneration: { version: 1 },
     };
     const writtenEntry = {
         uid: 4,
@@ -70,7 +70,7 @@ test('builds a compact side-prompt regeneration snapshot from the exact run inpu
 
 test('accepts an empty first-run side-prompt prior and rejects malformed snapshots', () => {
     const entry = {
-        STMB_sidePromptRegeneration: buildSidePromptRegenerationSnapshot({
+        ARCHIVE_LORE_sidePromptRegeneration: buildSidePromptRegenerationSnapshot({
             templateKey: 'plot-points',
             writtenEntry: { uid: 1, comment: 'Plot points', content: 'First output' },
             compiledScene: { metadata: { sceneStart: 0, sceneEnd: 4, chatId: 'chat-1' } },
@@ -78,7 +78,7 @@ test('accepts an empty first-run side-prompt prior and rejects malformed snapsho
     };
     assert.equal(getSidePromptRegenerationSnapshot(entry)?.priorContent, '');
 
-    entry.STMB_sidePromptRegeneration.sceneEnd = -1;
+    entry.ARCHIVE_LORE_sidePromptRegeneration.sceneEnd = -1;
     assert.equal(getSidePromptRegenerationSnapshot(entry), null);
     assert.deepEqual(getRegenerationEligibility(entry, { entries: {} }), {
         eligible: false,
@@ -97,7 +97,7 @@ test('retains version-1 Side Prompt snapshots for regeneration compatibility', (
         runtimeMacros: {},
     };
     assert.equal(getSidePromptRegenerationSnapshot({
-        STMB_sidePromptRegeneration: snapshot,
+        ARCHIVE_LORE_sidePromptRegeneration: snapshot,
     }), snapshot);
 });
 
@@ -111,7 +111,7 @@ test('side-prompt snapshot enables regeneration without memory numbering', () =>
         runtimeMacros: { team: 'Blue' },
     });
     const result = getRegenerationEligibility(
-        { uid: 8, comment: 'Scoreboard (STMB SidePrompt)', STMB_sidePromptRegeneration: snapshot },
+        { uid: 8, comment: 'Scoreboard (STMB SidePrompt)', ARCHIVE_LORE_sidePromptRegeneration: snapshot },
         { entries: {} },
     );
     assert.equal(result.eligible, true);
@@ -127,9 +127,9 @@ function memory(uid, number, extra = {}) {
         comment: `[${String(number).padStart(3, '0')}] - Memory ${number}`,
         content: `Content ${number}`,
         key: [`key-${number}`],
-        stmemorybooks: true,
-        STMB_start: number * 10,
-        STMB_end: number * 10 + 9,
+        archiveLoreMemory: true,
+        ARCHIVE_LORE_start: number * 10,
+        ARCHIVE_LORE_end: number * 10 + 9,
         ...extra,
     };
 }
@@ -155,7 +155,7 @@ test('formats every supported numbering token with a fixed sequence', () => {
 });
 
 test('allows an existing zero sequence number to be regenerated unchanged', () => {
-    const entry = memory(1, 0, { comment: '#000 - Prologue', STMB_start: 0, STMB_end: 0 });
+    const entry = memory(1, 0, { comment: '#000 - Prologue', ARCHIVE_LORE_start: 0, ARCHIVE_LORE_end: 0 });
     const result = getRegenerationEligibility(entry, { entries: { 1: entry } });
     assert.equal(result.eligible, true);
     assert.equal(result.sequenceNumber, 0);
@@ -173,9 +173,9 @@ test('selects only base memories preceding the target', () => {
                 uid: 20,
                 comment: '[ARC 001] - Arc',
                 content: 'Arc',
-                stmemorybooks: true,
-                stmbSummary: true,
-                stmbSummaryTier: 1,
+                archiveLoreMemory: true,
+                archiveLoreSummary: true,
+                archiveLoreSummaryTier: 1,
             },
         },
     };
@@ -188,10 +188,10 @@ test('selects only base memories preceding the target', () => {
 test('stored consolidation sources take precedence over legacy backlinks', () => {
     const target = {
         uid: 20,
-        stmbSourceEntryUids: ['1', '2'],
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: 1,
+        archiveLoreSourceEntryUids: ['1', '2'],
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: 1,
     };
     const lorebook = {
         entries: {
@@ -210,9 +210,9 @@ test('stored consolidation sources take precedence over legacy backlinks', () =>
 test('recovers legacy sources from disabledBySummaryId backlinks', () => {
     const target = {
         uid: 20,
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: 1,
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: 1,
     };
     const lorebook = {
         entries: {
@@ -233,19 +233,19 @@ test('regeneration indexes support lookup, legacy sources, and deduplicated pare
         uid: 20,
         comment: '[ARC 001] - Arc',
         content: 'Arc',
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: 1,
-        stmbSourceEntryUids: ['1'],
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: 1,
+        archiveLoreSourceEntryUids: ['1'],
     };
     const legacySource = memory(2, 2, { disable: true, disabledBySummaryId: 30 });
     const legacyParent = {
         uid: 30,
         comment: '[ARC 002] - Legacy Arc',
         content: 'Legacy Arc',
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: 1,
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: 1,
     };
     const entries = { 1: source, 2: legacySource, 20: parent, 30: legacyParent };
     const lorebook = { entries };
@@ -296,10 +296,10 @@ test('active consolidation blocks source regeneration until the parent is delete
         uid: 20,
         comment: '[ARC 001] - Arc',
         content: 'Arc',
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: 1,
-        stmbSourceEntryUids: ['1'],
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: 1,
+        archiveLoreSourceEntryUids: ['1'],
     };
     const lorebook = { entries: { 1: source, 20: parent } };
 
@@ -314,10 +314,10 @@ test('stored and legacy parent links independently block regeneration', () => {
     const source = memory(1, 1);
     const storedParent = {
         uid: 20,
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: 1,
-        stmbSourceEntryUids: ['1'],
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: 1,
+        archiveLoreSourceEntryUids: ['1'],
     };
     assert.equal(
         getRegenerationEligibility(source, { entries: { 1: source, 20: storedParent } }).reason,
@@ -327,9 +327,9 @@ test('stored and legacy parent links independently block regeneration', () => {
     source.disabledBySummaryId = 21;
     const legacyParent = {
         uid: 21,
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: 1,
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: 1,
     };
     assert.equal(
         getRegenerationEligibility(source, { entries: { 1: source, 21: legacyParent } }).reason,
@@ -342,10 +342,10 @@ test('consolidation eligibility requires complete child linkage and correct tier
         uid: 20,
         comment: '[ARC 001] - Arc',
         content: 'Arc',
-        stmemorybooks: true,
-        stmbSummary: true,
-        stmbSummaryTier: 1,
-        stmbSourceEntryUids: ['1', '2'],
+        archiveLoreMemory: true,
+        archiveLoreSummary: true,
+        archiveLoreSummaryTier: 1,
+        archiveLoreSourceEntryUids: ['1', '2'],
     };
     const lorebook = { entries: { 1: memory(1, 1), 2: memory(2, 2), 20: arc } };
     assert.deepEqual(getRegenerationEligibility(arc, lorebook), {
@@ -397,9 +397,9 @@ test('settings focus scrolls, focuses, highlights, and never checks the checkbox
         closest: () => label,
     };
     const root = {
-        querySelector: selector => selector === '#stmb-unhide-before-memory' ? checkbox : null,
+        querySelector: selector => selector === '#archive-lore-unhide-before-memory' ? checkbox : null,
     };
-    const focused = focusRegenerationSetting(root, 'stmb-unhide-before-memory', {
+    const focused = focusRegenerationSetting(root, 'archive-lore-unhide-before-memory', {
         removeDelay: 0,
         schedule: callback => callback(),
     });
@@ -408,8 +408,8 @@ test('settings focus scrolls, focuses, highlights, and never checks the checkbox
     assert.deepEqual(events, [
         'scroll',
         'focus',
-        'add:stmb-setting-focus-highlight',
-        'remove:stmb-setting-focus-highlight',
+        'add:archive-lore-setting-focus-highlight',
+        'remove:archive-lore-setting-focus-highlight',
     ]);
 });
 
@@ -472,26 +472,26 @@ test('rejects invalid flat consolidation regeneration responses', () => {
 test('detects linked manual-group copies from retry linkage metadata', () => {
     assert.equal(hasLinkedManualGroupMetadata(memory(1, 1)), false);
     assert.equal(hasLinkedManualGroupMetadata(memory(1, 1, {
-        STMB_inclusionGroup: 'Group-Memory-001',
+        ARCHIVE_LORE_inclusionGroup: 'Group-Memory-001',
     })), true);
     assert.equal(hasLinkedManualGroupMetadata(memory(1, 1, {
-        STMB_canonicalLorebook: 'Group Memory Book',
-        STMB_canonicalEntryUid: 10,
+        ARCHIVE_LORE_canonicalLorebook: 'Group Memory Book',
+        ARCHIVE_LORE_canonicalEntryUid: 10,
     })), true);
 });
 
 test('recognizes only canonical group memories as linked regeneration roots', () => {
     const canonical = memory(10, 1, {
-        STMB_canonical: true,
-        STMB_canonicalLorebook: 'Group Memory Book',
-        STMB_canonicalEntryUid: 10,
-        STMB_inclusionGroup: 'Group-Memory-001',
+        ARCHIVE_LORE_canonical: true,
+        ARCHIVE_LORE_canonicalLorebook: 'Group Memory Book',
+        ARCHIVE_LORE_canonicalEntryUid: 10,
+        ARCHIVE_LORE_inclusionGroup: 'Group-Memory-001',
     });
     const characterCopy = memory(20, 1, {
-        STMB_canonical: false,
-        STMB_canonicalLorebook: 'Group Memory Book',
-        STMB_canonicalEntryUid: 10,
-        STMB_inclusionGroup: 'Group-Memory-001',
+        ARCHIVE_LORE_canonical: false,
+        ARCHIVE_LORE_canonicalLorebook: 'Group Memory Book',
+        ARCHIVE_LORE_canonicalEntryUid: 10,
+        ARCHIVE_LORE_inclusionGroup: 'Group-Memory-001',
     });
 
     assert.equal(isCanonicalLinkedGroupMemory(canonical, 'Group Memory Book'), true);
@@ -501,28 +501,28 @@ test('recognizes only canonical group memories as linked regeneration roots', ()
 
 test('matches linked character entries by inclusion group or canonical identity', () => {
     const canonical = memory(10, 1, {
-        STMB_canonical: true,
-        STMB_canonicalLorebook: 'Group Memory Book',
-        STMB_canonicalEntryUid: 10,
-        STMB_inclusionGroup: 'Group-Memory-001',
+        ARCHIVE_LORE_canonical: true,
+        ARCHIVE_LORE_canonicalLorebook: 'Group Memory Book',
+        ARCHIVE_LORE_canonicalEntryUid: 10,
+        ARCHIVE_LORE_inclusionGroup: 'Group-Memory-001',
     });
 
     assert.equal(isLinkedManualGroupEntry(canonical, memory(20, 1, {
-        STMB_inclusionGroup: 'Group-Memory-001',
+        ARCHIVE_LORE_inclusionGroup: 'Group-Memory-001',
     }), 'Group Memory Book'), true);
     assert.equal(isLinkedManualGroupEntry(canonical, memory(21, 1, {
-        STMB_canonicalLorebook: 'Group Memory Book',
-        STMB_canonicalEntryUid: 10,
+        ARCHIVE_LORE_canonicalLorebook: 'Group Memory Book',
+        ARCHIVE_LORE_canonicalEntryUid: 10,
     }), 'Group Memory Book'), true);
     assert.equal(isLinkedManualGroupEntry(canonical, memory(22, 1, {
-        STMB_canonicalLorebook: 'Other Group',
-        STMB_canonicalEntryUid: 10,
-        STMB_inclusionGroup: 'Other-Memory-001',
+        ARCHIVE_LORE_canonicalLorebook: 'Other Group',
+        ARCHIVE_LORE_canonicalEntryUid: 10,
+        ARCHIVE_LORE_inclusionGroup: 'Other-Memory-001',
     }), 'Group Memory Book'), false);
     assert.equal(isLinkedManualGroupEntry(canonical, memory(23, 1, {
-        STMB_canonicalLorebook: 'Other Group',
-        STMB_canonicalEntryUid: 10,
-        STMB_inclusionGroup: 'Group-Memory-001',
+        ARCHIVE_LORE_canonicalLorebook: 'Other Group',
+        ARCHIVE_LORE_canonicalEntryUid: 10,
+        ARCHIVE_LORE_inclusionGroup: 'Group-Memory-001',
     }), 'Group Memory Book'), false);
 });
 
@@ -546,12 +546,12 @@ test('replacement changes only approved fields, source metadata, and stale disab
     assert.equal(entry.comment, '#001 - Replacement');
     assert.equal(entry.content, 'Replacement content');
     assert.deepEqual(entry.key, ['replacement']);
-    assert.deepEqual(entry.stmbSourceEntryUids, ['10', '11']);
+    assert.deepEqual(entry.archiveLoreSourceEntryUids, ['10', '11']);
     assert.equal(entry.disable, false);
     assert.equal('disabledBySummaryId' in entry, false);
     assert.equal(entry.uid, 1);
-    assert.equal(entry.STMB_start, 10);
-    assert.equal(entry.STMB_end, 19);
+    assert.equal(entry.ARCHIVE_LORE_start, 10);
+    assert.equal(entry.ARCHIVE_LORE_end, 19);
     assert.equal(entry.order, 321);
     assert.equal(entry.position, 4);
     assert.deepEqual(entry.characterFilter.names, ['Alice']);
@@ -564,7 +564,7 @@ test('content-only replacement preserves side-prompt identity, settings, and sna
         content: 'Current output',
         key: ['relationship'],
         order: 222,
-        STMB_tracker_lastMsgId: 20,
+        ARCHIVE_LORE_tracker_lastMsgId: 20,
     };
     const snapshot = buildSidePromptRegenerationSnapshot({
         templateKey: 'relationship-tracker',
@@ -574,7 +574,7 @@ test('content-only replacement preserves side-prompt identity, settings, and sna
         compiledScene: { metadata: { sceneStart: 10, sceneEnd: 20, chatId: 'chat-a' } },
         runtimeMacros: { npc: 'Alice' },
     });
-    entry.STMB_sidePromptRegeneration = snapshot;
+    entry.ARCHIVE_LORE_sidePromptRegeneration = snapshot;
     const writtenFingerprint = snapshot.writtenFingerprint;
 
     applyRegenerationReplacement(entry, {
@@ -587,13 +587,13 @@ test('content-only replacement preserves side-prompt identity, settings, and sna
     assert.equal(entry.comment, 'Relationships (STMB SidePrompt)');
     assert.deepEqual(entry.key, ['relationship']);
     assert.equal(entry.order, 222);
-    assert.equal(entry.STMB_tracker_lastMsgId, 20);
-    assert.equal(entry.STMB_sidePromptRegeneration, snapshot);
+    assert.equal(entry.ARCHIVE_LORE_tracker_lastMsgId, 20);
+    assert.equal(entry.ARCHIVE_LORE_sidePromptRegeneration, snapshot);
     assert.equal(snapshot.writtenFingerprint, writtenFingerprint);
 });
 
 test('source-chat validation requires the current lorebook and honors stored chat IDs', () => {
-    const entry = memory(1, 1, { STMB_chatId: 'chat-a' });
+    const entry = memory(1, 1, { ARCHIVE_LORE_chatId: 'chat-a' });
     assert.equal(
         isRegenerationSourceChatCurrent(entry, 'Book A', 'chat-a', ['Book A']),
         true,
@@ -602,7 +602,7 @@ test('source-chat validation requires the current lorebook and honors stored cha
         isRegenerationSourceChatCurrent(entry, 'Book A', 'chat-b', ['Book A']),
         false,
     );
-    delete entry.STMB_chatId;
+    delete entry.ARCHIVE_LORE_chatId;
     assert.equal(
         isRegenerationSourceChatCurrent(entry, 'Book A', 'chat-b', ['Book B']),
         false,
@@ -612,8 +612,8 @@ test('source-chat validation requires the current lorebook and honors stored cha
 test('tierless compression can be regenerated from mixed sources without a sequence or tier',()=>{
     const entries={
         1:{uid:1,comment:'Plain lore',content:'source'},
-        2:{uid:2,stmemorybooks:true,stmbSummary:true,stmbSummaryTier:5,content:'old summary'},
-        3:{uid:3,stmemorybooks:true,stmbCompression:true,comment:'New Year',stmbSourceEntryUids:['1','2']},
+        2:{uid:2,archiveLoreMemory:true,archiveLoreSummary:true,archiveLoreSummaryTier:5,content:'old summary'},
+        3:{uid:3,archiveLoreMemory:true,archiveLoreCompression:true,comment:'New Year',archiveLoreSourceEntryUids:['1','2']},
     };
     const book={entries};
     for(const indexes of [null,buildRegenerationIndexes(book)]) {
@@ -624,7 +624,7 @@ test('tierless compression can be regenerated from mixed sources without a seque
     }
     const options=buildConsolidationRegenerationOptions(2,undefined,true);
     assert.equal(options.manualCompression,true);assert.equal(Object.hasOwn(options,'targetTier'),false);
-    entries[4]={uid:4,stmemorybooks:true,stmbCompression:true,stmbSourceEntryUids:['3']};
+    entries[4]={uid:4,archiveLoreMemory:true,archiveLoreCompression:true,archiveLoreSourceEntryUids:['3']};
     assert.equal(getRegenerationEligibility(entries[3],book).reason,'active-parent');
 });
 

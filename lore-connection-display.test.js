@@ -18,7 +18,7 @@ test('real confirmation renders saved model and retains the binding on confirmat
  const a=src.indexOf('export async function showConfirmationPopup('),b=src.indexOf('\n}\n',a)+2;
  let displayed;
  const profile={name:'Archive Lore · 이관',archiveLoreConnectionProfileId:'flash',connection:{api:'current_st'},useDynamicSTSettings:true};
- const scope={archiveLoreFork:true,boundConnectionDisplay,getContext:()=>({ConnectionManagerRequestService:{getProfile:()=>({name:'수집 플래시',model:'flash-test'})}}),getEffectivePrompt:async()=> 'prompt',translate:s=>s,DOMPurify:{sanitize:s=>s},simpleConfirmationTemplate:data=>{displayed=data;return 'html';},safePlayMessageSound(){},markStmbPopup(){},activeMemoryPreviewPopups:new Set(),POPUP_TYPE:{TEXT:1},POPUP_RESULT:{AFFIRMATIVE:1},STMB_POPUP_RESULTS:{ADVANCED:2},Popup:class{async show(){return 1;}}};
+ const scope={archiveLoreFork:true,boundConnectionDisplay,getContext:()=>({ConnectionManagerRequestService:{getProfile:()=>({name:'수집 플래시',model:'flash-test'})}}),getEffectivePrompt:async()=> 'prompt',translate:s=>s,DOMPurify:{sanitize:s=>s},simpleConfirmationTemplate:data=>{displayed=data;return 'html';},safePlayMessageSound(){},markStmbPopup(){},activeMemoryPreviewPopups:new Set(),POPUP_TYPE:{TEXT:1},POPUP_RESULT:{AFFIRMATIVE:1},ARCHIVE_LORE_POPUP_RESULTS:{ADVANCED:2},Popup:class{async show(){return 1;}}};
  vm.runInNewContext(src.slice(a,b).replace('export ',''),scope);
  const result=await scope.showConfirmationPopup({estimatedTokens:10},{defaultProfile:0,profiles:[profile],moduleSettings:{}},{model:'rp-test'}, {}, {});
  assert.equal(displayed.profileModel,'수집 플래시 · flash-test');

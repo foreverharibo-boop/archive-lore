@@ -28,7 +28,7 @@ const setupSettingsEventListeners=()=>{},initializeSettingsPopupSelect2=()=>{},c
 const handleSettingsFormPopupClose=()=>{},refreshPopupContent=async()=>{};
 const getSceneMarkers=()=>({sceneStart:0,sceneEnd:1});
 const initiateMemoryCreation=async()=>calls.push('create'),showSummaryConsolidationPopup=async()=>calls.push('consolidate'),clearScene=()=>calls.push('clear');
-const markStmbPopup=popup=>{popup.dlg.classList.add('stmb-popup');applyNativeTheme(popup.dlg,testSettings);return popup;};
+const markStmbPopup=popup=>{popup.dlg.classList.add('archive-lore-popup');applyNativeTheme(popup.dlg,testSettings);return popup;};
 const buildSettingsTemplateData=async()=>({profiles:[{name:'Native profile',isDefault:true}],selectedProfile:{connection:{api:'Native API',model:'Native Model'},effectivePrompt:'Native prompt'},currentLorebookName:'Shared'});
 class Popup {
  constructor(content,type,value,options){
@@ -43,8 +43,8 @@ class Popup {
 }
 function populateInlineButtons(){
  const popup=currentPopupInstance;
- const native=document.createElement('button');native.id='native-edit-profile';native.textContent='Edit';native.onclick=()=>calls.push('edit');popup.content.querySelector('#stmb-profile-buttons').append(native);
- for(const [, ,features] of FEATURE_GROUPS)for(const [id] of features)if(id.startsWith('stmb-')){const b=document.createElement('button');b.id=id;b.textContent='Native '+id;b.onclick=()=>calls.push(id);popup.content.querySelector('#stmb-prompt-manager-buttons').append(b);}
+ const native=document.createElement('button');native.id='native-edit-profile';native.textContent='Edit';native.onclick=()=>calls.push('edit');popup.content.querySelector('#archive-lore-profile-buttons').append(native);
+ for(const [, ,features] of FEATURE_GROUPS)for(const [id] of features)if(id.startsWith('archive-lore-')){const b=document.createElement('button');b.id=id;b.textContent='Native '+id;b.onclick=()=>calls.push(id);popup.content.querySelector('#archive-lore-prompt-manager-buttons').append(b);}
  const actions={'al-preferences':()=>showArchiveLorePreferences(),'al-search-tools':()=>calls.push('search')};
  organizeMemoryBooks(popup.dlg,actions,popup.content);
 }
@@ -74,9 +74,9 @@ try{
   assert.equal(await page.locator('.popup-button-custom').count(),0);
   for(let round=0;round<2;round++){
    await page.locator('[data-home-tab=settings]').click();
-   assert.equal(await page.locator('.al-feature-home #stmb-delete-profile, .al-feature-home #stmb-context-settings').count(),0);
-   for(const id of ['stmb-manual-mode-enabled','stmb-auto-create-lorebook','stmb-lorebook-name-template','stmb-narrator-mode-enabled','stmb-import-profiles','stmb-export-profiles','stmb-automatic-memories-settings']) assert.equal(await page.locator('#'+id).count(),0,id);
-   assert(!await page.locator('#stmb-profile-summary').isVisible());
+   assert.equal(await page.locator('.al-feature-home #archive-lore-delete-profile, .al-feature-home #archive-lore-context-settings').count(),0);
+   for(const id of ['archive-lore-manual-mode-enabled','archive-lore-auto-create-lorebook','archive-lore-lorebook-name-template','archive-lore-narrator-mode-enabled','archive-lore-import-profiles','archive-lore-export-profiles','archive-lore-automatic-memories-settings']) assert.equal(await page.locator('#'+id).count(),0,id);
+   assert(!await page.locator('#archive-lore-profile-summary').isVisible());
    await page.evaluate(()=>repaint());
    assert.equal(await page.locator('.al-home-settings-group').count(),0);
    assert.equal(await page.locator('.al-feature-home').getAttribute('data-tab'),'settings');

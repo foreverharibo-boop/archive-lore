@@ -7,7 +7,8 @@ import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { Popup, POPUP_RESULT, POPUP_TYPE } from './lore-popup.js';
 import { saveSettingsDebounced } from "../../../../script.js";
 import { extension_settings } from '../../../extensions.js';
-import { createWorldInfoEntry, loadWorldInfo, reloadEditor, saveWorldInfo, world_names } from "../../../world-info.js";
+import {createWorldInfoEntry, reloadEditor, world_names} from '../../../world-info.js';
+import {loadWorldInfo, saveWorldInfo} from './lore-world-info.js';
 import { DOMPurify } from '../../../../lib.js';
 import { oai_settings } from '../../../openai.js';
 import { translate } from '../../../i18n.js';
@@ -27,11 +28,11 @@ export {
     DEFAULT_COMPACTION_PROMPT_TEMPLATE,
 } from './clipPromptDefaults.js';
 
-const MODULE_NAME = 'STMemoryBooks-ClipManager';
-const CREATE_NEW_VALUE = '__stmb_create_new_clip_entry__';
+const MODULE_NAME = 'ArchiveLore-ClipManager';
+const CREATE_NEW_VALUE = '__archive_lore_create_new_clip_entry__';
 const TOKEN_WARNING_THRESHOLD = 500;
 
-export const STMB_CLIP_TITLE_SUFFIX = ' [STMB Clip]';
+export const ARCHIVE_LORE_CLIP_TITLE_SUFFIX = ' [STMB Clip]';
 
 function tr(key, fallback, params = null) {
     let value = translate(fallback, key);
@@ -45,13 +46,13 @@ function tr(key, fallback, params = null) {
 }
 
 function populateCompactionPromptButton(popup) {
-    const container = popup.dlg?.querySelector('#stmb-compaction-prompt-buttons');
+    const container = popup.dlg?.querySelector('#archive-lore-compaction-prompt-buttons');
     if (!container) return;
 
     const compactionPromptButtons = [
         {
-            text: tr('STMemoryBooks_Compaction_EditPrompt', 'Edit Compaction Prompt'),
-            id: 'stmb-edit-compaction-prompt',
+            text: tr('ArchiveLore_Compaction_EditPrompt', 'Edit Compaction Prompt'),
+            id: 'archive-lore-edit-compaction-prompt',
             action: () => {
                 void showCompactionPromptEditorPopup();
             },
@@ -87,23 +88,23 @@ function validateClipHeadline(headline) {
     const raw = String(headline || '').trim();
     const clean = isClipEntryTitle(raw) ? getClipHeadlineFromTitle(raw) : raw;
     if (!clean) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorEmptyHeadline', 'Entry title / section headline cannot be empty.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorEmptyHeadline', 'Entry title / section headline cannot be empty.'));
     }
     if (/[\r\n]/.test(clean) || /[\u0000-\u001F\u007F]/.test(clean)) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorInvalidHeadlineControl', 'Entry title / section headline cannot contain newlines or control characters.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorInvalidHeadlineControl', 'Entry title / section headline cannot contain newlines or control characters.'));
     }
     if (clean.includes('[STMB Clip]')) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorInvalidHeadlineSuffix', 'Entry title / section headline cannot contain [STMB Clip].'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorInvalidHeadlineSuffix', 'Entry title / section headline cannot contain [STMB Clip].'));
     }
     if (clean.includes('===')) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorInvalidHeadlineMarker', 'Entry title / section headline cannot contain ===.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorInvalidHeadlineMarker', 'Entry title / section headline cannot contain ===.'));
     }
     return clean;
 }
 
 export function makeClipEntryTitle(headline) {
     const clean = validateClipHeadline(headline);
-    return `${clean}${STMB_CLIP_TITLE_SUFFIX}`;
+    return `${clean}${ARCHIVE_LORE_CLIP_TITLE_SUFFIX}`;
 }
 
 export function makeClipStartMarker(headline) {
@@ -126,7 +127,7 @@ function formatClipBullet(text) {
         .filter(Boolean);
 
     if (lines.length === 0) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorEmptySelectedText', 'Selected text cannot be empty.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorEmptySelectedText', 'Selected text cannot be empty.'));
     }
 
     const [first, ...rest] = lines;
@@ -175,7 +176,7 @@ function appendBulletBeforeEndMarker(content, headline, bulletText) {
     const endMarker = makeClipEndMarker(headline);
     const endIndex = String(content || '').indexOf(endMarker);
     if (endIndex < 0) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorMissingEndMarker', 'Expected clip end marker was not found.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorMissingEndMarker', 'Expected clip end marker was not found.'));
     }
 
     const before = String(content || '').slice(0, endIndex).replace(/[ \t]*$/g, '');
@@ -258,23 +259,23 @@ function getSelectedChatText(messageElement = null) {
 
     const selection = window.getSelection?.();
     if (!selection || selection.rangeCount === 0) {
-        throw new Error(tr('STMemoryBooks_Clip_NoHighlightedText', 'Highlight text in the chat first, then click Clip.'));
+        throw new Error(tr('ArchiveLore_Clip_NoHighlightedText', 'Highlight text in the chat first, then click Clip.'));
     }
 
     const rawText = selection?.toString?.() || '';
     const selectedText = normalizeSelectedText(rawText);
 
     if (!selectedText) {
-        throw new Error(tr('STMemoryBooks_Clip_NoHighlightedText', 'Highlight text in the chat first, then click Clip.'));
+        throw new Error(tr('ArchiveLore_Clip_NoHighlightedText', 'Highlight text in the chat first, then click Clip.'));
     }
 
     const chatElement = document.querySelector('#chat');
     if (!chatElement || !nodeIsInside(selection.anchorNode, chatElement) || !nodeIsInside(selection.focusNode, chatElement)) {
-        throw new Error(tr('STMemoryBooks_Clip_SelectionOutsideChat', 'Selected text must be inside the chat.'));
+        throw new Error(tr('ArchiveLore_Clip_SelectionOutsideChat', 'Selected text must be inside the chat.'));
     }
 
     if (messageElement && (!nodeIsInside(selection.anchorNode, messageElement) || !nodeIsInside(selection.focusNode, messageElement))) {
-        throw new Error(tr('STMemoryBooks_Clip_SelectionOutsideMessage', 'Select text inside the message you are clipping.'));
+        throw new Error(tr('ArchiveLore_Clip_SelectionOutsideMessage', 'Select text inside the message you are clipping.'));
     }
 
     return selectedText;
@@ -309,12 +310,12 @@ async function saveLorebook(lorebookName, lorebookData) {
 
 async function confirmDuplicateBullet() {
     const popup = new Popup(
-        DOMPurify.sanitize(`<h3>${escapeHtml(tr('STMemoryBooks_Clip_DuplicateTitle', 'Duplicate Clip'))}</h3><p>${escapeHtml(tr('STMemoryBooks_Clip_DuplicateMessage', 'This exact clip already exists in the selected entry.'))}</p>`),
+        DOMPurify.sanitize(`<h3>${escapeHtml(tr('ArchiveLore_Clip_DuplicateTitle', 'Duplicate Clip'))}</h3><p>${escapeHtml(tr('ArchiveLore_Clip_DuplicateMessage', 'This exact clip already exists in the selected entry.'))}</p>`),
         POPUP_TYPE.CONFIRM,
         '',
         {
-            okButton: tr('STMemoryBooks_Clip_AddAnyway', 'Add Anyway'),
-            cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
+            okButton: tr('ArchiveLore_Clip_AddAnyway', 'Add Anyway'),
+            cancelButton: tr('ArchiveLore_Cancel', 'Cancel'),
         },
     );
     return await popup.show() === POPUP_RESULT.AFFIRMATIVE;
@@ -322,12 +323,12 @@ async function confirmDuplicateBullet() {
 
 async function confirmConvertExistingContent() {
     const popup = new Popup(
-        DOMPurify.sanitize(`<h3>${escapeHtml(tr('STMemoryBooks_Clip_ConvertTitle', 'Convert Clip Entry'))}</h3><p>${escapeHtml(tr('STMemoryBooks_Clip_ConvertMessage', 'This entry is marked as an STMB Clip entry but does not have the expected wrapper. Convert it to one wrapped section and preserve its current content?'))}</p>`),
+        DOMPurify.sanitize(`<h3>${escapeHtml(tr('ArchiveLore_Clip_ConvertTitle', 'Convert Clip Entry'))}</h3><p>${escapeHtml(tr('ArchiveLore_Clip_ConvertMessage', 'This entry is marked as an STMB Clip entry but does not have the expected wrapper. Convert it to one wrapped section and preserve its current content?'))}</p>`),
         POPUP_TYPE.CONFIRM,
         '',
         {
-            okButton: tr('STMemoryBooks_Clip_ConvertButton', 'Convert'),
-            cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
+            okButton: tr('ArchiveLore_Clip_ConvertButton', 'Convert'),
+            cancelButton: tr('ArchiveLore_Cancel', 'Cancel'),
         },
     );
     return await popup.show() === POPUP_RESULT.AFFIRMATIVE;
@@ -335,12 +336,12 @@ async function confirmConvertExistingContent() {
 
 async function confirmMultipleWrapperConversion() {
     const popup = new Popup(
-        DOMPurify.sanitize(`<h3>${escapeHtml(tr('STMemoryBooks_Clip_MultipleWrappersTitle', 'Multiple Clip Sections'))}</h3><p>${escapeHtml(tr('STMemoryBooks_Clip_MultipleWrappersMessage', 'STMB Clip entries support one section per entry. Convert this entry to one section using the title-derived headline?'))}</p>`),
+        DOMPurify.sanitize(`<h3>${escapeHtml(tr('ArchiveLore_Clip_MultipleWrappersTitle', 'Multiple Clip Sections'))}</h3><p>${escapeHtml(tr('ArchiveLore_Clip_MultipleWrappersMessage', 'STMB Clip entries support one section per entry. Convert this entry to one section using the title-derived headline?'))}</p>`),
         POPUP_TYPE.CONFIRM,
         '',
         {
-            okButton: tr('STMemoryBooks_Clip_ConvertOneSection', 'Convert to One Section'),
-            cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
+            okButton: tr('ArchiveLore_Clip_ConvertOneSection', 'Convert to One Section'),
+            cancelButton: tr('ArchiveLore_Cancel', 'Cancel'),
         },
     );
     return await popup.show() === POPUP_RESULT.AFFIRMATIVE;
@@ -391,46 +392,46 @@ function buildClipModalHtml(selectedText, clipEntries) {
     }).join('');
 
     return DOMPurify.sanitize(`
-        <h3>${escapeHtml(tr('STMemoryBooks_Clip_ModalTitle', 'Clip to Memory Book'))}</h3>
-        <div class="stmb-clip-modal">
+        <h3>${escapeHtml(tr('ArchiveLore_Clip_ModalTitle', 'Clip to Memory Book'))}</h3>
+        <div class="archive-lore-clip-modal">
             <label class="world_entry_form_control">
-                <h4>${escapeHtml(tr('STMemoryBooks_Clip_SelectedText', 'Selected text'))}</h4>
-                <textarea id="stmb-clip-text" class="text_pole stmb-clip-textarea">${escapeHtml(selectedText)}</textarea>
+                <h4>${escapeHtml(tr('ArchiveLore_Clip_SelectedText', 'Selected text'))}</h4>
+                <textarea id="archive-lore-clip-text" class="text_pole archive-lore-clip-textarea">${escapeHtml(selectedText)}</textarea>
             </label>
             <div class="world_entry_form_control">
-                <h4>${escapeHtml(tr('STMemoryBooks_Clip_ExistingEntry', 'Existing clip entry'))}</h4>
-                <label class="checkbox_label"><input id="stmb-clip-show-disabled" type="checkbox" /> <span>${escapeHtml(tr('STMemoryBooks_Clip_ShowDisabled', 'Show disabled clips'))}</span></label>
-                <select id="stmb-clip-entry-select" class="text_pole">
+                <h4>${escapeHtml(tr('ArchiveLore_Clip_ExistingEntry', 'Existing clip entry'))}</h4>
+                <label class="checkbox_label"><input id="archive-lore-clip-show-disabled" type="checkbox" /> <span>${escapeHtml(tr('ArchiveLore_Clip_ShowDisabled', 'Show disabled clips'))}</span></label>
+                <select id="archive-lore-clip-entry-select" class="text_pole">
                     ${entryOptions}
-                    <option value="${CREATE_NEW_VALUE}" ${clipEntries.some(entry => !entry.disable) ? '' : 'selected'}>${escapeHtml(tr('STMemoryBooks_Clip_CreateNewEntry', 'Create new clip entry'))}</option>
+                    <option value="${CREATE_NEW_VALUE}" ${clipEntries.some(entry => !entry.disable) ? '' : 'selected'}>${escapeHtml(tr('ArchiveLore_Clip_CreateNewEntry', 'Create new clip entry'))}</option>
                 </select>
             </div>
             <label class="world_entry_form_control">
-                <h4>${escapeHtml(tr('STMemoryBooks_Clip_Headline', 'Entry title / section headline'))}</h4>
-                <input id="stmb-clip-headline" class="text_pole" type="text" />
+                <h4>${escapeHtml(tr('ArchiveLore_Clip_Headline', 'Entry title / section headline'))}</h4>
+                <input id="archive-lore-clip-headline" class="text_pole" type="text" />
             </label>
-            <div id="stmb-clip-new-entry-fields" class="world_entry_form_control">
-                <div class="stmb-clip-activation">
-                    <label><input type="radio" name="stmb-clip-activation" value="constant" checked /> ${escapeHtml(tr('STMemoryBooks_Clip_AlwaysInclude', 'Always include this entry'))}</label>
-                    <label><input type="radio" name="stmb-clip-activation" value="keyword" /> ${escapeHtml(tr('STMemoryBooks_Clip_ActivateByKeywords', 'Activate by keywords'))}</label>
+            <div id="archive-lore-clip-new-entry-fields" class="world_entry_form_control">
+                <div class="archive-lore-clip-activation">
+                    <label><input type="radio" name="archive-lore-clip-activation" value="constant" checked /> ${escapeHtml(tr('ArchiveLore_Clip_AlwaysInclude', 'Always include this entry'))}</label>
+                    <label><input type="radio" name="archive-lore-clip-activation" value="keyword" /> ${escapeHtml(tr('ArchiveLore_Clip_ActivateByKeywords', 'Activate by keywords'))}</label>
                 </div>
-                <label id="stmb-clip-keywords-row">
-                    <h4>${escapeHtml(tr('STMemoryBooks_Clip_Keywords', 'Keywords'))}</h4>
-                    <input id="stmb-clip-keywords" class="text_pole" type="text" />
+                <label id="archive-lore-clip-keywords-row">
+                    <h4>${escapeHtml(tr('ArchiveLore_Clip_Keywords', 'Keywords'))}</h4>
+                    <input id="archive-lore-clip-keywords" class="text_pole" type="text" />
                 </label>
             </div>
             <div class="world_entry_form_control">
-                <div class="stmb-clip-label-row">
-                    <h4>${escapeHtml(tr('STMemoryBooks_Clip_CurrentContent', 'Current entry content'))}</h4>
-                    <button id="stmb-clip-compact" type="button" class="menu_button stmb-clip-compact-btn">${escapeHtml(tr('STMemoryBooks_Compaction_Title', 'Compaction'))}</button>
+                <div class="archive-lore-clip-label-row">
+                    <h4>${escapeHtml(tr('ArchiveLore_Clip_CurrentContent', 'Current entry content'))}</h4>
+                    <button id="archive-lore-clip-compact" type="button" class="menu_button archive-lore-clip-compact-btn">${escapeHtml(tr('ArchiveLore_Compaction_Title', 'Compaction'))}</button>
                 </div>
-                <textarea id="stmb-clip-current-content" class="text_pole stmb-clip-preview" readonly></textarea>
+                <textarea id="archive-lore-clip-current-content" class="text_pole archive-lore-clip-preview" readonly></textarea>
             </div>
             <label class="world_entry_form_control">
-                <h4>${escapeHtml(tr('STMemoryBooks_Clip_UpdatedPreview', 'Updated entry preview'))}</h4>
-                <textarea id="stmb-clip-updated-preview" class="text_pole stmb-clip-preview" readonly></textarea>
+                <h4>${escapeHtml(tr('ArchiveLore_Clip_UpdatedPreview', 'Updated entry preview'))}</h4>
+                <textarea id="archive-lore-clip-updated-preview" class="text_pole archive-lore-clip-preview" readonly></textarea>
             </label>
-            <div id="stmb-clip-token-warning" class="info_block stmb-clip-warning" hidden>${escapeHtml(tr('STMemoryBooks_Clip_LongWarning', 'This clip entry is getting long. Long constant entries can waste context or crowd out more relevant memory. Review, edit, or compact it.'))}</div>
+            <div id="archive-lore-clip-token-warning" class="info_block archive-lore-clip-warning" hidden>${escapeHtml(tr('ArchiveLore_Clip_LongWarning', 'This clip entry is getting long. Long constant entries can waste context or crowd out more relevant memory. Review, edit, or compact it.'))}</div>
         </div>
     `);
 }
@@ -439,16 +440,16 @@ function attachClipModalHandlers(popup, lorebookName, lorebookData, clipEntries)
     const dlg = popup.dlg;
     if (!dlg) return;
 
-    const entrySelect = dlg.querySelector('#stmb-clip-entry-select');
-    const showDisabled = dlg.querySelector('#stmb-clip-show-disabled');
-    const clipText = dlg.querySelector('#stmb-clip-text');
-    const headlineInput = dlg.querySelector('#stmb-clip-headline');
-    const keywordsRow = dlg.querySelector('#stmb-clip-keywords-row');
-    const currentContent = dlg.querySelector('#stmb-clip-current-content');
-    const updatedPreview = dlg.querySelector('#stmb-clip-updated-preview');
-    const tokenWarning = dlg.querySelector('#stmb-clip-token-warning');
-    const compactButton = dlg.querySelector('#stmb-clip-compact');
-    const newEntryFields = dlg.querySelector('#stmb-clip-new-entry-fields');
+    const entrySelect = dlg.querySelector('#archive-lore-clip-entry-select');
+    const showDisabled = dlg.querySelector('#archive-lore-clip-show-disabled');
+    const clipText = dlg.querySelector('#archive-lore-clip-text');
+    const headlineInput = dlg.querySelector('#archive-lore-clip-headline');
+    const keywordsRow = dlg.querySelector('#archive-lore-clip-keywords-row');
+    const currentContent = dlg.querySelector('#archive-lore-clip-current-content');
+    const updatedPreview = dlg.querySelector('#archive-lore-clip-updated-preview');
+    const tokenWarning = dlg.querySelector('#archive-lore-clip-token-warning');
+    const compactButton = dlg.querySelector('#archive-lore-clip-compact');
+    const newEntryFields = dlg.querySelector('#archive-lore-clip-new-entry-fields');
 
     const getMode = () => entrySelect?.value === CREATE_NEW_VALUE ? 'new' : 'existing';
     const getSelectedEntry = () => getEntryByTitle(lorebookData, entrySelect?.value || '');
@@ -457,8 +458,8 @@ function attachClipModalHandlers(popup, lorebookName, lorebookData, clipEntries)
     showDisabled?.addEventListener('change', () => {
         const selected = entrySelect.value;
         entrySelect.innerHTML = clipEntries.filter(entry => showDisabled.checked || !entry.disable).map(entry =>
-            `<option value="${escapeHtml(entry.comment)}">${escapeHtml(getClipHeadlineFromTitle(entry.comment))}${entry.disable ? ` (${escapeHtml(tr('STMemoryBooks_CombineClips_Disabled', 'disabled'))})` : ''}</option>`,
-        ).join('') + `<option value="${CREATE_NEW_VALUE}">${escapeHtml(tr('STMemoryBooks_Clip_CreateNewEntry', 'Create new clip entry'))}</option>`;
+            `<option value="${escapeHtml(entry.comment)}">${escapeHtml(getClipHeadlineFromTitle(entry.comment))}${entry.disable ? ` (${escapeHtml(tr('ArchiveLore_CombineClips_Disabled', 'disabled'))})` : ''}</option>`,
+        ).join('') + `<option value="${CREATE_NEW_VALUE}">${escapeHtml(tr('ArchiveLore_Clip_CreateNewEntry', 'Create new clip entry'))}</option>`;
         entrySelect.value = Array.from(entrySelect.options).some(option => option.value === selected) ? selected : CREATE_NEW_VALUE;
         syncHeadlineFromSelection();
         refreshPreview();
@@ -471,7 +472,7 @@ function attachClipModalHandlers(popup, lorebookName, lorebookData, clipEntries)
     };
 
     const syncActivation = () => {
-        const activation = dlg.querySelector('input[name="stmb-clip-activation"]:checked')?.value || 'constant';
+        const activation = dlg.querySelector('input[name="archive-lore-clip-activation"]:checked')?.value || 'constant';
         if (keywordsRow) keywordsRow.style.display = activation === 'keyword' ? 'block' : 'none';
     };
 
@@ -506,7 +507,7 @@ function attachClipModalHandlers(popup, lorebookName, lorebookData, clipEntries)
     });
     clipText?.addEventListener('input', refreshPreview);
     headlineInput?.addEventListener('input', refreshPreview);
-    dlg.querySelectorAll('input[name="stmb-clip-activation"]').forEach(input => {
+    dlg.querySelectorAll('input[name="archive-lore-clip-activation"]').forEach(input => {
         input.addEventListener('change', () => {
             syncActivation();
             refreshPreview();
@@ -528,16 +529,16 @@ async function showLongEntryWarning(lorebookName, lorebookData, entry, content) 
     if (estimateTokens(content) <= TOKEN_WARNING_THRESHOLD) return true;
 
     const popup = new Popup(
-        DOMPurify.sanitize(`<h3>${escapeHtml(tr('STMemoryBooks_Clip_LongEntryTitle', 'Long Clip Entry'))}</h3><p>${escapeHtml(tr('STMemoryBooks_Clip_LongWarning', 'This clip entry is getting long. Long constant entries can waste context or crowd out more relevant memory. Review, edit, or compact it.'))}</p>`),
+        DOMPurify.sanitize(`<h3>${escapeHtml(tr('ArchiveLore_Clip_LongEntryTitle', 'Long Clip Entry'))}</h3><p>${escapeHtml(tr('ArchiveLore_Clip_LongWarning', 'This clip entry is getting long. Long constant entries can waste context or crowd out more relevant memory. Review, edit, or compact it.'))}</p>`),
         POPUP_TYPE.TEXT,
         '',
         {
             okButton: false,
-            cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
+            cancelButton: tr('ArchiveLore_Cancel', 'Cancel'),
             customButtons: [
-                { text: tr('STMemoryBooks_Clip_ReviewEntry', 'Review Entry'), result: POPUP_RESULT.CUSTOM1, appendAtEnd: true },
-                { text: tr('STMemoryBooks_Compaction_Button', 'Compact Entry'), result: POPUP_RESULT.CUSTOM2, appendAtEnd: true },
-                { text: tr('STMemoryBooks_Clip_SaveAnyway', 'Save Anyway'), result: POPUP_RESULT.CUSTOM3, appendAtEnd: true },
+                { text: tr('ArchiveLore_Clip_ReviewEntry', 'Review Entry'), result: POPUP_RESULT.CUSTOM1, appendAtEnd: true },
+                { text: tr('ArchiveLore_Compaction_Button', 'Compact Entry'), result: POPUP_RESULT.CUSTOM2, appendAtEnd: true },
+                { text: tr('ArchiveLore_Clip_SaveAnyway', 'Save Anyway'), result: POPUP_RESULT.CUSTOM3, appendAtEnd: true },
             ],
         },
     );
@@ -549,10 +550,10 @@ async function showLongEntryWarning(lorebookName, lorebookData, entry, content) 
         await showCompactReviewPopup(lorebookName, lorebookData, entry, { pendingContent: content });
     } else if (result === POPUP_RESULT.CUSTOM1) {
         await new Popup(
-            DOMPurify.sanitize(`<h3>${escapeHtml(tr('STMemoryBooks_Clip_ReviewEntry', 'Review Entry'))}</h3><textarea class="text_pole stmb-clip-preview" readonly>${escapeHtml(content)}</textarea>`),
+            DOMPurify.sanitize(`<h3>${escapeHtml(tr('ArchiveLore_Clip_ReviewEntry', 'Review Entry'))}</h3><textarea class="text_pole archive-lore-clip-preview" readonly>${escapeHtml(content)}</textarea>`),
             POPUP_TYPE.TEXT,
             '',
-            { wide: true, large: true, allowVerticalScrolling: true, okButton: tr('STMemoryBooks_Close', 'Close'), cancelButton: false },
+            { wide: true, large: true, allowVerticalScrolling: true, okButton: tr('ArchiveLore_Close', 'Close'), cancelButton: false },
         ).show();
     }
     return false;
@@ -560,13 +561,13 @@ async function showLongEntryWarning(lorebookName, lorebookData, entry, content) 
 
 async function saveExistingClip(lorebookName, lorebookData, title, bulletText, editedHeadline) {
     const entry = getEntryByTitle(lorebookData, title);
-    if (!entry) throw new Error(tr('STMemoryBooks_Clip_ErrorEntryNotFound', 'Selected clip entry was not found.'));
+    if (!entry) throw new Error(tr('ArchiveLore_Clip_ErrorEntryNotFound', 'Selected clip entry was not found.'));
 
     const headline = validateClipHeadline(editedHeadline);
     const newTitle = makeClipEntryTitle(headline);
     const duplicate = getClipEntryByFinalTitle(lorebookData, newTitle);
     if (duplicate && duplicate !== entry) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorDuplicateTitle', 'A clip entry with this title already exists.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorDuplicateTitle', 'A clip entry with this title already exists.'));
     }
 
     const updatedContent = await buildExistingContentForSave(entry, bulletText, headline);
@@ -590,18 +591,18 @@ async function saveExistingClip(lorebookName, lorebookData, title, bulletText, e
 }
 
 async function saveNewClip(lorebookName, lorebookData, dlg) {
-    const headline = validateClipHeadline(dlg.querySelector('#stmb-clip-headline')?.value || '');
+    const headline = validateClipHeadline(dlg.querySelector('#archive-lore-clip-headline')?.value || '');
     const title = makeClipEntryTitle(headline);
     if (getClipEntryByFinalTitle(lorebookData, title)) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorDuplicateTitle', 'A clip entry with this title already exists.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorDuplicateTitle', 'A clip entry with this title already exists.'));
     }
 
-    const bulletText = dlg.querySelector('#stmb-clip-text')?.value || '';
+    const bulletText = dlg.querySelector('#archive-lore-clip-text')?.value || '';
     const content = createClipEntryContent(headline, bulletText);
-    const activation = dlg.querySelector('input[name="stmb-clip-activation"]:checked')?.value || 'constant';
-    const keywords = parseKeywords(dlg.querySelector('#stmb-clip-keywords')?.value || '');
+    const activation = dlg.querySelector('input[name="archive-lore-clip-activation"]:checked')?.value || 'constant';
+    const keywords = parseKeywords(dlg.querySelector('#archive-lore-clip-keywords')?.value || '');
     if (activation === 'keyword' && keywords.length === 0) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorKeywordsRequired', 'Keyword-activated clip entries require at least one keyword.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorKeywordsRequired', 'Keyword-activated clip entries require at least one keyword.'));
     }
 
     if (!await showLongEntryWarning(lorebookName, lorebookData, null, content)) {
@@ -610,7 +611,7 @@ async function saveNewClip(lorebookName, lorebookData, dlg) {
 
     const newEntry = createWorldInfoEntry(lorebookName, lorebookData);
     if (!newEntry) {
-        throw new Error(tr('STMemoryBooks_Clip_ErrorCreateEntryFailed', 'Failed to create clip entry.'));
+        throw new Error(tr('ArchiveLore_Clip_ErrorCreateEntryFailed', 'Failed to create clip entry.'));
     }
 
     newEntry.comment = title;
@@ -634,8 +635,8 @@ export async function openClipModalFromSelection({ selectedText, source = 'messa
             getSelectedChatText(null, { requireFloatingEnabled: true });
         } catch (error) {
 
-            if (error?.message !== tr('STMemoryBooks_Clip_FloatingDisabled', 'Floating Clip button is disabled.')) {
-                toastr.warning(error.message, 'STMemoryBooks');
+            if (error?.message !== tr('ArchiveLore_Clip_FloatingDisabled', 'Floating Clip button is disabled.')) {
+                toastr.warning(error.message, 'ArchiveLore');
             }
             return;
         }
@@ -643,14 +644,14 @@ export async function openClipModalFromSelection({ selectedText, source = 'messa
 
     const normalizedSelectedText = normalizeSelectedText(selectedText || '');
     if (!normalizedSelectedText) {
-        toastr.warning(tr('STMemoryBooks_Clip_NoHighlightedText', 'Highlight text in the chat first, then click Clip.'), 'STMemoryBooks');
+        toastr.warning(tr('ArchiveLore_Clip_NoHighlightedText', 'Highlight text in the chat first, then click Clip.'), 'ArchiveLore');
         return;
     }
 
     const validation = await validateLorebookRequirement({ createContext: 'clip' });
     if (!validation?.valid || !validation?.data || !validation?.name) {
         if (!validation?.handled) {
-            toastr.error(validation?.error || tr('STMemoryBooks_Error_NoValidLorebookAvailable', 'No valid lorebook available.'), 'STMemoryBooks');
+            toastr.error(validation?.error || tr('ArchiveLore_Error_NoValidLorebookAvailable', 'No valid lorebook available.'), 'ArchiveLore');
         }
         return;
     }
@@ -661,8 +662,8 @@ export async function openClipModalFromSelection({ selectedText, source = 'messa
         wide: true,
         large: true,
         allowVerticalScrolling: true,
-        okButton: tr('STMemoryBooks_Clip_SaveClip', 'Save Clip'),
-        cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
+        okButton: tr('ArchiveLore_Clip_SaveClip', 'Save Clip'),
+        cancelButton: tr('ArchiveLore_Cancel', 'Cancel'),
     });
 
     const showPromise = popup.show();
@@ -672,20 +673,20 @@ export async function openClipModalFromSelection({ selectedText, source = 'messa
 
     try {
         const dlg = popup.dlg;
-        const bulletText = dlg.querySelector('#stmb-clip-text')?.value || '';
+        const bulletText = dlg.querySelector('#archive-lore-clip-text')?.value || '';
         formatClipBullet(bulletText); // Validates non-empty text, throws if invalid
-        const selectedTitle = dlg.querySelector('#stmb-clip-entry-select')?.value || CREATE_NEW_VALUE;
-        const editedHeadline = dlg.querySelector('#stmb-clip-headline')?.value || '';
+        const selectedTitle = dlg.querySelector('#archive-lore-clip-entry-select')?.value || CREATE_NEW_VALUE;
+        const editedHeadline = dlg.querySelector('#archive-lore-clip-headline')?.value || '';
         const saved = selectedTitle === CREATE_NEW_VALUE
             ? await saveNewClip(lorebookName, lorebookData, dlg)
             : await saveExistingClip(lorebookName, lorebookData, selectedTitle, bulletText, editedHeadline);
 
         if (saved) {
-            toastr.success(tr('STMemoryBooks_Clip_SaveSuccess', 'Clip saved to Memory Book.'), 'STMemoryBooks');
+            toastr.success(tr('ArchiveLore_Clip_SaveSuccess', 'Clip saved to Memory Book.'), 'ArchiveLore');
         }
     } catch (error) {
         console.error(`${MODULE_NAME}: Failed to save clip:`, error);
-        toastr.error(error?.message || tr('STMemoryBooks_Clip_SaveFailed', 'Failed to save clip.'), 'STMemoryBooks');
+        toastr.error(error?.message || tr('ArchiveLore_Clip_SaveFailed', 'Failed to save clip.'), 'ArchiveLore');
     }
 }
 
@@ -694,18 +695,18 @@ export async function handleClipButtonClick(messageElement) {
         const selectedText = getSelectedChatText(messageElement);
         await openClipModalFromSelection({ selectedText, source: 'message' });
     } catch (error) {
-        toastr.warning(error.message, 'STMemoryBooks');
+        toastr.warning(error.message, 'ArchiveLore');
     }
 }
 
 function getModuleSettings() {
-    extension_settings.STMemoryBooks = extension_settings.STMemoryBooks || {};
-    extension_settings.STMemoryBooks.moduleSettings = extension_settings.STMemoryBooks.moduleSettings || {};
-    return extension_settings.STMemoryBooks.moduleSettings;
+    extension_settings.ArchiveLore = extension_settings.ArchiveLore || {};
+    extension_settings.ArchiveLore.moduleSettings = extension_settings.ArchiveLore.moduleSettings || {};
+    return extension_settings.ArchiveLore.moduleSettings;
 }
 
 function getDefaultCompactionPromptTemplate() {
-    return tr('STMemoryBooks_Compaction_DefaultPrompt', DEFAULT_COMPACTION_PROMPT_TEMPLATE);
+    return tr('ArchiveLore_Compaction_DefaultPrompt', DEFAULT_COMPACTION_PROMPT_TEMPLATE);
 }
 
 function hasCustomPromptTemplate(saved, englishDefault) {
@@ -728,7 +729,7 @@ function setCompactionPromptTemplate(template) {
 }
 
 function getCompactionProfileIndex() {
-    const settings = extension_settings?.STMemoryBooks || {};
+    const settings = extension_settings?.ArchiveLore || {};
     const profiles = Array.isArray(settings.profiles) ? settings.profiles : [];
     if (profiles.length === 0) return 0;
 
@@ -744,7 +745,7 @@ function getCompactionProfileIndex() {
 }
 
 function setCompactionProfileIndex(profileIndex) {
-    const settings = extension_settings?.STMemoryBooks || {};
+    const settings = extension_settings?.ArchiveLore || {};
     const profiles = Array.isArray(settings.profiles) ? settings.profiles : [];
     const parsed = Number.parseInt(profileIndex, 10);
     const fallback = getCompactionProfileIndex();
@@ -755,22 +756,22 @@ function setCompactionProfileIndex(profileIndex) {
 }
 
 function buildCompactionProfileOptions(selectedIndex = getCompactionProfileIndex()) {
-    const settings = extension_settings?.STMemoryBooks || {};
+    const settings = extension_settings?.ArchiveLore || {};
     const profiles = Array.isArray(settings.profiles) ? settings.profiles : [];
     return profiles.map((profile, index) => {
         const displayName = profile?.isBuiltinCurrentST
-            ? tr('STMemoryBooks_Profile_CurrentST', 'Current SillyTavern Settings')
-            : profile?.name || tr('STMemoryBooks_Profile', 'Profile');
+            ? tr('ArchiveLore_Profile_CurrentST', 'Current SillyTavern Settings')
+            : profile?.name || tr('ArchiveLore_Profile', 'Profile');
         return `<option value="${escapeHtml(String(index))}"${index === selectedIndex ? ' selected' : ''}>${escapeHtml(displayName)}</option>`;
     }).join('');
 }
 
 function buildCompactionProfileControl(selectId, options = {}) {
-    const label = options.label || tr('STMemoryBooks_Compaction_Profile', 'Compaction Profile');
+    const label = options.label || tr('ArchiveLore_Compaction_Profile', 'Compaction Profile');
     return `
         <div class="world_entry_form_control">
             <h4>${escapeHtml(label)}</h4>
-            <select id="${escapeHtml(selectId)}" class="text_pole stmb-compaction-profile-select">
+            <select id="${escapeHtml(selectId)}" class="text_pole archive-lore-compaction-profile-select">
                 ${buildCompactionProfileOptions()}
             </select>
         </div>
@@ -788,7 +789,7 @@ function initializeCompactionProfileSelect(popup, selectId, options = {}) {
 
     $select.select2({
         width: '100%',
-        placeholder: options.placeholder || tr('STMemoryBooks_Compaction_SelectProfile', 'Select a Compaction profile...'),
+        placeholder: options.placeholder || tr('ArchiveLore_Compaction_SelectProfile', 'Select a Compaction profile...'),
         allowClear: false,
         dropdownParent: window.jQuery(popup.dlg),
     });
@@ -801,7 +802,7 @@ function addCompactionSelectChangeListener(select, handler) {
         ? window.jQuery(select)
         : null;
     if ($select?.length && $select.hasClass('select2-hidden-accessible')) {
-        $select.on('change.stmbCompaction', handler);
+        $select.on('change.archiveLoreCompaction', handler);
         return;
     }
 
@@ -816,7 +817,7 @@ function getCompactionProfileIndexFromSelect(popup, selectId) {
 }
 
 function resolveCompactionProfileConnection(profileIndex = getCompactionProfileIndex()) {
-    const settings = extension_settings?.STMemoryBooks || {};
+    const settings = extension_settings?.ArchiveLore || {};
     const profiles = Array.isArray(settings.profiles) ? settings.profiles : [];
     const profile = profiles[profileIndex] || profiles[getCompactionProfileIndex()] || null;
 
@@ -854,10 +855,10 @@ function resolveCompactionProfileConnection(profileIndex = getCompactionProfileI
 function validateCompactionPromptTemplate(template) {
     const value = String(template || '');
     if (!value.trim()) {
-        return tr('STMemoryBooks_PromptCannotBeEmpty', 'Prompt cannot be empty');
+        return tr('ArchiveLore_PromptCannotBeEmpty', 'Prompt cannot be empty');
     }
     if (!value.includes('{{ENTRY_CONTENT}}')) {
-        return tr('STMemoryBooks_Compaction_PromptMissingEntryContent', 'The Compaction prompt must include {{ENTRY_CONTENT}}.');
+        return tr('ArchiveLore_Compaction_PromptMissingEntryContent', 'The Compaction prompt must include {{ENTRY_CONTENT}}.');
     }
     return null;
 }
@@ -886,9 +887,9 @@ function getCompactionEntryKind(entry) {
 }
 
 function getCompactionEntryKindLabel(entryKind) {
-    if (entryKind === 'clip') return tr('STMemoryBooks_Compaction_TypeClip', 'Clip');
-    if (entryKind === 'sideprompt') return tr('STMemoryBooks_Compaction_TypeSidePrompt', 'SidePrompt');
-    if (entryKind === 'memory') return tr('STMemoryBooks_Compaction_TypeMemory', 'Memory');
+    if (entryKind === 'clip') return tr('ArchiveLore_Compaction_TypeClip', 'Clip');
+    if (entryKind === 'sideprompt') return tr('ArchiveLore_Compaction_TypeSidePrompt', 'SidePrompt');
+    if (entryKind === 'memory') return tr('ArchiveLore_Compaction_TypeMemory', 'Memory');
     return '';
 }
 
@@ -900,7 +901,7 @@ async function requestCompaction(entry, entryKind, template = getCompactionPromp
 
     const connection = resolveCompactionProfileConnection(profileIndex);
     const extra = {};
-    const stmbMaxTokens = Number.parseInt(extension_settings?.STMemoryBooks?.moduleSettings?.maxTokens, 10);
+    const stmbMaxTokens = Number.parseInt(extension_settings?.ArchiveLore?.moduleSettings?.maxTokens, 10);
     if (Number.isFinite(stmbMaxTokens) && stmbMaxTokens > 0) {
         extra.max_tokens = stmbMaxTokens;
     } else if (oai_settings?.openai_max_tokens) {
@@ -923,7 +924,7 @@ async function requestCompaction(entry, entryKind, template = getCompactionPromp
     });
     const compacted = String(text || '').trim();
     if (!compacted) {
-        const message = tr('STMemoryBooks_Compaction_Empty', 'Compaction returned empty content.');
+        const message = tr('ArchiveLore_Compaction_Empty', 'Compaction returned empty content.');
         // Some ST backends return an error envelope with HTTP 200. Keep its
         // explanation instead of reducing every provider failure to empty text.
         const providerMessage = typeof full?.error === 'string' ? full.error : full?.error?.message;
@@ -939,14 +940,14 @@ async function showCompactionPromptEditorPopup() {
         DEFAULT_COMPACTION_PROMPT_TEMPLATE,
     );
     const content = DOMPurify.sanitize(`
-        <h3>${escapeHtml(tr('STMemoryBooks_Compaction_PromptTitle', 'Compaction Prompt'))}</h3>
+        <h3>${escapeHtml(tr('ArchiveLore_Compaction_PromptTitle', 'Compaction Prompt'))}</h3>
         <div class="world_entry_form_control">
-            <textarea id="stmb-compaction-prompt-template" class="text_pole textarea_compact" rows="18">${escapeHtml(getCompactionPromptTemplate())}</textarea>
+            <textarea id="archive-lore-compaction-prompt-template" class="text_pole textarea_compact" rows="18">${escapeHtml(getCompactionPromptTemplate())}</textarea>
         </div>
-        <div id="stmb-compaction-editor-actions" class="buttons_block gap10px">
-            <button id="stmb-compaction-save-prompt" type="button" class="menu_button">${escapeHtml(tr('STMemoryBooks_Compaction_SavePrompt', 'Save Prompt'))}</button>
-            <button id="stmb-compaction-reset-prompt" type="button" class="menu_button">${escapeHtml(tr('STMemoryBooks_Compaction_ResetPrompt', 'Reset to Default'))}</button>
-            <button id="stmb-compaction-cancel-prompt" type="button" class="menu_button">${escapeHtml(tr('STMemoryBooks_Cancel', 'Cancel'))}</button>
+        <div id="archive-lore-compaction-editor-actions" class="buttons_block gap10px">
+            <button id="archive-lore-compaction-save-prompt" type="button" class="menu_button">${escapeHtml(tr('ArchiveLore_Compaction_SavePrompt', 'Save Prompt'))}</button>
+            <button id="archive-lore-compaction-reset-prompt" type="button" class="menu_button">${escapeHtml(tr('ArchiveLore_Compaction_ResetPrompt', 'Reset to Default'))}</button>
+            <button id="archive-lore-compaction-cancel-prompt" type="button" class="menu_button">${escapeHtml(tr('ArchiveLore_Cancel', 'Cancel'))}</button>
         </div>
     `);
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', {
@@ -959,29 +960,29 @@ async function showCompactionPromptEditorPopup() {
     markStmbPopup(popup);
     popup.dlg?.classList.add("al-compression-popup");
     const showPromise = popup.show();
-    const textarea = popup.dlg?.querySelector('#stmb-compaction-prompt-template');
+    const textarea = popup.dlg?.querySelector('#archive-lore-compaction-prompt-template');
     textarea?.addEventListener('input', () => {
         useDefaultPrompt = false;
     });
 
-    popup.dlg?.querySelector('#stmb-compaction-save-prompt')?.addEventListener('click', () => {
+    popup.dlg?.querySelector('#archive-lore-compaction-save-prompt')?.addEventListener('click', () => {
         const nextTemplate = textarea?.value || '';
         const error = validateCompactionPromptTemplate(nextTemplate);
         if (error) {
-            toastr.error(error, 'STMemoryBooks');
+            toastr.error(error, 'ArchiveLore');
             return;
         }
         setCompactionPromptTemplate(useDefaultPrompt ? '' : nextTemplate);
         popup.completeAffirmative();
     });
-    popup.dlg?.querySelector('#stmb-compaction-reset-prompt')?.addEventListener('click', () => {
+    popup.dlg?.querySelector('#archive-lore-compaction-reset-prompt')?.addEventListener('click', () => {
         if (textarea) {
             useDefaultPrompt = true;
             textarea.value = getDefaultCompactionPromptTemplate();
             textarea.focus();
         }
     });
-    popup.dlg?.querySelector('#stmb-compaction-cancel-prompt')?.addEventListener('click', () => {
+    popup.dlg?.querySelector('#archive-lore-compaction-cancel-prompt')?.addEventListener('click', () => {
         popup.completeCancelled();
     });
 
@@ -990,14 +991,14 @@ async function showCompactionPromptEditorPopup() {
 
 async function showCompactionRequestPopup(entry, originalContent, entryKind, options = {}) {
     const content = DOMPurify.sanitize(`
-        <h3>${escapeHtml(tr('STMemoryBooks_Compaction_Title', 'Compaction'))}</h3>
-        <div class="stmb-compact-review">
-            ${buildCompactionProfileControl('stmb-compaction-request-profile-select')}
-            <div id="stmb-compaction-prompt-buttons" class="buttons_block justifyCenter gap10px whitespacenowrap">
+        <h3>${escapeHtml(tr('ArchiveLore_Compaction_Title', 'Compaction'))}</h3>
+        <div class="archive-lore-compact-review">
+            ${buildCompactionProfileControl('archive-lore-compaction-request-profile-select')}
+            <div id="archive-lore-compaction-prompt-buttons" class="buttons_block justifyCenter gap10px whitespacenowrap">
             </div>
             <div class="world_entry_form_control">
-                <h4>${escapeHtml(tr('STMemoryBooks_Compaction_OriginalContent', 'Original content'))} (${estimateTokens(originalContent)} ${escapeHtml(tr('STMemoryBooks_EstimatedTokens', 'Estimated tokens'))})</h4>
-                <textarea class="text_pole stmb-clip-preview" readonly>${escapeHtml(originalContent)}</textarea>
+                <h4>${escapeHtml(tr('ArchiveLore_Compaction_OriginalContent', 'Original content'))} (${estimateTokens(originalContent)} ${escapeHtml(tr('ArchiveLore_EstimatedTokens', 'Estimated tokens'))})</h4>
+                <textarea class="text_pole archive-lore-clip-preview" readonly>${escapeHtml(originalContent)}</textarea>
             </div>
         </div>
     `);
@@ -1005,16 +1006,16 @@ async function showCompactionRequestPopup(entry, originalContent, entryKind, opt
         wide: true,
         large: true,
         allowVerticalScrolling: true,
-        okButton: tr('STMemoryBooks_Compaction_Button', 'Compact Entry'),
-        cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
+        okButton: tr('ArchiveLore_Compaction_Button', 'Compact Entry'),
+        cancelButton: tr('ArchiveLore_Cancel', 'Cancel'),
     };
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', options.showGoBack ? withGoBackButton(popupOptions) : popupOptions);
     markStmbPopup(popup);
     popup.dlg?.classList.add("al-compression-popup");
     const showPromise = popup.show();
     populateCompactionPromptButton(popup);
-    initializeCompactionProfileSelect(popup, 'stmb-compaction-request-profile-select');
-    addCompactionSelectChangeListener(popup.dlg?.querySelector('#stmb-compaction-request-profile-select'), (event) => {
+    initializeCompactionProfileSelect(popup, 'archive-lore-compaction-request-profile-select');
+    addCompactionSelectChangeListener(popup.dlg?.querySelector('#archive-lore-compaction-request-profile-select'), (event) => {
         setCompactionProfileIndex(readIntInput(event.target, getCompactionProfileIndex()));
     });
     const result = await showPromise;
@@ -1022,7 +1023,7 @@ async function showCompactionRequestPopup(entry, originalContent, entryKind, opt
         return { confirmed: false, profileIndex: getCompactionProfileIndex() };
     }
 
-    const profileIndex = getCompactionProfileIndexFromSelect(popup, 'stmb-compaction-request-profile-select');
+    const profileIndex = getCompactionProfileIndexFromSelect(popup, 'archive-lore-compaction-request-profile-select');
     setCompactionProfileIndex(profileIndex);
     return { confirmed: true, profileIndex };
 }
@@ -1046,24 +1047,24 @@ export async function showCompactReviewPopup(lorebookName, lorebookData, entry, 
     } catch (error) {
         notifyCompactionRequestSettled(options);
         console.error(`${MODULE_NAME}: Compaction failed:`, error);
-        toastr.error(error?.message ? `개별 기억 압축에 실패했어요. 오류 상세(원문): ${error.message}` : tr('STMemoryBooks_Compaction_Failed', 'Compaction failed.'), 'STMemoryBooks');
+        toastr.error(error?.message ? `개별 기억 압축에 실패했어요. 오류 상세(원문): ${error.message}` : tr('ArchiveLore_Compaction_Failed', 'Compaction failed.'), 'ArchiveLore');
         return false;
     }
     notifyCompactionRequestSettled(options);
 
     const content = DOMPurify.sanitize(`
-        <h3>${escapeHtml(tr('STMemoryBooks_Compaction_Title', 'Compaction'))}</h3>
-        <div class="stmb-compact-review">
+        <h3>${escapeHtml(tr('ArchiveLore_Compaction_Title', 'Compaction'))}</h3>
+        <div class="archive-lore-compact-review">
             <div class="world_entry_form_control">
-                <h4>${escapeHtml(tr('STMemoryBooks_Compaction_OriginalContent', 'Original content'))} (${estimateTokens(originalContent)} ${escapeHtml(tr('STMemoryBooks_EstimatedTokens', 'Estimated tokens'))})</h4>
-                <textarea class="text_pole stmb-clip-preview" readonly>${escapeHtml(originalContent)}</textarea>
+                <h4>${escapeHtml(tr('ArchiveLore_Compaction_OriginalContent', 'Original content'))} (${estimateTokens(originalContent)} ${escapeHtml(tr('ArchiveLore_EstimatedTokens', 'Estimated tokens'))})</h4>
+                <textarea class="text_pole archive-lore-clip-preview" readonly>${escapeHtml(originalContent)}</textarea>
             </div>
             <div class="world_entry_form_control">
-                <h4>${escapeHtml(tr('STMemoryBooks_Compaction_CompactedDraft', 'Compacted draft'))} (${estimateTokens(compacted)} ${escapeHtml(tr('STMemoryBooks_EstimatedTokens', 'Estimated tokens'))})</h4>
-                <textarea id="stmb-compact-content" class="text_pole stmb-clip-preview">${escapeHtml(compacted)}</textarea>
+                <h4>${escapeHtml(tr('ArchiveLore_Compaction_CompactedDraft', 'Compacted draft'))} (${estimateTokens(compacted)} ${escapeHtml(tr('ArchiveLore_EstimatedTokens', 'Estimated tokens'))})</h4>
+                <textarea id="archive-lore-compact-content" class="text_pole archive-lore-clip-preview">${escapeHtml(compacted)}</textarea>
             </div>
             <div class="buttons_block gap10px">
-                <button id="stmb-copy-compacted" type="button" class="menu_button">${escapeHtml(tr('STMemoryBooks_Compaction_CopyDraft', 'Copy Compacted Draft'))}</button>
+                <button id="archive-lore-copy-compacted" type="button" class="menu_button">${escapeHtml(tr('ArchiveLore_Compaction_CopyDraft', 'Copy Compacted Draft'))}</button>
             </div>
         </div>
     `);
@@ -1072,33 +1073,33 @@ export async function showCompactReviewPopup(lorebookName, lorebookData, entry, 
         wide: true,
         large: true,
         allowVerticalScrolling: true,
-        okButton: tr('STMemoryBooks_Compaction_Replace', 'Replace with Compacted Version'),
-        cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'),
+        okButton: tr('ArchiveLore_Compaction_Replace', 'Replace with Compacted Version'),
+        cancelButton: tr('ArchiveLore_Cancel', 'Cancel'),
     };
     const popup = new Popup(content, POPUP_TYPE.TEXT, '', options.showGoBack ? withGoBackButton(popupOptions) : popupOptions);
     markStmbPopup(popup);
     popup.dlg?.classList.add("al-compression-popup");
     const showPromise = popup.show();
-    popup.dlg?.querySelector('#stmb-copy-compacted')?.addEventListener('click', async () => {
+    popup.dlg?.querySelector('#archive-lore-copy-compacted')?.addEventListener('click', async () => {
         try {
-            await navigator.clipboard.writeText(popup.dlg?.querySelector('#stmb-compact-content')?.value || compacted);
-            toastr.success(tr('STMemoryBooks_Clip_CopiedCompacted', 'Copied compacted text.'), 'STMemoryBooks');
+            await navigator.clipboard.writeText(popup.dlg?.querySelector('#archive-lore-compact-content')?.value || compacted);
+            toastr.success(tr('ArchiveLore_Clip_CopiedCompacted', 'Copied compacted text.'), 'ArchiveLore');
         } catch {
-            toastr.error(tr('STMemoryBooks_CopyFailed', 'Copy failed'), 'STMemoryBooks');
+            toastr.error(tr('ArchiveLore_CopyFailed', 'Copy failed'), 'ArchiveLore');
         }
     });
     const result = await showPromise;
     if (result !== POPUP_RESULT.AFFIRMATIVE) return false;
 
-    const replacement = popup.dlg?.querySelector('#stmb-compact-content')?.value?.trim() || '';
+    const replacement = popup.dlg?.querySelector('#archive-lore-compact-content')?.value?.trim() || '';
     if (!replacement) {
-        toastr.error(tr('STMemoryBooks_Compaction_Empty', 'Compaction returned empty content.'), 'STMemoryBooks');
+        toastr.error(tr('ArchiveLore_Compaction_Empty', 'Compaction returned empty content.'), 'ArchiveLore');
         return false;
     }
 
     entry.content = replacement;
     await saveLorebook(lorebookName, lorebookData);
-    toastr.success(tr('STMemoryBooks_Clip_ReplaceSuccess', 'Entry content replaced.'), 'STMemoryBooks');
+    toastr.success(tr('ArchiveLore_Clip_ReplaceSuccess', 'Entry content replaced.'), 'ArchiveLore');
     return true;
 }
 
@@ -1115,7 +1116,7 @@ async function loadCompactionEntriesForLorebook(lorebookName) {
     return { lorebookName, lorebookData, entries };
 }
 
-function initializeCompactionLorebookSelect(popup, selectId = 'stmb-compaction-lorebook-select', options = {}) {
+function initializeCompactionLorebookSelect(popup, selectId = 'archive-lore-compaction-lorebook-select', options = {}) {
     if (!window.jQuery || typeof window.jQuery.fn.select2 !== 'function') return;
 
     const $select = window.jQuery(popup.dlg?.querySelector(`#${selectId}`));
@@ -1127,17 +1128,17 @@ function initializeCompactionLorebookSelect(popup, selectId = 'stmb-compaction-l
 
     $select.select2({
         width: '100%',
-        placeholder: options.placeholder || tr('STMemoryBooks_Compaction_SelectMemoryBook', 'Select a Memory Book...'),
+        placeholder: options.placeholder || tr('ArchiveLore_Compaction_SelectMemoryBook', 'Select a Memory Book...'),
         allowClear: false,
         dropdownParent: window.jQuery(popup.dlg),
     });
 }
 
 function buildCompactionEntryRows(entries) {
-    const entryLabel = escapeHtml(tr('STMemoryBooks_Entry', 'Entry'));
-    const typeLabel = escapeHtml(tr('STMemoryBooks_Type', 'Type'));
-    const tokensLabel = escapeHtml(tr('STMemoryBooks_Tokens', 'Tokens'));
-    const actionLabel = escapeHtml(tr('STMemoryBooks_Action', 'Action'));
+    const entryLabel = escapeHtml(tr('ArchiveLore_Entry', 'Entry'));
+    const typeLabel = escapeHtml(tr('ArchiveLore_Type', 'Type'));
+    const tokensLabel = escapeHtml(tr('ArchiveLore_Tokens', 'Tokens'));
+    const actionLabel = escapeHtml(tr('ArchiveLore_Action', 'Action'));
 
     return entries.map(entry => {
         const entryKind = getCompactionEntryKind(entry);
@@ -1146,7 +1147,7 @@ function buildCompactionEntryRows(entries) {
             <td data-label="${entryLabel}">${escapeHtml(entry.comment || '')}</td>
             <td data-label="${typeLabel}">${escapeHtml(getCompactionEntryKindLabel(entryKind))}</td>
             <td data-label="${tokensLabel}">${estimateTokens(entry.content || '')}</td>
-            <td data-label="${actionLabel}"><button type="button" class="menu_button stmb-review-entry-action whitespacenowrap"><i class="fa-solid fa-compress-alt stmb-review-entry-action-icon" aria-hidden="true"></i><span class="stmb-review-entry-action-label">${escapeHtml(tr('STMemoryBooks_Compaction_Button', 'Compact Entry'))}</span></button></td>
+            <td data-label="${actionLabel}"><button type="button" class="menu_button archive-lore-review-entry-action whitespacenowrap"><i class="fa-solid fa-compress-alt archive-lore-review-entry-action-icon" aria-hidden="true"></i><span class="archive-lore-review-entry-action-label">${escapeHtml(tr('ArchiveLore_Compaction_Button', 'Compact Entry'))}</span></button></td>
         </tr>
         `;
     }).join('');
@@ -1154,19 +1155,19 @@ function buildCompactionEntryRows(entries) {
 
 function setCompactionEntryActionLoading(button, isLoading) {
     if (!button) return;
-    const icon = button.querySelector('.stmb-review-entry-action-icon');
-    const label = button.querySelector('.stmb-review-entry-action-label');
+    const icon = button.querySelector('.archive-lore-review-entry-action-icon');
+    const label = button.querySelector('.archive-lore-review-entry-action-label');
     button.disabled = isLoading;
     button.toggleAttribute('aria-busy', isLoading);
     if (icon) {
         icon.className = isLoading
-            ? 'fa-solid fa-spinner fa-spin stmb-review-entry-action-icon'
-            : 'fa-solid fa-compress-alt stmb-review-entry-action-icon';
+            ? 'fa-solid fa-spinner fa-spin archive-lore-review-entry-action-icon'
+            : 'fa-solid fa-compress-alt archive-lore-review-entry-action-icon';
     }
     if (label) {
         label.textContent = isLoading
-            ? tr('STMemoryBooks_Compaction_Compacting', 'Compacting…')
-            : tr('STMemoryBooks_Compaction_Button', 'Compact Entry');
+            ? tr('ArchiveLore_Compaction_Compacting', 'Compacting…')
+            : tr('ArchiveLore_Compaction_Button', 'Compact Entry');
     }
 }
 
@@ -1181,7 +1182,7 @@ function notifyCompactionRequestSettled(options) {
 
 export async function showStmbEntryReviewPopup(options = {}) {
     if (!Array.isArray(world_names) || world_names.length === 0) {
-        toastr.error(tr('STMemoryBooks_Compaction_NoLorebooks', 'No Memory Books were found.'), 'STMemoryBooks');
+        toastr.error(tr('ArchiveLore_Compaction_NoLorebooks', 'No Memory Books were found.'), 'ArchiveLore');
         return;
     }
 
@@ -1196,32 +1197,32 @@ export async function showStmbEntryReviewPopup(options = {}) {
         large: true,
         allowVerticalScrolling: true,
         okButton: false,
-        cancelButton: tr('STMemoryBooks_Close', 'Close'),
+        cancelButton: tr('ArchiveLore_Close', 'Close'),
     };
 
     const popup = new Popup(DOMPurify.sanitize(`
-        <h3>${escapeHtml(tr('STMemoryBooks_Compaction_Title', 'Compaction'))}</h3>
+        <h3>${escapeHtml(tr('ArchiveLore_Compaction_Title', 'Compaction'))}</h3>
         <div class="world_entry_form_control">
-            <h4>${escapeHtml(tr('STMemoryBooks_Compaction_MemoryBook', 'Memory Book'))}</h4>
-            <select id="stmb-compaction-lorebook-select" class="text_pole">
+            <h4>${escapeHtml(tr('ArchiveLore_Compaction_MemoryBook', 'Memory Book'))}</h4>
+            <select id="archive-lore-compaction-lorebook-select" class="text_pole">
                 ${lorebookOptions}
             </select>
         </div>
-        ${buildCompactionProfileControl('stmb-compaction-profile-select')}
-        <div id="stmb-compaction-prompt-buttons" class="buttons_block justifyCenter gap10px whitespacenowrap">
+        ${buildCompactionProfileControl('archive-lore-compaction-profile-select')}
+        <div id="archive-lore-compaction-prompt-buttons" class="buttons_block justifyCenter gap10px whitespacenowrap">
         </div>
         <div class="world_entry_form_control">
-            <table class="stmb-review-entries">
+            <table class="archive-lore-review-entries">
                 <thead>
                     <tr>
-                        <th>${escapeHtml(tr('STMemoryBooks_Entry', 'Entry'))}</th>
-                        <th>${escapeHtml(tr('STMemoryBooks_Type', 'Type'))}</th>
-                        <th>${escapeHtml(tr('STMemoryBooks_Tokens', 'Tokens'))}</th>
-                        <th>${escapeHtml(tr('STMemoryBooks_Action', 'Action'))}</th>
+                        <th>${escapeHtml(tr('ArchiveLore_Entry', 'Entry'))}</th>
+                        <th>${escapeHtml(tr('ArchiveLore_Type', 'Type'))}</th>
+                        <th>${escapeHtml(tr('ArchiveLore_Tokens', 'Tokens'))}</th>
+                        <th>${escapeHtml(tr('ArchiveLore_Action', 'Action'))}</th>
                     </tr>
                 </thead>
-                <tbody id="stmb-compaction-entry-body">
-                    <tr><td colspan="4" class="opacity70p">${escapeHtml(defaultLorebookName ? '' : tr('STMemoryBooks_Compaction_NoSelectedLorebook', 'Select a Memory Book to see eligible entries.'))}</td></tr>
+                <tbody id="archive-lore-compaction-entry-body">
+                    <tr><td colspan="4" class="opacity70p">${escapeHtml(defaultLorebookName ? '' : tr('ArchiveLore_Compaction_NoSelectedLorebook', 'Select a Memory Book to see eligible entries.'))}</td></tr>
                 </tbody>
             </table>
         </div>
@@ -1232,14 +1233,14 @@ export async function showStmbEntryReviewPopup(options = {}) {
     let currentEntries = [];
 
     const renderEntries = (message = '') => {
-        const tbody = popup.dlg?.querySelector('#stmb-compaction-entry-body');
+        const tbody = popup.dlg?.querySelector('#archive-lore-compaction-entry-body');
         if (!tbody) return;
         if (message) {
             tbody.innerHTML = `<tr><td colspan="4" class="opacity70p">${escapeHtml(message)}</td></tr>`;
             return;
         }
         tbody.innerHTML = buildCompactionEntryRows(currentEntries)
-            || `<tr><td colspan="4" class="opacity70p">${escapeHtml(tr('STMemoryBooks_Compaction_NoEligibleEntries', 'No entries eligible for Compaction were found in this Memory Book.'))}</td></tr>`;
+            || `<tr><td colspan="4" class="opacity70p">${escapeHtml(tr('ArchiveLore_Compaction_NoEligibleEntries', 'No entries eligible for Compaction were found in this Memory Book.'))}</td></tr>`;
         mountTableSort(tbody.closest('table'), getPopupSort(popup),
             ['entry', 'type', 'tokens', null], {
                 entry: row => row.cells[0]?.textContent.trim(),
@@ -1253,7 +1254,7 @@ export async function showStmbEntryReviewPopup(options = {}) {
         currentLorebookData = null;
         currentEntries = [];
         if (!currentLorebookName) {
-            renderEntries(tr('STMemoryBooks_Compaction_NoSelectedLorebook', 'Select a Memory Book to see eligible entries.'));
+            renderEntries(tr('ArchiveLore_Compaction_NoSelectedLorebook', 'Select a Memory Book to see eligible entries.'));
             return;
         }
 
@@ -1266,7 +1267,7 @@ export async function showStmbEntryReviewPopup(options = {}) {
             console.error(`${MODULE_NAME}: Failed to load compaction lorebook:`, error);
             currentLorebookData = null;
             currentEntries = [];
-            renderEntries(tr('STMemoryBooks_Compaction_Failed', 'Compaction failed.'));
+            renderEntries(tr('ArchiveLore_Compaction_Failed', 'Compaction failed.'));
         }
     };
 
@@ -1275,15 +1276,15 @@ export async function showStmbEntryReviewPopup(options = {}) {
     const showPromise = popup.show();
     populateCompactionPromptButton(popup);
     initializeCompactionLorebookSelect(popup);
-    initializeCompactionProfileSelect(popup, 'stmb-compaction-profile-select');
-    addCompactionSelectChangeListener(popup.dlg?.querySelector('#stmb-compaction-profile-select'), (event) => {
+    initializeCompactionProfileSelect(popup, 'archive-lore-compaction-profile-select');
+    addCompactionSelectChangeListener(popup.dlg?.querySelector('#archive-lore-compaction-profile-select'), (event) => {
         setCompactionProfileIndex(readIntInput(event.target, getCompactionProfileIndex()));
     });
-    addCompactionSelectChangeListener(popup.dlg?.querySelector('#stmb-compaction-lorebook-select'), (event) => {
+    addCompactionSelectChangeListener(popup.dlg?.querySelector('#archive-lore-compaction-lorebook-select'), (event) => {
         void loadSelectedLorebook(event.target.value || '');
     });
     popup.dlg?.addEventListener('click', async (event) => {
-        const button = event.target.closest('.stmb-review-entry-action');
+        const button = event.target.closest('.archive-lore-review-entry-action');
         if (!button || button.disabled) return;
         const row = button.closest('tr[data-entry-uid]');
         const uid = row?.dataset?.entryUid;
@@ -1298,7 +1299,7 @@ export async function showStmbEntryReviewPopup(options = {}) {
             };
             let replaced = false;
             try {
-                const profileIndex = getCompactionProfileIndexFromSelect(popup, 'stmb-compaction-profile-select');
+                const profileIndex = getCompactionProfileIndexFromSelect(popup, 'archive-lore-compaction-profile-select');
                 setCompactionProfileIndex(profileIndex);
                 replaced = await showCompactReviewPopup(currentLorebookName, currentLorebookData, entry, {
                     skipPromptStep: true,

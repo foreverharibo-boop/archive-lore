@@ -13,7 +13,7 @@ const code=text.slice(start,text.indexOf('\nfunction setupEventListeners(',start
     .replace("const manager=await import('./sidePromptsManager.js');",'const manager=sideManager;');
 function harness() {
     const state={chatKey:'chat',messages:[{mes:'a',is_system:true},{mes:'b',is_system:true}],markers:{highestMemoryProcessed:1},
-        disk:{entries:{0:{uid:0,stmemorybooks:true,STMB_chatId:'chat',STMB_start:0,STMB_end:1,comment:'Latest story',content:'memory'}}},
+        disk:{entries:{0:{uid:0,archiveLoreMemory:true,ARCHIVE_LORE_chatId:'chat',ARCHIVE_LORE_start:0,ARCHIVE_LORE_end:1,comment:'Latest story',content:'memory'}}},
         events:[],inputs:[],nodes:[],pending:[],accept:true,failSave:false,failUnhide:false,busy:false};
     const search={books:()=>['book'],loadBook:async()=>{if(state.readError)throw state.readError;return structuredClone(state.disk);},saveBook:async(_name,data)=>{if(state.failSave)throw Error('disk failed');state.disk=structuredClone(data);state.events.push('book');},
         clearPrompts:()=>state.events.push('clear-prompts'),controller:{state:()=>({busy:state.busy}),restore:async()=>{},clearRecall(){},invalidateEmbeddingCounts(){}}};
@@ -61,7 +61,7 @@ test('deleted lorebook permits recovery without recreating or writing the delete
     assert.equal(state.markers.highestMemoryProcessed,undefined);assert(!state.events.includes('book'));assert(state.events.includes('success'));
 });
 test('missing last collection offers its first missing message instead of deleting an earlier memory',async()=>{
-    const {state,undo}=harness();state.disk.entries[0].STMB_end=0;await undo();
+    const {state,undo}=harness();state.disk.entries[0].ARCHIVE_LORE_end=0;await undo();
     assert(state.disk.entries[0]);assert.equal(state.markers.highestMemoryProcessed,0);
     assert.equal(state.messages[0].is_system,true);assert.equal(state.messages[1].is_system,false);
     assert.equal(nextCollectionRange(state.markers,2).start,1);assert(!state.events.includes('book'));
@@ -173,7 +173,7 @@ test('no selections makes no changes',async()=>{
 });
 
 test('side-only reset preserves memory records, cursor and hidden messages',async()=>{
-    const h=harness();h.state.disk.entries[1]={uid:1,comment:'Side',content:'output',STMB_sidePromptHistory:{version:1,templateKey:'state',chatId:'chat',chatKey:'chat',sequence:1}};
+    const h=harness();h.state.disk.entries[1]={uid:1,comment:'Side',content:'output',ARCHIVE_LORE_sidePromptHistory:{version:1,templateKey:'state',chatId:'chat',chatKey:'chat',sequence:1}};
     selectReset(h,{ids:[JSON.stringify(['book','1'])]});await h.recover();
     assert(h.state.disk.entries[0]);assert(!h.state.disk.entries[1]);assert.equal(h.state.markers.highestMemoryProcessed,1);
     assert(h.state.messages.every(m=>m.is_system));assert(!h.state.events.includes('discard'));
@@ -191,7 +191,7 @@ test('committed reset survives unhide and metadata failures and retry uses its o
 test('explicit legacy selection uses final confirmation and leaves the connected book empty without changing chat settings',async()=>{
     for(const accept of [false,true]) {
         const {state,scope,recover}=harness();
-        state.disk={entries:{0:{uid:0,stmemorybooks:true,comment:'Legacy memory',content:'old story'}},config:{keep:true}};
+        state.disk={entries:{0:{uid:0,archiveLoreMemory:true,comment:'Legacy memory',content:'old story'}},config:{keep:true}};
         state.markers.sidePromptLorebookOverrides={relationship:'book'};
         const original=structuredClone(state.disk),markers=structuredClone(state.markers),messages=structuredClone(state.messages);
         state.onPreview=()=>{
@@ -214,8 +214,8 @@ test('explicit legacy selection uses final confirmation and leaves the connected
 
 test('side destination discovery keeps only verified current-chat records and pending recovery, not other characters or unknown entries',async()=>{
     const {state,scope}=harness();
-    const side=(uid,chatId)=>({uid,comment:chatId+' side',STMB_sidePromptHistory:{templateKey:'side',chatId,chatKey:chatId}});
-    const legacy={uid:3,comment:'unknown old memory',stmemorybooks:true};
+    const side=(uid,chatId)=>({uid,comment:chatId+' side',ARCHIVE_LORE_sidePromptHistory:{templateKey:'side',chatId,chatKey:chatId}});
+    const legacy={uid:3,comment:'unknown old memory',archiveLoreMemory:true};
     const disk={book:{entries:{3:legacy}},other:{entries:{1:side(1,'other'),3:legacy}},mixed:{entries:{1:side(1,'chat'),2:side(2,'other'),3:legacy}},
         override:{entries:{3:legacy}},pending:{entries:{},[COLLECTION_UNDO_PENDING]:{kind:'reset',id:'retry',chatKey:'chat',chatId:'chat'}}};
     scope.sideManager.listTemplates=async()=>['other','mixed','pending','gone'].map(name=>({settings:{lorebook:{targetLorebookName:name}}}));

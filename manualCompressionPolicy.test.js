@@ -8,13 +8,13 @@ import { compressionIdResolver, mergeCompressionSummaries, isEligibleManualCompr
 import { getEntrySummaryTier, getSummaryTierLabel, getSourceTierForTarget, isEligibleSummarySourceEntry } from './summaryTiers.js';
 
 const entry = (uid, extra = {}) => ({uid, content: `Memory ${uid}`, ...extra});
-const summary = (uid, tier, sources) => entry(uid, {stmemorybooks:true,stmbSummary:true,stmbSummaryTier:tier,stmbSourceEntryUids:sources});
+const summary = (uid, tier, sources) => entry(uid, {archiveLoreMemory:true,archiveLoreSummary:true,archiveLoreSummaryTier:tier,archiveLoreSourceEntryUids:sources});
 
 test('manual compression accepts ordinary lorebook text and mixed summary tiers without changing automatic eligibility', () => {
-  const entries=[entry(1),entry(2,{stmemorybooks:true}),summary(3,1,['10']),summary(4,5,['20']),entry(5,{disable:true}),entry(6,{content:' '})];
+  const entries=[entry(1),entry(2,{archiveLoreMemory:true}),summary(3,1,['10']),summary(4,5,['20']),entry(5,{disable:true}),entry(6,{content:' '})];
   assert.deepEqual(entries.filter(isEligibleManualCompressionEntry).map(e=>e.uid),[1,2,3,4]);
   assert.deepEqual(entries.filter(e=>isEligibleSummarySourceEntry(e,0)).map(e=>e.uid),[2]);
-  const compressed=entry(8,{stmemorybooks:true,stmbCompression:true});
+  const compressed=entry(8,{archiveLoreMemory:true,archiveLoreCompression:true});
   assert.equal(isEligibleManualCompressionEntry(compressed),true);
   assert.equal(getEntrySummaryTier(compressed),null);
   for(let tier=0;tier<=6;tier++) assert.equal(isEligibleSummarySourceEntry(compressed,tier),false);
@@ -27,14 +27,14 @@ test('selection keeps one representation of each source and honors the clicked e
   assert.deepEqual(selected(),[4,5]);
   assert.deepEqual(selected('1'),[1,2,5]);
   assert.deepEqual(selected('3'),[3,5]);
-  assert.deepEqual(book.entries[3].stmbSourceEntryUids,['1','2']);
+  assert.deepEqual(book.entries[3].archiveLoreSourceEntryUids,['1','2']);
 });
 
 test('overlapping summaries, capped tiers and cyclic legacy references cannot duplicate sources or loop', () => {
   const entries=[summary(1,6,['10']),summary(2,6,['1']),summary(3,3,['10','11'])];
   const book={entries:Object.fromEntries(entries.map(e=>[e.uid,e]))};
   assert.deepEqual(selectNonOverlappingCompressionEntries(entries,book).map(e=>e.uid),[2]);
-  entries[0].stmbSourceEntryUids=['2'];
+  entries[0].archiveLoreSourceEntryUids=['2'];
   assert.equal(selectNonOverlappingCompressionEntries(entries.slice(0,2),book).length,1);
 });
 
@@ -195,15 +195,15 @@ test('manual saves keep plain titles and source links, without tier metadata eve
   for(const targetTier of [undefined,1,6]) {
     const candidate={title:'New Year',summary:'compressed',keywords:['holiday'],memberIds:['1']};
     const prepared=scope.prepareSummaryCandidateTitle(candidate,book,targetTier,true);
-    assert.equal(prepared.STMB_commitTitle,'New Year');
+    assert.equal(prepared.ARCHIVE_LORE_commitTitle,'New Year');
     const result=await scope.commitSummaryEntries({lorebookName:'book',lorebookData:book,
       manualCompression:true,targetTier,summaryCandidates:[prepared],disableOriginals:true,
-      entryMetadata:{STMB_consolidationCommitId:`receipt-${targetTier}`,stmbSummary:true,stmbSummaryTier:6,type:'epic',stmbArc:true}});
+      entryMetadata:{ARCHIVE_LORE_consolidationCommitId:`receipt-${targetTier}`,archiveLoreSummary:true,archiveLoreSummaryTier:6,type:'epic',archiveLoreArc:true}});
     const saved=book.entries[result.results[0].summaryEntryId];
-    assert.equal(saved.comment,'New Year');assert.equal(saved.stmbCompression,true);
-    for(const key of ['stmbSummaryTier','stmbSummary','stmbArc','type']) assert.equal(Object.hasOwn(saved,key),false);
+    assert.equal(saved.comment,'New Year');assert.equal(saved.archiveLoreCompression,true);
+    for(const key of ['archiveLoreSummaryTier','archiveLoreSummary','archiveLoreArc','type']) assert.equal(Object.hasOwn(saved,key),false);
     assert.equal(Object.hasOwn(result.results[0],'targetTier'),false);
-    assert.deepEqual(Array.from(saved.stmbSourceEntryUids),['1']);
+    assert.deepEqual(Array.from(saved.archiveLoreSourceEntryUids),['1']);
     assert.equal(writes.at(-1).createNew,true);
     assert.equal(book.entries[1].content,'source');assert.equal(book.entries[1].disabledBySummaryId,saved.uid);
   }
@@ -215,11 +215,11 @@ test('manual saves keep plain titles and source links, without tier metadata eve
   assert.deepEqual([...leftovers],['4']);
   const splitBook={entries:{1:entry(1),2:entry(2),3:entry(3),4:entry(4)}};
   const result=await scope.commitSummaryEntries({lorebookName:'book',lorebookData:splitBook,manualCompression:true,
-    summaryCandidates,disableOriginals:true,skipKeywordGeneration:true,entryMetadata:{STMB_consolidationCommitId:'one'}});
+    summaryCandidates,disableOriginals:true,skipKeywordGeneration:true,entryMetadata:{ARCHIVE_LORE_consolidationCommitId:'one'}});
   assert.equal(result.results.length,1);
   const combined=splitBook.entries[5];
   assert.equal(combined.content,'Text 1\n\nText 2');
-  assert.deepEqual([...combined.stmbSourceEntryUids],['1','2','3']);
+  assert.deepEqual([...combined.archiveLoreSourceEntryUids],['1','2','3']);
   for (const id of [1,2,3]) assert.equal(splitBook.entries[id].disabledBySummaryId,combined.uid);
   assert.equal(splitBook.entries[4].disable,undefined);
 });
@@ -286,8 +286,8 @@ for(const saved of [false,true])test(`legacy recovery ${saved?'keeps an existing
   const start=text.indexOf('export async function resumeConsolidationCheckpoint(');
   const fn=text.slice(start,text.indexOf('\n}\n',start)+2).replace('export ','');
   let persisted=0,committed=0;
-  const checkpoint={id:'receipt',status:'pending',options:{targetTier:2},candidate:{title:'New Year',STMB_commitTitle:'[CHAPTER 001] - New Year'}};
-  const book={entries:saved?{1:{STMB_consolidationCommitId:'receipt'}}:{}};
+  const checkpoint={id:'receipt',status:'pending',options:{targetTier:2},candidate:{title:'New Year',ARCHIVE_LORE_commitTitle:'[CHAPTER 001] - New Year'}};
+  const book={entries:saved?{1:{ARCHIVE_LORE_consolidationCommitId:'receipt'}}:{}};
   const scope={simpleSettings,getCompressionTitle,loadWorldInfo:async()=>book,persist:async()=>{persisted++},
     reconcileConsolidationCheckpoint:async(cp,adapters)=>{
       if(!saved){assert.equal(cp.options.manualCompression,true);assert.equal(Object.hasOwn(cp.options,'targetTier'),false);await adapters.commit(book)}
@@ -296,9 +296,9 @@ for(const saved of [false,true])test(`legacy recovery ${saved?'keeps an existing
   vm.createContext(scope);vm.runInContext(fn,scope);
   await scope.resumeConsolidationCheckpoint(checkpoint);
   assert.equal(persisted,saved?0:1);assert.equal(committed,saved?0:1);
-  assert.equal(checkpoint.candidate.STMB_commitTitle,saved?'[CHAPTER 001] - New Year':'New Year');
+  assert.equal(checkpoint.candidate.ARCHIVE_LORE_commitTitle,saved?'[CHAPTER 001] - New Year':'New Year');
   if(!saved){
-    checkpoint.options={targetTier:2};checkpoint.candidate.STMB_commitTitle='[CHAPTER 001] - New Year';
+    checkpoint.options={targetTier:2};checkpoint.candidate.ARCHIVE_LORE_commitTitle='[CHAPTER 001] - New Year';
     scope.persist=async()=>{throw new Error('settings offline')};
     await assert.rejects(scope.resumeConsolidationCheckpoint(checkpoint),/settings offline/);
     assert.deepEqual(checkpoint.options,{targetTier:2});assert.equal(committed,1);

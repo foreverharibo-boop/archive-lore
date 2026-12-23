@@ -46,7 +46,7 @@ test('home context with a residual chat id cannot become a selectable Archive Lo
 
 test('copied branch provenance reaches recall only in the matching branch room',()=>{
     const marker={status:'completed',branchChatId:'fork',parentChatId:'parent',mappings:[{sourceName:'Book',copyName:'Book Branch'}]};
-    const current={chatId:'fork',characterId:0,characters:[{avatar:'char.png'}],chat:[],chatMetadata:{STMemoryBooks:{branchLorebookCopies:marker}}};
+    const current={chatId:'fork',characterId:0,characters:[{avatar:'char.png'}],chat:[],chatMetadata:{ArchiveLore:{branchLorebookCopies:marker}}};
     const context=fn('chatContext','function chatSettings',{getContext:()=>current});
     assert.equal(context().branchCopies['Book Branch'],'parent');
     current.chatId='other';assert.equal(context().branchCopies,undefined);

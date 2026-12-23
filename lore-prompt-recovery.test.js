@@ -8,7 +8,7 @@ import {bindSavedConnection} from './lore-native-connection.js';
 
 function manager(file, initial, runtime = {}) {
     let saved=structuredClone(initial),fail=false;
-    const scope={resolveCollectionPresetKey,retireStockPromptOverrides,console,Date,structuredClone,btoa,unescape,encodeURIComponent,
+    const scope={convertLegacyData,convertLegacyMacros,resolveCollectionPresetKey,retireStockPromptOverrides,console,Date,structuredClone,btoa,unescape,encodeURIComponent,
         getRequestHeaders:()=>({}),getBuiltInPresetPrompts:()=>({}),getDefaultPrompt:()=> '',
         getBuiltInArcPrompts:()=>({}),getDefaultArcPrompt:()=> '',
         FILE_NAMES:{PROMPTS_FILE:'prompts.json',ARC_PROMPTS_FILE:'arc.json'},SCHEMA:{CURRENT_VERSION:1},DISPLAY_NAME_DEFAULTS:{summary:'Summary'},DISPLAY_NAME_I18N_KEYS:{},
@@ -68,7 +68,7 @@ for(const name of ['setupPromptManagerEventHandlers','setupArcPromptManagerEvent
     const dlg={addEventListener:(event,fn)=>{listeners[event]=fn;},querySelector:()=>null,querySelectorAll:()=>[row]};
     const scope={deletePreset:async(_popup,key)=>deleted.push(key),deleteArcPreset:async(_popup,key)=>deleted.push(key)};
     vm.runInNewContext(source.slice(start,end),scope);scope[name]({dlg});
-    const action={closest:()=>row,classList:{contains:cls=>cls==='stmb-action-delete'}};
+    const action={closest:()=>row,classList:{contains:cls=>cls==='archive-lore-action-delete'}};
     await listeners.click({target:{closest:()=>action},preventDefault(){},stopPropagation(){}});
     assert.deepEqual(deleted,['']);
 });
@@ -161,3 +161,4 @@ test('both real collection resolvers recover blank and retired selections and pr
     }
     await assert.rejects(scope.getEffectivePrompt({preset: 'missing-custom'}), /프롬프트가 없습니다/);
 });
+import {convertLegacyData,convertLegacyMacros} from './lore-namespace.js';

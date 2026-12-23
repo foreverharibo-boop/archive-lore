@@ -1,4 +1,4 @@
-export const SIDE_PROMPT_HISTORY_KEY = 'STMB_sidePromptHistory';
+export const SIDE_PROMPT_HISTORY_KEY = 'ARCHIVE_LORE_sidePromptHistory';
 export const SIDE_PROMPT_SUFFIX = ' (STMB SidePrompt)';
 
 /** Builds the history identity independently of prompt display names and inclusion groups. */
@@ -74,7 +74,7 @@ function resolveVersions(versions) {
 function resolveInheritedOutput(entries, history) {
     const requestedOwner = JSON.parse(history.chatKey).slice(0, 2);
     const inherited = entries.filter(entry => {
-        if (entry?.stmemorybooks === true) return false;
+        if (entry?.archiveLoreMemory === true) return false;
         const stored = entry?.[SIDE_PROMPT_HISTORY_KEY];
         if (stored) {
             if (!isSameSidePromptHistory(stored, { ...history, chatKey: stored.chatKey })) return false;
@@ -85,7 +85,7 @@ function resolveInheritedOutput(entries, history) {
             } catch { return false; }
         }
         // A matching title alone cannot identify a record owned by another prompt.
-        const snapshot = entry?.STMB_sidePromptRegeneration;
+        const snapshot = entry?.ARCHIVE_LORE_sidePromptRegeneration;
         return snapshot?.templateKey === history.templateKey
             && history.legacyTitles.includes(String(entry.comment || ''));
     });
@@ -108,9 +108,9 @@ export function resolveSidePromptHistory(lorebookData, history) {
     if (resolved.latest) return resolved;
     const { versions } = resolved;
     const candidates = entries.filter(entry => {
-        if (entry?.stmemorybooks === true) return false;
+        if (entry?.archiveLoreMemory === true) return false;
         if (entry?.[SIDE_PROMPT_HISTORY_KEY]) return false;
-        const snapshot = entry?.STMB_sidePromptRegeneration;
+        const snapshot = entry?.ARCHIVE_LORE_sidePromptRegeneration;
         return !(snapshot && (snapshot.templateKey !== history.templateKey || snapshot.chatId !== history.chatId));
     });
     for (const title of history.legacyTitles) {
@@ -122,8 +122,8 @@ export function resolveSidePromptHistory(lorebookData, history) {
     // name-based record from its existing regeneration identity after a rename.
     // Explicit/macro-resolved titles remain independent streams.
     if(history.titleSource==='name') {
-        const identified=candidates.filter(entry=>entry.STMB_sidePromptRegeneration?.templateKey===history.templateKey
-            && entry.STMB_sidePromptRegeneration?.chatId===history.chatId);
+        const identified=candidates.filter(entry=>entry.ARCHIVE_LORE_sidePromptRegeneration?.templateKey===history.templateKey
+            && entry.ARCHIVE_LORE_sidePromptRegeneration?.chatId===history.chatId);
         if(identified.length>1)throw sidePromptHistoryError();
         if(identified.length===1)return {versions,latest:identified[0],legacy:identified[0]};
     }

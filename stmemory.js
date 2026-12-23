@@ -25,11 +25,11 @@ import { getSelectedConnectionProfile, prepareConnectionProfileRequest } from '.
 import { tr } from './i18nHelpers.js';
 const $ = window.jQuery;
 
-const MODULE_NAME = 'STMemoryBooks-Memory';
+const MODULE_NAME = 'ArchiveLore-Memory';
 let hasWarnedMissingChatCompletionService = false;
 
 const MEMORY_RESPONSE_JSON_SCHEMA = Object.freeze({
-    name: 'stmb_memory',
+    name: 'archive_lore_memory',
     description: 'A generated Memory Books lorebook memory.',
     strict: true,
     value: {
@@ -264,7 +264,7 @@ function makeSyntheticStreamingResponse(text, lastEvent, lastRawEvent, finishRea
                 finish_reason: finishReason || null,
             },
         ],
-        stmb_streaming: {
+        archive_lore_streaming: {
             source: 'sse',
             finish_reason: finishReason || null,
             last_event: lastEvent || null,
@@ -409,7 +409,7 @@ async function sendViaChatCompletionService(body, signal, presetName = '', conne
                                 finish_reason: null,
                             },
                         ],
-                        stmb_streaming: {
+                        archive_lore_streaming: {
                             source: 'chat_completion_service',
                             last_chunk: lastChunk || null,
                         },
@@ -498,13 +498,13 @@ export async function sendRawCompletionRequest({
     if (api === 'custom' && connectionProfileId && !selectedCustomConnection) {
         throw new InvalidProfileError(translate(
             'The selected SillyTavern Custom connection profile is missing or is no longer a Custom Chat Completion profile.',
-            'STMemoryBooks_SelectedCustomConnectionMissing',
+            'ArchiveLore_SelectedCustomConnectionMissing',
         ));
     }
     if (selectedCustomConnection && !selectedCustomConnection.customUrl) {
         throw new InvalidProfileError(translate(
             'The selected SillyTavern Custom connection profile "{{name}}" has no API URL.',
-            'STMemoryBooks_SelectedCustomConnectionNoUrl',
+            'ArchiveLore_SelectedCustomConnectionNoUrl',
         ).replace('{{name}}', selectedCustomConnection.name));
     }
     const effectiveModel = api === 'custom'
@@ -516,7 +516,7 @@ export async function sendRawCompletionRequest({
     // - STMB override wins if set (>0)
     // - otherwise use the largest explicit value from request extra / ST UI max_tokens
     //   (no minimum enforced)
-    const stmbOverrideRaw = simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.maxTokens;
+    const stmbOverrideRaw = simpleSettings(extension_settings?.ArchiveLore)?.moduleSettings?.maxTokens;
     const stmbOverride = Number.parseInt(stmbOverrideRaw, 10);
     const desiredFromSources = (Number.isFinite(stmbOverride) && stmbOverride > 0)
         ? stmbOverride
@@ -602,7 +602,7 @@ export async function sendRawCompletionRequest({
         if (!effectiveModel) {
             throw new InvalidProfileError(translate(
                 'Custom API requires a model ID in either the STMB profile or the selected SillyTavern connection profile.',
-                'STMemoryBooks_CustomConnectionModelRequired',
+                'ArchiveLore_CustomConnectionModelRequired',
             ));
         }
         body.custom_model_id = effectiveModel;
@@ -610,7 +610,7 @@ export async function sendRawCompletionRequest({
         if (selectedCustomConnection) {
             // A truthy non-secret sentinel makes ST resolve keyless profiles to no
             // key instead of silently falling back to the globally active Custom key.
-            body.secret_id = selectedCustomConnection.secretId || `stmb-keyless:${selectedCustomConnection.id}`;
+            body.secret_id = selectedCustomConnection.secretId || `archive-lore-keyless:${selectedCustomConnection.id}`;
         }
     } else if (api === 'deepseek') {
         body.custom_url = `https://api.deepseek.com/chat/completions`; // use primary Deepseek endpoint
@@ -963,7 +963,7 @@ function makeAIError(code, message, recoverable = true) {
     err.code = code;
     err.recoverable = recoverable; // recoverable = fixable locally without re-asking
     try {
-        console.debug(`STMemoryBooks: AIResponseError code=${code} recoverable=${recoverable}: ${message}`);
+        console.debug(`ArchiveLore: AIResponseError code=${code} recoverable=${recoverable}: ${message}`);
     } catch {}
     return err;
 }
@@ -980,13 +980,13 @@ export function parseAIJsonResponse(aiResponse, options = {}) {
 
     // Apply user-selected incoming regex scripts (bypass engine gating)
     try {
-        const useRegex = !!(extension_settings?.STMemoryBooks?.moduleSettings?.useRegex);
-        const selectedKeys = extension_settings?.STMemoryBooks?.moduleSettings?.selectedRegexIncoming;
+        const useRegex = !!(extension_settings?.ArchiveLore?.moduleSettings?.useRegex);
+        const selectedKeys = extension_settings?.ArchiveLore?.moduleSettings?.selectedRegexIncoming;
         if (useRegex && typeof cleanResponse === 'string' && Array.isArray(selectedKeys) && selectedKeys.length > 0) {
             cleanResponse = applySelectedRegex(cleanResponse, selectedKeys);
         }
     } catch (e) {
-        console.warn('STMemoryBooks: incoming regex application failed', e);
+        console.warn('ArchiveLore: incoming regex application failed', e);
     }
 
     // Check for new Claude structured format first
@@ -1222,7 +1222,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
         // Note: ST base uses 'makersuite' as the canonical provider key for this source.
         const apiType = normalizeCompletionSource(conn.api || getCurrentApiInfo().api);
         const extra = {};
-        const stmbMaxTokensRaw = simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.maxTokens;
+        const stmbMaxTokensRaw = simpleSettings(extension_settings?.ArchiveLore)?.moduleSettings?.maxTokens;
         const stmbMaxTokens = Number.parseInt(stmbMaxTokensRaw, 10);
         if (Number.isFinite(stmbMaxTokens) && stmbMaxTokens > 0) {
             extra.max_tokens = stmbMaxTokens;
@@ -1335,7 +1335,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
  * @throws {Error} For other general failures
  */
 export async function prepareMemoryPrompt(compiledScene, profile) {
-    if (globalThis.archiveLoreFork) profile = { ...profile, archiveLoreCollectionOptions: collectionOptions(simpleSettings(extension_settings.STMemoryBooks)?.moduleSettings, true), archiveLoreRecentEventsEnabled: simpleSearchSettings(extension_settings.archiveLore || {}, extension_settings.STMemoryBooks).recentEventsEnabled === true };
+    if (globalThis.archiveLoreFork) profile = { ...profile, archiveLoreCollectionOptions: collectionOptions(simpleSettings(extension_settings.ArchiveLore)?.moduleSettings, true), archiveLoreRecentEventsEnabled: simpleSearchSettings(extension_settings.archiveLore || {}, extension_settings.ArchiveLore).recentEventsEnabled === true };
     validateInputs(compiledScene, profile);
     const promptString = await buildPrompt(compiledScene, profile);
     const tokenEstimate = await estimateTokenUsage(promptString);
@@ -1461,7 +1461,7 @@ function formatSceneForAI(messages, metadata, previousSummariesContext = []) {
     const messageLines = messages.map(message => {
         const speaker = message.name || translate(
             'Unknown',
-            'STMemoryBooks_PromptFrame_UnknownSpeaker',
+            'ArchiveLore_PromptFrame_UnknownSpeaker',
         );
         const content = (message.mes || '').trim();
         return content ? `${(metadata.archiveLoreDateRanges || metadata.archiveLoreRecentEvents) ? `[Message #${message.id}] ` : ""}${speaker}: ${content}` : null;
@@ -1476,24 +1476,24 @@ function formatSceneForAI(messages, metadata, previousSummariesContext = []) {
     if (previousSummariesContext && previousSummariesContext.length > 0) {
         sceneHeader.push(translate(
             "=== PREVIOUS SCENE CONTEXT (DO NOT PROCESS) ===",
-            "STMemoryBooks_PromptFrame_PreviousMemoryContextStart",
+            "ArchiveLore_PromptFrame_PreviousMemoryContextStart",
         ));
         sceneHeader.push(translate(
             "These are previous memories for context only. Do NOT include them in your new memory:",
-            "STMemoryBooks_PromptFrame_PreviousMemoryContextInstruction",
+            "ArchiveLore_PromptFrame_PreviousMemoryContextInstruction",
         ));
         sceneHeader.push("");
 
         previousSummariesContext.forEach((memory, index) => {
             sceneHeader.push(tr(
-                "STMemoryBooks_PromptFrame_ContextLabel",
+                "ArchiveLore_PromptFrame_ContextLabel",
                 "Context {{number}} - {{title}}:",
                 { number: index + 1, title: memory.title },
             ));
             sceneHeader.push(memory.content);
             if (memory.keywords && memory.keywords.length > 0) {
                 sceneHeader.push(
-                    `${translate("Keywords", "STMemoryBooks_PromptFrame_KeywordsLabel")}: ${memory.keywords.join(', ')}`,
+                    `${translate("Keywords", "ArchiveLore_PromptFrame_KeywordsLabel")}: ${memory.keywords.join(', ')}`,
                 );
             }
             sceneHeader.push("");
@@ -1501,20 +1501,20 @@ function formatSceneForAI(messages, metadata, previousSummariesContext = []) {
 
         sceneHeader.push(translate(
             "=== END PREVIOUS SCENE CONTEXT - PROCESS ONLY THE SCENE BELOW ===",
-            "STMemoryBooks_PromptFrame_PreviousMemoryContextEnd",
+            "ArchiveLore_PromptFrame_PreviousMemoryContextEnd",
         ));
         sceneHeader.push("");
     }
 
     sceneHeader.push(translate(
         "=== SCENE TRANSCRIPT ===",
-        "STMemoryBooks_PromptFrame_SceneTranscriptStart",
+        "ArchiveLore_PromptFrame_SceneTranscriptStart",
     ));
     sceneHeader.push(...messageLines);
     sceneHeader.push("");
     sceneHeader.push(translate(
         "=== END SCENE ===",
-        "STMemoryBooks_PromptFrame_SceneTranscriptEnd",
+        "ArchiveLore_PromptFrame_SceneTranscriptEnd",
     ));
 
     return sceneHeader.join('\n');
@@ -1565,13 +1565,13 @@ async function buildPrompt(compiledScene, profile) {
 
     // Apply user-selected outgoing regex scripts (bypass engine gating)
     try {
-        const useRegex = !!(extension_settings?.STMemoryBooks?.moduleSettings?.useRegex);
-        const selectedKeys = extension_settings?.STMemoryBooks?.moduleSettings?.selectedRegexOutgoing;
+        const useRegex = !!(extension_settings?.ArchiveLore?.moduleSettings?.useRegex);
+        const selectedKeys = extension_settings?.ArchiveLore?.moduleSettings?.selectedRegexOutgoing;
         if (useRegex && Array.isArray(selectedKeys) && selectedKeys.length > 0) {
             return applySelectedRegex(finalPrompt, selectedKeys, { throwOnError: true });
         }
     } catch (e) {
-        console.warn('STMemoryBooks: outgoing regex application failed', e);
+        console.warn('ArchiveLore: outgoing regex application failed', e);
         throw e;
     }
     return finalPrompt;

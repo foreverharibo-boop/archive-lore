@@ -15,7 +15,7 @@ function fixture(type = 'character') {
         : { type, avatarUrl: 'A.png', fileName: 'A' };
     const original = {
         chatKey: 'A', chatRef, loaded: true, busy: false,
-        metadata: { integrity: 'integrity-A', unrelated: { retained: true }, STMemoryBooks: { other: 'keep' } },
+        metadata: { integrity: 'integrity-A', unrelated: { retained: true }, ArchiveLore: { other: 'keep' } },
         messages: [message('first', 1), message('second', 2)],
     };
     const state = {
@@ -59,10 +59,10 @@ for (const type of ['character', 'group']) {
         const restored = createPendingProgressController(f.dependencies);
         f.state.live = clone(f.original);
         assert.equal((await restored.apply(['job-1'])).status, 'applied');
-        assert.equal(f.state.disk[0].chat_metadata.STMemoryBooks.highestMemoryProcessed, 1);
+        assert.equal(f.state.disk[0].chat_metadata.ArchiveLore.highestMemoryProcessed, 1);
         assert.deepEqual(f.state.disk.slice(1), f.original.messages);
         assert.deepEqual(f.state.disk[0].chat_metadata.unrelated, { retained: true });
-        assert.equal(f.state.disk[0].chat_metadata.STMemoryBooks.other, 'keep');
+        assert.equal(f.state.disk[0].chat_metadata.ArchiveLore.other, 'keep');
         assert.equal(restored.has('A'), false);
     });
 }
@@ -93,8 +93,8 @@ test('empty, loading, different identity, deletion, reset, and rollback cannot a
         live => live.loaded = false,
         live => live.metadata.integrity = 'branch',
         live => live.messages.pop(),
-        live => live.metadata.STMemoryBooks.progressRevision = 'manual-reset',
-        live => live.metadata.STMemoryBooks.progressRevision = 'rollback',
+        live => live.metadata.ArchiveLore.progressRevision = 'manual-reset',
+        live => live.metadata.ArchiveLore.progressRevision = 'rollback',
     ];
     for (const change of changes) {
         const f = fixture();
@@ -160,7 +160,7 @@ test('duplicate records coalesce; selected IDs retire while new arrivals remain'
     f.state.onSave = async () => { await f.controller.update(f.record('job-2', 0)); };
     assert.equal((await f.controller.apply(['job-1'])).status, 'applied');
     assert.deepEqual(f.controller.list().map(record => record.id), ['job-2']);
-    assert.equal(f.state.disk[0].chat_metadata.STMemoryBooks.highestMemoryProcessed, 1);
+    assert.equal(f.state.disk[0].chat_metadata.ArchiveLore.highestMemoryProcessed, 1);
 });
 
 test('switch during save retains pending work and does not touch the new chat', async () => {
@@ -194,11 +194,11 @@ test('explicit rename remaps records; ordinary higher progress is not lowered', 
     assert.equal(f.controller.has('A'), false);
     assert.equal(f.controller.has('renamed'), true);
     const higher = fixture();
-    higher.state.live.metadata.STMemoryBooks.highestMemoryProcessed = 4;
-    higher.state.disk[0].chat_metadata.STMemoryBooks.highestMemoryProcessed = 4;
+    higher.state.live.metadata.ArchiveLore.highestMemoryProcessed = 4;
+    higher.state.disk[0].chat_metadata.ArchiveLore.highestMemoryProcessed = 4;
     assert.equal((await higher.controller.update(higher.record())).status, 'applied');
     assert.equal(higher.state.saves, 0);
-    assert.equal(higher.state.live.metadata.STMemoryBooks.highestMemoryProcessed, 4);
+    assert.equal(higher.state.live.metadata.ArchiveLore.highestMemoryProcessed, 4);
 });
 
 test('the gate remains closed until settings confirms record removal', async () => {

@@ -14,7 +14,7 @@ const messages=['Maren worked at the palace.','Maren left for home.','Maren came
     'Osric injured his knee.','Osric recovered.','A trip was promised.','The trip was canceled.',
     'The case was open.','The case was resolved.','She had the ring.','She returned the ring.',
     'Earlier, Maren had left.','Maren died.'].map((mes,i)=>({mes,send_date:String(i),name:'Narrator'}));
-const entries=messages.map((m,i)=>({uid:i,comment:'Memory '+i,content:m.mes,stmemorybooks:true,STMB_start:i,STMB_end:i,STMB_chatId:'one'}));
+const entries=messages.map((m,i)=>({uid:i,comment:'Memory '+i,content:m.mes,archiveLoreMemory:true,ARCHIVE_LORE_start:i,ARCHIVE_LORE_end:i,ARCHIVE_LORE_chatId:'one'}));
 const book='book';
 const rows=new Map(entries.map(e=>[entryId(book,e.uid),e]));
 const input=i=>({text:messages[i].mes,evidence:evidenceFor(book,entries[i],messages)});
@@ -40,7 +40,7 @@ test('person links follow the selected passage, not all people sharing its sourc
     assert.deepEqual(select('Osric works as a guard.'),['osric']);
     assert.deepEqual(select('Maren and Osric shared a meal.'),['maren','osric']);
     const merged=entryId(book,100);
-    books.set(merged,{stmbSourceEntryUids:[99]});
+    books.set(merged,{archiveLoreSourceEntryUids:[99]});
     assert.deepEqual(linkStates(states,[{entryId:merged,text:'Maren brought pie.'}],books).map(s=>s.id),['maren']);
     assert.deepEqual(linkStates(states,[{entryId:merged,text:'The weather was mild.'}],books),[]);
 });
@@ -582,7 +582,7 @@ test('full analysis splits all linked lorebook text without a message range and 
     const long='abc'.repeat(8400);
     const bookEntries=[{uid:71,comment:'1487-01-01',content:long},
         {uid:72,comment:'1487-01-02',content:'Maren was appointed head librarian.',constant:true},
-        {uid:73,comment:'1487-01-03',content:'Follow-up',STMB_chatId:'older-chat',STMB_start:99,STMB_end:102,stmbCompression:true}];
+        {uid:73,comment:'1487-01-03',content:'Follow-up',ARCHIVE_LORE_chatId:'older-chat',ARCHIVE_LORE_start:99,ARCHIVE_LORE_end:102,archiveLoreCompression:true}];
     const metadata={};let key='one',requests=0;
     const offered=[];
     const manager=createStateManager({

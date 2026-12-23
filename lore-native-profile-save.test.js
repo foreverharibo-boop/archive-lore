@@ -14,15 +14,15 @@ test('native profile form keeps selected title, preset, saved connection and ent
  for(const name of ['parseTemperature','parseBooleanFlag','clampInt','generateProfileKey','createProfileObject'])load('./utils.js',name,scope);
  load('./profileManager.js','buildProfileFromForm',scope);
  const form={
-  '#stmb-profile-name':{value:'Collection'},'#stmb-profile-api':{value:'current_st'},
-  '#stmb-profile-preset':{value:'my-prompt'},'#al-native-connection':{value:'saved-ai'},
-  '#stmb-profile-title-format-select':{value:ARCHIVE_LORE_TITLE_FORMAT},
-  '#stmb-profile-temperature':{value:'0.35'},'#stmb-profile-const-vect':{value:'link'},
-  '#stmb-profile-position':{value:'7'},'#stmb-profile-outlet-name':{value:'memory-slot'},
-  'input[name="order-mode"]:checked':{value:'manual'},'#stmb-profile-order-value':{value:'123'},
-  '#stmb-profile-prevent-recursion':{checked:false},'#stmb-profile-delay-recursion':{checked:true},
-  '#stmb-profile-skip-structured-output':{checked:true},
-  '#stmb-profile-use-chat-completion-service':{checked:true},'#stmb-profile-chat-completion-preset':{value:'collection-preset'},
+  '#archive-lore-profile-name':{value:'Collection'},'#archive-lore-profile-api':{value:'current_st'},
+  '#archive-lore-profile-preset':{value:'my-prompt'},'#al-native-connection':{value:'saved-ai'},
+  '#archive-lore-profile-title-format-select':{value:ARCHIVE_LORE_TITLE_FORMAT},
+  '#archive-lore-profile-temperature':{value:'0.35'},'#archive-lore-profile-const-vect':{value:'link'},
+  '#archive-lore-profile-position':{value:'7'},'#archive-lore-profile-outlet-name':{value:'memory-slot'},
+  'input[name="order-mode"]:checked':{value:'manual'},'#archive-lore-profile-order-value':{value:'123'},
+  '#archive-lore-profile-prevent-recursion':{checked:false},'#archive-lore-profile-delay-recursion':{checked:true},
+  '#archive-lore-profile-skip-structured-output':{checked:true},
+  '#archive-lore-profile-use-chat-completion-service':{checked:true},'#archive-lore-profile-chat-completion-preset':{value:'collection-preset'},
  };
  const result=scope.buildProfileFromForm({querySelector:s=>form[s]},'fallback',{
   profileKey:'same-profile',archiveLoreConnectionProfileId:'saved-ai',

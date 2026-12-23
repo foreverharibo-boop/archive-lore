@@ -2,7 +2,7 @@
 // A parent dialog can remain open while a child saves newer settings. Only
 // submit values actually edited in that dialog, never its stale initial values.
 const snapshots = new WeakMap();
-const titleControls = '#stmb-title-format-select, #stmb-custom-title-format';
+const titleControls = '#archive-lore-title-format-select, #archive-lore-custom-title-format';
 
 function valueOf(control) {
     if (control.type === 'checkbox' || control.type === 'radio') return control.checked;

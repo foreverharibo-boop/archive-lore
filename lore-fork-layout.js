@@ -11,11 +11,11 @@ export const FEATURE_GROUPS = [
     ]],
     ['기억 관리', '여러 기억을 통합하거나 개별 기억을 압축할 수 있습니다.', [
         ['al-native-consolidate','여러 기억 압축','선택한 로어북 항목들을 프롬프트에 따라 묶어 압축합니다.'],
-        ['stmb-compact-review','개별 기억 압축','개별 기억을 간결하게 다듬고 결과를 검토합니다.'],
-        ['stmb-consolidation-recovery','중단된 압축 복구','중단된 기억 압축 작업의 저장 상태를 확인합니다.'],
+        ['archive-lore-compact-review','개별 기억 압축','개별 기억을 간결하게 다듬고 결과를 검토합니다.'],
+        ['archive-lore-consolidation-recovery','중단된 압축 복구','중단된 기억 압축 작업의 저장 상태를 확인합니다.'],
     ]],
     ['클립·사이드 기록', '장면 요약과 별도로 문구·주제·변화하는 상태를 관리합니다.', [
-        ['stmb-side-prompts','사이드 프롬프트','관계·약속 등 기록의 프롬프트와 실행 조건을 설정합니다.'],
+        ['archive-lore-side-prompts','사이드 프롬프트','관계·약속 등 기록의 프롬프트와 실행 조건을 설정합니다.'],
     ]],
     ['검색·주입', '저장된 기억을 찾아 다음 답변에 전달합니다. 수집과 별도로 설정할 수 있습니다.', [
         ['al-search-settings','검색·임베딩 설정','임베딩 키, 검색 방식, 참고 대화 수와 주입 상한을 설정합니다.'],
@@ -23,17 +23,17 @@ export const FEATURE_GROUPS = [
     ]],
     ['화면·연결', '', [['al-preferences','로어북 연결·테마','기억을 저장할 로어북과 아카이브 로어 색상을 선택합니다.']]],
     ['프롬프트·고급 설정', '기억 수집에 사용할 프롬프트와 동작을 설정합니다.', [
-        ['stmb-prompt-manager','기억 수집 프롬프트','새 기억을 요약할 형식과 기준을 편집합니다.'],
-        ['stmb-arc-prompt-manager','통합 프롬프트','여러 기억을 아크 등으로 묶는 기준을 편집합니다.'],
-        ['stmb-general-settings','일반·고급 설정','미리보기·분기·되돌리기 등 메모리북 기능을 설정합니다.'],
-        ['stmb-pending-progress','대기 중인 저장 확인','아직 완료되지 않은 기억 저장 기록을 확인합니다.'],
+        ['archive-lore-prompt-manager','기억 수집 프롬프트','새 기억을 요약할 형식과 기준을 편집합니다.'],
+        ['archive-lore-arc-prompt-manager','통합 프롬프트','여러 기억을 아크 등으로 묶는 기준을 편집합니다.'],
+        ['archive-lore-general-settings','일반·고급 설정','미리보기·분기·되돌리기 등 메모리북 기능을 설정합니다.'],
+        ['archive-lore-pending-progress','대기 중인 저장 확인','아직 완료되지 않은 기억 저장 기록을 확인합니다.'],
     ]],
 ];
 
 const PANES = [
     ['collect','수집','새 대화는 지금 수집, 특정 대화는 범위 지정으로 저장합니다.',['al-native-collect','al-native-range','al-native-undo','al-native-recover','al-state-index','al-overall-core']],
-    ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['stmb-side-prompts','al-search-tools','al-native-consolidate','stmb-compact-review','stmb-consolidation-recovery','stmb-pending-progress']],
-    ['settings','설정','연결과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','stmb-prompt-manager','stmb-arc-prompt-manager','stmb-general-settings']],
+    ['records','저장된 기억','기억과 사이드 기록을 확인하고 정리합니다.',['archive-lore-side-prompts','al-search-tools','al-native-consolidate','archive-lore-compact-review','archive-lore-consolidation-recovery','archive-lore-pending-progress']],
+    ['settings','설정','연결과 프롬프트를 설정합니다.',['al-preferences','al-search-settings','archive-lore-prompt-manager','archive-lore-arc-prompt-manager','archive-lore-general-settings']],
 ];
 
 export function restoreFeatureButtons(root) {
@@ -46,19 +46,19 @@ export function restoreFeatureButtons(root) {
         for(const child of [...store.children])home.before(child);
         store.remove();
     }
-    for(const id of ['stmb-scene','stmb-memory-status']){const el=home.querySelector('#'+id);if(el)home.before(el);}
+    for(const id of ['archive-lore-scene','archive-lore-memory-status']){const el=home.querySelector('#'+id);if(el)home.before(el);}
     home.remove();
 }
 
 export function organizeMemoryBooks(root, actions = {}, explicitContent = null) {
     if (!root || root.querySelector('.al-feature-home')) return;
-    const anchor=root.querySelector('#stmb-profile-select');if(!anchor)return;
+    const anchor=root.querySelector('#archive-lore-profile-select');if(!anchor)return;
     // The host popup's content node is authoritative; do not assume its CSS class.
     const content=explicitContent || anchor.closest('.popup-content') || root;
     const home=document.createElement('div');home.className='al-feature-home';
     const heading=content.querySelector('h2');if(heading){heading.removeAttribute('data-i18n');heading.textContent='Archive Lore';heading.classList.add('al-home-title');}
-    const book=root.querySelector('#stmb-active-lorebook')?.textContent.trim();
-    const progress=root.querySelector('#stmb-memory-status')?.textContent.match(/#(\d+)/)?.[1];
+    const book=root.querySelector('#archive-lore-active-lorebook')?.textContent.trim();
+    const progress=root.querySelector('#archive-lore-memory-status')?.textContent.match(/#(\d+)/)?.[1];
     // Shared handlers still read these source controls; they are never an alternate UI.
     const store=document.createElement('div');store.className='al-control-store';store.hidden=true;
     for(const child of [...content.children])if(child!==heading)store.append(child);
@@ -66,7 +66,7 @@ export function organizeMemoryBooks(root, actions = {}, explicitContent = null) 
     if(actions['al-mode-toggle'])home.append(actions['al-mode-toggle']());
     if(actions['al-simple-panel']){
         home.classList.add('al-simple-mode');home.append(actions['al-simple-panel']());
-        for(const id of ['stmb-consolidation-recovery','stmb-pending-progress']){
+        for(const id of ['archive-lore-consolidation-recovery','archive-lore-pending-progress']){
             const control=store.querySelector('#'+id);
             if(control){if(control.parentElement?.id)control.dataset.alOriginalContainer=control.parentElement.id;home.append(control);}
         }
@@ -99,7 +99,7 @@ export function organizeMemoryBooks(root, actions = {}, explicitContent = null) 
         }
         panes.set(key,pane);home.append(pane);
     }
-    const scene=store.querySelector('#stmb-scene');
+    const scene=store.querySelector('#archive-lore-scene');
     if(scene){const details=document.createElement('details');details.className='al-selected-scene';const label=document.createElement('summary');label.textContent='선택한 대화 범위 확인';details.append(label,scene);
         if(actions['al-native-clear']){const b=document.createElement('button');b.type='button';b.className='menu_button';b.textContent='선택 범위 지우기';b.onclick=actions['al-native-clear'];details.append(b);}panes.get('collect').append(details);}
     home.append(store);

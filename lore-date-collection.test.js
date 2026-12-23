@@ -96,7 +96,7 @@ function nativeHarness() {
      {memories:scene.metadata.archiveLoreDateRanges.map((r,id)=>({id,content:messages.slice(r.start,r.end+1).map(m=>m.mes).join('\n'),keywords:[]}))},scene.metadata.archiveLoreDateRanges);},
    shouldWriteMultiCharacterLorebooks:()=>false,getAutomaticGroupMemoryAddOptions:()=>({}),withStmbWriteLane:async(_key,fn)=>fn(),withLorebookWriteLanes:async(_names,fn)=>fn(),saveCollectionUndo,reloadEditor:async()=>{},
    loadWorldInfo:async()=>structuredClone(disk),
-   addMemoryToLorebook:async(result,validation,options)=>{assert.equal(options.stageOnly,true);const uid=Math.max(-1,...Object.keys(validation.data.entries).map(Number))+1;const [start,end]=result.metadata.sceneRange.split('-').map(Number);validation.data.entries[uid]={uid,...structuredClone(result),stmemorybooks:true,STMB_chatId:'chat',STMB_start:start,STMB_end:end,comment:result.extractedTitle,...options.entryMetadata};return{success:true,entryId:uid,lorebookName:validation.name,entryTitle:result.extractedTitle};},
+   addMemoryToLorebook:async(result,validation,options)=>{assert.equal(options.stageOnly,true);const uid=Math.max(-1,...Object.keys(validation.data.entries).map(Number))+1;const [start,end]=result.metadata.sceneRange.split('-').map(Number);validation.data.entries[uid]={uid,...structuredClone(result),archiveLoreMemory:true,ARCHIVE_LORE_chatId:'chat',ARCHIVE_LORE_start:start,ARCHIVE_LORE_end:end,comment:result.extractedTitle,...options.entryMetadata};return{success:true,entryId:uid,lorebookName:validation.name,entryTitle:result.extractedTitle};},
    saveSidePromptLorebookChecked:async(_name,data)=>{counts.write++;disk=structuredClone(data);saved.push(...Object.values(data.entries));},
    recordCollectionResult:(_key,r)=>{const receipt={...r,id:'receipt'};receipts.push(receipt);return receipt;},runAfterMemory:async(scene)=>sides.push(structuredClone(scene)),runClipReviewAfterMemory:async()=>{},getMemoryWriteResultLorebookNames:()=>['Book'],
    applySavedMemoryAutoHide:async()=>{for(let i=markers.sceneStart;i<=markers.sceneEnd;i++)messages[i].is_system=true;},
@@ -185,11 +185,11 @@ test('simple auto-split remeasures after saves, covers every message, persists c
  assert.equal(result.chunks,3,h.errors.join('\n'));assert.deepEqual(h.generated,[[0,1],[2,2],[3,3]]);
  assert.deepEqual(h.checkpoints,[1,2,3]);assert.equal(h.markers.highestMemoryProcessed,3);
  const entries=Object.values(h.readBook().entries);
- assert.deepEqual(entries.map(e=>[e.STMB_start,e.STMB_end]),[[0,1],[2,3]]);
+ assert.deepEqual(entries.map(e=>[e.ARCHIVE_LORE_start,e.ARCHIVE_LORE_end]),[[0,1],[2,3]]);
  assert.deepEqual(entries.map(e=>e.extractedTitle),['2028-11-12','2028-11-13']);
  assert.equal(entries[1].content,'Date: 2028-11-13\n\nTwo');
- assert.equal(new Set(entries.map(e=>e.STMB_dateCollection.id)).size,1);
- assert(entries.every(e=>e.STMB_dateCollection.start===0&&e.STMB_dateCollection.end===3));
+ assert.equal(new Set(entries.map(e=>e.ARCHIVE_LORE_dateCollection.id)).size,1);
+ assert(entries.every(e=>e.ARCHIVE_LORE_dateCollection.start===0&&e.ARCHIVE_LORE_dateCollection.end===3));
  assert.equal(h.sides.length,1);assert.deepEqual(h.sides[0].messages.map(m=>m.id),[0,1,2,3]);
  assert.equal(h.sides[0].metadata.sceneStart,0);assert.equal(h.sides[0].metadata.sceneEnd,3);
  assert.equal(h.receipts.at(-1).memoryCount,2);assert.equal(result.saved,2);assert.equal(h.receipts.at(-1).range.sceneStart,0);
@@ -216,7 +216,7 @@ for(const failure of ['generation','storage'])test(`simple split ${failure} fail
  s[name]=async(...args)=>{if(h.counts.write===1)throw Error('failed second chunk');return original(...args);};
  await assert.rejects(h.run(),/중단/);
  assert.equal(h.markers.highestMemoryProcessed,1);assert.equal(h.sides.length,0);
- const prefix=Object.values(h.readBook().entries);assert.equal(prefix.length,1);assert.equal(prefix[0].STMB_dateCollection.end,1);
+ const prefix=Object.values(h.readBook().entries);assert.equal(prefix.length,1);assert.equal(prefix[0].ARCHIVE_LORE_dateCollection.end,1);
  assert(h.receipts.at(-1).interrupted);
  s[name]=original;const resumed=await h.run();assert.equal(resumed.chunks,1);
  assert.deepEqual(Object.values(h.readBook().entries).map(e=>e.metadata.sceneRange),['0-1','2-3']);

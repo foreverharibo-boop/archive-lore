@@ -20,7 +20,7 @@ function fixture(type = 'character') {
         : { type, groupId: 'g1', chatId: 'A', fileName: 'A' };
     const refB = { type: 'character', avatarUrl: 'B.png', fileName: 'B' };
     const key = ref => ref.type === 'group' ? `group:${ref.groupId}:${ref.chatId}` : `character:${ref.avatarUrl}:${ref.fileName}`;
-    const makeChat = ref => ({ ref, metadata: { integrity: key(ref), STMemoryBooks: {} }, messages: [{ name: 'Bot', mes: 'hello', send_date: 1 }] });
+    const makeChat = ref => ({ ref, metadata: { integrity: key(ref), ArchiveLore: {} }, messages: [{ name: 'Bot', mes: 'hello', send_date: 1 }] });
     const a = makeChat(refA), b = makeChat(refB);
     const disk = new Map([[key(refA), clone(a)], [key(refB), clone(b)]]);
     const state = { live: clone(a), busy: false, edit: false, popups: [], calls: [], timers: new Map(), settingsFailure: false, resolved: [] };
@@ -58,6 +58,7 @@ function fixture(type = 'character') {
         saveMetadata: async () => { state.calls.push('save'); await state.onSave?.(); disk.set(key(state.live.ref), clone(state.live)); },
     });
     const dependencies = {
+        convertLegacyData,
         eventSource: { on: (event, listener) => listeners.set(event, listener), removeListener: event => listeners.delete(event) },
         event_types: { SETTINGS_UPDATED: 'saved', CHAT_RENAMED: 'renamed', CHARACTER_RENAMED: 'character-renamed' },
         getRequestHeaders: () => ({}),
@@ -66,11 +67,11 @@ function fixture(type = 'character') {
         openCharacterChat: async fileName => { state.calls.push(['chat', fileName]); load({ ...state.live.ref, fileName }); },
         openGroupById: async groupId => { state.calls.push(['group', groupId]); load({ type: 'group', groupId, chatId: 'other', fileName: 'other' }); },
         openGroupChat: async (groupId, chatId) => { state.calls.push(['group-chat', groupId, chatId]); load({ type: 'group', groupId, chatId, fileName: chatId }); },
-        sha256: hash, extension_settings: { STMemoryBooks: settings }, getContext: context,
+        sha256: hash, extension_settings: { ArchiveLore: settings }, getContext: context,
         Popup, POPUP_TYPE: { TEXT: 1 }, POPUP_RESULT: { AFFIRMATIVE: 1 },
         executeSlashCommands: async command => {
             state.calls.push(command);
-            state.live.metadata.STMemoryBooks.highestMemoryProcessed = Number(command.split(' ')[1]);
+            state.live.metadata.ArchiveLore.highestMemoryProcessed = Number(command.split(' ')[1]);
         },
         escapeHtml: value => String(value),
         tr: (_key, fallback, params) => fallback.replace(/\{\{(\w+)\}\}/g, (_, key) => params?.[key] ?? ''),
@@ -81,7 +82,7 @@ function fixture(type = 'character') {
         setTimeout: (callback, delay) => { state.timers.set(++nextTimer, { callback, delay }); return nextTimer; },
         clearTimeout: id => state.timers.delete(id),
         fetch: async (url, options) => {
-            if (url === '/api/settings/get') return { ok: !state.settingsFailure, json: async () => ({ settings: JSON.stringify({ extension_settings: { STMemoryBooks: settings } }) }) };
+            if (url === '/api/settings/get') return { ok: !state.settingsFailure, json: async () => ({ settings: JSON.stringify({ extension_settings: { ArchiveLore: settings } }) }) };
             if (state.onRead) await state.onRead();
             const body = JSON.parse(options.body);
             const ref = url.includes('/group/') ? { type: 'group', groupId: 'g1', chatId: body.id }
@@ -113,7 +114,7 @@ test('idle recovery verifies the saved marker and clears the gate without openin
     assert.equal(f.state.calls.length, 0);
     f.state.busy = false;
     await f.tick();
-    assert.equal(f.disk.get(f.key(f.refA)).metadata.STMemoryBooks.highestMemoryProcessed, 0);
+    assert.equal(f.disk.get(f.key(f.refA)).metadata.ArchiveLore.highestMemoryProcessed, 0);
     assert.equal(f.api.controller.has(f.key(f.refA)), false);
     assert.equal(f.state.popups.length, 0);
     assert.deepEqual(f.state.resolved, [f.key(f.refA)]);
@@ -178,8 +179,8 @@ for (const type of ['character', 'group']) {
         const button = popup.content.querySelectorAll('button').find(button => button.textContent === 'Reopen chat and update marker');
         await button.onclick();
         assert.equal(f.key(f.state.live.ref), f.key(f.refA));
-        assert.equal(f.disk.get(f.key(f.refA)).metadata.STMemoryBooks.highestMemoryProcessed, 0);
-        assert.equal(f.disk.get(f.key(f.refB)).metadata.STMemoryBooks.highestMemoryProcessed, undefined);
+        assert.equal(f.disk.get(f.key(f.refA)).metadata.ArchiveLore.highestMemoryProcessed, 0);
+        assert.equal(f.disk.get(f.key(f.refB)).metadata.ArchiveLore.highestMemoryProcessed, undefined);
         assert.equal(f.api.controller.has(f.key(f.refA)), false);
         assert.deepEqual(f.state.calls[0], type === 'character' ? ['character', 1] : ['group', 'g1']);
         await popup.completeCancelled();
@@ -210,7 +211,7 @@ test('switching chats during automatic verification never opens recovery for the
     await f.tick();
     assert.equal(f.state.popups.length, 0);
     assert.equal(f.api.controller.has(f.key(f.refA)), true);
-    assert.equal(f.disk.get(f.key(f.refB)).metadata.STMemoryBooks.highestMemoryProcessed, undefined);
+    assert.equal(f.disk.get(f.key(f.refB)).metadata.ArchiveLore.highestMemoryProcessed, undefined);
 });
 
 test('reopen conflict preserves the record and presents Apply in the newly active chat', async () => {
@@ -256,3 +257,4 @@ test('switching to resolve one chat refreshes the reopen button for the previous
     await reopening;
     await shown;
 });
+import {convertLegacyData} from './lore-namespace.js';

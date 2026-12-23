@@ -29,7 +29,7 @@ function adapter(type = 'character') {
     const state = {
         ref: type === 'group' ? { type, groupId: 'group', chatId: 'A', fileName: 'A' }
             : { type, avatarUrl: 'A.png', fileName: 'A' },
-        metadata: { integrity: 'A', STMemoryBooks: {} },
+        metadata: { integrity: 'A', ArchiveLore: {} },
         messages: [{ name: 'A', mes: 'hello', is_user: false, send_date: 1 }],
         settings: {}, durable: {}, requests: [], toasts: [], resolved: 0, popups: [], saved: 0,
         failSettings: false, failChat: false,
@@ -47,15 +47,16 @@ function adapter(type = 'character') {
         async close() { if (this.options.onClosing?.() === false) return; this.open = false; this.resolve?.(); }
     }
     const deps = {
+        convertLegacyData,
         eventSource, event_types: { SETTINGS_UPDATED: 'settings', CHAT_RENAMED: 'rename', CHARACTER_RENAMED: 'character-rename' },
         executeSlashCommands: async command => {
             state.commands ||= [];
             state.commands.push(command);
-            state.metadata.STMemoryBooks.highestMemoryProcessed = Math.min(Number(command.split(' ')[1]), state.messages.length - 1);
-            state.metadata.STMemoryBooks.highestMemoryProcessedManuallySet = true;
+            state.metadata.ArchiveLore.highestMemoryProcessed = Math.min(Number(command.split(' ')[1]), state.messages.length - 1);
+            state.metadata.ArchiveLore.highestMemoryProcessedManuallySet = true;
         },
         getRequestHeaders: () => ({}), isChatSaving: false, isGenerating: () => false,
-        extension_settings: { STMemoryBooks: state.settings },
+        extension_settings: { ArchiveLore: state.settings },
         getContext: () => ({ chatMetadata: state.metadata, chat: state.messages, saveMetadata: async () => {
             state.saved++;
             if (!state.failChat) state.disk = [{ chat_metadata: structuredClone(state.metadata) }, ...structuredClone(state.messages)];
@@ -76,7 +77,7 @@ function adapter(type = 'character') {
         fetch: async (url, options) => {
             state.requests.push(url);
             return { ok: true, json: async () => url === '/api/settings/get'
-                ? { settings: JSON.stringify({ extension_settings: { STMemoryBooks: state.durable } }) }
+                ? { settings: JSON.stringify({ extension_settings: { ArchiveLore: state.durable } }) }
                 : structuredClone(state.disk) };
         },
         setTimeout: (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; },
@@ -128,7 +129,7 @@ test('adapter defers without any chat save, prompts once for changed messages, s
     await saving;
     assert.equal(popup.content.children[1].textContent, 'Done.');
     assert.equal(f.api.hasPendingProgress(), false);
-    assert.deepEqual(f.state.commands, ['/stmb-set-highest 0']);
+    assert.deepEqual(f.state.commands, ['/archive-lore-set-highest 0']);
     assert.equal(f.state.saved, 0);
     assert.equal(f.state.resolved, 1);
     assert.equal(popup.content.querySelectorAll('button').some(button => button.textContent === 'Apply'), false);
@@ -211,7 +212,7 @@ test('group application waits for an existing save and runs the set-highest comm
     await f.tick(250);
     await applying;
     assert.equal(popup.content.children[1].textContent, 'Done.');
-    assert.deepEqual(f.state.commands, ['/stmb-set-highest 0']);
+    assert.deepEqual(f.state.commands, ['/archive-lore-set-highest 0']);
     assert.equal(f.state.requests.some(url => url.includes('/api/chats/')), false);
     await popup.close(); await showing;
 });
@@ -269,11 +270,11 @@ test('explicit Apply runs the command despite changed message text and marker re
     await f.defer();
     f.state.ref = f.originalRef;
     f.state.messages[0].mes = 'edited after memory creation';
-    f.state.metadata.STMemoryBooks.progressRevision = 'changed';
+    f.state.metadata.ArchiveLore.progressRevision = 'changed';
     const showing = f.api.showPendingProgress();
     const popup = f.state.popups.at(-1);
     await popup.content.querySelectorAll('button').find(button => button.textContent === 'Apply').onclick();
-    assert.deepEqual(f.state.commands, ['/stmb-set-highest 0']);
+    assert.deepEqual(f.state.commands, ['/archive-lore-set-highest 0']);
     assert.equal(f.api.hasPendingProgress(), false);
     assert.equal(f.state.requests.some(url => url.includes('/api/chats/')), false);
     await popup.close(); await showing;
@@ -303,3 +304,4 @@ test('pending cleanup persistence failure retains the collection gate and succee
     assert.equal(f.api.hasPendingProgress('A.png:A'),true);assert(f.state.settings.pendingProgress.records.a);
     f.state.failSettings=false;await f.api.discardPendingCollectionProgress('A.png:A');assert.equal(f.api.hasPendingProgress('A.png:A'),false);
 });
+import {convertLegacyData} from './lore-namespace.js';

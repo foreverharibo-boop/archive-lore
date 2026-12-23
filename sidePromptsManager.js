@@ -12,7 +12,7 @@ import { FILE_NAMES, SCHEMA } from './constants.js';
 import { t as __st_t_tag, translate } from '../../../i18n.js';
 import { applySidePromptMacros, collectTemplateRuntimeMacros, hasTemplateRuntimeMacros } from './sidePromptMacros.js';
 
-const MODULE_NAME = 'STMemoryBooks-SidePromptsManager';
+const MODULE_NAME = 'ArchiveLore-SidePromptsManager';
 const SIDE_PROMPTS_FILE = FILE_NAMES.SIDE_PROMPTS_FILE;
 
 
@@ -76,7 +76,7 @@ function normalizeSetItem(item) {
 }
 
 function normalizeSet(raw, key, ts = nowIso()) {
-    const name = String(raw?.name || '').trim() || translate('Untitled Side Prompt Set', 'STMemoryBooks_UntitledSidePromptSet');
+    const name = String(raw?.name || '').trim() || translate('Untitled Side Prompt Set', 'ArchiveLore_UntitledSidePromptSet');
     return {
         key,
         name,
@@ -239,7 +239,7 @@ function migrateV1toV2(v1) {
             enabled: !!p.enabled,
             prompt: String(p.prompt != null
                 ? p.prompt
-                : translate('This is a placeholder prompt.', 'STMemoryBooks_SidePrompt_PlaceholderPrompt')),
+                : translate('This is a placeholder prompt.', 'ArchiveLore_SidePrompt_PlaceholderPrompt')),
             responseFormat: String(p.responseFormat || ''),
             settings: { ...(p.settings || {}) },
             createdAt: p.createdAt || createdAt,
@@ -312,7 +312,7 @@ async function saveDoc(doc) {
 
     cachedDoc = doc;
     updateSearchExclusions(doc);
-    console.log(`${MODULE_NAME}: ${translate('Side prompts saved successfully', 'STMemoryBooks_SidePromptsSaved')}`);
+    console.log(`${MODULE_NAME}: ${translate('Side prompts saved successfully', 'ArchiveLore_SidePromptsSaved')}`);
 }
 
 /**
@@ -497,14 +497,14 @@ export async function upsertTemplate(input) {
     // Determine final display name with safe default
     const requestedName = String(input.name ?? '').trim();
     const cur = isNew ? null : data.prompts[input.key];
-    const finalName = requestedName || (isNew ? translate('Untitled Side Prompt', 'STMemoryBooks_UntitledSidePrompt') : (cur?.name || translate('Untitled Side Prompt', 'STMemoryBooks_UntitledSidePrompt')));
+    const finalName = requestedName || (isNew ? translate('Untitled Side Prompt', 'ArchiveLore_UntitledSidePrompt') : (cur?.name || translate('Untitled Side Prompt', 'ArchiveLore_UntitledSidePrompt')));
 
     // Determine key (preserve existing on edit; generate unique on create)
     let key;
     if (input.key) {
         key = input.key;
     } else {
-        const base = safeSlug(finalName || translate('Untitled Side Prompt', 'STMemoryBooks_UntitledSidePrompt'));
+        const base = safeSlug(finalName || translate('Untitled Side Prompt', 'ArchiveLore_UntitledSidePrompt'));
         let candidate = base;
         let suffix = 2;
         while (data.prompts[candidate]) {
@@ -532,7 +532,7 @@ export async function upsertTemplate(input) {
             enabled: typeof input.enabled === 'boolean' ? input.enabled : (prev?.enabled ?? false),
             prompt: String(input.prompt != null
                 ? input.prompt
-                : (prev?.prompt || translate('This is a placeholder prompt.', 'STMemoryBooks_SidePrompt_PlaceholderPrompt'))),
+                : (prev?.prompt || translate('This is a placeholder prompt.', 'ArchiveLore_SidePrompt_PlaceholderPrompt'))),
             responseFormat: String(input.responseFormat != null ? input.responseFormat : (prev?.responseFormat || '')),
             ...(input.specialKind || prev?.specialKind ? { specialKind: String(input.specialKind || prev.specialKind) } : {}),
             settings: { ...(prev?.settings || {}), ...(input.settings || {}) },
@@ -565,13 +565,13 @@ export async function upsertSet(input) {
     const ts = nowIso();
     const requestedName = String(input.name ?? '').trim();
     const cur = isNew ? null : data.sets[input.key];
-    const finalName = requestedName || (isNew ? translate('Untitled Side Prompt Set', 'STMemoryBooks_UntitledSidePromptSet') : (cur?.name || translate('Untitled Side Prompt Set', 'STMemoryBooks_UntitledSidePromptSet')));
+    const finalName = requestedName || (isNew ? translate('Untitled Side Prompt Set', 'ArchiveLore_UntitledSidePromptSet') : (cur?.name || translate('Untitled Side Prompt Set', 'ArchiveLore_UntitledSidePromptSet')));
 
     let key;
     if (input.key) {
         key = input.key;
     } else {
-        const base = safeSlug(finalName || translate('Untitled Side Prompt Set', 'STMemoryBooks_UntitledSidePromptSet'));
+        const base = safeSlug(finalName || translate('Untitled Side Prompt Set', 'ArchiveLore_UntitledSidePromptSet'));
         let candidate = base;
         let suffix = 2;
         while (data.sets[candidate]) {
@@ -781,7 +781,7 @@ export async function exportToJSON() {
  * Import JSON (additively merges into existing prompts; does not overwrite)
  */
 export async function importFromJSON(jsonString) {
-    const parsed = JSON.parse(jsonString);
+    const parsed = convertLegacyMacros(convertLegacyData(JSON.parse(jsonString)));
 
     // Accept either strict V2 or migrate V1 on import
     let incoming = null;
@@ -790,7 +790,7 @@ export async function importFromJSON(jsonString) {
     } else if (looksLikeV1(parsed)) {
         incoming = migrateV1toV2(parsed);
     } else {
-        throw new Error(translate('Invalid side prompts file structure', 'STMemoryBooks_InvalidSidePromptsJSON'));
+        throw new Error(translate('Invalid side prompts file structure', 'ArchiveLore_InvalidSidePromptsJSON'));
     }
 
     incoming = normalizeDoc(incoming);
@@ -853,7 +853,7 @@ export async function importFromJSON(jsonString) {
             enabled: !!p.enabled,
             prompt: String(p.prompt != null
                 ? p.prompt
-                : translate('This is a placeholder prompt.', 'STMemoryBooks_SidePrompt_PlaceholderPrompt')),
+                : translate('This is a placeholder prompt.', 'ArchiveLore_SidePrompt_PlaceholderPrompt')),
             responseFormat: String(p.responseFormat || ''),
             settings: { ...(p.settings || {}) },
             triggers: p.triggers ? { ...p.triggers } : { commands: ['sideprompt'] },
@@ -918,7 +918,7 @@ export async function recreateBuiltInSidePrompts(mode = 'overwrite') {
     let replaced = 0;
 
     if (!doc || !doc.prompts || typeof doc.prompts !== 'object') {
-        throw new Error(translate('Invalid side prompts document', 'STMemoryBooks_InvalidSidePromptsJSON'));
+        throw new Error(translate('Invalid side prompts document', 'ArchiveLore_InvalidSidePromptsJSON'));
     }
 
     for (const key of builtinKeys) {
@@ -946,7 +946,7 @@ export async function recreateBuiltInSidePrompt(key) {
 
     const doc = await loadSidePrompts();
     if (!doc?.prompts || typeof doc.prompts !== 'object') {
-        throw new Error(translate('Invalid side prompts document', 'STMemoryBooks_InvalidSidePromptsJSON'));
+        throw new Error(translate('Invalid side prompts document', 'ArchiveLore_InvalidSidePromptsJSON'));
     }
 
     doc.prompts[normalizedKey] = builtin;
@@ -997,3 +997,4 @@ export async function listByTrigger(kind) {
 export function clearCache() {
     cachedDoc = null;
 }
+import {convertLegacyData,convertLegacyMacros} from './lore-namespace.js';

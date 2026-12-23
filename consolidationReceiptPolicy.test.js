@@ -18,8 +18,8 @@ function fixture() {
 test('reconciles missing and saved summaries without treating edited copies as receipts', () => {
     const { source, checkpoint } = fixture();
     assert.equal(inspectConsolidationReceipt({ entries: { 1: source } }, checkpoint).kind, 'missing');
-    const summary = { uid: 2, content: 'summary', stmbSummaryTier: 1,
-        stmbSourceEntryUids: ['1'], STMB_consolidationCommitId: 'commit-1' };
+    const summary = { uid: 2, content: 'summary', archiveLoreSummaryTier: 1,
+        archiveLoreSourceEntryUids: ['1'], ARCHIVE_LORE_consolidationCommitId: 'commit-1' };
     source.disable = true;
     source.disabledBySummaryId = 2;
     assert.equal(inspectConsolidationReceipt({ entries: { 1: source, 2: summary } }, checkpoint).kind, 'saved');
@@ -42,7 +42,7 @@ test('a lost save response reconciles its receipt without writing twice', async 
             source.disable = true;
             source.disabledBySummaryId = 2;
             lorebook.entries[2] = { uid: 2, comment: 'Summary', content: 'summary',
-                stmbSummaryTier: 1, stmbSourceEntryUids: ['1'], STMB_consolidationCommitId: checkpoint.id };
+                archiveLoreSummaryTier: 1, archiveLoreSourceEntryUids: ['1'], ARCHIVE_LORE_consolidationCommitId: checkpoint.id };
             throw new Error('response lost');
         },
     };
@@ -92,14 +92,14 @@ test('tierless compression receipts recover exactly once, even when another entr
     const adapters={load:async()=>book,persist:async()=>{},commit:async()=>{
         writes++;
         source.disable=true;source.disabledBySummaryId=2;
-        book.entries[2]={uid:2,comment:'Summary',content:'summary',stmbCompression:true,
-            stmbSourceEntryUids:['1'],STMB_consolidationCommitId:checkpoint.id};
+        book.entries[2]={uid:2,comment:'Summary',content:'summary',archiveLoreCompression:true,
+            archiveLoreSourceEntryUids:['1'],ARCHIVE_LORE_consolidationCommitId:checkpoint.id};
         throw new Error('response lost');
     }};
     await assert.rejects(reconcileConsolidationCheckpoint(checkpoint,adapters),/response lost/);
     const result=await reconcileConsolidationCheckpoint(checkpoint,adapters);
     assert.equal(result.manualCompression,true);assert.equal(Object.hasOwn(result,'targetTier'),false);
     assert.equal(writes,1);assert.equal(book.entries[9].content,'unrelated');
-    book.entries[2].stmbSummaryTier=1;
+    book.entries[2].archiveLoreSummaryTier=1;
     assert.equal(inspectConsolidationReceipt(book,checkpoint).kind,'conflict');
 });

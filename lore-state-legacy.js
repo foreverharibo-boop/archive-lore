@@ -9,9 +9,9 @@ export function createLegacyStateReader({headers,request=fetch,pendingStore}){
         for(const entry of Object.values(data.entries || {})){
             let key=entry.archiveLoreRecentEvents?.key,parts;
             try{parts=JSON.parse(key);}catch{}
-            if(!Array.isArray(parts) && entry.STMB_chatId && current?.length===2){parts=[current[0],entry.STMB_chatId];key=JSON.stringify(parts);}
+            if(!Array.isArray(parts) && entry.ARCHIVE_LORE_chatId && current?.length===2){parts=[current[0],entry.ARCHIVE_LORE_chatId];key=JSON.stringify(parts);}
             if(!Array.isArray(parts)||parts.length!==2||parts.some(v=>typeof v!=='string'||!v||/[\\/]/.test(v)))continue;
-            const at=Date.parse(entry.STMB_collectedAt || entry.archiveLore?.collectedAt || '') || 0;
+            const at=Date.parse(entry.ARCHIVE_LORE_collectedAt || entry.archiveLore?.collectedAt || '') || 0;
             const old=refs.get(key);refs.set(key,{key,parts,at:Math.max(old?.at || 0,at)});
         }
         const results=[];
@@ -30,7 +30,7 @@ export function createLegacyStateReader({headers,request=fetch,pendingStore}){
             if(pending?.doc)results.push({key:ref.key,doc:pending.doc});
         }
         if(context.metadata?.[STATE_KEY] && !refs.has(context.key))results.push({key:context.key,doc:context.metadata[STATE_KEY],
-            mappings:context.metadata.STMemoryBooks?.branchLorebookCopies?.mappings || []});
-        return results.map(item=>({...item,mappings:(context.metadata.STMemoryBooks?.branchLorebookCopies?.mappings || item.mappings || []).filter(m=>m.copyName===name)}));
+            mappings:context.metadata.ArchiveLore?.branchLorebookCopies?.mappings || []});
+        return results.map(item=>({...item,mappings:(context.metadata.ArchiveLore?.branchLorebookCopies?.mappings || item.mappings || []).filter(m=>m.copyName===name)}));
     };
 }

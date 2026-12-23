@@ -42,7 +42,7 @@ window.errors=[];const toastr={success(){},error:x=>errors.push(x)};
 window.saves=0;const saveSettingsDebounced=()=>saves++;
 const POPUP_TYPE={TEXT:1,CONFIRM:2},POPUP_RESULT={AFFIRMATIVE:1};
 class Popup {
- constructor(html,type,value,options={}){this.dlg=document.createElement('dialog');this.dlg.className='stmb-popup al-fork-surface';this.dlg.innerHTML=html;const controls=document.createElement('div');controls.className='popup-controls';this.dlg.append(controls);this.options=options;window.active=this;}
+ constructor(html,type,value,options={}){this.dlg=document.createElement('dialog');this.dlg.className='archive-lore-popup al-fork-surface';this.dlg.innerHTML=html;const controls=document.createElement('div');controls.className='popup-controls';this.dlg.append(controls);this.options=options;window.active=this;}
  show(){document.body.append(this.dlg);this.dlg.showModal();return new Promise(resolve=>this.resolve=resolve);}
  complete(value){this.dlg.close();this.resolve(value);}
  completeCancelled(){this.complete(null);}
@@ -75,44 +75,44 @@ try{
  for(const width of [320,390,1000]){
   const page=await browser.newPage({viewport:{width,height:900}});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
-  await page.evaluate(()=>openNew());await page.locator('#stmb-profile-name').waitFor();
+  await page.evaluate(()=>openNew());await page.locator('#archive-lore-profile-name').waitFor();
   const geometry=await page.evaluate(()=>{
-   const a=document.querySelector('#al-native-connection').getBoundingClientRect(),b=document.querySelector('#stmb-profile-name').getBoundingClientRect();
+   const a=document.querySelector('#al-native-connection').getBoundingClientRect(),b=document.querySelector('#archive-lore-profile-name').getBoundingClientRect();
    return {a:a.width,b:b.width,left:a.left,right:a.right,overflow:active.dlg.scrollWidth-active.dlg.clientWidth};
   });
   assert(Math.abs(geometry.a-geometry.b)<1,JSON.stringify({width,geometry}));assert(geometry.right<=width);assert(geometry.overflow<2);
-  assert.equal(await page.locator('.al-legacy-connection,#stmb-profile-api,#stmb-profile-use-group-specific-prompts,#stmb-refresh-presets,#stmb-open-prompt-manager').count(),0);
-  assert.equal(await page.locator('#stmb-profile-preset option[value="group"]').count(),0);
+  assert.equal(await page.locator('.al-legacy-connection,#archive-lore-profile-api,#archive-lore-profile-use-group-specific-prompts,#archive-lore-refresh-presets,#archive-lore-open-prompt-manager').count(),0);
+  assert.equal(await page.locator('#archive-lore-profile-preset option[value="group"]').count(),0);
   await page.evaluate(()=>updatePrompt('new-prompt','새 요약 프롬프트'));
-  await page.waitForFunction(()=>document.querySelector('#stmb-profile-preset option[value="new-prompt"]'));
-  await page.selectOption('#stmb-profile-preset','new-prompt');
+  await page.waitForFunction(()=>document.querySelector('#archive-lore-profile-preset option[value="new-prompt"]'));
+  await page.selectOption('#archive-lore-profile-preset','new-prompt');
   await page.evaluate(()=>updatePrompt('another','또 다른 프롬프트'));
-  await page.waitForFunction(()=>document.querySelector('#stmb-profile-preset option[value="another"]'));
-  assert.equal(await page.inputValue('#stmb-profile-preset'),'new-prompt');
-  await page.fill('#stmb-profile-name','새 수집 프로필');await page.selectOption('#al-native-connection','saved');
+  await page.waitForFunction(()=>document.querySelector('#archive-lore-profile-preset option[value="another"]'));
+  assert.equal(await page.inputValue('#archive-lore-profile-preset'),'new-prompt');
+  await page.fill('#archive-lore-profile-name','새 수집 프로필');await page.selectOption('#al-native-connection','saved');
   await page.evaluate(()=>active.complete(1));await page.waitForFunction(()=>done);
   assert.deepEqual(await page.evaluate(()=>({name:settings.profiles[0].name,id:settings.profiles[0].archiveLoreConnectionProfileId,preset:settings.profiles[0].preset,api:settings.profiles[0].connection.api,refreshes,options:document.querySelector('#profiles').options.length,errors})),{name:'새 수집 프로필',id:'saved',preset:'new-prompt',api:'current_st',refreshes:1,options:1,errors:[]});
   await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());settings.profiles[0].connection={api:'full-manual',endpoint:'https://example.invalid',apiKey:'test-only',model:'legacy-model',temperature:.25};openEdit();});
-  await page.locator('#stmb-profile-name').waitFor();await page.fill('#stmb-profile-name','이름 수정');
+  await page.locator('#archive-lore-profile-name').waitFor();await page.fill('#archive-lore-profile-name','이름 수정');
   await page.evaluate(()=>active.complete(1));await page.waitForFunction(()=>done);
   assert.deepEqual(await page.evaluate(()=>settings.profiles[0].connection),{api:'full-manual',endpoint:'https://example.invalid',apiKey:'test-only',model:'legacy-model',temperature:.25});
   assert.equal(await page.locator('#profiles option').textContent(),'이름 수정');assert.deepEqual(errors,[]);
   await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());settings.profiles[0].isBuiltinCurrentST=true;settings.profiles[0].connection.api='current_st';openEdit();});
-  await page.locator('#stmb-profile-name').waitFor();assert.equal(await page.locator('#stmb-profile-name').isEditable(),true);
-  await page.fill('#stmb-profile-name','기본 프로필 새 이름');await page.evaluate(()=>active.complete(1));await page.waitForFunction(()=>done);
+  await page.locator('#archive-lore-profile-name').waitFor();assert.equal(await page.locator('#archive-lore-profile-name').isEditable(),true);
+  await page.fill('#archive-lore-profile-name','기본 프로필 새 이름');await page.evaluate(()=>active.complete(1));await page.waitForFunction(()=>done);
   assert.equal(await page.evaluate(()=>settings.profiles[0].name),'기본 프로필 새 이름');
-  await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());openEdit();});await page.locator('#stmb-profile-name').waitFor();assert.equal(await page.inputValue('#stmb-profile-name'),'기본 프로필 새 이름');
+  await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());openEdit();});await page.locator('#archive-lore-profile-name').waitFor();assert.equal(await page.inputValue('#archive-lore-profile-name'),'기본 프로필 새 이름');
   await page.evaluate(()=>{active.complete(null);delete settings.profiles[0].isBuiltinCurrentST;});await page.waitForFunction(()=>done);
   // The footer action deletes the edited profile, not its saved AI connection.
   await page.evaluate(()=>{document.querySelectorAll('dialog').forEach(d=>d.remove());settings.profiles.push({name:'Keep',profileKey:'keep',connection:{api:'current_st'}});openEdit();});
   await page.locator('dialog[open] .al-profile-delete').waitFor();
-  assert.equal(await page.locator('h4[data-i18n="STMemoryBooks_TitleFormat"] + small').count(),0);
-  await page.fill('#stmb-profile-name','Unsaved edit');
+  assert.equal(await page.locator('h4[data-i18n="ArchiveLore_TitleFormat"] + small').count(),0);
+  await page.fill('#archive-lore-profile-name','Unsaved edit');
   await page.locator('dialog[open] .al-profile-delete').click();
   await page.waitForFunction(()=>document.querySelectorAll('dialog[open]').length===2);
   await page.evaluate(()=>active.complete(0));
   await page.waitForFunction(()=>!document.querySelector('dialog[open] .al-profile-delete').disabled);
-  assert.equal(await page.inputValue('#stmb-profile-name'),'Unsaved edit');
+  assert.equal(await page.inputValue('#archive-lore-profile-name'),'Unsaved edit');
   assert.equal(await page.evaluate(()=>settings.profiles.length),2);
   await page.locator('dialog[open] .al-profile-delete').click();
   await page.waitForFunction(()=>document.querySelectorAll('dialog[open]').length===2);

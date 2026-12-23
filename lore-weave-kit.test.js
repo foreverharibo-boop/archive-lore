@@ -10,7 +10,7 @@ const kit=()=>({name:'weave-kit/slot-1/archive',data:{entries:{2:{uid:2,position
 
 test('actual browser bindings read active slots without persisting virtual books or changing real-book reads',async()=>{
     let active=kit();const reads=[],metadata={target:'Book',books:['Book']};
-    const scope={normalizeBookNames,resolveSearchBooks,structuredClone,world_names:['Book'],
+    const scope={archiveBook,convertLegacyData,normalizeBookNames,resolveSearchBooks,structuredClone,world_names:['Book'],
         chatSettings:()=>metadata,getContext:()=>({chatMetadata:{archiveLore:metadata}}),
         primaryBook:()=> 'Book',getRequestHeaders:()=>({}),
         fetch:async(_url,request)=>{reads.push(JSON.parse(request.body).name);return {ok:true,json:async()=>({entries:{}})}},
@@ -60,3 +60,4 @@ test('server requests include slots only for recall/index and explain missing se
     capabilities.push('storySubjectsV1');
     assert.equal((await scope.input('recall',{})).settings.storySubjects[0].note,'현재는 만나지 않는다.');
 });
+import {convertLegacyData,archiveBook} from './lore-namespace.js';

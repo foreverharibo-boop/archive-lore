@@ -6,29 +6,29 @@ import {buildSidePromptRegenerationSnapshot} from './memoryRegeneration.js';
 import {NS,sourceRange} from './lore-core.js';
 
 const messages=Array.from({length:6},(_,i)=>({mes:'message '+i,name:'A',is_system:true}));
-const memory=(uid,start,end,chatId='chat')=>({uid,comment:'memory '+uid,content:'Story',stmemorybooks:true,STMB_chatId:chatId,STMB_start:start,STMB_end:end});
+const memory=(uid,start,end,chatId='chat')=>({uid,comment:'memory '+uid,content:'Story',archiveLoreMemory:true,ARCHIVE_LORE_chatId:chatId,ARCHIVE_LORE_start:start,ARCHIVE_LORE_end:end});
 function side(uid,prior=null,start=2,end=3) {
-    const entry={uid,comment:'Relationship (STMB SidePrompt)',content:'New record',STMB_sp_relationship_lastRunAt:'2026-11-09T12:00:00Z'};
-    entry.STMB_sidePromptRegeneration=buildSidePromptRegenerationSnapshot({templateKey:'relationship',priorEntry:prior,priorContent:prior?.content||'',writtenEntry:entry,
+    const entry={uid,comment:'Relationship (STMB SidePrompt)',content:'New record',ARCHIVE_LORE_sp_relationship_lastRunAt:'2026-11-09T12:00:00Z'};
+    entry.ARCHIVE_LORE_sidePromptRegeneration=buildSidePromptRegenerationSnapshot({templateKey:'relationship',priorEntry:prior,priorContent:prior?.content||'',writtenEntry:entry,
         compiledScene:{metadata:{sceneStart:start,sceneEnd:end,chatId:'chat'}}});return entry;
 }
 const plan=books=>planCollectionUndo(books,{chatId:'chat',messages,checkpoint:3});
 test('date collection undo removes the entire batch and its side, preserving earlier memories',()=>{
     const batch={id:'batch-1',start:0,end:3},at='2026-11-09T12:00:00Z';
     const data={entries:{
-        0:{...memory(0,0,1),STMB_dateCollection:batch,STMB_collectedAt:at},
-        1:{...memory(1,2,3),STMB_dateCollection:batch,STMB_collectedAt:at},
+        0:{...memory(0,0,1),ARCHIVE_LORE_dateCollection:batch,ARCHIVE_LORE_collectedAt:at},
+        1:{...memory(1,2,3),ARCHIVE_LORE_dateCollection:batch,ARCHIVE_LORE_collectedAt:at},
         2:side(2,null,0,3),3:memory(3,0,0),
     }};
     const result=plan([{name:'book',data}]);
     assert.deepEqual(result.range,{start:0,end:3});assert.equal(result.checkpoint,-1);
     assert.deepEqual(Object.keys(result.states[0].data.entries),['3']);assert.equal(Object.keys(data.entries).length,4);
-    const repeat=structuredClone(data);repeat.entries[4]={...memory(4,0,1),STMB_dateCollection:{...batch,id:'another-batch'},STMB_collectedAt:at};
+    const repeat=structuredClone(data);repeat.entries[4]={...memory(4,0,1),ARCHIVE_LORE_dateCollection:{...batch,id:'another-batch'},ARCHIVE_LORE_collectedAt:at};
     assert.throws(()=>plan([{name:'book',data:repeat}]),/여러 번/);
 });
 test('undo deletes new memory/new side, restores overwritten side and preserves unrelated entries and source books',()=>{
     const prior={uid:2,comment:'Relationship (STMB SidePrompt)',content:'Previous record',disable:true};
-    const newSide=side(3);newSide.STMB_sidePromptRegeneration.templateKey='plans';
+    const newSide=side(3);newSide.ARCHIVE_LORE_sidePromptRegeneration.templateKey='plans';
     const data={entries:{0:memory(0,0,1),1:memory(1,2,3),2:side(2,prior),3:newSide,4:memory(4,2,3,'other'),5:{uid:5,content:'manual'}}};
     const before=structuredClone(data),result=plan([{name:'book',data}]);
     assert.deepEqual(data,before);assert.deepEqual(result.range,{start:2,end:3});assert.equal(result.checkpoint,1);
@@ -43,20 +43,20 @@ test('already-saved side-only run is undoable from its existing snapshot',()=>{
 test('modified sides or incomplete legacy snapshots block the whole plan',()=>{
     const data={entries:{0:memory(0,2,3),1:side(1)}};data.entries[1].content='manually edited';
     assert.throws(()=>plan([{name:'book',data}]),/수집 후 수정/);assert(data.entries[0]);
-    data.entries[1].STMB_sidePromptRegeneration.version=1;
+    data.entries[1].ARCHIVE_LORE_sidePromptRegeneration.version=1;
     assert.throws(()=>plan([{name:'book',data}]),/복원 정보/);
 });
 test('exact range matching leaves overlapping earlier side runs alone',()=>{
-    const older=side(0,null,0,2);older.STMB_sp_relationship_lastRunAt='2026-11-09T10:00:00Z';
+    const older=side(0,null,0,2);older.ARCHIVE_LORE_sp_relationship_lastRunAt='2026-11-09T10:00:00Z';
     const data={entries:{0:older,1:side(1,null,2,3)}};
     const result=plan([{name:'book',data}]);assert.deepEqual(result.states[0].data.entries[0],older);
 });
 test('new collection timestamps select a later re-collection of an earlier range without rewinding newer progress',()=>{
-    const data={entries:{0:{...memory(0,0,1),STMB_collectedAt:'2026-11-09T13:00:00Z'},1:{...memory(1,2,3),STMB_collectedAt:'2026-11-09T12:00:00Z'}}};
+    const data={entries:{0:{...memory(0,0,1),ARCHIVE_LORE_collectedAt:'2026-11-09T13:00:00Z'},1:{...memory(1,2,3),ARCHIVE_LORE_collectedAt:'2026-11-09T12:00:00Z'}}};
     const result=plan([{name:'book',data}]);assert.equal(result.checkpoint,3);assert(!result.states[0].data.entries[0]);assert(result.states[0].data.entries[1]);
 });
 test('dependent consolidations are not silently left referencing deleted sources',()=>{
-    const data={entries:{0:memory(0,2,3),1:{uid:1,stmbSummary:true,stmbSummaryTier:1,stmbSourceEntryUids:['0']}}};
+    const data={entries:{0:memory(0,2,3),1:{uid:1,archiveLoreSummary:true,archiveLoreSummaryTier:1,archiveLoreSourceEntryUids:['0']}}};
     assert.throws(()=>plan([{name:'book',data}]),/통합/);assert(data.entries[0]);
 });
 test('repeated collections of the same range are not guessed or deleted together',()=>{

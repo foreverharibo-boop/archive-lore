@@ -211,7 +211,7 @@ export function linkStates(states, units, books = new Map()) {
         const row = books.get(id);
         if (!row) return;
         const [book] = JSON.parse(id);
-        for (const uid of row.stmbSourceEntryUids || []) visit(entryId(book,uid),ids);
+        for (const uid of row.archiveLoreSourceEntryUids || []) visit(entryId(book,uid),ids);
     };
     for (const unit of units) {
         const ids = new Set();

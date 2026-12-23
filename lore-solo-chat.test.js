@@ -31,7 +31,7 @@ test('group collection and manual side prompts stop before markers, AI requests 
 });
 
 test('group validation never creates a lorebook or mutates chat metadata',async()=>{
- const scope=groupScope();const metadata={STMemoryBooks:{sceneStart:9}};
+ const scope=groupScope();const metadata={ArchiveLore:{sceneStart:9}};
  scope.getContext=()=>({groupId:'g',chatMetadata:metadata});
  const before=JSON.stringify(metadata);
  const result=await load('./lorebookValidation.js','validateLorebookRequirement',scope)();
@@ -41,7 +41,7 @@ test('group validation never creates a lorebook or mutates chat metadata',async(
 });
 test('retired group controls and legacy profile tools are absent from templates',()=>{
  const profile=fs.readFileSync(new URL('./profileManager.js',import.meta.url),'utf8');
- assert.doesNotMatch(profile,/stmb-profile-use-group-specific-prompts|stmb-open-prompt-manager|stmb-refresh-presets|al-legacy-connection/);
+ assert.doesNotMatch(profile,/archive-lore-profile-use-group-specific-prompts|archive-lore-open-prompt-manager|archive-lore-refresh-presets|al-legacy-connection/);
  const templates=fs.readFileSync(new URL('./templates.js',import.meta.url),'utf8');
- assert.doesNotMatch(templates,/id="stmb-(manual-group|character-aware|use-separate-group|auto-accept-group|default-group)/);
+ assert.doesNotMatch(templates,/id="archive-lore-(manual-group|character-aware|use-separate-group|auto-accept-group|default-group)/);
 });

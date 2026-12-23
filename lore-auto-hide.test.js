@@ -149,7 +149,7 @@ test('successful memory generation retries missing auto-hide on saved-job resume
 
 test('settings action applies an existing saved range in both modes without creating a memory', async () => {
     const index=read('./index.js');
-    const start=index.indexOf("    const hideButton = e.target.closest('#stmb-apply-auto-hide-now');");
+    const start=index.indexOf("    const hideButton = e.target.closest('#archive-lore-apply-auto-hide-now');");
     const end=index.indexOf('\n    const settings = initializeSettings();',start);
     const action=index.slice(start,end);
     for(const mode of ['all','last']) {
@@ -158,9 +158,9 @@ test('settings action applies an existing saved range in both modes without crea
         Object.assign(scope,{chat:messages,isMemoryProcessing:()=>false,initializeSettings:()=>settings,
             getSceneMarkers:()=>({highestMemoryProcessed:19}),getCurrentCanonicalLorebookName:()=> 'book',
             getCurrentChatId:()=> 'chat',saveSettingsDebounced(){},
-            loadWorldInfo:async()=>({entries:{0:{STMB_start:10,STMB_end:19,STMB_chatId:'chat'}}}),
+            loadWorldInfo:async()=>({entries:{0:{ARCHIVE_LORE_start:10,ARCHIVE_LORE_end:19,ARCHIVE_LORE_chatId:'chat'}}}),
             identifyMemoryEntries:data=>Object.values(data.entries).map(entry=>({entry})),
-            getRangeFromMemoryEntry:entry=>({start:entry.STMB_start,end:entry.STMB_end}),
+            getRangeFromMemoryEntry:entry=>({start:entry.ARCHIVE_LORE_start,end:entry.ARCHIVE_LORE_end}),
         });
         scope.toastr.success=()=>{};
         vm.runInContext('async function applyNow(e,popupElement){'+action+'}',scope);

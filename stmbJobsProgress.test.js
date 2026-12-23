@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 function jobsHarness() {
-    const state = { blocked: false, loaded: true, saves: 0, metadata: { STMemoryBooks: { keep: true } } };
+    const state = { blocked: false, loaded: true, saves: 0, metadata: { ArchiveLore: { keep: true } } };
     const source = readFileSync(new URL('./stmbJobs.js', import.meta.url), 'utf8')
         .replace(/^import[\s\S]*?;\r?\n/gm, '').replace(/^export /gm, '');
     const deps = {
@@ -37,11 +37,11 @@ test('generic metadata patches reject inactive chats and asynchronous switches',
     await assert.rejects(api.patchStmbMetadataForChatRef(ref, metadata => metadata));
     state.loaded = true;
     await assert.rejects(api.patchStmbMetadataForChatRef(ref, async metadata => {
-        state.metadata = { STMemoryBooks: { otherChat: true } };
+        state.metadata = { ArchiveLore: { otherChat: true } };
         return { ...metadata, changed: true };
     }));
     assert.equal(state.saves, 0);
-    assert.deepEqual(state.metadata, { STMemoryBooks: { otherChat: true } });
+    assert.deepEqual(state.metadata, { ArchiveLore: { otherChat: true } });
 });
 
 test('pending progress rejects new jobs but allows previously queued jobs to drain', async () => {

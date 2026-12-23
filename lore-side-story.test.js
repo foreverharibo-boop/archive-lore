@@ -17,7 +17,7 @@ test('manual refresh with no new dialogue keeps an empty scene without widening 
  assert.deepEqual(await compileSideRefresh(10,19,{},compile),{start:10,end:19});assert.equal(calls,1);
 });
 function preparationHarness(fork=true) {
- const calls=[];const memories=Array.from({length:12},(_,i)=>({title:`memory ${i}`,content:`established fact ${i}`,entry:{STMB_end:i,STMB_chatId:'origin'}}));
+ const calls=[];const memories=Array.from({length:12},(_,i)=>({title:`memory ${i}`,content:`established fact ${i}`,entry:{ARCHIVE_LORE_end:i,ARCHIVE_LORE_chatId:'origin'}}));
  const scope={sidePresetInstructions,isArchiveSideRecordFormat,isRetiredMemoryAssistanceTemplate,archiveLoreFork:fork, SIDE_UPDATE_RULES, sideWriteMode, SIDE_CURRENT_RULES,
   getUnifiedSidePromptTitle:()=> 'Side',getCurrentStmbChatRef:()=>({chatId:'wrong-open-chat'}),
   getSidePromptHistory:(_tpl,_macros,_kinds,ref)=>({chatId:ref.chatId}),
@@ -28,7 +28,7 @@ function preparationHarness(fork=true) {
   fetchPreviousSummaries:async n=>(calls.push(['previous',n]),{summaries:memories.slice(-n)}),chat_metadata:{},
   resolveSidePromptAdditionalContextEntries:async()=>({entries:[]}),
   resolveSidePromptConnection:()=>({}),PLAIN_SIDE_FORMAT:'plain',
-  extension_settings:{STMemoryBooks:{moduleSettings:{},profiles:[{}]}},
+  extension_settings:{ArchiveLore:{moduleSettings:{},profiles:[{}]}},
   applySidePromptMacros:s=>s,translate:s=>s,tr:(_k,s)=>s,
   appendSidePromptAdditionalContext(){},toReadableText:scene=>scene.messages.map(m=>m.mes).join('\n'),console,
  };
@@ -174,11 +174,11 @@ test('regeneration uses the current simple-mode runtime override instead of adva
  h.scope.simpleSideItems=simpleSideItems;
  vm.runInContext(extract('prepareSidePromptRegenerationRun',true),h.scope);
  const args={snapshot:{templateKey:tpl.key,runtimeMacros:{},priorContent:'prior'},compiledScene:{metadata:{sceneEnd:19},messages:[]}};
- h.scope.extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple={enabled:true,sides:{feelings:false}};
+ h.scope.extension_settings.ArchiveLore.moduleSettings.archiveLoreSimple={enabled:true,sides:{feelings:false}};
  const refresh=await h.scope.prepareSidePromptRegenerationRun(args);
  assert.equal(refresh.conn.sideWriteMode,'refresh');
  assert.equal(tpl.settings.sideWriteMode,'continue');
- h.scope.extension_settings.STMemoryBooks.moduleSettings.archiveLoreSimple.enabled=false;
+ h.scope.extension_settings.ArchiveLore.moduleSettings.archiveLoreSimple.enabled=false;
  const history=await h.scope.prepareSidePromptRegenerationRun(args);
  assert.equal(history.conn.sideWriteMode,'continue');
 });

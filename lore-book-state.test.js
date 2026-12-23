@@ -10,8 +10,8 @@ import {entryId} from './lore-core.js';
 function fixture(){
     const messages=['Maren is the palace cook.','Maren retired from palace service.'].map((mes,i)=>({mes,name:'Narrator',send_date:String(i),is_system:true}));
     const key=JSON.stringify(['char.png','old']);
-    const entries=Object.fromEntries(messages.map((m,uid)=>[uid,{uid,content:m.mes,comment:'Memory '+uid,STMB_chatId:'old',STMB_start:uid,STMB_end:uid,
-        STMB_collectedAt:`2026-01-0${uid+1}T00:00:00Z`,[EVENT_FIELD]:bookmarkEvents(m.mes,[{start:uid,end:uid,paragraphStart:0,paragraphEnd:0}],captureEventSources(messages,key,[0,1]),uid,uid)}]));
+    const entries=Object.fromEntries(messages.map((m,uid)=>[uid,{uid,content:m.mes,comment:'Memory '+uid,ARCHIVE_LORE_chatId:'old',ARCHIVE_LORE_start:uid,ARCHIVE_LORE_end:uid,
+        ARCHIVE_LORE_collectedAt:`2026-01-0${uid+1}T00:00:00Z`,[EVENT_FIELD]:bookmarkEvents(m.mes,[{start:uid,end:uid,paragraphStart:0,paragraphEnd:0}],captureEventSources(messages,key,[0,1]),uid,uid)}]));
     let doc=blankState();
     for(let i=0;i<2;i++)doc=applyStateResponse(doc,{changes:[{id:doc.changes[0]?.id,source:0,type:'person',subject:'Maren',facet:'story role',aliases:['Maren'],
         status:i?'Retired':'Cook',description:messages[i].mes,scope:'durable',temporal:'current',confirmed:true,quote:messages[i].mes}]},
@@ -41,7 +41,7 @@ test('new-room collection updates the shared profile; removing its source restor
     const f=fixture();await f.manager.resolve();
     const message={mes:'Maren returned to palace service.',name:'Narrator',send_date:'new'};
     f.context={key:'new-room',chatId:'new',messages:[message],metadata:{}};
-    f.books.Book.entries[2]={uid:2,content:message.mes,comment:'Return',STMB_chatId:'new',STMB_start:0,STMB_end:0,STMB_collectedAt:'2026-01-03T00:00:00Z'};
+    f.books.Book.entries[2]={uid:2,content:message.mes,comment:'Return',ARCHIVE_LORE_chatId:'new',ARCHIVE_LORE_start:0,ARCHIVE_LORE_end:0,ARCHIVE_LORE_collectedAt:'2026-01-03T00:00:00Z'};
     await f.manager.run({book:'Book',range:{start:0,end:0},ids:new Set(['2'])});
     assert.equal((await f.manager.resolve()).states[0].status,'Returned');
     f.context={key:f.key,chatId:'old',messages:f.messages,metadata:{}};
@@ -137,7 +137,7 @@ test('reopening an unapplied saved draft keeps its identity and applies to the s
 test('undo of a new room range does not remove equal-numbered source ranges from another room',async()=>{
     const f=fixture();await f.manager.resolve();
     f.context={key:'new-room',chatId:'new',messages:[{mes:'Maren returned.',name:'Narrator'}],metadata:{}};
-    f.books.Book.entries[2]={uid:2,content:'Maren returned.',STMB_chatId:'new',STMB_start:0,STMB_end:0,STMB_collectedAt:'2026-01-03T00:00:00Z'};
+    f.books.Book.entries[2]={uid:2,content:'Maren returned.',ARCHIVE_LORE_chatId:'new',ARCHIVE_LORE_start:0,ARCHIVE_LORE_end:0,ARCHIVE_LORE_collectedAt:'2026-01-03T00:00:00Z'};
     await f.manager.run({range:{start:0,end:0},ids:new Set(['2'])});
     await f.manager.prune({start:0,end:0});
     assert.equal((await f.manager.resolve()).states[0].status,'Retired');
@@ -152,4 +152,25 @@ test('historical analysis retains source-room provenance and disabled shared boo
     f.books.Book[STATE_KEY].enabled=false;
     f.host.ask=async()=>{throw Error('Must not request analysis');};
     assert.equal(await createBookStateManager(f.host).run({range:{start:0,end:0}}),0);
+});
+
+test('viewing an untouched book does not persist empty state; an explicit toggle still saves',async()=>{
+    const f=fixture();f.context={key:'fresh',chatId:'fresh',messages:[],metadata:{}};f.book='Other';
+    const before=structuredClone(f.books.Other);
+    await f.manager.restoreSaved();assert.deepEqual(f.books.Other,before);
+    assert.equal((await f.manager.resolve()).states.length,0);assert.deepEqual(f.books.Other,before);
+    await f.manager.toggle(false);assert.equal(f.books.Other[STATE_KEY].enabled,false);
+    assert.equal((await createBookStateManager(f.host).resolve()).doc.enabled,false);
+});
+
+test('first state analysis from an unsaved empty index can stage and apply after switching books',async()=>{
+    const f=fixture();f.context={...f.context,metadata:{}};let draft;
+    const host={...f.host,snapshotAsk:()=>async(_p,payload)=>({changes:payload.sources.map((s,source)=>({source,type:'person',subject:'Cook',facet:'story role',aliases:['Cook'],status:'Staff',description:'Palace employee.',scope:'durable',temporal:'current',confirmed:true,quote:s.text}))})};
+    const manager=createBookStateManager(host);manager.subscribeReady(value=>{draft=value;});
+    await manager.resolve();assert.equal(f.books.Book[STATE_KEY],undefined);
+    await manager.run({stage:true,rebuild:true,personOnly:true});assert(draft?.states.length);
+    f.book='Other';f.context={key:'other',chatId:'other',messages:[],metadata:{}};
+    await manager.selectBackground(draft,draft.states.map(s=>s.id));
+    assert.equal(f.books.Other[STATE_KEY],undefined);
+    f.book='Book';assert.equal((await manager.resolve()).states[0].subject,'Cook');
 });

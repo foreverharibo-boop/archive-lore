@@ -42,7 +42,7 @@ export function createNativePreferences({settings,books=[],activeBook='',save,ch
     const book=field(translate('기억을 저장할 책','ArchiveLore_StorageBook'),'al-fixed-book',choices,p.book);
     const status=document.createElement('small');status.textContent='현재 대상 · '+(activeBook || '연결된 로어북 없음');box.append(status);
     const legacyButton=document.createElement('button');legacyButton.type='button';legacyButton.className='menu_button';legacyButton.id='al-legacy-book';
-    legacyButton.textContent=translate('Select Lorebook','STMemoryBooks_Button_SelectLorebook');box.append(legacyButton);
+    legacyButton.textContent=translate('Select Lorebook','ArchiveLore_Button_SelectLorebook');box.append(legacyButton);
     const help=document.createElement('small');help.textContent='변경한 설정은 바로 저장·적용됩니다. 지정한 책은 새 채팅에서도 유지되며, 수집 위치는 채팅별로 따로 저장됩니다.';box.append(help);
     const sources=searchSources?createBookSourcePicker({books,selected:searchSources.selected,translate,onChange:()=>persist()}):null;
     if(sources)box.append(sources.node);

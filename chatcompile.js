@@ -8,7 +8,7 @@ import { captureEventSources, recentContextKey, EVENT_FIELD } from './lore-recen
 import { estimateTokens } from "./utils.js";
 import { t as __st_t_tag, translate } from '../../../i18n.js';
 
-const MODULE_NAME = 'STMemoryBooks-ChatCompile';
+const MODULE_NAME = 'ArchiveLore-ChatCompile';
 
 /**
  * Compile chat messages between scene markers into structured format
@@ -27,11 +27,11 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
 
     // Validate input parameters
     if (sceneStart == null || sceneEnd == null) {
-        throw new Error(translate('Scene markers are required', 'chatcompile.errors.sceneMarkersRequired'));
+        throw new Error(translate('Scene markers are required', 'archiveLoreUI.chatcompile.errors.sceneMarkersRequired'));
     }
 
     if (sceneStart > sceneEnd) {
-        throw new Error(translate('Start message cannot be greater than end message', 'chatcompile.errors.startGreaterThanEnd'));
+        throw new Error(translate('Start message cannot be greater than end message', 'archiveLoreUI.chatcompile.errors.startGreaterThanEnd'));
     }
 
     if (sceneStart < 0 || sceneEnd >= chat.length) {
@@ -96,7 +96,7 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
         sceneStart,
         sceneEnd,
         chatId: chatId || 'unknown',
-        characterName: characterName || name2 || translate('Unknown', 'common.unknown'),
+        characterName: characterName || name2 || translate('Unknown', 'archiveLoreUI.common.unknown'),
         messageCount: sceneMessages.length,
         totalRequestedRange: requestedCount,
         ...(indices ? { sourceMode: 'selection', messageIndices: indices } : {}),
@@ -104,7 +104,7 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
         messagesSkipped: skippedMessageCount,
         compiledAt: new Date().toISOString(),
         totalChatLength: chat.length,
-        userName: name1 || translate('User', 'chatcompile.defaults.user')
+        userName: name1 || translate('User', 'archiveLoreUI.chatcompile.defaults.user')
     };
 
 
@@ -140,7 +140,7 @@ export function createSceneRequest(sceneStart, sceneEnd) {
         sceneStart,
         sceneEnd,
         chatId: context.chatId || 'unknown',
-        characterName: context.name2 || name2 || translate('Unknown', 'common.unknown')
+        characterName: context.name2 || name2 || translate('Unknown', 'archiveLoreUI.common.unknown')
     };
 
     return sceneRequest;
@@ -210,15 +210,15 @@ export function validateCompiledScene(compiledScene) {
 
     // Check basic structure
     if (!compiledScene.metadata) {
-        errors.push(translate('Missing metadata', 'chatcompile.validation.errors.missingMetadata'));
+        errors.push(translate('Missing metadata', 'archiveLoreUI.chatcompile.validation.errors.missingMetadata'));
     }
 
     if (!compiledScene.messages || !Array.isArray(compiledScene.messages)) {
-        errors.push(translate('Invalid messages array', 'chatcompile.validation.errors.invalidMessagesArray'));
+        errors.push(translate('Invalid messages array', 'archiveLoreUI.chatcompile.validation.errors.invalidMessagesArray'));
     }
 
     if (compiledScene.messages && compiledScene.messages.length === 0) {
-        warnings.push(translate('No messages', 'chatcompile.validation.warnings.noMessages'));
+        warnings.push(translate('No messages', 'archiveLoreUI.chatcompile.validation.warnings.noMessages'));
     }
 
     // Check message structure
@@ -240,7 +240,7 @@ export function validateCompiledScene(compiledScene) {
 
     // Check for large scenes
     if (compiledScene.messages && compiledScene.messages.length > 100) {
-        warnings.push(translate('Very large scene', 'chatcompile.validation.warnings.veryLargeScene'));
+        warnings.push(translate('Very large scene', 'archiveLoreUI.chatcompile.validation.warnings.veryLargeScene'));
     }
 
     const isValid = errors.length === 0;
@@ -261,16 +261,16 @@ export function toReadableText(compiledScene) {
     const { metadata, messages } = compiledScene;
 
     let output = [];
-    output.push(translate('=== SCENE METADATA ===', 'chatcompile.readable.headerMetadata'));
+    output.push(translate('=== SCENE METADATA ===', 'archiveLoreUI.chatcompile.readable.headerMetadata'));
     output.push(metadata.sourceMode === 'selection'
-        ? `${translate('Selected messages', 'STMemoryBooks_Extract_Selected')}: ${messages.map(message => message.id).join(', ')}`
+        ? `${translate('Selected messages', 'ArchiveLore_Extract_Selected')}: ${messages.map(message => message.id).join(', ')}`
         : __st_t_tag`Range: ${metadata.sceneStart}-${metadata.sceneEnd}`);
     output.push(__st_t_tag`Chat: ${metadata.chatId}`);
     output.push(__st_t_tag`Character: ${metadata.characterName}`);
     output.push(__st_t_tag`Compiled: ${metadata.messageCount}`);
     output.push(__st_t_tag`Compiled at: ${metadata.compiledAt}`);
     output.push('');
-    output.push(translate('=== SCENE MESSAGES ===', 'chatcompile.readable.headerMessages'));
+    output.push(translate('=== SCENE MESSAGES ===', 'archiveLoreUI.chatcompile.readable.headerMessages'));
     messages.forEach(message => {
         output.push(__st_t_tag`[${message.id}] ${message.name}: ${message.mes}`);
     });
@@ -283,8 +283,8 @@ export function toReadableText(compiledScene) {
  * @private
  */
 function cleanSpeakerName(name) {
-    if (!name) return translate('Unknown', 'common.unknown');
-    return name.trim() || translate('Unknown', 'common.unknown');
+    if (!name) return translate('Unknown', 'archiveLoreUI.common.unknown');
+    return name.trim() || translate('Unknown', 'archiveLoreUI.common.unknown');
 }
 
 /**

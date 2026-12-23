@@ -48,31 +48,31 @@ test('recognizes only a newly created native branch', () => {
 
 test('branch copies remap Side Prompt identities and retain edit detection', async () => {
     const { fingerprintRollbackEntry, remapSidePromptChatIdentity } = await import('./memoryRollback.js');
-    const entry = { uid: 1, content: 'Saved child state', STMB_chatId: 'Parent' };
-    entry.STMB_sidePromptRegeneration = {
+    const entry = { uid: 1, content: 'Saved child state', ARCHIVE_LORE_chatId: 'Parent' };
+    entry.ARCHIVE_LORE_sidePromptRegeneration = {
         version: 2, chatId: 'Parent', sceneStart: 1, sceneEnd: 2,
         priorEntryExisted: true,
         priorEntryState: {
             uid: 2,
-            STMB_sidePromptHistory: {
+            ARCHIVE_LORE_sidePromptHistory: {
                 version: 1, chatId: 'Parent', chatKey: '["character","avatar","Parent"]',
                 group: 'Prompt-Parent', titleSource: 'name', templateKey: 'prompt', sequence: 1,
             },
         },
         writtenFingerprint: '',
     };
-    entry.STMB_sidePromptRegeneration.writtenFingerprint = fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true });
+    entry.ARCHIVE_LORE_sidePromptRegeneration.writtenFingerprint = fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true });
     remapSidePromptChatIdentity(entry, 'Parent', 'Parent - Branch #1');
-    assert.equal(entry.STMB_sidePromptRegeneration.chatId, 'Parent - Branch #1');
-    assert.equal(entry.STMB_sidePromptRegeneration.priorEntryState.STMB_sidePromptHistory.chatId, 'Parent - Branch #1');
-    assert.equal(JSON.parse(entry.STMB_sidePromptRegeneration.priorEntryState.STMB_sidePromptHistory.chatKey)[2], 'Parent - Branch #1');
-    assert.equal(fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true }), entry.STMB_sidePromptRegeneration.writtenFingerprint);
+    assert.equal(entry.ARCHIVE_LORE_sidePromptRegeneration.chatId, 'Parent - Branch #1');
+    assert.equal(entry.ARCHIVE_LORE_sidePromptRegeneration.priorEntryState.ARCHIVE_LORE_sidePromptHistory.chatId, 'Parent - Branch #1');
+    assert.equal(JSON.parse(entry.ARCHIVE_LORE_sidePromptRegeneration.priorEntryState.ARCHIVE_LORE_sidePromptHistory.chatKey)[2], 'Parent - Branch #1');
+    assert.equal(fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true }), entry.ARCHIVE_LORE_sidePromptRegeneration.writtenFingerprint);
 
     entry.content = 'Edited by user';
-    const oldFingerprint = entry.STMB_sidePromptRegeneration.writtenFingerprint;
+    const oldFingerprint = entry.ARCHIVE_LORE_sidePromptRegeneration.writtenFingerprint;
     remapSidePromptChatIdentity(entry, 'Parent - Branch #1', 'Parent - Branch #2');
     assert.notEqual(fingerprintRollbackEntry(entry, { excludeSidePromptSnapshot: true }), oldFingerprint);
-    assert.equal(entry.STMB_sidePromptRegeneration.writtenFingerprint, oldFingerprint);
+    assert.equal(entry.ARCHIVE_LORE_sidePromptRegeneration.writtenFingerprint, oldFingerprint);
 });
 
 test('plans one shared branch number and reuses lineage roots', () => {
@@ -99,12 +99,12 @@ test('deep-clones lorebooks and rewrites only branch-specific STMB links', () =>
         entries: {
             1: {
                 uid: 1,
-                STMB_chatId: 'Parent',
-                STMB_canonicalLorebook: 'Group Book',
-                STMB_canonicalEntryUid: 7,
+                ARCHIVE_LORE_chatId: 'Parent',
+                ARCHIVE_LORE_canonicalLorebook: 'Group Book',
+                ARCHIVE_LORE_canonicalEntryUid: 7,
                 content: 'Memory',
             },
-            2: { uid: 2, STMB_chatId: 'Another Chat', content: 'Other' },
+            2: { uid: 2, ARCHIVE_LORE_chatId: 'Another Chat', content: 'Other' },
         },
     };
     const copy = cloneLorebookForBranch(source, {
@@ -114,11 +114,11 @@ test('deep-clones lorebooks and rewrites only branch-specific STMB links', () =>
     });
     assert.notEqual(copy, source);
     assert.notEqual(copy.entries[1], source.entries[1]);
-    assert.equal(copy.entries[1].STMB_chatId, 'Parent - Branch #1');
-    assert.equal(copy.entries[1].STMB_canonicalLorebook, 'Group Book Branch 1');
-    assert.equal(copy.entries[1].STMB_canonicalEntryUid, 7);
-    assert.equal(copy.entries[2].STMB_chatId, 'Another Chat');
-    assert.equal(source.entries[1].STMB_chatId, 'Parent');
+    assert.equal(copy.entries[1].ARCHIVE_LORE_chatId, 'Parent - Branch #1');
+    assert.equal(copy.entries[1].ARCHIVE_LORE_canonicalLorebook, 'Group Book Branch 1');
+    assert.equal(copy.entries[1].ARCHIVE_LORE_canonicalEntryUid, 7);
+    assert.equal(copy.entries[2].ARCHIVE_LORE_chatId, 'Another Chat');
+    assert.equal(source.entries[1].ARCHIVE_LORE_chatId, 'Parent');
 });
 
 test('treats a cancelled effective-lorebook resolution as unbound', () => {
@@ -228,15 +228,15 @@ test('copies and binds a chat-bound Memory Book', async () => {
     const harness = createHarness({
         parentMetadata: { world_info: 'Memories' },
         worlds: {
-            Memories: { entries: { 1: { uid: 1, STMB_chatId: 'Parent', content: 'Past' } } },
+            Memories: { entries: { 1: { uid: 1, ARCHIVE_LORE_chatId: 'Parent', content: 'Past' } } },
         },
     });
     harness.setBranch();
 
     assert.equal(await harness.controller.handleChatChanged('Parent - Branch #1'), true);
     assert.equal(harness.state.metadata.world_info, 'Memories Branch 1');
-    assert.equal(harness.books.get('Memories Branch 1').entries[1].STMB_chatId, 'Parent - Branch #1');
-    assert.equal(harness.state.metadata.STMemoryBooks[BRANCH_LOREBOOK_METADATA_KEY].status, 'completed');
+    assert.equal(harness.books.get('Memories Branch 1').entries[1].ARCHIVE_LORE_chatId, 'Parent - Branch #1');
+    assert.equal(harness.state.metadata.ArchiveLore[BRANCH_LOREBOOK_METADATA_KEY].status, 'completed');
     assert.equal(harness.metadataSaveCount, 1);
     assert.equal(harness.notifications.at(-1).level, 'success');
 });
@@ -251,14 +251,14 @@ test('resolves the primary binding through the existing effective-lorebook helpe
     let resolutionCount = 0;
     const harness = createHarness({
         manualMode: true,
-        parentMetadata: { world_info: 'Chat Book', STMemoryBooks: {} },
+        parentMetadata: { world_info: 'Chat Book', ArchiveLore: {} },
         worlds: {
             'Chat Book': { entries: {} },
             'Selected Manual Book': { entries: {} },
         },
         getEffectiveLorebookName: (state) => {
             resolutionCount++;
-            state.metadata.STMemoryBooks.manualLorebook = 'Selected Manual Book';
+            state.metadata.ArchiveLore.manualLorebook = 'Selected Manual Book';
             return 'Selected Manual Book';
         },
     });
@@ -303,7 +303,7 @@ test('does not bind copied Memory Books when the active chat changes during refr
 
     assert.deepEqual(otherMetadata, { world_info: 'Other Book' });
     assert.equal(branchMetadata.world_info, 'Memories');
-    assert.equal(branchMetadata.STMemoryBooks?.[BRANCH_LOREBOOK_METADATA_KEY], undefined);
+    assert.equal(branchMetadata.ArchiveLore?.[BRANCH_LOREBOOK_METADATA_KEY], undefined);
     assert.equal(harness.metadataSaveCount, 0);
     assert.equal(harness.notifications.at(-1).level, 'warning');
     assert.match(harness.notifications.at(-1).message, /active chat changed/i);

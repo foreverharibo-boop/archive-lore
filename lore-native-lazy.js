@@ -6,7 +6,7 @@ export function scenePreview(markers, chat) {
     return {sceneStart:start,sceneEnd:end,startSpeaker:chat[start].name || 'Unknown',endSpeaker:chat[end].name || 'Unknown',startExcerpt:excerpt(chat[start]),endExcerpt:excerpt(chat[end]),messageCount:end-start+1,estimatedTokens:'…'};
 }
 export function mountLazyDetails(root, {loadPrompt,loadScene,isCurrent,hiddenSceneWarning}) {
-    const prompt=root.querySelector('#stmb-summary-prompt');
+    const prompt=root.querySelector('#archive-lore-summary-prompt');
     const tokens=root.querySelector('[data-al-scene-tokens]');
     function mount(node,load,render) {
         // Simple mode retains the old selection in a hidden control store.
@@ -27,7 +27,7 @@ export function mountLazyDetails(root, {loadPrompt,loadScene,isCurrent,hiddenSce
     mount(prompt,loadPrompt,value=>{prompt.textContent=value;});
     mount(tokens,loadScene,value=>{
         tokens.textContent=value?.estimatedTokens ?? '—';
-        const box=tokens.closest('.stmb-box');
+        const box=tokens.closest('.archive-lore-box');
         if(value?.hasMostlyHiddenMessages && hiddenSceneWarning && box && !box.querySelector('.warning')){
             const warning=document.createElement('small');warning.className='warning';warning.textContent='⚠️ '+hiddenSceneWarning;box.append(warning);
         }

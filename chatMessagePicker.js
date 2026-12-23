@@ -62,43 +62,43 @@ export async function showChatMessagePicker({ Popup, popupType, affirmativeResul
     let closed = false;
     let accepted = null;
     let timer = null;
-    const content = node('div', '', 'stmb-extract-picker');
+    const content = node('div', '', 'archive-lore-extract-picker');
     const input = node('input', '', 'text_pole');
     input.type = 'search';
     input.value = query || initialSelection?.query || '';
-    input.placeholder = tr('STMemoryBooks_Extract_Search', 'Find chat messages');
+    input.placeholder = tr('ArchiveLore_Extract_Search', 'Find chat messages');
     input.setAttribute('aria-label', input.placeholder);
     const hidden = node('input');
     hidden.type = 'checkbox';
     hidden.checked = initialSelection?.hiddenOnly === true;
     const hiddenLabel = node('label', '', 'checkbox_label');
-    hiddenLabel.append(hidden, node('span', tr('STMemoryBooks_Extract_HiddenOnly', 'Hidden only')));
+    hiddenLabel.append(hidden, node('span', tr('ArchiveLore_Extract_HiddenOnly', 'Hidden only')));
     const status = node('p');
     status.setAttribute('role', 'status');
     const selectionStatus = node('p');
     selectionStatus.setAttribute('role', 'status');
-    const results = node('div', '', 'stmb-extract-results');
+    const results = node('div', '', 'archive-lore-extract-results');
     const selection = () => ({ chatKey, query: input.value.trim(), hiddenOnly: hidden.checked,
         messages: [...selected.values()].sort((a, b) => a.index - b.index) });
     const isCurrent = () => !closed && getChatKey() === chatKey;
     const update = () => {
         const outside = [...selected.keys()].filter(index => !rows.has(index)).length;
-        selectionStatus.textContent = tr('STMemoryBooks_Extract_SelectedCount', 'Selected messages: {{count}}', { count: selected.size })
-            + (outside ? ` · ${tr('STMemoryBooks_Extract_OutsideCount', 'Outside displayed results: {{count}}', { count: outside })}` : '');
+        selectionStatus.textContent = tr('ArchiveLore_Extract_SelectedCount', 'Selected messages: {{count}}', { count: selected.size })
+            + (outside ? ` · ${tr('ArchiveLore_Extract_OutsideCount', 'Outside displayed results: {{count}}', { count: outside })}` : '');
         accept.disabled = stale || !selected.size || !isCurrent();
         more.disabled = stale || loaded >= matches.length || !isCurrent();
         selectLoaded.disabled = stale || !rows.size || !isCurrent();
         clear.disabled = !selected.size;
         for (const row of rows.values()) row.checkbox.disabled = stale || !isCurrent();
         if (!stale) status.textContent = matches.length || rows.size
-            ? tr('STMemoryBooks_Extract_LoadedCount', 'Displayed messages: {{count}} · Matching messages: {{total}}', { count: rows.size, total: matches.length })
-            : tr('STMemoryBooks_Extract_NoMatches', 'No matching messages.');
+            ? tr('ArchiveLore_Extract_LoadedCount', 'Displayed messages: {{count}} · Matching messages: {{total}}', { count: rows.size, total: matches.length })
+            : tr('ArchiveLore_Extract_NoMatches', 'No matching messages.');
     };
     const fail = (unfinished = false) => {
         stale = true;
         status.textContent = unfinished
-            ? tr('STMemoryBooks_Extract_UnfinishedEdit', 'Finish or cancel the message edit, then refresh results.')
-            : tr('STMemoryBooks_Extract_Stale', 'The chat or selected messages changed. Refresh results to clear the selection and search again.');
+            ? tr('ArchiveLore_Extract_UnfinishedEdit', 'Finish or cancel the message edit, then refresh results.')
+            : tr('ArchiveLore_Extract_Stale', 'The chat or selected messages changed. Refresh results to clear the selection and search again.');
         update();
     };
     const valid = () => {
@@ -114,11 +114,11 @@ export async function showChatMessagePicker({ Popup, popupType, affirmativeResul
             if (fingerprintChatMessage(getMessages()[message.index]) !== message.hash) { fail(); return false; }
             return true;
         };
-        const container = node('div', '', 'stmb-extract-result');
+        const container = node('div', '', 'archive-lore-extract-result');
         const checkbox = node('input');
         checkbox.type = 'checkbox';
         checkbox.checked = selected.has(message.index);
-        checkbox.setAttribute('aria-label', `${tr('STMemoryBooks_Extract_SelectMessage', 'Select message')} ${message.index}`);
+        checkbox.setAttribute('aria-label', `${tr('ArchiveLore_Extract_SelectMessage', 'Select message')} ${message.index}`);
         checkbox.addEventListener('change', () => {
             if (!messageIsCurrent()) {
                 checkbox.checked = selected.has(message.index);
@@ -130,11 +130,11 @@ export async function showChatMessagePicker({ Popup, popupType, affirmativeResul
         });
         const details = node('details');
         const summary = node('summary');
-        summary.append(node('strong', `#${message.index} · ${message.name}${message.hidden ? ` · ${tr('STMemoryBooks_Extract_Hidden', 'Hidden')}` : ''}`));
+        summary.append(node('strong', `#${message.index} · ${message.name}${message.hidden ? ` · ${tr('ArchiveLore_Extract_Hidden', 'Hidden')}` : ''}`));
         const preview = node('span');
         appendHighlightedText(preview, getPickerPreview(message.text, input.value), input.value);
         summary.append(preview);
-        const full = node('p', '', 'stmb-extract-text');
+        const full = node('p', '', 'archive-lore-extract-text');
         let expanded = false;
         details.addEventListener('toggle', () => {
             if (details.open && messageIsCurrent() && !expanded) {
@@ -142,10 +142,10 @@ export async function showChatMessagePicker({ Popup, popupType, affirmativeResul
                 expanded = true;
             }
         });
-        const neighbors = node('div', '', 'stmb-button-row');
+        const neighbors = node('div', '', 'archive-lore-button-row');
         for (const [offset, key, label] of [[-1, 'Previous', 'Previous message'], [1, 'Next', 'Next message']]) {
             const adjacentIndex = message.index + offset;
-            const adjacentButton = button(tr(`STMemoryBooks_Extract_${key}`, label), () => {
+            const adjacentButton = button(tr(`ArchiveLore_Extract_${key}`, label), () => {
                 if (!messageIsCurrent()) return;
                 const adjacent = findPickerMessages(getMessages().slice(adjacentIndex, adjacentIndex + 1))[0];
                 if (!adjacent) return;
@@ -177,9 +177,9 @@ export async function showChatMessagePicker({ Popup, popupType, affirmativeResul
         results.replaceChildren();
         loadMore();
     };
-    const searchButton = button(tr('STMemoryBooks_Extract_SearchButton', 'Search'), search);
-    const more = button(tr('STMemoryBooks_Extract_LoadMore', 'Load more'), loadMore);
-    const selectLoaded = button(tr('STMemoryBooks_Extract_SelectLoaded', 'Select loaded results'), () => {
+    const searchButton = button(tr('ArchiveLore_Extract_SearchButton', 'Search'), search);
+    const more = button(tr('ArchiveLore_Extract_LoadMore', 'Load more'), loadMore);
+    const selectLoaded = button(tr('ArchiveLore_Extract_SelectLoaded', 'Select loaded results'), () => {
         if (!valid()) return;
         if ([...rows.values()].some(({ message }) => fingerprintChatMessage(getMessages()[message.index]) !== message.hash)) { fail(); return; }
         for (const { message, checkbox } of rows.values()) {
@@ -188,12 +188,12 @@ export async function showChatMessagePicker({ Popup, popupType, affirmativeResul
         }
         update();
     });
-    const clear = button(tr('STMemoryBooks_Extract_ClearSelection', 'Clear selection'), () => {
+    const clear = button(tr('ArchiveLore_Extract_ClearSelection', 'Clear selection'), () => {
         selected.clear();
         for (const row of rows.values()) row.checkbox.checked = false;
         update();
     });
-    const refresh = button(tr('STMemoryBooks_Extract_Refresh', 'Refresh results'), () => {
+    const refresh = button(tr('ArchiveLore_Extract_Refresh', 'Refresh results'), () => {
         selected.clear();
         stale = false;
         search();
@@ -213,14 +213,14 @@ export async function showChatMessagePicker({ Popup, popupType, affirmativeResul
         if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); search(); }
     });
     hidden.addEventListener('change', search);
-    const controls = node('div', '', 'stmb-button-row');
+    const controls = node('div', '', 'archive-lore-button-row');
     controls.append(searchButton, selectLoaded, clear, more, refresh, accept);
-    content.append(node('h3', tr('STMemoryBooks_Extract_Search', 'Find chat messages')), input,
-        node('small', tr('STMemoryBooks_Extract_FullChat', 'Searches the full current chat, including hidden messages. Selections are kept across searches.')),
+    content.append(node('h3', tr('ArchiveLore_Extract_Search', 'Find chat messages')), input,
+        node('small', tr('ArchiveLore_Extract_FullChat', 'Searches the full current chat, including hidden messages. Selections are kept across searches.')),
         hiddenLabel, controls, status, selectionStatus, results);
     let unsubscribe = () => {};
     const popup = new Popup(content, popupType, '', {
-        okButton: false, cancelButton: tr('STMemoryBooks_Cancel', 'Cancel'), wider: true,
+        okButton: false, cancelButton: tr('ArchiveLore_Cancel', 'Cancel'), wider: true,
         allowVerticalScrolling: true, leftAlign: true,
         onOpen: () => {
             input.focus();

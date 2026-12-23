@@ -17,7 +17,7 @@ import {COLLECTION_UNDO_PENDING,planCollectionUndo,saveCollectionUndo} from '/lo
 import {matchesRange as matchesUndoSource,sourceRange as collectionRecoverySource} from '/lore-core.js';
 import {applyNativeTheme} from '/lore-native-preferences.js';
 let chat;window.palette='rose';window.state={};window.ready=false;
-window.reset=()=>{state={disk:{entries:{0:{uid:0,stmemorybooks:true,STMB_chatId:'chat',STMB_start:0,STMB_end:0,comment:'Earlier memory',content:'earlier'},1:{uid:1,stmemorybooks:true,STMB_chatId:'chat',STMB_start:1,STMB_end:1,comment:'Latest memory',content:'later'},2:{uid:2,comment:'Relationship record',content:'relationship',STMB_sidePromptHistory:{version:1,templateKey:'relationship',chatId:'chat',chatKey:'chat',sequence:1}},3:{uid:3,comment:'Manual setting',content:'preserve manual'},4:{uid:4,stmemorybooks:true,STMB_chatId:'other',comment:'Other chat',content:'preserve other'}}},markers:{highestMemoryProcessed:1},pending:[{chatKey:'chat',end:1}],events:[]};chat=[{mes:'first',is_system:true},{mes:'second',is_system:true}];window.messages=chat;window.lastError='';};reset();
+window.reset=()=>{state={disk:{entries:{0:{uid:0,archiveLoreMemory:true,ARCHIVE_LORE_chatId:'chat',ARCHIVE_LORE_start:0,ARCHIVE_LORE_end:0,comment:'Earlier memory',content:'earlier'},1:{uid:1,archiveLoreMemory:true,ARCHIVE_LORE_chatId:'chat',ARCHIVE_LORE_start:1,ARCHIVE_LORE_end:1,comment:'Latest memory',content:'later'},2:{uid:2,comment:'Relationship record',content:'relationship',ARCHIVE_LORE_sidePromptHistory:{version:1,templateKey:'relationship',chatId:'chat',chatKey:'chat',sequence:1}},3:{uid:3,comment:'Manual setting',content:'preserve manual'},4:{uid:4,archiveLoreMemory:true,ARCHIVE_LORE_chatId:'other',comment:'Other chat',content:'preserve other'}}},markers:{highestMemoryProcessed:1},pending:[{chatKey:'chat',end:1}],events:[]};chat=[{mes:'first',is_system:true},{mes:'second',is_system:true}];window.messages=chat;window.lastError='';};reset();
 const sideManager={listTemplates:async()=>[]},world_names=['Book'],streamingProcessor=null;
 const getSceneMarkers=()=>state.markers,getStmbChatKey=()=> 'chat',getMemoryRollbackChatId=()=> 'chat';
 const getContext=()=>({saveMetadata:async()=>state.events.push('metadata'),saveChat:async()=>state.events.push('chat')});
@@ -28,7 +28,7 @@ const refreshPopupContent=async()=>{},clearAutoSummaryState=()=>{},refreshMemory
 const toastr={success:()=>state.events.push('success')};
 window.archiveLoreSearch={books:()=>[window.testBookName || 'Book'],loadBook:async()=>structuredClone(state.disk),saveBook:async(_name,data)=>{if(state.failSave)throw Error('book save failed');state.disk=structuredClone(data);state.events.push('book');},clearPrompts(){},controller:{state:()=>({busy:false}),restore:async()=>{},clearRecall(){},invalidateEmbeddingCounts(){}}};
 const POPUP_TYPE={CONFIRM:1},POPUP_RESULT={AFFIRMATIVE:1};
-class Popup{constructor(node,_type,_value,options){this.dlg=document.createElement('dialog');this.dlg.className='stmb-popup';this.dlg.append(node);for(const [text,value] of [[options.okButton,1],[options.cancelButton,0]]){const b=document.createElement('button');b.textContent=text;b.onclick=()=>{this.dlg.close();this.dlg.remove();this.resolve(value);};this.dlg.append(b);}}show(){document.body.append(this.dlg);this.dlg.showModal();return new Promise(resolve=>this.resolve=resolve);}}
+class Popup{constructor(node,_type,_value,options){this.dlg=document.createElement('dialog');this.dlg.className='archive-lore-popup';this.dlg.append(node);for(const [text,value] of [[options.okButton,1],[options.cancelButton,0]]){const b=document.createElement('button');b.textContent=text;b.onclick=()=>{this.dlg.close();this.dlg.remove();this.resolve(value);};this.dlg.append(b);}}show(){document.body.append(this.dlg);this.dlg.showModal();return new Promise(resolve=>this.resolve=resolve);}}
 const markStmbPopup=popup=>applyNativeTheme(popup.dlg,{moduleSettings:{archiveLorePalette:palette}});
 ${handlers}
 window.openReset=()=>{window.operation=recoverArchiveCollectionProgress().catch(error=>window.lastError=error.message);};window.ready=true;
@@ -56,7 +56,7 @@ try{
   await page.getByRole('button',{name:'선택한 항목 실행',exact:true}).click();await page.getByRole('heading',{name:'선택한 기억 3개 삭제 확인'}).waitFor();
   await page.getByRole('button',{name:'선택한 항목 삭제·실행',exact:true}).click();await page.evaluate(()=>operation);
   assert.deepEqual(await page.evaluate(()=>Object.keys(state.disk.entries)),['3','4']);assert.equal(await page.evaluate(()=>state.pending.length),0);assert(await page.evaluate(()=>messages.every(m=>!m.is_system)));assert.equal(await page.evaluate(()=>lastError),'');
-  await page.evaluate(()=>{reset();state.disk.entries={5:{uid:5,stmemorybooks:true,comment:'Old record',content:'<b>Plain text preview</b>'}};state.disk.config={keep:true};openReset();});
+  await page.evaluate(()=>{reset();state.disk.entries={5:{uid:5,archiveLoreMemory:true,comment:'Old record',content:'<b>Plain text preview</b>'}};state.disk.config={keep:true};openReset();});
   const legacy=page.getByLabel('Old record · Book',{exact:true});
   await page.getByLabel('소속 미확인 옛 기록 직접 선택 (1개)',{exact:true}).check();
   await legacy.check();await page.getByLabel('소속 미확인 옛 기록 직접 선택 (1개)',{exact:true}).uncheck();
@@ -83,9 +83,9 @@ try{
   await page.evaluate(palette=>{
    window.palette=palette;window.testBookName='연예인_신_정실_최종_After_아주긴로어북이름';reset();
    const entries=state.disk.entries;
-   for(let i=10;i<27;i++)entries[i]={uid:i,stmemorybooks:true,STMB_chatId:'chat',STMB_start:i,STMB_end:i+3,comment:'2029-12-31',content:'story'};
-   for(let i=30;i<65;i++)entries[i]={uid:i,comment:'Relationship Turning Points (STMB SidePrompt)',STMB_sidePromptHistory:{version:1,templateKey:'side-'+i,chatId:'chat',chatKey:'chat',sequence:1}};
-   for(let i=100;i<206;i++)entries[i]={uid:i,stmemorybooks:true,comment:'소속을 확인할 수 없는 옛 기록 '+i,content:'미리보기'};
+   for(let i=10;i<27;i++)entries[i]={uid:i,archiveLoreMemory:true,ARCHIVE_LORE_chatId:'chat',ARCHIVE_LORE_start:i,ARCHIVE_LORE_end:i+3,comment:'2029-12-31',content:'story'};
+   for(let i=30;i<65;i++)entries[i]={uid:i,comment:'Relationship Turning Points (STMB SidePrompt)',ARCHIVE_LORE_sidePromptHistory:{version:1,templateKey:'side-'+i,chatId:'chat',chatKey:'chat',sequence:1}};
+   for(let i=100;i<206;i++)entries[i]={uid:i,archiveLoreMemory:true,comment:'소속을 확인할 수 없는 옛 기록 '+i,content:'미리보기'};
    openReset();
   },palette);
   await page.getByRole('heading',{name:'수집 복구·초기화'}).waitFor();assert.equal(await page.locator('.al-collection-reset button').count(),0);

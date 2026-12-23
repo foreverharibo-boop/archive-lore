@@ -32,14 +32,14 @@ function formatText(template, params = {}) {
 function getStmbMetadata(chatMetadata, { create = false } = {}) {
     if (!chatMetadata || typeof chatMetadata !== 'object') return null;
     if (
-        !chatMetadata.STMemoryBooks ||
-        typeof chatMetadata.STMemoryBooks !== 'object' ||
-        Array.isArray(chatMetadata.STMemoryBooks)
+        !chatMetadata.ArchiveLore ||
+        typeof chatMetadata.ArchiveLore !== 'object' ||
+        Array.isArray(chatMetadata.ArchiveLore)
     ) {
         if (!create) return null;
-        chatMetadata.STMemoryBooks = {};
+        chatMetadata.ArchiveLore = {};
     }
-    return chatMetadata.STMemoryBooks;
+    return chatMetadata.ArchiveLore;
 }
 
 export function isNativeBranchChatName(name) {
@@ -121,15 +121,15 @@ export function cloneLorebookForBranch(data, { parentChatId, branchChatId, copyN
     for (const entry of Object.values(copy?.entries || {})) {
         const snapshotWasCurrent = sideRollbackFingerprintMatches(entry);
         if (
-            entry?.STMB_chatId !== undefined &&
-            entry?.STMB_chatId !== null &&
-            String(entry.STMB_chatId) === String(parentChatId)
+            entry?.ARCHIVE_LORE_chatId !== undefined &&
+            entry?.ARCHIVE_LORE_chatId !== null &&
+            String(entry.ARCHIVE_LORE_chatId) === String(parentChatId)
         ) {
-            entry.STMB_chatId = String(branchChatId);
+            entry.ARCHIVE_LORE_chatId = String(branchChatId);
         }
-        const canonicalName = String(entry?.STMB_canonicalLorebook || '').trim();
+        const canonicalName = String(entry?.ARCHIVE_LORE_canonicalLorebook || '').trim();
         if (canonicalName && copyNameBySource.has(canonicalName)) {
-            entry.STMB_canonicalLorebook = copyNameBySource.get(canonicalName);
+            entry.ARCHIVE_LORE_canonicalLorebook = copyNameBySource.get(canonicalName);
         }
         remapSidePromptChatIdentity(entry, parentChatId, branchChatId, { snapshotWasCurrent });
     }
@@ -168,9 +168,9 @@ export function createBranchLorebookController(dependencies) {
     function createActiveChatChangedError() {
         const error = new Error(translate(
             'Branch Memory Book copying stopped because the active chat changed.',
-            'STMemoryBooks_BranchCopyChatChanged',
+            'ArchiveLore_BranchCopyChatChanged',
         ));
-        error.code = 'STMB_BRANCH_CHAT_CHANGED';
+        error.code = 'ARCHIVE_LORE_BRANCH_CHAT_CHANGED';
         return error;
     }
 
@@ -216,12 +216,12 @@ export function createBranchLorebookController(dependencies) {
         try {
             await deps.saveMetadata?.();
         } catch (saveError) {
-            deps.logger?.error?.('STMemoryBooks: Failed to persist cleared branch bindings:', saveError);
+            deps.logger?.error?.('ArchiveLore: Failed to persist cleared branch bindings:', saveError);
         }
         const message = formatText(
             translate(
                 'Could not copy Memory Books for the new branch. Its Memory Book bindings were cleared to protect the originals: {{message}}',
-                'STMemoryBooks_BranchCopyFailed',
+                'ArchiveLore_BranchCopyFailed',
             ),
             { message: error?.message || String(error) },
         );
@@ -240,7 +240,7 @@ export function createBranchLorebookController(dependencies) {
             'info',
             translate(
                 'Copying branch Memory Books. Please do not switch chats until this finishes.',
-                'STMemoryBooks_BranchCopyWorking',
+                'ArchiveLore_BranchCopyWorking',
             ),
             { timeOut: 0, extendedTimeOut: 0 },
         );
@@ -271,7 +271,7 @@ export function createBranchLorebookController(dependencies) {
                     'warning',
                     translate(
                         'Branch created, but no active Memory Book was bound, so nothing was copied.',
-                        'STMemoryBooks_BranchCopyNoBinding',
+                        'ArchiveLore_BranchCopyNoBinding',
                     ),
                 );
                 return;
@@ -284,7 +284,7 @@ export function createBranchLorebookController(dependencies) {
                     const data = await deps.loadWorldInfo?.(sourceName);
                     if (!data) {
                         throw new Error(formatText(
-                            translate('Memory Book "{{name}}" could not be loaded.', 'STMemoryBooks_BranchCopyLoadFailed'),
+                            translate('Memory Book "{{name}}" could not be loaded.', 'ArchiveLore_BranchCopyLoadFailed'),
                             { name: sourceName },
                         ));
                     }
@@ -315,7 +315,7 @@ export function createBranchLorebookController(dependencies) {
                 const missingCopies = mappings.filter(item => !refreshedSet.has(normalizeName(item.copyName)));
                 if (missingCopies.length > 0) {
                     throw new Error(formatText(
-                        translate('Memory Book copy "{{name}}" was not created.', 'STMemoryBooks_BranchCopyCreateFailed'),
+                        translate('Memory Book copy "{{name}}" was not created.', 'ArchiveLore_BranchCopyCreateFailed'),
                         { name: missingCopies[0].copyName },
                     ));
                 }
@@ -338,7 +338,7 @@ export function createBranchLorebookController(dependencies) {
                     notify('success', formatText(
                         translate(
                             'Created and bound branch Memory Book "{{name}}".',
-                            'STMemoryBooks_BranchCopySuccess',
+                            'ArchiveLore_BranchCopySuccess',
                         ),
                         { name: mappings[0].copyName },
                     ));
@@ -346,23 +346,23 @@ export function createBranchLorebookController(dependencies) {
                     notify('success', formatText(
                         translate(
                             'Created and bound {{count}} branch Memory Books for "{{chat}}".',
-                            'STMemoryBooks_BranchCopySuccessMultiple',
+                            'ArchiveLore_BranchCopySuccessMultiple',
                         ),
                         { count: mappings.length, chat: current.chatId },
                     ));
                 }
-                deps.logger?.info?.('STMemoryBooks: Branch Memory Books copied and rebound:', mappings);
+                deps.logger?.info?.('ArchiveLore: Branch Memory Books copied and rebound:', mappings);
             } catch (error) {
-                if (error?.code === 'STMB_BRANCH_CHAT_CHANGED') {
+                if (error?.code === 'ARCHIVE_LORE_BRANCH_CHAT_CHANGED') {
                     notify('warning', error.message);
                     return;
                 }
-                deps.logger?.error?.('STMemoryBooks: Failed to copy branch Memory Books:', error);
+                deps.logger?.error?.('ArchiveLore: Failed to copy branch Memory Books:', error);
                 const failureSaved = await saveFailureState(previous, current, bindings, error, mappings);
                 if (!failureSaved) notify('warning', createActiveChatChangedError().message);
             }
         } catch (error) {
-            if (error?.code === 'STMB_BRANCH_CHAT_CHANGED') {
+            if (error?.code === 'ARCHIVE_LORE_BRANCH_CHAT_CHANGED') {
                 notify('warning', error.message);
                 return;
             }

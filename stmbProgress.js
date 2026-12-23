@@ -22,10 +22,10 @@ let activePopup = null;
 let recovery = null;
 let initialized = false;
 const notified = new Set();
-const text = (name, fallback, params) => tr(`STMemoryBooks_Progress_${name}`, fallback, params);
+const text = (name, fallback, params) => tr(`ArchiveLore_Progress_${name}`, fallback, params);
 
 function settings() {
-    return extension_settings.STMemoryBooks ||= {};
+    return extension_settings.ArchiveLore ||= {};
 }
 
 function current() {
@@ -48,7 +48,7 @@ async function readJson(url, body, signal) {
         body: JSON.stringify(body), signal,
     });
     if (!response.ok) throw new Error(`STMB progress request failed: ${response.status}`);
-    return response.json();
+    return convertLegacyData(await response.json());
 }
 
 async function persist(expected) {
@@ -67,7 +67,7 @@ async function persist(expected) {
         void Promise.resolve(saveSettings()).catch(rejectWait);
         await saved;
         const response = await readJson('/api/settings/get', {}, controller.signal);
-        const actual = JSON.parse(response.settings).extension_settings?.STMemoryBooks?.pendingProgress;
+        const actual = JSON.parse(response.settings).extension_settings?.ArchiveLore?.pendingProgress;
         if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('Pending progress settings were not saved');
     } finally {
         clearTimeout(deadline);
@@ -89,7 +89,7 @@ function changed() {
     for (const key of notified) {
         if (!controller.has(key)) notified.delete(key);
     }
-    const button = document.getElementById('stmb-pending-progress');
+    const button = document.getElementById('archive-lore-pending-progress');
     if (button) button.textContent = pendingProgressLabel();
     globalThis.archiveLoreMemoryBooks?.refreshHomeStatus?.();
 }
@@ -123,7 +123,7 @@ export function hasPendingProgress(chatKey = hooks?.getChatKey()) {
 
 export function guardPendingProgress(chatKey = hooks?.getChatKey()) {
     if (!hasPendingProgress(chatKey)) return false;
-    toastr.warning(text('Blocked', 'Resolve or discard the pending progress update for this chat before creating another memory.'), 'STMemoryBooks');
+    toastr.warning(text('Blocked', 'Resolve or discard the pending progress update for this chat before creating another memory.'), 'ArchiveLore');
     return true;
 }
 
@@ -132,9 +132,9 @@ export function captureProgressSource() {
     if (!live?.loaded) return null;
     return structuredClone({
         chatKey: live.chatKey, integrity: live.metadata.integrity,
-        revision: live.metadata.STMemoryBooks?.progressRevision || '',
-        highest: Number.isFinite(live.metadata.STMemoryBooks?.highestMemoryProcessed) ? live.metadata.STMemoryBooks.highestMemoryProcessed : null,
-        manuallySet: live.metadata.STMemoryBooks?.highestMemoryProcessedManuallySet === true,
+        revision: live.metadata.ArchiveLore?.progressRevision || '',
+        highest: Number.isFinite(live.metadata.ArchiveLore?.highestMemoryProcessed) ? live.metadata.ArchiveLore.highestMemoryProcessed : null,
+        manuallySet: live.metadata.ArchiveLore?.highestMemoryProcessedManuallySet === true,
         messages: progressSourceMessages(live.messages),
     });
 }
@@ -163,10 +163,10 @@ export async function updateProgress(chatRef, end, options = {}) {
     catch { result = { status: 'persistence-error' }; }
     if (result.status !== 'applied') {
         if (result.status === 'persistence-error') {
-            toastr.error(text('PersistenceError', 'Memory saved, but its pending progress update could not be saved to settings. Retry before refreshing or the update may be lost.'), 'STMemoryBooks');
+            toastr.error(text('PersistenceError', 'Memory saved, but its pending progress update could not be saved to settings. Retry before refreshing or the update may be lost.'), 'ArchiveLore');
         } else if (!notified.has(chatKey)) {
             notified.add(chatKey);
-            toastr.warning(text('Deferred', 'Memory saved. Progress for “{{chat}}” is pending. Safe updates apply when the chat is open and idle. Click to review.', { chat: chatRef.fileName || chatRef.chatId }), 'STMemoryBooks', {
+            toastr.warning(text('Deferred', 'Memory saved. Progress for “{{chat}}” is pending. Safe updates apply when the chat is open and idle. Click to review.', { chat: chatRef.fileName || chatRef.chatId }), 'ArchiveLore', {
                 onclick: () => { void showPendingProgress(); },
             });
         }
@@ -179,11 +179,11 @@ export async function updateProgress(chatRef, end, options = {}) {
 export function invalidatePendingProgress() {
     const live = current();
     if (!live?.metadata) return;
-    const markers = live.metadata.STMemoryBooks ||= {};
+    const markers = live.metadata.ArchiveLore ||= {};
     markers.progressRevision = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     if (!hasPendingProgress(live.chatKey)) return;
     void controller.invalidate(live.chatKey).catch(() => {
-        toastr.error(text('PersistenceError', 'Memory saved, but its pending progress update could not be saved to settings. Retry before refreshing or the update may be lost.'), 'STMemoryBooks');
+        toastr.error(text('PersistenceError', 'Memory saved, but its pending progress update could not be saved to settings. Retry before refreshing or the update may be lost.'), 'ArchiveLore');
     });
 }
 
@@ -318,7 +318,7 @@ export async function showPendingProgress(onlyChatKey = null, initialStatus = ''
         const name = group[0].chatRef?.fileName || group[0].chatRef?.chatId || text('Unknown', 'Unrecognized pending update');
         const live = current();
         const isCurrent = key === live?.chatKey;
-        const highest = live?.metadata?.STMemoryBooks?.highestMemoryProcessed;
+        const highest = live?.metadata?.ArchiveLore?.highestMemoryProcessed;
         const target = Math.max(...group.map(record => Number.isInteger(record.end) ? record.end : -1));
         row.innerHTML = `<strong>${escapeHtml(name)}</strong><p>${escapeHtml(isCurrent
             ? text('Range', 'Current last-processed message: {{current}}. Pending progress through: {{target}}.', { current: Number.isFinite(highest) ? highest : '—', target })
@@ -344,7 +344,7 @@ export async function showPendingProgress(onlyChatKey = null, initialStatus = ''
         if (isCurrent) {
             const apply = document.createElement('button');
             apply.className = 'menu_button';
-            apply.textContent = tr('STMemoryBooks_Apply', 'Apply');
+            apply.textContent = tr('ArchiveLore_Apply', 'Apply');
             apply.onclick = () => run(async () => {
                 const deadline = Date.now() + PROGRESS_TIMEOUT_MS;
                 while (current()?.busy) {
@@ -355,10 +355,10 @@ export async function showPendingProgress(onlyChatKey = null, initialStatus = ''
                 if (!live?.loaded || live.chatKey !== key || !Number.isInteger(target) || target < 0) {
                     return { status: 'pending' };
                 }
-                await executeSlashCommands(`/stmb-set-highest ${target}`);
+                await executeSlashCommands(`/archive-lore-set-highest ${target}`);
                 const after = current();
                 if (after?.chatKey !== key || after.metadata !== live.metadata
-                    || after.metadata.STMemoryBooks?.highestMemoryProcessed !== Math.min(target, live.messages.length - 1)) {
+                    || after.metadata.ArchiveLore?.highestMemoryProcessed !== Math.min(target, live.messages.length - 1)) {
                     return { status: 'pending' };
                 }
                 await controller.discard(ids);
@@ -414,3 +414,4 @@ export function initializePendingProgress(options) {
     });
     progressChatLoaded();
 }
+import {convertLegacyData} from './lore-namespace.js';

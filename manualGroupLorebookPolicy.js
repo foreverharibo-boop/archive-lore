@@ -1,13 +1,13 @@
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
 
-export const MANUAL_GROUP_MEMORY_ROLE_KEY = 'STMB_memoryRole';
+export const MANUAL_GROUP_MEMORY_ROLE_KEY = 'ARCHIVE_LORE_memoryRole';
 
 export function getManualGroupMemoryRole(entry) {
     const explicitRole = String(entry?.[MANUAL_GROUP_MEMORY_ROLE_KEY] || '').trim();
     if (explicitRole === 'group' || explicitRole === 'character') return explicitRole;
-    if (entry?.STMB_canonical === true) return 'group';
-    if (entry?.STMB_canonical === false) return 'character';
+    if (entry?.ARCHIVE_LORE_canonical === true) return 'group';
+    if (entry?.ARCHIVE_LORE_canonical === false) return 'character';
     return '';
 }
 
@@ -79,11 +79,11 @@ export function getEntrySourceCanonicalNumbers(entry, lorebookData, visited = ne
     if (entryUid && visited.has(entryUid)) return [];
     if (entryUid) visited.add(entryUid);
 
-    const direct = Number(entry.STMB_canonicalMemoryNumber ?? entry.STMB_memoryNumber);
+    const direct = Number(entry.ARCHIVE_LORE_canonicalMemoryNumber ?? entry.ARCHIVE_LORE_memoryNumber);
     if (Number.isFinite(direct) && direct > 0) return [Math.trunc(direct)];
 
-    const sourceIds = Array.isArray(entry.stmbSourceEntryUids)
-        ? entry.stmbSourceEntryUids.map(String).filter(Boolean)
+    const sourceIds = Array.isArray(entry.archiveLoreSourceEntryUids)
+        ? entry.archiveLoreSourceEntryUids.map(String).filter(Boolean)
         : [];
     if (sourceIds.length > 0) {
         const entriesByUid = new Map(

@@ -25,7 +25,7 @@ import {sideWriteModeControl} from '/lore-side-write-mode.js';
 window.mountSide=()=>{
  window.archiveLoreFork=true;
  const d=document.createElement('dialog');d.id='side-test';
- d.innerHTML=sideSearchControl('stmb-sp-edit',{archiveLoreSearchEnabled:false})+sideWriteModeControl('stmb-sp-edit')+'<p role="status">저장됨</p><p class="warning">삭제하시겠습니까?</p>';
+ d.innerHTML=sideSearchControl('archive-lore-sp-edit',{archiveLoreSearchEnabled:false})+sideWriteModeControl('archive-lore-sp-edit')+'<p role="status">저장됨</p><p class="warning">삭제하시겠습니까?</p>';
  document.body.append(d);d.show();
 };
 Handlebars.registerHelper('eq',(a,b)=>a===b);
@@ -53,23 +53,23 @@ for(const width of [320,390,1000]){
  assert.equal(await page.locator('.al-settings [data-al-help-toggle],.al-fork-settings [data-al-help-toggle]').count(),0);
  const box=await toggle.boundingBox();assert.equal(box.width,15);assert.equal(box.height,15);
  assert.equal(await page.locator('main input:not([type=file]),main select,main textarea').evaluateAll(items=>items.filter(e=>!e.hasAttribute('aria-describedby')).map(e=>e.id||e.outerHTML)).then(x=>x.length),0);
- await page.locator('#stmb-max-tokens').fill('4096');
- await page.locator('#stmb-unhide-before-memory').check();
+ await page.locator('#archive-lore-max-tokens').fill('4096');
+ await page.locator('#archive-lore-unhide-before-memory').check();
  // Clicking/selecting a description must not toggle its enclosing checkbox.
- const desc=await page.locator('#stmb-unhide-before-memory').getAttribute('aria-describedby');
+ const desc=await page.locator('#archive-lore-unhide-before-memory').getAttribute('aria-describedby');
  assert((await page.locator('#'+desc).textContent()).includes('실제로 해제'));
- await page.locator('#'+desc).click();assert(await page.locator('#stmb-unhide-before-memory').isChecked());
+ await page.locator('#'+desc).click();assert(await page.locator('#archive-lore-unhide-before-memory').isChecked());
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await toggle.uncheck();
  assert.equal(await page.locator('[data-al-help]:visible').count(),0);
  assert.equal(await page.locator('[data-al-help-toggle]:checked').count(),0);
  assert(await page.getByRole('status').isVisible());for(const warning of await page.locator('.warning').all())assert(await warning.isVisible());
- assert.equal(await page.locator('#stmb-max-tokens').inputValue(),'4096');
- assert(await page.locator('#stmb-unhide-before-memory').isChecked());
+ assert.equal(await page.locator('#archive-lore-max-tokens').inputValue(),'4096');
+ assert(await page.locator('#archive-lore-unhide-before-memory').isChecked());
  await page.reload();await page.waitForFunction(()=>window.ready);
  assert.equal(await page.locator('[data-al-help-toggle]:checked').count(),0);assert.equal(await page.locator('[data-al-help]:visible').count(),0);
  await toggle.check();await page.evaluate(()=>paint('automatic'));
- await page.waitForFunction(()=>document.querySelector('#stmb-auto-summary-buffer')?.hasAttribute('aria-describedby'));
+ await page.waitForFunction(()=>document.querySelector('#archive-lore-auto-summary-buffer')?.hasAttribute('aria-describedby'));
  assert.equal(await page.locator('main input,main select').evaluateAll(items=>items.filter(e=>!e.hasAttribute('aria-describedby')).map(e=>e.outerHTML)).then(x=>x.length),0);
  // Native popup without markStmbPopup, reused on profile switch.
  await page.evaluate(html=>{const d=document.createElement('dialog');d.id='profile-test';d.innerHTML=html;document.body.append(d);d.show();translate();},profile);
@@ -77,23 +77,23 @@ for(const width of [320,390,1000]){
  assert.equal(await page.locator('#profile-test input,#profile-test select').evaluateAll(items=>items.filter(e=>!e.hasAttribute('aria-describedby')).map(e=>e.id||e.name)).then(x=>x.length),0);
  const radioHelp=await page.locator('#profile-test input[name="order-mode"]').evaluateAll(items=>items.map(e=>e.getAttribute('aria-describedby')));
  assert.equal(new Set(radioHelp).size,1);
- const customHelp=await page.locator('#stmb-profile-custom-title-format').getAttribute('aria-describedby');
+ const customHelp=await page.locator('#archive-lore-profile-custom-title-format').getAttribute('aria-describedby');
  assert.equal(await page.locator('#'+customHelp).isVisible(),false);
  await page.locator('#profile-test').screenshot({path:'/tmp/archive-lore-profile-help-'+width+'.png'});
  await page.locator('#profile-test').evaluate(e=>e.remove());
  // Side editing keeps its choice, labels and status while long static/dynamic help follows the switch.
  await page.evaluate(()=>mountSide());
  const side=page.locator('#side-test');
- await page.waitForFunction(()=>document.querySelector('#stmb-sp-edit-archive-search')?.hasAttribute('aria-describedby'));
- assert.equal(await side.locator('#stmb-sp-edit-archive-search').isChecked(),false);
+ await page.waitForFunction(()=>document.querySelector('#archive-lore-sp-edit-archive-search')?.hasAttribute('aria-describedby'));
+ assert.equal(await side.locator('#archive-lore-sp-edit-archive-search').isChecked(),false);
  assert(await side.locator('.al-optional-help').isVisible());
  await toggle.uncheck();
  assert.equal(await side.locator('[data-al-help]:visible,.al-optional-help:visible').count(),0);
  assert(await side.getByText('아카이브 검색에 포함',{exact:true}).isVisible());
  assert(await side.getByRole('status').isVisible());assert(await side.locator('.warning').isVisible());
- await side.locator('#stmb-sp-edit-archive-search').check();
+ await side.locator('#archive-lore-sp-edit-archive-search').check();
  await toggle.check();assert(await side.locator('.al-optional-help').isVisible());
- assert(await side.locator('#stmb-sp-edit-archive-search').isChecked());
+ assert(await side.locator('#archive-lore-sp-edit-archive-search').isChecked());
  await side.evaluate(e=>e.remove());
  // Dynamic search settings have names, not native IDs. Server/error notices remain visible.
  await page.evaluate(()=>{const d=document.createElement('dialog');d.className='al-settings-dialog';d.id='search-test';d.innerHTML='<div data-settings-body><div class="al-settings"><label>검색 방식<select name="mode"><option>질문으로 검색</option></select></label><label>자동 임베딩<input name="autoEmbed" type="checkbox"></label><div role="alert">연결 오류</div></div></div>';document.body.append(d);d.show();});

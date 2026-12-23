@@ -12,15 +12,15 @@ function extract(text, name) {
     return text.slice(start, text.indexOf('\n}', start) + 2);
 }
 const memory = (chatId, start = 0, end = 7) => ({
-    stmemorybooks: true, comment: '001 - Sociology Project Pairing',
-    STMB_chatId: chatId, STMB_start: start, STMB_end: end,
+    archiveLoreMemory: true, comment: '001 - Sociology Project Pairing',
+    ARCHIVE_LORE_chatId: chatId, ARCHIVE_LORE_start: start, ARCHIVE_LORE_end: end,
 });
 function harness(entries) {
     const errors = [];
     const settings = {moduleSettings: {allowSceneOverlap: false}};
     let reachedSettings = false;
     const scope = {
-        isMemoryEntry: entry => entry.stmemorybooks === true,
+        isMemoryEntry: entry => entry.archiveLoreMemory === true,
         extractNumberFromTitle: () => 1,
         archiveDateCollection: null, isProcessingMemory: false,
         getStmbChatKey: () => 'new-chat', guardPendingProgress: () => false,

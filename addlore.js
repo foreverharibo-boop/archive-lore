@@ -11,15 +11,8 @@ import { applyAutoHideRanges } from './lore-auto-hide.js';
 
 import { getContext } from '../../../extensions.js';
 
-import {
-    METADATA_KEY,
-    loadWorldInfo,
-    createWorldInfoEntry,
-    saveWorldInfo,
-    worldInfoCache,
-    reloadEditor,
-    newWorldInfoEntryTemplate,
-} from '../../../world-info.js';
+import {METADATA_KEY, createWorldInfoEntry, worldInfoCache, reloadEditor, newWorldInfoEntryTemplate} from '../../../world-info.js';
+import {loadWorldInfo, saveWorldInfo} from './lore-world-info.js';
 import { extension_settings } from '../../../extensions.js';
 import { moment } from '../../../../lib.js';
 import { getSceneMarkers, saveMetadataForCurrentContext } from './sceneManager.js';
@@ -33,7 +26,7 @@ import { getRequestHeaders, eventSource, event_types } from '../../../../script.
 import { SIDE_PROMPT_HISTORY_KEY, formatSidePromptVersionTitle, resolveSidePromptHistory, validateSidePromptHistoryRequest } from './sidePromptHistory.js';
 import { fingerprintRollbackEntry, sideRollbackFingerprintMatches } from './memoryRollback.js';
 
-const MODULE_NAME = 'STMemoryBooks-AddLore';
+const MODULE_NAME = 'ArchiveLore-AddLore';
 
 /** Append to the editor's custom order independently of title numbering and prompt priority. */
 function createLorebookEntryAtEnd(name, data) {
@@ -72,7 +65,7 @@ function applySidePromptHistory(data, title, history, entry, createEntry) {
         target.group = group;
     };
     const updateVersion = (old, disable) => {
-        const snapshot = old.STMB_sidePromptRegeneration;
+        const snapshot = old.ARCHIVE_LORE_sidePromptRegeneration;
         const wasCurrent = sideRollbackFingerprintMatches(old);
         old.disable = disable;
         old.group = group;
@@ -84,7 +77,7 @@ function applySidePromptHistory(data, title, history, entry, createEntry) {
         if (!Number.isSafeInteger(sequence + 1) || sequence + 1 < 1) throw new Error('Invalid side-prompt version sequence.');
         for (const old of resolved.versions) updateVersion(old, true);
         const next = createEntry();
-        if (!next) throw new Error(i18n('addlore.upsert.errors.createFailed', 'Failed to create lorebook entry'));
+        if (!next) throw new Error(i18n('archiveLoreUI.addlore.upsert.errors.createFailed', 'Failed to create lorebook entry'));
         stamp(next, sequence + 1); next.comment = formatSidePromptVersionTitle(history.titleBase, sequence + 1); next.disable = false;
         return { entry: next, created: true };
     }
@@ -98,7 +91,7 @@ function applySidePromptHistory(data, title, history, entry, createEntry) {
         return { entry: latest, created: false, priorEntry };
     }
     const next = createEntry();
-    if (!next) throw new Error(i18n('addlore.upsert.errors.createFailed', 'Failed to create lorebook entry'));
+    if (!next) throw new Error(i18n('archiveLoreUI.addlore.upsert.errors.createFailed', 'Failed to create lorebook entry'));
     stamp(next, 1);
     next.comment = title;
     return { entry: next, created: true };
@@ -194,7 +187,7 @@ export function getAutoHideRanges(memoryResult, moduleSettings = {}) {
                 ranges: [{
                     start: 0,
                     end: sceneEnd,
-                    contextKey: 'addlore.hideCommand.allComplete',
+                    contextKey: 'archiveLoreUI.addlore.hideCommand.allComplete',
                     contextFallback: 'all mode - complete',
                 }],
                 invalidRange: false,
@@ -209,7 +202,7 @@ export function getAutoHideRanges(memoryResult, moduleSettings = {}) {
                 ? [{
                     start: 0,
                     end: hideEndIndex,
-                    contextKey: 'addlore.hideCommand.allPartial',
+                    contextKey: 'archiveLoreUI.addlore.hideCommand.allPartial',
                     contextFallback: 'all mode - partial',
                 }]
                 : [],
@@ -235,7 +228,7 @@ export function getAutoHideRanges(memoryResult, moduleSettings = {}) {
                 ranges: [{
                     start: sceneStart,
                     end: sceneEnd,
-                    contextKey: 'addlore.hideCommand.lastHideAll',
+                    contextKey: 'archiveLoreUI.addlore.hideCommand.lastHideAll',
                     contextFallback: 'last mode - hide all',
                 }],
                 invalidRange: false,
@@ -250,7 +243,7 @@ export function getAutoHideRanges(memoryResult, moduleSettings = {}) {
                 ? [{
                     start: sceneStart,
                     end: hideEnd,
-                    contextKey: 'addlore.hideCommand.lastPartial',
+                    contextKey: 'archiveLoreUI.addlore.hideCommand.lastPartial',
                     contextFallback: 'last mode - partial',
                 }]
                 : [],
@@ -269,15 +262,15 @@ export function getAutoHideRanges(memoryResult, moduleSettings = {}) {
 
 // Default title formats that users can select from
 const DEFAULT_TITLE_FORMATS = [
-    '[000] - {{title}} ({{profile}})', // i18n('addlore.titleFormats.0', '[000] - {{title}} ({{profile}})')
-    '{{date}} [000] 🎬{{title}}, {{messages}} msgs', // i18n('addlore.titleFormats.1', '{{date}} [000] 🎬{{title}}, {{messages}} msgs')
-    '[000] {{date}} - {{char}} Memory', // i18n('addlore.titleFormats.2', '[000] {{date}} - {{char}} Memory')
-    '[00] - {{user}} & {{char}} {{scene}}', // i18n('addlore.titleFormats.3', '[00] - {{user}} & {{char}} {{scene}}')
-    '🧠 [000] ({{messages}} msgs)', // i18n('addlore.titleFormats.4', '🧠 [000] ({{messages}} msgs)')
-    '📚 Memory #[000] - {{profile}} {{date}} {{time}}', // i18n('addlore.titleFormats.5', '📚 Memory #[000] - {{profile}} {{date}} {{time}}')
-    '[000] - {{scene}}: {{title}}', // i18n('addlore.titleFormats.6', '[000] - {{scene}}: {{title}}')
-    '[000] - {{title}} ({{scene}})', // i18n('addlore.titleFormats.7', '[000] - {{title}} ({{scene}})')
-    '[000] - {{title}}' // i18n('addlore.titleFormats.8', '[000] - {{title}}')
+    '[000] - {{title}} ({{profile}})', // i18n('archiveLoreUI.addlore.titleFormats.0', '[000] - {{title}} ({{profile}})')
+    '{{date}} [000] 🎬{{title}}, {{messages}} msgs', // i18n('archiveLoreUI.addlore.titleFormats.1', '{{date}} [000] 🎬{{title}}, {{messages}} msgs')
+    '[000] {{date}} - {{char}} Memory', // i18n('archiveLoreUI.addlore.titleFormats.2', '[000] {{date}} - {{char}} Memory')
+    '[00] - {{user}} & {{char}} {{scene}}', // i18n('archiveLoreUI.addlore.titleFormats.3', '[00] - {{user}} & {{char}} {{scene}}')
+    '🧠 [000] ({{messages}} msgs)', // i18n('archiveLoreUI.addlore.titleFormats.4', '🧠 [000] ({{messages}} msgs)')
+    '📚 Memory #[000] - {{profile}} {{date}} {{time}}', // i18n('archiveLoreUI.addlore.titleFormats.5', '📚 Memory #[000] - {{profile}} {{date}} {{time}}')
+    '[000] - {{scene}}: {{title}}', // i18n('archiveLoreUI.addlore.titleFormats.6', '[000] - {{scene}}: {{title}}')
+    '[000] - {{title}} ({{scene}})', // i18n('archiveLoreUI.addlore.titleFormats.7', '[000] - {{title}} ({{scene}})')
+    '[000] - {{title}}' // i18n('archiveLoreUI.addlore.titleFormats.8', '[000] - {{title}}')
 ];
 
 const VALID_LOREBOOK_POSITIONS = new Set([0, 1, 2, 3, 5, 6, 7]);
@@ -451,11 +444,11 @@ function computeLorebookEntryOrder(lorebookSettings, orderNumber, options = {}) 
         if (options.showOrderClampNotification) {
             toastr.info(
                 i18n(
-                    'addlore.toast.orderClamped',
+                    'archiveLoreUI.addlore.toast.orderClamped',
                     'Order range is limited to 0–9999. Current {{source}} is {{requested}}; clamped to {{clamped}}.',
                     { source: sourceLabel, requested: rawOrderNum, clamped: clampedNum }
                 ),
-                i18n('addlore.toast.title', 'STMemoryBooks')
+                i18n('archiveLoreUI.addlore.toast.title', 'ArchiveLore')
             );
         }
     }
@@ -546,7 +539,7 @@ export function applyLorebookEntrySettings(entry, lorebookSettings = {}, options
     entry.addMemo = true;
     entry.ignoreBudget = normalized.ignoreBudget;
     // Display order belongs to entry creation; settings updates preserve its place.
-    entry.stmemorybooks = true;
+    entry.archiveLoreMemory = true;
 
     return { orderNumber, lorebookSettings: normalized };
 }
@@ -572,20 +565,20 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
     const originChat = getContext().chat;
     try {
         if (!memoryResult?.content) {
-            throw new Error(i18n('addlore.errors.invalidContent', 'Invalid memory result: missing content'));
+            throw new Error(i18n('archiveLoreUI.addlore.errors.invalidContent', 'Invalid memory result: missing content'));
         }
 
         if (!lorebookValidation?.valid || !lorebookValidation.data) {
-            throw new Error(i18n('addlore.errors.invalidLorebookValidation', 'Invalid lorebook validation data'));
+            throw new Error(i18n('archiveLoreUI.addlore.errors.invalidLorebookValidation', 'Invalid lorebook validation data'));
         }
         // Stage separately: a rejected save must not publish a phantom memory in cache.
         const originalLorebookData=lorebookValidation.data;
         if (globalThis.archiveLoreFork) lorebookValidation = {...lorebookValidation, data: structuredClone(lorebookValidation.data)};
 
-        const settings = simpleSettings(extension_settings.STMemoryBooks || {});
+        const settings = simpleSettings(extension_settings.ArchiveLore || {});
         let titleFormat = memoryResult.titleFormat;
         if (!titleFormat) {
-            titleFormat = settings.profiles?.[settings.defaultProfile]?.titleFormat || settings.titleFormat || i18n('addlore.titleFormats.8', '[000] - {{title}}');
+            titleFormat = settings.profiles?.[settings.defaultProfile]?.titleFormat || settings.titleFormat || i18n('archiveLoreUI.addlore.titleFormats.8', '[000] - {{title}}');
         }
         const refreshEditor = options.refreshEditor !== undefined
             ? options.refreshEditor !== false
@@ -614,7 +607,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
         const newEntry = createLorebookEntryAtEnd(lorebookValidation.name, lorebookValidation.data);
 
         if (!newEntry) {
-            throw new Error(i18n('addlore.errors.createEntryFailed', 'Failed to create new lorebook entry'));
+            throw new Error(i18n('archiveLoreUI.addlore.errors.createEntryFailed', 'Failed to create new lorebook entry'));
         }
 
         const entryTitle = options.entryTitle
@@ -622,7 +615,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
             : generateEntryTitle(titleFormat, effectiveMemoryResult, lorebookValidation.data);
         // A date-only title still needs an internal sequence for regeneration and auto order.
         if (isArchiveLoreDateFormat(titleFormat)) {
-            newEntry.STMB_memoryNumber = getNextEntryNumber(lorebookValidation.data, titleFormat);
+            newEntry.ARCHIVE_LORE_memoryNumber = getNextEntryNumber(lorebookValidation.data, titleFormat);
         }
         populateLorebookEntry(newEntry, effectiveMemoryResult, entryTitle, lorebookSettings);
         if (options.inclusionGroup) {
@@ -639,7 +632,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
         if(globalThis.archiveLoreFork) {
             applyCollectionEntryOptions(newEntry, collectionOptions(settings.moduleSettings, true));
             maintainArchiveDisplayOrder(lorebookValidation.data, newEntry);
-            newEntry.STMB_collectedAt = new Date().toISOString();
+            newEntry.ARCHIVE_LORE_collectedAt = new Date().toISOString();
             if (options.stageOnly) {
                 Object.assign(originalLorebookData,lorebookValidation.data);
                 return {success:true,entryId:newEntry.uid,entryTitle,lorebookName:lorebookValidation.name};
@@ -656,8 +649,8 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
         // Archive's collection receipt owns the completed-save result.
         if (!globalThis.archiveLoreFork && options.showNotification !== false) {
             toastr.success(
-                i18n('addlore.toast.added', 'Memory "{{entryTitle}}" added to "{{lorebookName}}"', { entryTitle: entryTitle, lorebookName: lorebookValidation.name }),
-                i18n('addlore.toast.title', 'STMemoryBooks')
+                i18n('archiveLoreUI.addlore.toast.added', 'Memory "{{entryTitle}}" added to "{{lorebookName}}"', { entryTitle: entryTitle, lorebookName: lorebookValidation.name }),
+                i18n('archiveLoreUI.addlore.toast.title', 'ArchiveLore')
             );
         }
 
@@ -665,7 +658,7 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
             try {
                 await Promise.resolve(reloadEditor(lorebookValidation.name));
             } catch (e) {
-                console.warn(i18n('addlore.warn.refreshEditorFailed', `${MODULE_NAME}: reloadEditor failed:`), e);
+                console.warn(i18n('archiveLoreUI.addlore.warn.refreshEditorFailed', `${MODULE_NAME}: reloadEditor failed:`), e);
             }
         }
 
@@ -681,23 +674,23 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
             entryTitle: entryTitle,
             lorebookName: lorebookValidation.name,
             keywordCount: newEntry.key?.length || 0,
-            message: i18n('addlore.result.added', 'Memory successfully added to "{{lorebookName}}"', { lorebookName: lorebookValidation.name })
+            message: i18n('archiveLoreUI.addlore.result.added', 'Memory successfully added to "{{lorebookName}}"', { lorebookName: lorebookValidation.name })
         };
 
     } catch (error) {
-        console.error(i18n('addlore.log.addFailed', `${MODULE_NAME}: Failed to add memory to lorebook:`), error);
+        console.error(i18n('archiveLoreUI.addlore.log.addFailed', `${MODULE_NAME}: Failed to add memory to lorebook:`), error);
 
         {
             toastr.error(
-                i18n('addlore.toast.addFailed', 'Failed to add memory: {{message}}', { message: error.message }),
-                i18n('addlore.toast.title', 'STMemoryBooks')
+                i18n('archiveLoreUI.addlore.toast.addFailed', 'Failed to add memory: {{message}}', { message: error.message }),
+                i18n('archiveLoreUI.addlore.toast.title', 'ArchiveLore')
             );
         }
 
         return {
             success: false,
             error: error.message,
-            message: i18n('addlore.result.addFailed', 'Failed to add memory to lorebook: {{message}}', { message: error.message })
+            message: i18n('archiveLoreUI.addlore.result.addFailed', 'Failed to add memory to lorebook: {{message}}', { message: error.message })
         };
     }
 }
@@ -719,7 +712,7 @@ function populateLorebookEntry(entry, memoryResult, entryTitle, lorebookSettings
     entry.comment = entryTitle;
 
     // Extract order number from title for auto-numbering
-    const orderNumber = entry.STMB_memoryNumber ?? (extractNumberFromTitle(entryTitle) || 1);
+    const orderNumber = entry.ARCHIVE_LORE_memoryNumber ?? (extractNumberFromTitle(entryTitle) || 1);
     applyLorebookEntrySettings(entry, lorebookSettings, {
         orderNumber,
         orderNumberLabel: 'memory',
@@ -729,8 +722,8 @@ function populateLorebookEntry(entry, memoryResult, entryTitle, lorebookSettings
     if (memoryResult.metadata?.sceneRange) { // Set metadata for scene range if available
         const rangeParts = memoryResult.metadata.sceneRange.split('-');
         if (rangeParts.length === 2) {
-            entry.STMB_start = parseInt(rangeParts[0], 10);
-            entry.STMB_end = parseInt(rangeParts[1], 10);
+            entry.ARCHIVE_LORE_start = parseInt(rangeParts[0], 10);
+            entry.ARCHIVE_LORE_end = parseInt(rangeParts[1], 10);
         }
     }
     if (
@@ -738,7 +731,7 @@ function populateLorebookEntry(entry, memoryResult, entryTitle, lorebookSettings
         memoryResult.metadata?.chatId !== null &&
         memoryResult.metadata?.chatId !== ''
     ) {
-        entry.STMB_chatId = String(memoryResult.metadata.chatId);
+        entry.ARCHIVE_LORE_chatId = String(memoryResult.metadata.chatId);
     }
 
 }
@@ -778,17 +771,17 @@ function normalizeCharacterFilterNames(value) {
 }
 
 /**
- * Determines if an entry is a memory entry using the STMemoryBooks flag system.
+ * Determines if an entry is a memory entry using the ArchiveLore flag system.
  * NO FALLBACK - Only entries with the explicit flag are considered memories.
  * This forces users to convert their lorebooks for proper memory detection.
  *
  * @param {Object} entry - The lorebook entry to check
- * @returns {boolean} Whether this entry is a confirmed STMemoryBooks memory
+ * @returns {boolean} Whether this entry is a confirmed ArchiveLore memory
  */
 export function isMemoryEntry(entry) {
-    // ONLY check for the explicit STMemoryBooks flag
+    // ONLY check for the explicit ArchiveLore flag
     // This forces conversion and ensures maximum reliability and performance
-    return entry.stmemorybooks === true;
+    return entry.archiveLoreMemory === true;
 }
 
 /**
@@ -824,17 +817,17 @@ export function generateEntryTitleAtNumber(titleFormat, memoryResult, sequenceNu
     // Template substitutions
     const metadata = memoryResult.metadata || {};
     const substitutions = {
-        '{{title}}': memoryResult.extractedTitle || i18n('addlore.defaults.title', 'Memory'),
-        '{{archiveLoreTitle}}': memoryResult.extractedTitle || i18n('addlore.defaults.title', 'Memory'),
-        '{{scene}}': i18n('addlore.defaults.scene', 'Scene {{range}}', { range: metadata.sceneRange || i18n('common.unknown', 'Unknown') }),
-        '{{char}}': metadata.characterName || i18n('common.unknown', 'Unknown'),
-        '{{groupname}}': metadata.groupName || i18n('common.unknown', 'Unknown'),
+        '{{title}}': memoryResult.extractedTitle || i18n('archiveLoreUI.addlore.defaults.title', 'Memory'),
+        '{{archiveLoreTitle}}': memoryResult.extractedTitle || i18n('archiveLoreUI.addlore.defaults.title', 'Memory'),
+        '{{scene}}': i18n('archiveLoreUI.addlore.defaults.scene', 'Scene {{range}}', { range: metadata.sceneRange || i18n('archiveLoreUI.common.unknown', 'Unknown') }),
+        '{{char}}': metadata.characterName || i18n('archiveLoreUI.common.unknown', 'Unknown'),
+        '{{groupname}}': metadata.groupName || i18n('archiveLoreUI.common.unknown', 'Unknown'),
         '{{present}}': Array.isArray(metadata.presentCharacterNames)
             ? metadata.presentCharacterNames.join(', ')
-            : (metadata.characterName || i18n('common.unknown', 'Unknown')),
-        '{{user}}': metadata.userName || i18n('addlore.defaults.user', 'User'),
+            : (metadata.characterName || i18n('archiveLoreUI.common.unknown', 'Unknown')),
+        '{{user}}': metadata.userName || i18n('archiveLoreUI.addlore.defaults.user', 'User'),
         '{{messages}}': metadata.messageCount || 0,
-        '{{profile}}': metadata.profileUsed || i18n('common.unknown', 'Unknown'),
+        '{{profile}}': metadata.profileUsed || i18n('archiveLoreUI.common.unknown', 'Unknown'),
         '{{date}}': moment().format('YYYY-MM-DD'),
         '{{time}}': moment().format('HH:mm:ss')
     };
@@ -868,7 +861,7 @@ function getNextEntryNumber(lorebookData, titleFormat = null) {
         // Only check memory entries for numbering conflicts
         if (isMemoryEntry(entry) && entry.comment) {
             // Use format-aware extraction if available, otherwise fall back to original method
-            const stored = entry.STMB_memoryNumber;
+            const stored = entry.ARCHIVE_LORE_memoryNumber;
             const number = Number.isSafeInteger(stored) && stored >= 1 ? stored : titleFormat
                 ? extractNumberUsingFormat(entry.comment, titleFormat)
                 : extractNumberFromTitle(entry.comment);
@@ -905,14 +898,14 @@ function extractNumberUsingFormat(title, titleFormat) {
     // Match the rendered form, including the native convention where [000]
     // becomes 001 but [[000]] becomes [001]. Macros can contain story dates.
     const patterns = [
-        [/\[\[(0+)\]\]/g, '[__STMB_SEQUENCE__]'],
-        [/\(\[(0+)\]\)/g, '(__STMB_SEQUENCE__)'],
-        [/\{\[(0+)\]\}/g, '{__STMB_SEQUENCE__}'],
-        [/#\[(0+)\]/g, '#__STMB_SEQUENCE__'],
-        [/\[(0+)\]/g, '__STMB_SEQUENCE__'],
-        [/\((0+)\)/g, '(__STMB_SEQUENCE__)'],
-        [/\{(0+)\}/g, '{__STMB_SEQUENCE__}'],
-        [/#(0+)/g, '#__STMB_SEQUENCE__'],
+        [/\[\[(0+)\]\]/g, '[__ARCHIVE_LORE_SEQUENCE__]'],
+        [/\(\[(0+)\]\)/g, '(__ARCHIVE_LORE_SEQUENCE__)'],
+        [/\{\[(0+)\]\}/g, '{__ARCHIVE_LORE_SEQUENCE__}'],
+        [/#\[(0+)\]/g, '#__ARCHIVE_LORE_SEQUENCE__'],
+        [/\[(0+)\]/g, '__ARCHIVE_LORE_SEQUENCE__'],
+        [/\((0+)\)/g, '(__ARCHIVE_LORE_SEQUENCE__)'],
+        [/\{(0+)\}/g, '{__ARCHIVE_LORE_SEQUENCE__}'],
+        [/#(0+)/g, '#__ARCHIVE_LORE_SEQUENCE__'],
     ];
     let rendered = titleFormat;
     for (const [pattern, replacement] of patterns) {
@@ -924,7 +917,7 @@ function extractNumberUsingFormat(title, titleFormat) {
     if (rendered === titleFormat) return extractNumberFromTitle(title);
     const regexPattern = '^' + escapeRegex(rendered)
         .replace(/\\\{\\\{[^}]+\\\}\\\}/g, '.*?')
-        .replaceAll('__STMB_SEQUENCE__', '(\\d+)') + '$';
+        .replaceAll('__ARCHIVE_LORE_SEQUENCE__', '(\\d+)') + '$';
 
     try {
         const match = withoutTitleDates(title).match(new RegExp(regexPattern));
@@ -1077,7 +1070,7 @@ function sanitizeTitle(title) {
     // Follow SillyTavern: allow all printable Unicode; strip control characters only.
     // Control chars include C0/C1 ranges: U+0000–U+001F and U+007F–U+009F
     const cleaned = String(title ?? '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim();
-    return cleaned || i18n('addlore.sanitize.fallback', 'Auto Memory');
+    return cleaned || i18n('archiveLoreUI.addlore.sanitize.fallback', 'Auto Memory');
 }
 
 /**
@@ -1085,7 +1078,7 @@ function sanitizeTitle(title) {
  * @returns {Array<string>} Array of title format options
  */
 export function getDefaultTitleFormats() {
-    const formats = DEFAULT_TITLE_FORMATS.map((fmt, idx) => i18n(`addlore.titleFormats.${idx}`, fmt));
+    const formats = DEFAULT_TITLE_FORMATS.map((fmt, idx) => i18n(`archiveLoreUI.addlore.titleFormats.${idx}`, fmt));
     return globalThis.archiveLoreFork ? [ARCHIVE_LORE_TITLE_FORMAT, ...formats] : formats;
 }
 
@@ -1099,7 +1092,7 @@ export function validateTitleFormat(format) {
     const warnings = [];
 
     if (!format || typeof format !== 'string') {
-        errors.push(i18n('addlore.titleFormat.errors.nonEmpty', 'Title format must be a non-empty string'));
+        errors.push(i18n('archiveLoreUI.addlore.titleFormat.errors.nonEmpty', 'Title format must be a non-empty string'));
         return { valid: false, errors, warnings };
     }
 
@@ -1109,7 +1102,7 @@ export function validateTitleFormat(format) {
     const controlCharsPattern = /[\u0000-\u001F\u007F-\u009F]/g;
 
     if (controlCharsPattern.test(withoutPlaceholders)) {
-        warnings.push(i18n('addlore.titleFormat.warnings.sanitization', 'Title contains characters that will be removed during sanitization'));
+        warnings.push(i18n('archiveLoreUI.addlore.titleFormat.warnings.sanitization', 'Title contains characters that will be removed during sanitization'));
     }
 
     // Check for valid placeholder syntax
@@ -1119,7 +1112,7 @@ export function validateTitleFormat(format) {
     });
 
     if (invalidPlaceholders && invalidPlaceholders.length > 0) {
-        warnings.push(i18n('addlore.titleFormat.warnings.unknownPlaceholders', 'Unknown placeholders: {{placeholders}}', { placeholders: invalidPlaceholders.join(', ') }));
+        warnings.push(i18n('archiveLoreUI.addlore.titleFormat.warnings.unknownPlaceholders', 'Unknown placeholders: {{placeholders}}', { placeholders: invalidPlaceholders.join(', ') }));
     }
 
     // Check for valid numbering patterns (accept multiple token shapes, including wrapped forms)
@@ -1137,12 +1130,12 @@ export function validateTitleFormat(format) {
         const invalidNumbering = numberingPatterns.filter(pat => !allowed.some(rx => rx.test(pat)));
 
         if (invalidNumbering.length > 0) {
-            warnings.push(i18n('addlore.titleFormat.warnings.invalidNumbering', 'Invalid numbering patterns: {{patterns}}. Use [0], [00], [000], (0), {0}, #0, #[0], ([0]), {[0]} etc.', { patterns: invalidNumbering.join(', ') }));
+            warnings.push(i18n('archiveLoreUI.addlore.titleFormat.warnings.invalidNumbering', 'Invalid numbering patterns: {{patterns}}. Use [0], [00], [000], (0), {0}, #0, #[0], ([0]), {[0]} etc.', { patterns: invalidNumbering.join(', ') }));
         }
     }
 
     if (format.length > 100) {
-        warnings.push(i18n('addlore.titleFormat.warnings.tooLong', 'Title format is very long and may be truncated'));
+        warnings.push(i18n('archiveLoreUI.addlore.titleFormat.warnings.tooLong', 'Title format is very long and may be truncated'));
     }
 
     return {
@@ -1160,7 +1153,7 @@ export function validateTitleFormat(format) {
  */
 export function previewTitle(titleFormat, sampleData = {}) {
     const defaultSampleData = {
-        extractedTitle: i18n('addlore.preview.sampleTitle', 'Sample Memory Title'),
+        extractedTitle: i18n('archiveLoreUI.addlore.preview.sampleTitle', 'Sample Memory Title'),
         metadata: {
             sceneRange: '15-23',
             characterName: 'Alice',
@@ -1168,14 +1161,14 @@ export function previewTitle(titleFormat, sampleData = {}) {
             presentCharacterNames: ['Alice', 'Clara'],
             userName: 'Bob',
             messageCount: 9,
-            profileUsed: i18n('addlore.preview.sampleProfile', 'Summary')
+            profileUsed: i18n('archiveLoreUI.addlore.preview.sampleProfile', 'Summary')
         }
     };
 
     const mockLorebookData = {
         entries: {
-            'existing1': { uid: 5, comment: '[001] - Previous Memory', stmemorybooks: true },
-            'existing2': { uid: 7, comment: '[002] - Another Memory', stmemorybooks: true }
+            'existing1': { uid: 5, comment: '[001] - Previous Memory', archiveLoreMemory: true },
+            'existing2': { uid: 7, comment: '[002] - Another Memory', archiveLoreMemory: true }
         }
     };
 
@@ -1184,13 +1177,13 @@ export function previewTitle(titleFormat, sampleData = {}) {
     try {
         return generateEntryTitle(titleFormat, mergedData, mockLorebookData);
     } catch (error) {
-        return i18n('addlore.preview.error', 'Error: {{message}}', { message: error.message });
+        return i18n('archiveLoreUI.addlore.preview.error', 'Error: {{message}}', { message: error.message });
     }
 }
 
 export function getRangeFromMemoryEntry(entry) {
-    if (typeof entry.STMB_start === 'number' && typeof entry.STMB_end === 'number') {
-        return { start: entry.STMB_start, end: entry.STMB_end };
+    if (typeof entry.ARCHIVE_LORE_start === 'number' && typeof entry.ARCHIVE_LORE_end === 'number') {
+        return { start: entry.ARCHIVE_LORE_start, end: entry.ARCHIVE_LORE_end };
     }
     return null;
 }
@@ -1208,12 +1201,12 @@ export async function getLorebookStats() {
         const lorebookName = context.chatMetadata[METADATA_KEY];
 
         if (!lorebookName) {
-            return { valid: false, error: i18n('addlore.stats.errors.noBinding', 'No lorebook bound to chat') };
+            return { valid: false, error: i18n('archiveLoreUI.addlore.stats.errors.noBinding', 'No lorebook bound to chat') };
         }
 
         const lorebookData = await loadWorldInfo(lorebookName);
         if (!lorebookData) {
-            return { valid: false, error: i18n('addlore.stats.errors.loadFailed', 'Failed to load lorebook') };
+            return { valid: false, error: i18n('archiveLoreUI.addlore.stats.errors.loadFailed', 'Failed to load lorebook') };
         }
 
         const entries = Object.values(lorebookData.entries || {});
@@ -1237,7 +1230,7 @@ export async function getLorebookStats() {
         };
 
     } catch (error) {
-        console.error(i18n('addlore.log.getStatsError', `${MODULE_NAME}: Error getting lorebook stats:`), error);
+        console.error(i18n('archiveLoreUI.addlore.log.getStatsError', `${MODULE_NAME}: Error getting lorebook stats:`), error);
         return { valid: false, error: error.message };
     }
 }
@@ -1248,33 +1241,33 @@ export async function getLorebookStats() {
  */
 function updateHighestMemoryProcessed(memoryResult) {
     try {
-        console.log(i18n('addlore.log.updateHighestCalled', `${MODULE_NAME}: updateHighestMemoryProcessed called with:`), memoryResult);
+        console.log(i18n('archiveLoreUI.addlore.log.updateHighestCalled', `${MODULE_NAME}: updateHighestMemoryProcessed called with:`), memoryResult);
 
         // Extract the end message number from the scene range
         const sceneRange = memoryResult.metadata?.sceneRange;
-        console.log(i18n('addlore.log.sceneRangeExtracted', `${MODULE_NAME}: sceneRange extracted:`), sceneRange);
+        console.log(i18n('archiveLoreUI.addlore.log.sceneRangeExtracted', `${MODULE_NAME}: sceneRange extracted:`), sceneRange);
 
         if (!sceneRange) {
-            console.warn(i18n('addlore.warn.noSceneRange', `${MODULE_NAME}: No scene range found in memory result, cannot update highest processed`));
+            console.warn(i18n('archiveLoreUI.addlore.warn.noSceneRange', `${MODULE_NAME}: No scene range found in memory result, cannot update highest processed`));
             return;
         }
 
         const rangeParts = sceneRange.split('-');
         if (rangeParts.length !== 2) {
-            console.warn(i18n('addlore.warn.invalidSceneRangeFormat', `${MODULE_NAME}: Invalid scene range format: {{range}}`, { range: sceneRange }));
+            console.warn(i18n('archiveLoreUI.addlore.warn.invalidSceneRangeFormat', `${MODULE_NAME}: Invalid scene range format: {{range}}`, { range: sceneRange }));
             return;
         }
 
         const endMessage = parseInt(rangeParts[1], 10);
         if (isNaN(endMessage)) {
-            console.warn(i18n('addlore.warn.invalidEndMessage', `${MODULE_NAME}: Invalid end message number: {{end}}`, { end: rangeParts[1] }));
+            console.warn(i18n('archiveLoreUI.addlore.warn.invalidEndMessage', `${MODULE_NAME}: Invalid end message number: {{end}}`, { end: rangeParts[1] }));
             return;
         }
 
         // Get current scene markers (which handles both single and group chats)
         const sceneMarkers = getSceneMarkers();
         if (!sceneMarkers) {
-            console.warn(i18n('addlore.warn.noSceneMarkers', `${MODULE_NAME}: Could not get scene markers to update highest processed`));
+            console.warn(i18n('archiveLoreUI.addlore.warn.noSceneMarkers', `${MODULE_NAME}: Could not get scene markers to update highest processed`));
             return;
         }
 
@@ -1286,10 +1279,10 @@ function updateHighestMemoryProcessed(memoryResult) {
         // Save the metadata (works for both group chats and single-character chats)
         saveMetadataForCurrentContext();
 
-        console.log(i18n('addlore.log.setHighest', `${MODULE_NAME}: Set highest memory processed to message {{endMessage}}`, { endMessage }));
+        console.log(i18n('archiveLoreUI.addlore.log.setHighest', `${MODULE_NAME}: Set highest memory processed to message {{endMessage}}`, { endMessage }));
 
     } catch (error) {
-        console.error(i18n('addlore.log.updateHighestError', `${MODULE_NAME}: Error updating highest memory processed:`), error);
+        console.error(i18n('archiveLoreUI.addlore.log.updateHighestError', `${MODULE_NAME}: Error updating highest memory processed:`), error);
     }
 }
 
@@ -1328,7 +1321,7 @@ export async function upsertLorebookEntriesBatch(lorebookName, lorebookData, ite
     } = options;
 
     if (!lorebookName || !lorebookData || !Array.isArray(items)) {
-        throw new Error(i18n('addlore.upsert.errors.invalidArgs', 'Invalid arguments to upsertLorebookEntriesBatch'));
+        throw new Error(i18n('archiveLoreUI.addlore.upsert.errors.invalidArgs', 'Invalid arguments to upsertLorebookEntriesBatch'));
     }
 
     if (items.some(item => item?.sidePromptHistory)) lorebookData = structuredClone(lorebookData);
@@ -1363,7 +1356,7 @@ export async function upsertLorebookEntriesBatch(lorebookName, lorebookData, ite
         if (!entry) {
             entry = createLorebookEntryAtEnd(lorebookName, lorebookData);
             if (!entry) {
-                throw new Error(i18n('addlore.upsert.errors.createFailed', 'Failed to create lorebook entry'));
+                throw new Error(i18n('archiveLoreUI.addlore.upsert.errors.createFailed', 'Failed to create lorebook entry'));
             }
 
             // Apply defaults for new entry
@@ -1434,7 +1427,7 @@ export async function upsertLorebookEntriesBatch(lorebookName, lorebookData, ite
 /**
  * Upsert a lorebook entry by title. If exists, update content and optional metadata;
  * otherwise create a new entry using provided defaults.
- * This does NOT mark entries as STMemoryBooks memories.
+ * This does NOT mark entries as ArchiveLore memories.
  *
  * @param {string} lorebookName
  * @param {Object} lorebookData
@@ -1442,7 +1435,7 @@ export async function upsertLorebookEntriesBatch(lorebookName, lorebookData, ite
  * @param {string} content
  * @param {Object} options
  * @param {Object} [options.defaults]  Defaults for new entries (vectorized, selective, order, position, etc.)
- * @param {Object} [options.metadataUpdates]  Key/value pairs to set on entry (e.g., STMB_tracker_lastMsgId)
+ * @param {Object} [options.metadataUpdates]  Key/value pairs to set on entry (e.g., ARCHIVE_LORE_tracker_lastMsgId)
  * @param {Object} [options.entryOverrides]  Fields to set/update on the entry for both create and update (e.g., constant, vectorized, preventRecursion, delayUntilRecursion, order)
  * @param {Function} [options.metadataFactory] Called after core updates with {entry, priorEntry, created}.
  * @param {boolean} [options.refreshEditor=true]
@@ -1464,7 +1457,7 @@ export async function upsertLorebookEntryByTitle(lorebookName, lorebookData, tit
     } = options;
 
     if (!lorebookName || !lorebookData || !title) {
-        throw new Error(i18n('addlore.upsert.errors.invalidArgs', 'Invalid arguments to upsertLorebookEntryByTitle'));
+        throw new Error(i18n('archiveLoreUI.addlore.upsert.errors.invalidArgs', 'Invalid arguments to upsertLorebookEntryByTitle'));
     }
 
     if (sidePromptHistory) {
@@ -1489,7 +1482,7 @@ export async function upsertLorebookEntryByTitle(lorebookName, lorebookData, tit
     if (!entry) {
         entry = createLorebookEntryAtEnd(lorebookName, lorebookData);
         if (!entry) {
-                throw new Error(i18n('addlore.upsert.errors.createFailed', 'Failed to create lorebook entry'));
+                throw new Error(i18n('archiveLoreUI.addlore.upsert.errors.createFailed', 'Failed to create lorebook entry'));
         }
         // Apply defaults for new entry
         entry.vectorized = !!defaults.vectorized;

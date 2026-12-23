@@ -12,23 +12,23 @@ import {
 } from './manualGroupLorebookPolicy.js';
 
 test('resolves explicit and legacy manual-group memory roles', () => {
-    assert.equal(getManualGroupMemoryRole({ STMB_memoryRole: 'group', STMB_canonical: false }), 'group');
-    assert.equal(getManualGroupMemoryRole({ STMB_memoryRole: 'character', STMB_canonical: true }), 'character');
-    assert.equal(getManualGroupMemoryRole({ STMB_canonical: true }), 'group');
-    assert.equal(getManualGroupMemoryRole({ STMB_canonical: false }), 'character');
+    assert.equal(getManualGroupMemoryRole({ ARCHIVE_LORE_memoryRole: 'group', ARCHIVE_LORE_canonical: false }), 'group');
+    assert.equal(getManualGroupMemoryRole({ ARCHIVE_LORE_memoryRole: 'character', ARCHIVE_LORE_canonical: true }), 'character');
+    assert.equal(getManualGroupMemoryRole({ ARCHIVE_LORE_canonical: true }), 'group');
+    assert.equal(getManualGroupMemoryRole({ ARCHIVE_LORE_canonical: false }), 'character');
     assert.equal(getManualGroupMemoryRole({}), '');
 });
 
 test('separates same-lorebook group and character consolidation streams', () => {
-    const group = { uid: 1, STMB_memoryRole: 'group' };
+    const group = { uid: 1, ARCHIVE_LORE_memoryRole: 'group' };
     const alice = {
         uid: 2,
-        STMB_memoryRole: 'character',
+        ARCHIVE_LORE_memoryRole: 'character',
         characterFilter: { names: ['alice'] },
     };
     const bob = {
         uid: 3,
-        STMB_canonical: false,
+        ARCHIVE_LORE_canonical: false,
         characterFilter: { names: ['bob'] },
     };
     const legacy = { uid: 4 };
@@ -49,7 +49,7 @@ test('separates same-lorebook group and character consolidation streams', () => 
 });
 
 test('leaves distinct lorebook streams unchanged for compatibility', () => {
-    const entries = [{ uid: 1 }, { uid: 2, STMB_canonical: false }];
+    const entries = [{ uid: 1 }, { uid: 2, ARCHIVE_LORE_canonical: false }];
     assert.deepEqual(
         filterManualGroupEntriesForRole(entries, { role: 'character', sameLorebook: false }),
         entries,
@@ -61,11 +61,11 @@ test('leaves distinct lorebook streams unchanged for compatibility', () => {
 });
 
 test('prioritizes only same-book character copies on request', () => {
-    assert.deepEqual(buildManualGroupRoleMetadata('group'), { STMB_memoryRole: 'group' });
-    assert.deepEqual(buildManualGroupRoleMetadata('character'), { STMB_memoryRole: 'character' });
+    assert.deepEqual(buildManualGroupRoleMetadata('group'), { ARCHIVE_LORE_memoryRole: 'group' });
+    assert.deepEqual(buildManualGroupRoleMetadata('character'), { ARCHIVE_LORE_memoryRole: 'character' });
     assert.deepEqual(
         buildManualGroupRoleMetadata('character', { prioritizeCharacter: true }),
-        { STMB_memoryRole: 'character', groupOverride: true },
+        { ARCHIVE_LORE_memoryRole: 'character', groupOverride: true },
     );
 });
 
@@ -88,10 +88,10 @@ test('resolves the speaking native group member from a generation snapshot', () 
 test('traces consolidated entries back to shared canonical memory numbers', () => {
     const lorebookData = {
         entries: {
-            1: { uid: 1, STMB_canonicalMemoryNumber: 7 },
-            2: { uid: 2, STMB_canonicalMemoryNumber: 8 },
-            3: { uid: 3, stmbSourceEntryUids: ['1', '2'] },
-            4: { uid: 4, stmbSourceEntryUids: ['3'] },
+            1: { uid: 1, ARCHIVE_LORE_canonicalMemoryNumber: 7 },
+            2: { uid: 2, ARCHIVE_LORE_canonicalMemoryNumber: 8 },
+            3: { uid: 3, archiveLoreSourceEntryUids: ['1', '2'] },
+            4: { uid: 4, archiveLoreSourceEntryUids: ['3'] },
         },
     };
     assert.deepEqual(getEntrySourceCanonicalNumbers(lorebookData.entries[4], lorebookData), [7, 8]);

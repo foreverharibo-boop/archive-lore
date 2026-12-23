@@ -27,16 +27,16 @@ export function getSceneMarkers() {
     if (!chatMetadata) {
         return { sceneStart: null, sceneEnd: null };
     }
-    if (!chatMetadata.STMemoryBooks) {
-        chatMetadata.STMemoryBooks = {};
+    if (!chatMetadata.ArchiveLore) {
+        chatMetadata.ArchiveLore = {};
     }
 
     // Always sync from currentSceneState to ensure immediate consistency
     // This handles the case where metadata hasn't been persisted yet due to debouncing
-    chatMetadata.STMemoryBooks.sceneStart = currentSceneState.start ?? chatMetadata.STMemoryBooks.sceneStart ?? null;
-    chatMetadata.STMemoryBooks.sceneEnd = currentSceneState.end ?? chatMetadata.STMemoryBooks.sceneEnd ?? null;
+    chatMetadata.ArchiveLore.sceneStart = currentSceneState.start ?? chatMetadata.ArchiveLore.sceneStart ?? null;
+    chatMetadata.ArchiveLore.sceneEnd = currentSceneState.end ?? chatMetadata.ArchiveLore.sceneEnd ?? null;
 
-    return chatMetadata.STMemoryBooks;
+    return chatMetadata.ArchiveLore;
 }
 
 /**
@@ -193,9 +193,9 @@ export function handleMessageDeletion(deletion, settings) {
             const cleared = (oldStart != null && newStart == null) || (oldEnd != null && newEnd == null);
             toastr.warning(
                 cleared
-                    ? translate('Scene marker cleared due to message deletion.', 'STMemoryBooks_Toast_SceneMarkerCleared')
-                    : translate('Scene markers adjusted due to message deletion.', 'STMemoryBooks_Toast_SceneMarkersAdjusted'),
-                'STMemoryBooks',
+                    ? translate('Scene marker cleared due to message deletion.', 'ArchiveLore_Toast_SceneMarkerCleared')
+                    : translate('Scene markers adjusted due to message deletion.', 'ArchiveLore_Toast_SceneMarkersAdjusted'),
+                'ArchiveLore',
             );
         }
     }
@@ -248,16 +248,16 @@ export async function getSceneData({ includeHiddenMessages = false } = {}) {
             estimatedTokens
         };
     } catch (e) {
-        console.warn('STMemoryBooks-SceneManager: getSceneData failed:', e);
+        console.warn('ArchiveLore-SceneManager: getSceneData failed:', e);
         try {
             const msg = e?.message || '';
             if (msg.includes('No visible messages')) {
                 toastr?.error?.(
                     translate(
                         'The selected range contains only hidden messages. Run /unhide X-Y for that range in chat, then collect again.',
-                        'STMemoryBooks_NoVisibleMessages'
+                        'ArchiveLore_NoVisibleMessages'
                     ),
-                    'STMemoryBooks',
+                    'ArchiveLore',
                     {
                         timeOut: 0,
                         extendedTimeOut: 0,

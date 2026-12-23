@@ -603,8 +603,8 @@ test('server exposes repeated empty question plans as errors instead of complete
 test('server and relay exclude private side records before core preparation and retrieval',async t=>{
     const f=fixture(t);atomic(f.book,{entries:{
         0:{uid:0,constant:true,content:'PUBLIC core.'},
-        1:{uid:1,constant:true,content:'PRIVATE core.',STMB_sidePromptHistory:{templateKey:'private'}},
-        2:{uid:2,content:'PRIVATE search.',STMB_sidePromptRegeneration:{templateKey:'private'}},
+        1:{uid:1,constant:true,content:'PRIVATE core.',ARCHIVE_LORE_sidePromptHistory:{templateKey:'private'}},
+        2:{uid:2,content:'PRIVATE search.',ARCHIVE_LORE_sidePromptRegeneration:{templateKey:'private'}},
         3:{uid:3,content:'PUBLIC hospital memory.'},
     }});
     const input=f.input();Object.assign(input.settings,{mode:'embedding',serverEnabled:true,relayEnabled:true,excludedSidePromptKeys:['private']});

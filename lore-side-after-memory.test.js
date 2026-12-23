@@ -23,7 +23,7 @@ function harness({queued=true, fork=true, after=[], intervals=[], set=false, ena
   hasActiveStmbJobs:()=>jobs.length>0,getStmbChatKey:()=> 'origin',
   getCurrentStmbChatRef:()=>({fileName:'currently-open-chat'}),
   chat:Array.from({length:20},(_,id)=>({mes:`text ${id}`})),
-  getSidePromptLastMessageId:(tpl,row)=>row?.[`STMB_sp_${tpl.key}_lastMsgId`] ?? -1,
+  getSidePromptLastMessageId:(tpl,row)=>row?.[`ARCHIVE_LORE_sp_${tpl.key}_lastMsgId`] ?? -1,
   countVisibleMessagesSince:(last,end)=>end-last,
   compileRange:async(start,end)=>({metadata:{sceneStart:start,sceneEnd:end},messages:Array.from({length:end-start+1},(_,i)=>({id:start+i}))}),
   getStmbStopEpoch:()=>1, __st_t_tag:s=>s.join(''),
@@ -32,7 +32,7 @@ function harness({queued=true, fork=true, after=[], intervals=[], set=false, ena
   sideAutoEnabled,filterAutomaticSidePromptSetItems,
   getSceneMarkers:()=>({archiveLoreSideAfterMemoryEnabled:enabled}),
   createStmbInFlightTask:()=>{tasks++;return {epoch:1,finish(){}};},throwIfStmbStopped(){},
-  getCurrentMemoryBooksContext:()=>({}),extension_settings:{STMemoryBooks:{moduleSettings:{showNotifications:false}}},
+  getCurrentMemoryBooksContext:()=>({}),extension_settings:{ArchiveLore:{moduleSettings:{showNotifications:false}}},
   resolveAutomaticSidePromptSet:()=>({setKey:set?'set':''}),
   resolveSetItemsForRun:async()=>({set:{key:'set'},skipped:[],runnable:[...new Set([...after,...intervals])].map(tpl=>({tpl,baseTpl:tpl,runtimeMacros:{},item:{id:tpl.key}}))}),
   getAutomaticSetSkippedItems:()=>[],logSkippedSetItems(){},summarizeMissingSetMacros:()=>[],
@@ -95,7 +95,7 @@ for (const queued of [true, false]) test(`split collection runs history every ch
 
 for(const queued of [false,true])for(const enabled of [false,true])test(`Archive collection uses its receipt without side completion/queue toasts (queue=${queued}, notifications=${enabled})`,async()=>{
  const h=harness({queued,after:[template('one',0,true),template('two',0,true)]});let summary;
- h.scope.extension_settings.STMemoryBooks.moduleSettings.showNotifications=enabled;
+ h.scope.extension_settings.ArchiveLore.moduleSettings.showNotifications=enabled;
  await h.scope.runAfterMemory(sceneFixture().scene,null,{parentJobId:'memory',onSummary:value=>summary=value});
  assert.deepEqual(h.notices,[]);assert.deepEqual(h.errors,[]);
  assert.equal(queued?h.jobs.length:h.saves.length,2);
@@ -106,7 +106,7 @@ for(const queued of [false,true])for(const enabled of [false,true])test(`Archive
 test('Archive retry queue reports pending work without a second notification',async()=>{
  const h=harness();let summary;
  h.scope.structuredClone=structuredClone;
- h.scope.extension_settings.STMemoryBooks.moduleSettings.showNotifications=true;
+ h.scope.extension_settings.ArchiveLore.moduleSettings.showNotifications=true;
  await h.scope.runAfterMemory(sceneFixture().scene,null,{parentJobId:'memory',retryJobSnapshots:[{type:'sidePrompt',id:'old'}],onSummary:value=>summary=value});
  assert.equal(h.jobs.length,1);assert.equal(h.jobs[0].parentJobId,'memory');
  assert.equal(summary.pending,true);assert.deepEqual(h.notices,[]);assert.deepEqual(h.errors,[]);
@@ -114,7 +114,7 @@ test('Archive retry queue reports pending work without a second notification',as
 
 test('standalone Memory Books keeps its side completion notifications',async()=>{
  const h=harness({fork:false,queued:false,after:[template('one',0,true)]});
- h.scope.extension_settings.STMemoryBooks.moduleSettings.showNotifications=true;
+ h.scope.extension_settings.ArchiveLore.moduleSettings.showNotifications=true;
  await h.scope.runAfterMemory(sceneFixture().scene);
  assert.deepEqual(h.notices.map(n=>n[0]),['success','info']);assert.deepEqual(h.errors,[]);
 });

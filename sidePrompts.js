@@ -13,7 +13,8 @@ import { sideAutoEnabled } from './lore-native-side-toggle.js';
 
 import { chat } from '../../../../script.js';
 import { extension_settings, getContext } from '../../../extensions.js';
-import { loadWorldInfo, world_names } from '../../../world-info.js';
+import {world_names} from '../../../world-info.js';
+import {loadWorldInfo} from './lore-world-info.js';
 import { toReadableText } from './chatcompile.js';
 import { compileMessageRange } from './messageRange.js';
 import { getCurrentApiInfo, getUIModelSettings, getCurrentMemoryBooksContext, normalizeCompletionSource, resolveEffectiveConnectionFromProfile, createStmbInFlightTask, isStmbStopError, getStmbStopEpoch, throwIfStmbStopped } from './utils.js';
@@ -44,14 +45,14 @@ import {
 import { buildSidePromptHistoryRequest, resolveSidePromptHistory } from './sidePromptHistory.js';
 
 
-const MODULE_NAME = 'STMemoryBooks-SidePrompts';
+const MODULE_NAME = 'ArchiveLore-SidePrompts';
 let hasShownSidePromptRangeTip = false;
-export const STMB_SIDE_PROMPT_TITLE_SUFFIX = ' (STMB SidePrompt)';
+export const ARCHIVE_LORE_SIDE_PROMPT_TITLE_SUFFIX = ' (STMB SidePrompt)';
 
 function reportSidePromptHistoryConflict(err, name) {
     if (err?.type !== 'StmbSidePromptHistoryConflict') return false;
     console.warn(`${MODULE_NAME}: Side prompt history unresolved for "${name}":`, err);
-    toastr.error(translate('Side-prompt history is ambiguous. No changes were saved.', 'STMemoryBooks_SidePromptHistoryConflict'), 'STMemoryBooks', { preventDuplicates: true });
+    toastr.error(translate('Side-prompt history is ambiguous. No changes were saved.', 'ArchiveLore_SidePromptHistoryConflict'), 'ArchiveLore', { preventDuplicates: true });
     return true;
 }
 
@@ -75,9 +76,9 @@ async function requireLorebookStrict() {
 
     if (!validation?.valid || !validation?.data || !validation?.name) {
         if (!validation?.handled && validation?.error) {
-            toastr.error(validation.error, 'STMemoryBooks');
+            toastr.error(validation.error, 'ArchiveLore');
         }
-        throw new Error(validation?.error || translate('No valid lorebook available.', 'STMemoryBooks_Error_NoValidLorebookAvailable'));
+        throw new Error(validation?.error || translate('No valid lorebook available.', 'ArchiveLore_Error_NoValidLorebookAvailable'));
     }
 
     return { name: validation.name, data: validation.data };
@@ -167,39 +168,39 @@ function buildPrompt(templatePrompt, priorContent, compiledScene, responseFormat
     if (priorContent && String(priorContent).trim()) {
         parts.push(`\n${translate(
             '=== PRIOR ENTRY ===',
-            'STMemoryBooks_PromptFrame_SidePriorEntryStart',
+            'ArchiveLore_PromptFrame_SidePriorEntryStart',
         )}\n`);
         parts.push(String(priorContent));
     }
     if (Array.isArray(previousSummaries) && previousSummaries.length > 0) {
         parts.push(`\n${translate(
             '=== PREVIOUS SCENE CONTEXT (DO NOT PROCESS) ===',
-            'STMemoryBooks_PromptFrame_SidePreviousContextStart',
+            'ArchiveLore_PromptFrame_SidePreviousContextStart',
         )}\n`);
         parts.push(`${translate(
             'These are previous memories for context only. Do NOT include them in your new output.',
-            'STMemoryBooks_PromptFrame_SidePreviousContextInstruction',
+            'ArchiveLore_PromptFrame_SidePreviousContextInstruction',
         )}\n\n`);
         previousSummaries.forEach((m, i) => {
             parts.push(`${tr(
-                'STMemoryBooks_PromptFrame_ContextLabel',
+                'ArchiveLore_PromptFrame_ContextLabel',
                 'Context {{number}} - {{title}}:',
                 {
                     number: i + 1,
-                    title: m.title || translate('Memory', 'STMemoryBooks_Compaction_TypeMemory'),
+                    title: m.title || translate('Memory', 'ArchiveLore_Compaction_TypeMemory'),
                 },
             )}\n`);
             parts.push(`${m.content || ''}\n`);
             if (Array.isArray(m.keywords) && m.keywords.length) {
                 parts.push(
-                    `${translate('Keywords', 'STMemoryBooks_PromptFrame_KeywordsLabel')}: ${m.keywords.join(', ')}\n`,
+                    `${translate('Keywords', 'ArchiveLore_PromptFrame_KeywordsLabel')}: ${m.keywords.join(', ')}\n`,
                 );
             }
             parts.push('\n');
         });
         parts.push(`${translate(
             '=== END PREVIOUS SCENE CONTEXT ===',
-            'STMemoryBooks_PromptFrame_SidePreviousContextEnd',
+            'ArchiveLore_PromptFrame_SidePreviousContextEnd',
         )}\n`);
     }
     if (globalThis.archiveLoreFork && writeMode !== 'refresh') parts.push('\n' + SIDE_UPDATE_RULES);
@@ -208,13 +209,13 @@ function buildPrompt(templatePrompt, priorContent, compiledScene, responseFormat
     const sceneText = compiledScene ? toReadableText(compiledScene) : '';
     parts.push(`\n${translate(
         '=== SCENE TEXT ===',
-        'STMemoryBooks_PromptFrame_SideSceneTextStart',
+        'ArchiveLore_PromptFrame_SideSceneTextStart',
     )}\n`);
     parts.push(sceneText);
     if (responseFormat && String(responseFormat).trim()) {
         parts.push(`\n${translate(
             '=== RESPONSE FORMAT ===',
-            'STMemoryBooks_PromptFrame_SideResponseFormatStart',
+            'ArchiveLore_PromptFrame_SideResponseFormatStart',
         )}\n`);
         parts.push(applySidePromptMacros(responseFormat, runtimeMacros).trim());
     }
@@ -223,13 +224,13 @@ function buildPrompt(templatePrompt, priorContent, compiledScene, responseFormat
 
     // Apply the same explicit outgoing regex selection flow used by memories.
     try {
-        const useRegex = !!(extension_settings?.STMemoryBooks?.moduleSettings?.useRegex);
-        const selectedKeys = extension_settings?.STMemoryBooks?.moduleSettings?.selectedRegexOutgoing;
+        const useRegex = !!(extension_settings?.ArchiveLore?.moduleSettings?.useRegex);
+        const selectedKeys = extension_settings?.ArchiveLore?.moduleSettings?.selectedRegexOutgoing;
         if (useRegex && Array.isArray(selectedKeys) && selectedKeys.length > 0) {
             return applySelectedRegex(finalPrompt, selectedKeys, { throwOnError: true });
         }
     } catch (e) {
-        console.warn('STMemoryBooks: sideprompt outgoing regex application failed', e);
+        console.warn('ArchiveLore: sideprompt outgoing regex application failed', e);
         throw e;
     }
 
@@ -271,7 +272,7 @@ async function runLLM(prompt, overrides = null, options = {}) {
     const extra = (overrides && typeof overrides.extra === 'object' && overrides.extra)
         ? { ...overrides.extra }
         : {};
-    const stmbMaxTokensRaw = simpleSettings(extension_settings?.STMemoryBooks)?.moduleSettings?.maxTokens;
+    const stmbMaxTokensRaw = simpleSettings(extension_settings?.ArchiveLore)?.moduleSettings?.maxTokens;
     const stmbMaxTokens = Number.parseInt(stmbMaxTokensRaw, 10);
     if (extra.max_tokens == null && extra.max_completion_tokens == null) {
         if (Number.isFinite(stmbMaxTokens) && stmbMaxTokens > 0) {
@@ -301,13 +302,13 @@ async function runLLM(prompt, overrides = null, options = {}) {
     // Apply the same explicit incoming regex selection flow used by memories.
     let output = text || '';
     try {
-        const useRegex = !!(extension_settings?.STMemoryBooks?.moduleSettings?.useRegex);
-        const selectedKeys = extension_settings?.STMemoryBooks?.moduleSettings?.selectedRegexIncoming;
+        const useRegex = !!(extension_settings?.ArchiveLore?.moduleSettings?.useRegex);
+        const selectedKeys = extension_settings?.ArchiveLore?.moduleSettings?.selectedRegexIncoming;
         if (useRegex && Array.isArray(selectedKeys) && selectedKeys.length > 0) {
             output = applySelectedRegex(output, selectedKeys);
         }
     } catch (e) {
-        console.warn('STMemoryBooks: sideprompt incoming regex application failed', e);
+        console.warn('ArchiveLore: sideprompt incoming regex application failed', e);
     }
 
     if (overrides?.sideWriteMode === 'append') {
@@ -340,7 +341,7 @@ export function resolveSidePromptConnection(profile = null, options = {}) {
             return { api, model, temperature, endpoint, apiKey, connectionProfileId, reverseProxy, extra, useChatCompletionService, chatCompletionPreset, archiveLoreConnectionProfileId: profile?.archiveLoreConnectionProfileId || "" };
         }
 
-        const settings = extension_settings?.STMemoryBooks;
+        const settings = extension_settings?.ArchiveLore;
         const profiles = settings?.profiles || [];
         let idxOverride = options && Number.isFinite(options.overrideProfileIndex) ? Number(options.overrideProfileIndex) : null;
 
@@ -516,13 +517,13 @@ function makeUpsertParamsFromLorebook(lbs, runtimeMacros = {}) {
 }
 
 function getSidePromptTitleSuffix() {
-    return STMB_SIDE_PROMPT_TITLE_SUFFIX;
+    return ARCHIVE_LORE_SIDE_PROMPT_TITLE_SUFFIX;
 }
 
 export function isSidePromptEntryTitle(title) {
     if (typeof title !== 'string') return false;
     const clean = title.trimEnd();
-    return clean.endsWith(STMB_SIDE_PROMPT_TITLE_SUFFIX)
+    return clean.endsWith(ARCHIVE_LORE_SIDE_PROMPT_TITLE_SUFFIX)
         || clean.endsWith(' (STMB Plotpoints)')
         || clean.endsWith(' (STMB Scoreboard)')
         || clean.endsWith(' (STMB Tracker)');
@@ -553,7 +554,7 @@ function getSidePromptHistory(tpl, runtimeMacros = {}, fallbackKinds = [], chatR
         chatId,
         groupId: String(chatRef?.groupId || ''),
     };
-    return buildSidePromptHistoryRequest(tpl, extension_settings?.STMemoryBooks, sceneContext, titleBase,
+    return buildSidePromptHistoryRequest(tpl, extension_settings?.ArchiveLore, sceneContext, titleBase,
         getSidePromptLookupTitles(tpl, runtimeMacros, fallbackKinds));
 }
 
@@ -580,8 +581,8 @@ function getHighestProcessedMessageBaseline() {
 }
 
 function getSidePromptLastMessageId(tpl, existingEntry) {
-    const rawLastMsgId = existingEntry?.[`STMB_sp_${tpl.key}_lastMsgId`]
-        ?? existingEntry?.STMB_score_lastMsgId ?? existingEntry?.STMB_tracker_lastMsgId;
+    const rawLastMsgId = existingEntry?.[`ARCHIVE_LORE_sp_${tpl.key}_lastMsgId`]
+        ?? existingEntry?.ARCHIVE_LORE_score_lastMsgId ?? existingEntry?.ARCHIVE_LORE_tracker_lastMsgId;
     const storedLastMsgId = rawLastMsgId == null ? NaN : Number(rawLastMsgId);
 
     if (Number.isFinite(storedLastMsgId)) {
@@ -630,7 +631,7 @@ async function prepareSidePromptRun({
     conn.sidePriorContent = prior;
     if (priorContentOverride === undefined) sidePromptHistory.expectedPriorContent = prior;
 
-    const chosenProfile=extension_settings.STMemoryBooks?.profiles?.[extension_settings.STMemoryBooks?.defaultProfile || 0];
+    const chosenProfile=extension_settings.ArchiveLore?.profiles?.[extension_settings.ArchiveLore?.defaultProfile || 0];
     if(!conn.archiveLoreConnectionProfileId && chosenProfile?.archiveLoreConnectionProfileId)conn.archiveLoreConnectionProfileId=chosenProfile.archiveLoreConnectionProfileId;
     return { unifiedTitle, sidePromptHistory, existing, prior, finalPrompt, conn };
 }
@@ -666,10 +667,10 @@ export async function prepareSidePromptRegenerationRun({ snapshot, compiledScene
     let tpl = await getTemplate(snapshot?.templateKey);
     if (!tpl) {
         const error = new Error('The side-prompt template used for this run no longer exists.');
-        error.code = 'STMB_SIDE_PROMPT_TEMPLATE_MISSING';
+        error.code = 'ARCHIVE_LORE_SIDE_PROMPT_TEMPLATE_MISSING';
         throw error;
     }
-    const settings = extension_settings?.STMemoryBooks;
+    const settings = extension_settings?.ArchiveLore;
     const mode = simpleMode(settings);
     if (mode.enabled && tpl.archiveLoreBuiltin?.id) {
         const runtimeSettings = {...settings, moduleSettings: {...settings.moduleSettings,
@@ -703,7 +704,7 @@ export async function generateSidePromptFromSnapshot({ snapshot, compiledScene, 
     const content = await runLLM(prepared.finalPrompt, prepared.conn, { signal });
     if (!content || !String(content).trim()) {
         const error = new Error('The regenerated side prompt was blank.');
-        error.code = 'STMB_SIDE_PROMPT_REGENERATION_BLANK';
+        error.code = 'ARCHIVE_LORE_SIDE_PROMPT_REGENERATION_BLANK';
         throw error;
     }
     return { content: prepared.conn?.sideWriteMode === 'append' ? String(content) : String(content).trim(), template: prepared.template };
@@ -732,11 +733,11 @@ function ensureSidePromptTextNotBlank(text, tpl, trigger) {
     });
     toastr.error(
         tr(
-            'STMemoryBooks_Toast_SidePromptBlankNotSaved',
+            'ArchiveLore_Toast_SidePromptBlankNotSaved',
             'SidePrompt "{{name}}" returned blank content. No changes were saved.',
             { name },
         ),
-        'STMemoryBooks',
+        'ArchiveLore',
     );
     return false;
 }
@@ -761,7 +762,7 @@ async function resolveSidePromptPreview({
     unifiedTitle = null,
 }) {
     let textToSave = initialText;
-    const settings = extension_settings?.STMemoryBooks;
+    const settings = extension_settings?.ArchiveLore;
     if (tpl?.settings?.archiveLoreSimple || !settings?.moduleSettings?.showMemoryPreviews) {
         return { approved: true, text: textToSave };
     }
@@ -918,7 +919,7 @@ async function executeQueuedSidePromptJob(job, context) {
     if (!ensureSidePromptTextNotBlank(text, tpl, payload.trigger || 'queued')) {
         throw new Error('Blank side prompt response');
     }
-    if (!tpl?.settings?.archiveLoreSimple && extension_settings?.STMemoryBooks?.moduleSettings?.showMemoryPreviews) {
+    if (!tpl?.settings?.archiveLoreSimple && extension_settings?.ArchiveLore?.moduleSettings?.showMemoryPreviews) {
         const approval = await awaitStmbJobApproval(
             context,
             {
@@ -975,10 +976,10 @@ async function executeQueuedSidePromptJob(job, context) {
                 entryOverrides: payload.entryOverrides,
                 sidePromptHistory: payload.sidePromptHistory,
                 metadataUpdates: {
-                    [`STMB_sp_${tpl.key}_lastMsgId`]: payload.compiledScene?.metadata?.sceneEnd ?? null,
-                    [`STMB_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
-                    STMB_tracker_lastMsgId: payload.compiledScene?.metadata?.sceneEnd ?? null,
-                    STMB_tracker_lastRunAt: new Date().toISOString(),
+                    [`ARCHIVE_LORE_sp_${tpl.key}_lastMsgId`]: payload.compiledScene?.metadata?.sceneEnd ?? null,
+                    [`ARCHIVE_LORE_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
+                    ARCHIVE_LORE_tracker_lastMsgId: payload.compiledScene?.metadata?.sceneEnd ?? null,
+                    ARCHIVE_LORE_tracker_lastRunAt: new Date().toISOString(),
                 },
                 metadataFactory: createSidePromptRegenerationMetadataFactory(
                     tpl,
@@ -1058,7 +1059,7 @@ async function executeQueuedSidePromptBatchJob(job, context) {
             continue;
         }
 
-        if (!tpl?.settings?.archiveLoreSimple && extension_settings?.STMemoryBooks?.moduleSettings?.showMemoryPreviews) {
+        if (!tpl?.settings?.archiveLoreSimple && extension_settings?.ArchiveLore?.moduleSettings?.showMemoryPreviews) {
             const approval = await awaitStmbJobApproval(
                 context,
                 {
@@ -1113,10 +1114,10 @@ async function executeQueuedSidePromptBatchJob(job, context) {
             entryOverrides: item.entryOverrides,
             sidePromptHistory: item.sidePromptHistory,
             metadataUpdates: {
-                [`STMB_sp_${tpl.key}_lastMsgId`]: compiledScene?.metadata?.sceneEnd ?? null,
-                [`STMB_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
-                STMB_tracker_lastMsgId: compiledScene?.metadata?.sceneEnd ?? null,
-                STMB_tracker_lastRunAt: new Date().toISOString(),
+                [`ARCHIVE_LORE_sp_${tpl.key}_lastMsgId`]: compiledScene?.metadata?.sceneEnd ?? null,
+                [`ARCHIVE_LORE_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
+                ARCHIVE_LORE_tracker_lastMsgId: compiledScene?.metadata?.sceneEnd ?? null,
+                ARCHIVE_LORE_tracker_lastRunAt: new Date().toISOString(),
             },
             metadataFactory: createSidePromptRegenerationMetadataFactory(
                 tpl,
@@ -1196,7 +1197,7 @@ function parseManualRange(range) {
  */
 export async function runAfterMemory(compiledScene, profile = null, options = {}) {
     if (globalThis.archiveLoreFork && isGroupChatContext(options.sceneContext || compiledScene?.metadata || getContext())) return;
-    const simple = simpleMode(options.settings || extension_settings?.STMemoryBooks).enabled;
+    const simple = simpleMode(options.settings || extension_settings?.ArchiveLore).enabled;
     const afterEnabled = simple || sideAutoEnabled(options.sceneMarkers || getSceneMarkers());
     if (!afterEnabled) return 0;
     const parentTask = createStmbInFlightTask('SidePrompts:onAfterMemory');
@@ -1228,7 +1229,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 if (queuedJob) queued++;
             }
             if (!globalThis.archiveLoreFork && queued > 0) {
-                toastr.info(__st_t_tag`Side Prompts after memory queued: ${queued}.`, 'STMemoryBooks');
+                toastr.info(__st_t_tag`Side Prompts after memory queued: ${queued}.`, 'ArchiveLore');
             }
             summaryPending = queued > 0;
             return queued;
@@ -1237,7 +1238,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
         const sceneContext = options.sceneContext || getCurrentMemoryBooksContext();
         const sceneMarkers = options.sceneMarkers || getSceneMarkers() || {};
         const moduleSettings = options.settings?.moduleSettings
-            || extension_settings?.STMemoryBooks?.moduleSettings
+            || extension_settings?.ArchiveLore?.moduleSettings
             || {};
         const { setKey: selectedSetKey } = resolveAutomaticSidePromptSet(
             sceneMarkers,
@@ -1246,7 +1247,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
         );
         let runItems = [];
         if (simple) {
-            runItems = simpleSideItems(options.settings || extension_settings?.STMemoryBooks, await listTemplates(), translate);
+            runItems = simpleSideItems(options.settings || extension_settings?.ArchiveLore, await listTemplates(), translate);
         } else if (selectedSetKey) {
             const resolvedSet = await resolveSetItemsForRun(selectedSetKey, {}, { allowUnresolved: false });
             const skipped = getAutomaticSetSkippedItems(resolvedSet.skipped, 'onAfterMemory');
@@ -1254,7 +1255,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
             if (!resolvedSet.set) {
                 summaryFailed++;
                 summaryFailures.push({name: selectedSetKey, message: '선택한 사이드 세트를 찾을 수 없습니다.'});
-                toastr.warning(translate('Selected side prompt set was not found. No after-memory side prompts were run.', 'STMemoryBooks_SidePromptSetMissingNoFallback'), 'STMemoryBooks');
+                toastr.warning(translate('Selected side prompt set was not found. No after-memory side prompts were run.', 'ArchiveLore_SidePromptSetMissingNoFallback'), 'ArchiveLore');
                 return;
             }
             const missingMacros = summarizeMissingSetMacros(skipped);
@@ -1263,11 +1264,11 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 summaryFailures.push(...skipped.map(item => ({name: item.tpl?.name || item.item?.promptKey || '사이드 항목', message: `실행에 필요한 설정을 확인해 주세요: ${(item.missingRuntimeMacros || [item.reason]).join(', ')}`})));
                 toastr.warning(
                     tr(
-                        'STMemoryBooks_SidePromptSetSkippedUnresolvedMacros',
+                        'ArchiveLore_SidePromptSetSkippedUnresolvedMacros',
                         'Skipped side prompt set items with unresolved macros: {{macros}}.',
                         { macros: missingMacros.join(', ') },
                     ),
-                    'STMemoryBooks',
+                    'ArchiveLore',
                 );
             }
             runItems = afterEnabled ? filterAutomaticSidePromptSetItems(resolvedSet.runnable, 'onAfterMemory') : [];
@@ -1290,7 +1291,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
         // Determine default connection to use for side prompts
         const defaultOverrides = resolveSidePromptConnection(profile);
         console.debug(`${MODULE_NAME}: runAfterMemory default overrides api=${defaultOverrides.api} model=${defaultOverrides.model} temp=${defaultOverrides.temperature}`);
-        const settings = extension_settings?.STMemoryBooks;
+        const settings = extension_settings?.ArchiveLore;
         const refreshEditor = true;
         // Archive reports the whole collection, including these side jobs, in
         // one completion dialog. Retain failures below, not per-item/total toasts.
@@ -1367,7 +1368,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 queued++;
             }
             if (queued > 0 && showNotifications) {
-                toastr.info(__st_t_tag`Side Prompts after memory queued: ${queued}.`, 'STMemoryBooks');
+                toastr.info(__st_t_tag`Side Prompts after memory queued: ${queued}.`, 'ArchiveLore');
             }
             summaryPending = queued > 0;
             return queued;
@@ -1500,8 +1501,8 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                         entryOverrides,
                         sidePromptHistory: r.sidePromptHistory,
                         metadataUpdates: {
-                            ...(globalThis.archiveLoreFork ? { [`STMB_sp_${tpl.key}_lastMsgId`]: (r.runItem.compiledScene || compiledScene).metadata.sceneEnd } : {}),
-                            [`STMB_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
+                            ...(globalThis.archiveLoreFork ? { [`ARCHIVE_LORE_sp_${tpl.key}_lastMsgId`]: (r.runItem.compiledScene || compiledScene).metadata.sceneEnd } : {}),
+                            [`ARCHIVE_LORE_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
                         },
                         metadataFactory: createSidePromptRegenerationMetadataFactory(
                             tpl,
@@ -1527,7 +1528,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                     for (const name of group.names) {
                         results.push({ name, ok: true });
                         if (showNotifications) {
-                            toastr.success(__st_t_tag`SidePrompt "${name}" updated.`, 'STMemoryBooks');
+                            toastr.success(__st_t_tag`SidePrompt "${name}" updated.`, 'ArchiveLore');
                         }
                         console.log(`${MODULE_NAME}: SidePrompt success`, {
                             trigger: 'onAfterMemory',
@@ -1538,7 +1539,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 } catch (saveErr) {
                     if (isStmbStopError(saveErr)) {summaryInterrupted=true;return;}
                     console.error(`${MODULE_NAME}: Wave save failed:`, saveErr);
-                    toastr.error(translate('Failed to save SidePrompt updates for this wave', 'STMemoryBooks_Toast_FailedToSaveWave'), 'STMemoryBooks');
+                    toastr.error(translate('Failed to save SidePrompt updates for this wave', 'ArchiveLore_Toast_FailedToSaveWave'), 'ArchiveLore');
                     // Mark these as failed since they were not persisted
                     for (const name of group.names) {
                         results.push({ name, ok: false, error: saveErr });
@@ -1560,9 +1561,9 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 return `${names}${more}`;
             };
             if (failCount === 0) {
-                toastr.info(__st_t_tag`Side Prompts after memory: ${okCount} succeeded. ${summarize(succeeded)}`, 'STMemoryBooks');
+                toastr.info(__st_t_tag`Side Prompts after memory: ${okCount} succeeded. ${summarize(succeeded)}`, 'ArchiveLore');
             } else {
-                toastr.warning(__st_t_tag`Side Prompts after memory: ${okCount} succeeded, ${failCount} failed. ${failCount ? 'Failed: ' + summarize(failed) : ''}`, 'STMemoryBooks');
+                toastr.warning(__st_t_tag`Side Prompts after memory: ${okCount} succeeded, ${failCount} failed. ${failCount ? 'Failed: ' + summarize(failed) : ''}`, 'ArchiveLore');
             }
         }
     } catch (outer) {
@@ -1583,7 +1584,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
 
 /**
  * Unified manual side prompt runner
- * Usage: /sideprompt "Name" {{macro}}="value" [X-Y]
+ * Usage: /archive-lore-sideprompt "Name" {{macro}}="value" [X-Y]
  */
 export async function runSidePrompt(args, options = {}) {
     if (globalThis.archiveLoreFork) assertSoloChat(getContext());
@@ -1595,18 +1596,18 @@ export async function runSidePrompt(args, options = {}) {
             ? { name: selectedTemplate?.name, runtimeMacros: {} }
             : parseSidePromptCommandInput(args);
         if (parsed.error || !parsed.name) {
-            toastr.error(translate('SidePrompt name not provided. Usage: /sideprompt "Name" {{macro}}="value" [X-Y]', 'STMemoryBooks_Toast_SidePromptNameNotProvided'), 'STMemoryBooks');
+            toastr.error(translate('SidePrompt name not provided. Usage: /archive-lore-sideprompt "Name" {{macro}}="value" [X-Y]', 'ArchiveLore_Toast_SidePromptNameNotProvided'), 'ArchiveLore');
             return '';
         }
         const { name, range, runtimeMacros } = parsed;
 
         const tpl = selectedTemplate || await findTemplateByName(name);
         if (!tpl) {
-            toastr.error(translate('SidePrompt template not found. Check name.', 'STMemoryBooks_Toast_SidePromptNotFound'), 'STMemoryBooks');
+            toastr.error(translate('SidePrompt template not found. Check name.', 'ArchiveLore_Toast_SidePromptNotFound'), 'ArchiveLore');
             return '';
         }
         if (!tpl.enabled) {
-            toastr.info('전원을 켠 뒤 실행해 주세요.', 'STMemoryBooks');
+            toastr.info('전원을 켠 뒤 실행해 주세요.', 'ArchiveLore');
             return '';
         }
 
@@ -1615,8 +1616,8 @@ export async function runSidePrompt(args, options = {}) {
         if (missingRuntimeMacros.length > 0) {
             const usageMacros = requiredRuntimeMacros.map(token => `${token}="value"`).join(' ');
             toastr.error(
-                __st_t_tag`SidePrompt "${tpl.name}" requires: ${missingRuntimeMacros.join(', ')}. Usage: /sideprompt "${tpl.name}" ${usageMacros} [X-Y]`,
-                'STMemoryBooks',
+                __st_t_tag`SidePrompt "${tpl.name}" requires: ${missingRuntimeMacros.join(', ')}. Usage: /archive-lore-sideprompt "${tpl.name}" ${usageMacros} [X-Y]`,
+                'ArchiveLore',
             );
             return '';
         }
@@ -1625,7 +1626,7 @@ export async function runSidePrompt(args, options = {}) {
 
         const currentLast = chat.length - 1;
         if (currentLast < 0) {
-            toastr.error(translate('No messages available.', 'STMemoryBooks_Toast_NoMessagesAvailable'), 'STMemoryBooks');
+            toastr.error(translate('No messages available.', 'ArchiveLore_Toast_NoMessagesAvailable'), 'ArchiveLore');
             return '';
         }
 
@@ -1634,25 +1635,25 @@ export async function runSidePrompt(args, options = {}) {
         if (range) {
             const m = String(range).trim().match(/^(\d+)\s*[-–—]\s*(\d+)$/);
             if (!m) {
-                toastr.error(translate('Invalid range format. Use X-Y', 'STMemoryBooks_Toast_InvalidRangeFormat'), 'STMemoryBooks');
+                toastr.error(translate('Invalid range format. Use X-Y', 'ArchiveLore_Toast_InvalidRangeFormat'), 'ArchiveLore');
                 return '';
             }
             const start = parseInt(m[1], 10);
             const end = parseInt(m[2], 10);
             if (!(start >= 0 && end >= start && end < chat.length)) {
-                toastr.error(translate('Invalid message range for /sideprompt', 'STMemoryBooks_Toast_InvalidMessageRange'), 'STMemoryBooks');
+                toastr.error(translate('Invalid message range for /archive-lore-sideprompt', 'ArchiveLore_Toast_InvalidMessageRange'), 'ArchiveLore');
                 return '';
             }
             try {
                 compiled = await compileRange(start, end);
             } catch (err) {
-                toastr.error(translate('Failed to compile the specified range', 'STMemoryBooks_Toast_FailedToCompileRange'), 'STMemoryBooks');
+                toastr.error(translate('Failed to compile the specified range', 'ArchiveLore_Toast_FailedToCompileRange'), 'ArchiveLore');
                 return '';
             }
         } else {
             // Since-last behavior with cap
             if (!options.templateKey && !hasShownSidePromptRangeTip) {
-                toastr.info(translate('Tip: You can run a specific range with /sideprompt "Name" {{macro}}="value" X-Y (e.g., /sideprompt "Scoreboard" 100-120). Running without a range uses messages since the last checkpoint.', 'STMemoryBooks_Toast_SidePromptRangeTip'), 'STMemoryBooks');
+                toastr.info(translate('Tip: You can run a specific range with /archive-lore-sideprompt "Name" {{macro}}="value" X-Y (e.g., /archive-lore-sideprompt "Scoreboard" 100-120). Running without a range uses messages since the last checkpoint.', 'ArchiveLore_Toast_SidePromptRangeTip'), 'ArchiveLore');
                 hasShownSidePromptRangeTip = true;
             }
             const existingForLast = resolveSidePromptHistory(lore.data, getSidePromptHistory(tpl, runtimeMacros, ['scoreboard', 'plotpoints', 'tracker'])).latest;
@@ -1667,7 +1668,7 @@ export async function runSidePrompt(args, options = {}) {
                     ? await compileSideRefresh(boundedStart, currentLast, getCurrentStmbChatRef(), compileRange)
                     : await compileRange(boundedStart, currentLast);
             } catch (err) {
-                toastr.error(translate('Failed to compile messages for /sideprompt', 'STMemoryBooks_Toast_FailedToCompileMessages'), 'STMemoryBooks');
+                toastr.error(translate('Failed to compile messages for /archive-lore-sideprompt', 'ArchiveLore_Toast_FailedToCompileMessages'), 'ArchiveLore');
                 return '';
             }
         }
@@ -1691,7 +1692,7 @@ export async function runSidePrompt(args, options = {}) {
                 runtimeMacros,
                 trigger: 'manual',
             }));
-            toastr.info(__st_t_tag`SidePrompt "${tpl.name}" queued.`, 'STMemoryBooks');
+            toastr.info(__st_t_tag`SidePrompt "${tpl.name}" queued.`, 'ArchiveLore');
             return '';
         }
 
@@ -1729,7 +1730,7 @@ export async function runSidePrompt(args, options = {}) {
                     retryTaskLabel: `SidePrompt:manual:retry:${tpl?.key || tpl?.name || 'unknown'}`,
                 });
                 if (!previewResult.approved) {
-                    toastr.info(__st_t_tag`SidePrompt "${tpl.name}" canceled.`, 'STMemoryBooks');
+                    toastr.info(__st_t_tag`SidePrompt "${tpl.name}" canceled.`, 'ArchiveLore');
                     return '';
                 }
                 resultText = previewResult.text;
@@ -1746,10 +1747,10 @@ export async function runSidePrompt(args, options = {}) {
                 entryOverrides,
                 sidePromptHistory: prepared.sidePromptHistory,
                 metadataUpdates: {
-                    [`STMB_sp_${tpl.key}_lastMsgId`]: endId,
-                    [`STMB_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
-                    STMB_tracker_lastMsgId: endId,
-                    STMB_tracker_lastRunAt: new Date().toISOString(),
+                    [`ARCHIVE_LORE_sp_${tpl.key}_lastMsgId`]: endId,
+                    [`ARCHIVE_LORE_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
+                    ARCHIVE_LORE_tracker_lastMsgId: endId,
+                    ARCHIVE_LORE_tracker_lastRunAt: new Date().toISOString(),
                 },
                 metadataFactory: createSidePromptRegenerationMetadataFactory(
                     tpl,
@@ -1768,12 +1769,12 @@ export async function runSidePrompt(args, options = {}) {
             });
             } catch (err) {
                 if (isStmbStopError(err)) return '';
-                console.error(`${MODULE_NAME}: /sideprompt failed:`, err);
-                toastr.error(__st_t_tag`SidePrompt "${tpl.name}" failed: ${err.message}`, 'STMemoryBooks');
+                console.error(`${MODULE_NAME}: /archive-lore-sideprompt failed:`, err);
+                toastr.error(__st_t_tag`SidePrompt "${tpl.name}" failed: ${err.message}`, 'ArchiveLore');
                 return '';
             }
 
-        toastr.success(__st_t_tag`SidePrompt "${tpl.name}" updated.`, 'STMemoryBooks');
+        toastr.success(__st_t_tag`SidePrompt "${tpl.name}" updated.`, 'ArchiveLore');
         return '';
     } catch (outer) {
         if (isStmbStopError(outer)) return '';
@@ -1787,8 +1788,8 @@ export async function runSidePrompt(args, options = {}) {
 /**
  * Manual side prompt set runner.
  * Usage:
- * - /sideprompt-set "Set Name" [X-Y]
- * - /sideprompt-macroset "Set Name" {{macro}}="value" [X-Y]
+ * - /archive-lore-sideprompt-set "Set Name" [X-Y]
+ * - /archive-lore-sideprompt-macroset "Set Name" {{macro}}="value" [X-Y]
  */
 export async function runSidePromptSet(args, options = {}) {
     if (globalThis.archiveLoreFork) assertSoloChat(getContext());
@@ -1798,15 +1799,15 @@ export async function runSidePromptSet(args, options = {}) {
         const parsed = parseSidePromptCommandInput(args);
         if (parsed.error || !parsed.name) {
             const message = options?.macroMode
-                ? translate('SidePrompt macroset guide: Choose a quoted set name, then fill any prompted macros. Usage: /sideprompt-macroset "Name" {{macro}}="value" [X-Y].', 'STMemoryBooks_SidePromptMacroSetGuide')
-                : translate('Side prompt set name not provided. Usage: /sideprompt-set "Name" [X-Y]', 'STMemoryBooks_Toast_SidePromptSetNameNotProvided');
-            toastr.error(message, 'STMemoryBooks');
+                ? translate('SidePrompt macroset guide: Choose a quoted set name, then fill any prompted macros. Usage: /archive-lore-sideprompt-macroset "Name" {{macro}}="value" [X-Y].', 'ArchiveLore_SidePromptMacroSetGuide')
+                : translate('Side prompt set name not provided. Usage: /archive-lore-sideprompt-set "Name" [X-Y]', 'ArchiveLore_Toast_SidePromptSetNameNotProvided');
+            toastr.error(message, 'ArchiveLore');
             return '';
         }
 
         const set = await findSetByName(parsed.name);
         if (!set) {
-            toastr.error(translate('Side prompt set not found. Check name.', 'STMemoryBooks_Toast_SidePromptSetNotFound'), 'STMemoryBooks');
+            toastr.error(translate('Side prompt set not found. Check name.', 'ArchiveLore_Toast_SidePromptSetNotFound'), 'ArchiveLore');
             return '';
         }
 
@@ -1818,20 +1819,20 @@ export async function runSidePromptSet(args, options = {}) {
             const command = options?.macroMode ? 'sideprompt-macroset' : 'sideprompt-macroset';
             toastr.error(
                 __st_t_tag`Side prompt set "${set.name}" requires: ${missingRuntimeMacros.join(', ')}. Usage: /${command} "${set.name}" ${usageMacros} [X-Y]`,
-                'STMemoryBooks',
+                'ArchiveLore',
             );
             return '';
         }
 
         const runItems = resolvedSet.runnable || [];
         if (runItems.length === 0) {
-            toastr.warning(translate('No runnable side prompts were found in this set.', 'STMemoryBooks_Toast_NoRunnableSidePromptsInSet'), 'STMemoryBooks');
+            toastr.warning(translate('No runnable side prompts were found in this set.', 'ArchiveLore_Toast_NoRunnableSidePromptsInSet'), 'ArchiveLore');
             return '';
         }
 
         const currentLast = chat.length - 1;
         if (currentLast < 0) {
-            toastr.error(translate('No messages available.', 'STMemoryBooks_Toast_NoMessagesAvailable'), 'STMemoryBooks');
+            toastr.error(translate('No messages available.', 'ArchiveLore_Toast_NoMessagesAvailable'), 'ArchiveLore');
             return '';
         }
 
@@ -1841,22 +1842,22 @@ export async function runSidePromptSet(args, options = {}) {
         if (parsed.range) {
             const range = parseManualRange(parsed.range);
             if (range?.error === 'format') {
-                toastr.error(translate('Invalid range format. Use X-Y', 'STMemoryBooks_Toast_InvalidRangeFormat'), 'STMemoryBooks');
+                toastr.error(translate('Invalid range format. Use X-Y', 'ArchiveLore_Toast_InvalidRangeFormat'), 'ArchiveLore');
                 return '';
             }
             if (range?.error === 'bounds') {
-                toastr.error(translate('Invalid message range for /sideprompt-set', 'STMemoryBooks_Toast_InvalidSetMessageRange'), 'STMemoryBooks');
+                toastr.error(translate('Invalid message range for /archive-lore-sideprompt-set', 'ArchiveLore_Toast_InvalidSetMessageRange'), 'ArchiveLore');
                 return '';
             }
             try {
                 compiled = await compileRange(range.start, range.end);
             } catch (err) {
-                toastr.error(translate('Failed to compile the specified range', 'STMemoryBooks_Toast_FailedToCompileRange'), 'STMemoryBooks');
+                toastr.error(translate('Failed to compile the specified range', 'ArchiveLore_Toast_FailedToCompileRange'), 'ArchiveLore');
                 return '';
             }
         } else {
             if (!hasShownSidePromptRangeTip) {
-                toastr.info(translate('Tip: You can run a specific range with /sideprompt-set "Name" X-Y. Running without a range uses messages since the last checkpoint.', 'STMemoryBooks_Toast_SidePromptSetRangeTip'), 'STMemoryBooks');
+                toastr.info(translate('Tip: You can run a specific range with /archive-lore-sideprompt-set "Name" X-Y. Running without a range uses messages since the last checkpoint.', 'ArchiveLore_Toast_SidePromptSetRangeTip'), 'ArchiveLore');
                 hasShownSidePromptRangeTip = true;
             }
 
@@ -1890,7 +1891,7 @@ export async function runSidePromptSet(args, options = {}) {
                     ? await compileSideRefresh(boundedStart, currentLast, getCurrentStmbChatRef(), compileRange)
                     : await compileRange(boundedStart, currentLast);
             } catch (err) {
-                toastr.error(translate('Failed to compile messages for /sideprompt-set', 'STMemoryBooks_Toast_FailedToCompileSetMessages'), 'STMemoryBooks');
+                toastr.error(translate('Failed to compile messages for /archive-lore-sideprompt-set', 'ArchiveLore_Toast_FailedToCompileSetMessages'), 'ArchiveLore');
                 return '';
             }
         }
@@ -1934,11 +1935,11 @@ export async function runSidePromptSet(args, options = {}) {
                     failCount++;
                     if (reportSidePromptHistoryConflict(err, runItem.name)) continue;
                     console.error(`${MODULE_NAME}: side prompt set item queueing failed:`, err);
-                    toastr.error(__st_t_tag`SidePrompt "${runItem.name}" failed: ${err.message}`, 'STMemoryBooks');
+                    toastr.error(__st_t_tag`SidePrompt "${runItem.name}" failed: ${err.message}`, 'ArchiveLore');
                 }
             }
             if (queued > 0 && showNotifications) {
-                toastr.info(__st_t_tag`Side prompt set "${set.name}" queued: ${queued}.`, 'STMemoryBooks');
+                toastr.info(__st_t_tag`Side prompt set "${set.name}" queued: ${queued}.`, 'ArchiveLore');
             }
             return '';
         }
@@ -2011,10 +2012,10 @@ export async function runSidePromptSet(args, options = {}) {
                     entryOverrides,
                     sidePromptHistory: prepared.sidePromptHistory,
                     metadataUpdates: {
-                        [`STMB_sp_${tpl.key}_lastMsgId`]: endId,
-                        [`STMB_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
-                        STMB_tracker_lastMsgId: endId,
-                        STMB_tracker_lastRunAt: new Date().toISOString(),
+                        [`ARCHIVE_LORE_sp_${tpl.key}_lastMsgId`]: endId,
+                        [`ARCHIVE_LORE_sp_${tpl.key}_lastRunAt`]: new Date().toISOString(),
+                        ARCHIVE_LORE_tracker_lastMsgId: endId,
+                        ARCHIVE_LORE_tracker_lastRunAt: new Date().toISOString(),
                     },
                     metadataFactory: createSidePromptRegenerationMetadataFactory(
                         tpl,
@@ -2026,29 +2027,29 @@ export async function runSidePromptSet(args, options = {}) {
                 }));
                 okCount++;
                 if (showNotifications) {
-                    toastr.success(__st_t_tag`SidePrompt "${runItem.name}" updated.`, 'STMemoryBooks');
+                    toastr.success(__st_t_tag`SidePrompt "${runItem.name}" updated.`, 'ArchiveLore');
                 }
             } catch (err) {
                 if (isStmbStopError(err)) return '';
                 failCount++;
                 if (reportSidePromptHistoryConflict(err, runItem.name)) continue;
                 console.error(`${MODULE_NAME}: side prompt set item failed:`, err);
-                toastr.error(__st_t_tag`SidePrompt "${runItem.name}" failed: ${err.message}`, 'STMemoryBooks');
+                toastr.error(__st_t_tag`SidePrompt "${runItem.name}" failed: ${err.message}`, 'ArchiveLore');
             }
         }
 
         if (showNotifications || (globalThis.archiveLoreFork && failCount > 0)) {
             if (failCount === 0) {
-                toastr.info(__st_t_tag`Side prompt set "${set.name}" complete: ${okCount} succeeded.`, 'STMemoryBooks');
+                toastr.info(__st_t_tag`Side prompt set "${set.name}" complete: ${okCount} succeeded.`, 'ArchiveLore');
             } else {
-                toastr.warning(__st_t_tag`Side prompt set "${set.name}" complete: ${okCount} succeeded, ${failCount} failed.`, 'STMemoryBooks');
+                toastr.warning(__st_t_tag`Side prompt set "${set.name}" complete: ${okCount} succeeded, ${failCount} failed.`, 'ArchiveLore');
             }
         }
 
         return '';
     } catch (outer) {
         if (isStmbStopError(outer)) return '';
-        console.error(`${MODULE_NAME}: /sideprompt-set failed:`, outer);
+        console.error(`${MODULE_NAME}: /archive-lore-sideprompt-set failed:`, outer);
         return '';
     } finally {
         parentTask.finish();

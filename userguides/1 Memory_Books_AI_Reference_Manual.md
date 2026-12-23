@@ -4010,6 +4010,8 @@ Built-ins appear without copying their text into user storage. Editing saves an 
 
 ## Archive Lore State Index
 
+Person cards show the name, current role or state, description, and edit control. Classification and date metadata are omitted from the cards. Injection likewise includes the name, current role or state, and description without the classification label. Classification and dates remain stored for identity matching, chronology, and backups; existing records need no migration or re-analysis.
+
 New entries must be classified as a durable state or major incident. Later evidence can end a state under its original ID, which removes it from current recall until that evidence is rolled back or superseded. Records saved before this classification are held out of current recall until rebuilt. They remain in the existing index and can be exported before rebuilding.
 
 The State Index collects, displays, and injects individual person profiles. A profile summarizes the person’s continuing role and confirmed lasting condition. Earlier incident, relationship, and standalone condition records remain stored and exportable. **인물 상태 다시 분석** refreshes people from the linked lorebook. Approving its draft replaces the existing person list with selected profiles. Editing starts with the Korean display text. Saving retains the entered Korean and translates changed fields to English for injection. The English editor remains available. Translation uses the configured state analysis profile, and a failed translation leaves the saved record unchanged.

@@ -111,7 +111,6 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
                 card.style.cssText='padding:.7em .25em;border-bottom:1px solid var(--SmartThemeBorderColor)';
                 const display={...state,...Object.fromEntries(Object.entries(state.ko || {}).filter(([,text])=>text))};
                 add(card,'strong',display.subject+' · '+display.status);
-                add(card,'div',display.facet+' · '+(state.date||(state.evidence.source?'메시지 #'+state.evidence.source.end:'로어북 기록')));
                 add(card,'p',display.description).style.whiteSpace='pre-wrap';
                 if(editing!==state.id){
                     button(card,'수정',()=>{editing=state.id;});

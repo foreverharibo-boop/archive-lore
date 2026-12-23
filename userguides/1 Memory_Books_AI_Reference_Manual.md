@@ -4133,3 +4133,16 @@ Korean manual fields retain their existing input limits, but their faithful Engl
 The translation reader accepts a flat response or one unambiguous fields/translation/translations wrapper. Invalid JSON, missing English fields, remaining Hangul or provider-reported output truncation trigger at most one format repair from the original edited Korean. Continued failure reports its specific cause and leaves saved data and the on-screen Korean draft intact. Transport and storage failures do not trigger translation retries.
 
 Verified: 110 targeted Node tests (state edits, persistence, native placement and token fitting), plus browser editing at widths 320/390/1000. Cases include a complete English translation longer than 340 characters, reload from the linked book, failed-save preservation, malformed model output, and retained editor text. Model responses were fixtures; the user's actual provider response and a physical phone were not available for testing.
+
+
+### Compact State Index injection cache (0.5.33)
+
+A person state can retain a versioned recall cache alongside its complete English original and Korean display. Collection requests now ask for an additional English injection field, targeting 15-35 words while preserving identity, role, durable changes, negation and uncertainty. Korean and English manual edits generate the cache in their existing translation request and save it atomically with the source. The UI still edits/displays originals. No new lorebook entry or AI call during recall is added.
+
+The cache is bound to subject/status/description and is used only if that binding matches and its English text is shorter than the complete state body. A missing, malformed or stale cache falls back to the complete current source, never to a previous state summary. An invalid optional summary does not discard a valid manual translation; the editor explains the fallback. There is no hard word-count truncation. Related memory and state are still fitted together within the unchanged injection budget, and the compact text follows native WI placement with existing deduplication.
+
+Schema version 1 remains readable with this optional field; old backups and existing states need no destructive migration. New or changed collected states acquire caches. Saving an unchanged existing state can generate its cache without recollecting messages or locking the original as a manual edit. Installing the update or opening/searching a chat does not start bulk AI calls. Undo, branch source filtering, book sharing and backup/restore carry source and matching cache together.
+
+Validation uses deterministic AI fixtures: collection/edit request count, Korean/English source preservation, obsolete cache rejection, storage-failure rollback, reload, shared-book persistence, undo/branch/backup, and a memory that fits the same budget only with its compact state. Mobile-width browser fixtures verify original text display and success/fallback notices. Live provider summarization quality and a physical phone remain unverified.
+
+Final release validation: all 1,504 Node tests passed, plus browser fixtures at 320/390/1000 pixels, JavaScript syntax checks, build and whitespace checks.

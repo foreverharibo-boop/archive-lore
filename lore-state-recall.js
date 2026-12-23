@@ -7,7 +7,7 @@ export function stateProjection(view, units, cores) {
     const scan=unit=>{
         const linked=linkStates(view.states,[unit],view.books);
         if (linked.length) links[key(unit)]=linked.map(state=>state.id);
-        for (const {id,subject,facet,status,description} of linked) states.set(id,{id,subject,facet,status,description});
+        for (const {id,subject,facet,status,description,recall} of linked) states.set(id,{id,subject,facet,status,description,recall});
     };
     units.forEach(scan);
     cores.forEach(scan);

@@ -36,7 +36,11 @@ window.paint=()=>{
     aliases:[],evidence:{source:{end:i}},history:[]}));
   const manager={enabled:()=>false,busy:()=>!!window.fixtureStateProgress,document:()=>window.fixtureStateDoc || {},
     resolve:async()=>({doc:window.fixtureStateDoc || {},states}),applyDraft:async(_task,ids)=>{window.fixtureSelected=ids;window.fixtureStateDoc={};return ids.length;},
-    editKorean:async()=>{throw Error('영어 번역에 한글이 남아 있어요.');},
+    editKorean:async(id,values)=>{
+      if(!window.fixtureEditMode)throw Error('영어 번역에 한글이 남아 있어요.');
+      states.find(state=>state.id===id).ko={...values};
+      return {compressed:window.fixtureEditMode==='compact'};
+    },
     subscribeProgress:listener=>{listener(window.fixtureStateProgress || null);return ()=>{};}};
   const review=async content=>{
      content.id='fixture-draft';
@@ -95,6 +99,15 @@ try{
   await stateList.getByRole('button',{name:'수정 저장',exact:true}).click();
   await stateList.locator('[role=status]').filter({hasText:'영어 번역에 한글이 남아 있어요.'}).waitFor();
   assert.equal(await stateList.getByRole('textbox',{name:'한국어 내용'}).inputValue(),correction);
+  await page.evaluate(()=>window.fixtureEditMode='compact');
+  await stateList.getByRole('button',{name:'수정 저장',exact:true}).click();
+  await stateList.locator('[role=status]').filter({hasText:'원문과 주입용 요약을 저장했어요.'}).waitFor();
+  assert.equal(await stateList.getByText(correction,{exact:true}).count(),1);
+  await stateList.getByRole('button',{name:'수정',exact:true}).first().click();
+  assert.equal(await stateList.getByRole('textbox',{name:'한국어 내용'}).inputValue(),correction);
+  await page.evaluate(()=>window.fixtureEditMode='fallback');
+  await stateList.getByRole('button',{name:'수정 저장',exact:true}).click();
+  await stateList.locator('[role=status]').filter({hasText:'최신 원문을 사용해요.'}).waitFor();
   await page.locator('#fixture-state').evaluate(node=>{node.dispose?.();node.remove();});
   await page.evaluate(()=>{window.fixtureStateProgress={done:39,total:160};});
   await page.locator('#al-state-index').click();

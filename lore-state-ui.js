@@ -144,8 +144,8 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
                         field.value=drafts[language][key];
                     }
                     switchLanguage.textContent=isKorean?'영어 원문 수정':'한국어로 수정';
-                    hint.textContent=isKorean?'입력한 한국어는 화면에 그대로 표시하고, 바꾼 부분은 영어로 번역해 주입에 사용해요.':
-                        '저장하면 입력한 영어로 주입하고 한국어 표시를 새로 번역해요.';
+                    hint.textContent=isKorean?'입력한 한국어는 그대로 표시하고, 영어 원문과 짧은 주입용 요약을 함께 갱신해요.':
+                        '영어 원문을 보존하고 한국어 표시와 짧은 주입용 요약을 함께 갱신해요.';
                 };
                 switchLanguage.onclick=()=>{
                     if(busy)return;
@@ -156,11 +156,13 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
                 showFields();
                 button(editor,'수정 저장',async()=>{
                     const values=readFields();
-                    hint.textContent='번역하는 중…';
+                    hint.textContent='번역·주입용 요약을 만드는 중…';
                     try{
-                        if(language==='ko')await manager.editKorean(state.id,values);
-                        else await manager.editEnglish(state.id,Object.fromEntries(Object.entries(values)
+                        let saved;
+                        if(language==='ko')saved=await manager.editKorean(state.id,values);
+                        else saved=await manager.editEnglish(state.id,Object.fromEntries(Object.entries(values)
                             .map(([key,text])=>[key,text.trim().replace(/[<>]/g,' ')])));
+                        status.textContent=saved?.compressed===false?'수정 내용을 저장했어요. 짧은 주입용 요약이 없어 최신 원문을 사용해요.':'원문과 주입용 요약을 저장했어요.';
                     }catch(error){
                         hint.textContent=error.message;
                         throw error;

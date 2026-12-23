@@ -36,16 +36,39 @@ function scanEntry(row,content) {
         automationId:'',_archiveLoreNative:true};
 }
 
-// Ephemeral WI entry: never written to a book, embedded, or counted as a core.
-// ST reverses descending insertion order for After, so place the state block
-// after Archive's own After memories while leaving every real entry unchanged.
-function stateEntry(entries,text){
-    if(!text)return [];
-    const anchor=entries.find(entry=>entry.position===1) || entries[0];
-    if(!anchor)throw Error('상태 인덱스와 연결된 기억을 확인하지 못했어요.');
-    const order=Math.max(100,...entries.filter(entry=>entry.position===1).map(entry=>Number(entry.order)).filter(Number.isFinite))+1;
-    return [{...scanEntry({book:anchor.world,entry:{uid:'archive-lore-state-index',comment:'상태 인덱스',
-        position:1,order,constant:false,vectorized:false}},text),_archiveLoreState:true}];
+function placement(entry){
+    const position=entry.position ?? 1;
+    return {position,...(position===4?{depth:entry.depth ?? 4,role:entry.role ?? 0}:{}),
+        ...(position===7?{outletName:entry.outletName}: {})};
+}
+function placementGroups(entries){
+    const slots=new Map();
+    for(const entry of entries){
+        const key=JSON.stringify(placement(entry));
+        if(!slots.has(key))slots.set(key,[]);
+        slots.get(key).push(entry);
+    }
+    return [...slots.values()];
+}
+
+// Ephemeral WI entries: never saved, embedded, or counted as constant bodies.
+// Each placement gets only its linked states, deduplicated within that slot.
+function stateEntries(entries,units,projection){
+    if(!projection)return [];
+    const byId=groups(units);
+    return placementGroups(entries).flatMap((slot,index)=>{
+        const text=projectedText(projection,slot.flatMap(entry=>byId.get(entryId(entry.world,entry.uid)) || []));
+        if(!text)return [];
+        const anchor=slot[0],where=placement(anchor),orders=slot.map(e=>Number(e.order)).filter(Number.isFinite);
+        // Native depth assembly stores raw depth/role on its first entry.
+        // Materialize defaults on transient copies so matching sources and
+        // states cannot split into undefined and explicit-default buckets.
+        if(where.position===4)for(const entry of slot){entry.depth=where.depth;entry.role=where.role;}
+        // Native assembly reverses descending order except for outlet lists.
+        const order=where.position===7?Math.min(100,...orders)-1:Math.max(100,...orders)+1;
+        return [{...scanEntry({book:anchor.world,entry:{uid:`archive-lore-state-index-${index}`,comment:'상태 인덱스',
+            ...where,order,constant:false,vectorized:false}},text),_archiveLoreState:true}];
+    });
 }
 
 export async function prepareNativeInjection(result,recall,config,countTokens) {
@@ -113,17 +136,22 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
         const separate=(await Promise.all(entries.map(e=>count(e.content)))).reduce((a,b)=>a+b,0);
         const memoryTokens=await count(fitted.text),guidanceTokens=await count(fitted.guidance);
         const coreUnits=cores.map(row=>({entryId:row.id,text:row.entry.content,title:row.entry.comment}));
-        const stateText=projectedText(result.stateProjection,[...fitted.units,...coreUnits]);
-        const stateTokens=await count(stateText);
-        const total=Math.max(memoryTokens+guidanceTokens+stateTokens,separate+stateTokens,
+        const nativeEntries=[...cores.map(row=>scanEntry(row,row.entry.content)),...entries];
+        const states=stateEntries(nativeEntries,[...fitted.units,...coreUnits],result.stateProjection);
+        const stateText=states.map(entry=>entry.content).join('\n\n');
+        const stateTokens=Math.max(await count(stateText),(await Promise.all(states.map(e=>count(e.content)))).reduce((a,b)=>a+b,0));
+        const placedTokens=(await Promise.all(placementGroups([...entries,...states]).map(slot=>
+            count(slot.map(e=>e.content).join('\n\n'))))).reduce((a,b)=>a+b,0);
+        const total=Math.max(memoryTokens+guidanceTokens+stateTokens,separate+stateTokens,placedTokens,
             await count([...entries.map(e=>e.content),stateText].filter(Boolean).join('\n\n')));
         if(total<=config.injectionTokens){
             const coreTokens=await countCoreTokens(coreUnits.map(unit=>unit.text),count);
             const overallCoreTokens=await count(cores.filter(row=>row.entry.archiveLoreOverallCore).map(row=>row.entry.content).join('\n\n'));
             const selected=new Set(fitted.units.map(u=>u.entryId));
-            const nativeEntries=[...cores.map(row=>scanEntry(row,row.entry.content)),...entries];
-            return {entries:[...nativeEntries,...stateEntry(nativeEntries,stateText)],
+            return {entries:[...nativeEntries,...states],
                 result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,overallCoreTokens,
+                    statePlacements:states.map(entry=>({...placement(entry),text:entry.content})),
+                    nativeExcludedIds:[...new Set(originalUnits.map(unit=>unit.entryId).filter(id=>!selected.has(id)))],
                     coreTokens,injectionTotalTokens:total+coreTokens,
                     core:cores.map(row=>row.entry.content).join('\n\n'),
                     text:[fitted.text,stateText].filter(Boolean).join('\n\n'),

@@ -574,12 +574,12 @@ async function intercept(_chat,_contextSize,abort,type) {
         if(searchChoice!==JSON.stringify([settings().mode,settings().selectionFocus,settings().generousRecall]))throw Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
         if(injectionSettings!==JSON.stringify(normalizeSettings(settings())))throw Error('검색 중 주입 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
         if(kitSnapshot!==JSON.stringify(kitSource()??null))throw Error('검색 중 Weave Kit 슬롯이 바뀌었습니다. 다시 전송하세요.');
-        activeBooks=result.books;recalled=result.selected;
+        activeBooks=result.books;recalled=new Set([...result.selected,...(result.nativeExcludedIds || [])]);
         nativeInjection=native?.entries || null;
         let slots;
         if(native){
             controller.markInjected(Date.now()-started,result);
-            slots=native.entries.map(e=>({name:`${e.world}:${e.uid}`,text:e.content,position:e.position,depth:e.depth,role:e.role}));
+            slots=native.entries.map(e=>({name:`${e.world}:${e.uid}`,text:e.content,position:e.position,depth:e.depth,role:e.role,outletName:e.outletName}));
         }else{
             getContext().setExtensionPrompt(PROMPT,result.text,extension_prompt_types.IN_CHAT,1,false);
             getContext().setExtensionPrompt(CORE_PROMPT,result.core,extension_prompt_types.IN_CHAT,1,false);

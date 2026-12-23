@@ -483,6 +483,7 @@ function getBranchLorebookController() {
         catch(error){metadata[STATE_KEY]=old;throw error;}
       }
       await eventSource.emit(MEMORY_TIER_CACHE_REFRESH_EVENT);
+      await globalThis.archiveLoreStateIndex?.restoreSaved({refresh:true});
     },
 
     logger: console,
@@ -3757,7 +3758,7 @@ async function executeMemoryGeneration(
       dateCollection.savedEnd = sceneData.sceneEnd;
       dateCollection.assertCurrent();
     }
-    if (globalThis.archiveLoreStateIndex?.enabled() && savedMemoryChat === chat && getStmbChatKeySafe() === memoryOriginSnapshot.chatKey) {
+    if ((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && savedMemoryChat === chat && getStmbChatKeySafe() === memoryOriginSnapshot.chatKey) {
       await updateStateAfterCollection(addResult,lorebookValidation.name,sceneData,compiledScene);
     }
     if(globalThis.archiveLoreOverallCore?.automatic() && savedMemoryChat===chat && getStmbChatKeySafe()===memoryOriginSnapshot.chatKey &&
@@ -4192,7 +4193,7 @@ async function completeQueuedMemoryPostSave({
 async function updateStateAfterCollection(result,book,scene,compiled) {
   const manager=globalThis.archiveLoreStateIndex;
   const ids=new Set((result.entryIds || [result.entryId]).filter(id=>id!=null).map(String));
-  if(!manager?.enabled() || !ids.size)return;
+  if((!manager?.bookScoped && !manager?.enabled()) || !ids.size)return;
   try {
     await manager.run({book,ids,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
   } catch(error) {
@@ -4339,7 +4340,7 @@ async function executeQueuedMemoryJob(job, jobContext) {
   });
   jobContext.patch({ result: { ...job.result, progressStatus: progressResult.status } });
   jobContext.throwIfCancelled();
-  if(globalThis.archiveLoreStateIndex?.enabled() && getStmbChatKey(job.chatRef)===getStmbChatKey()) {
+  if((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && getStmbChatKey(job.chatRef)===getStmbChatKey()) {
     await updateStateAfterCollection(addResult,lorebookName,sceneData,compiledScene);
   }
   if(globalThis.archiveLoreOverallCore?.automatic() && getStmbChatKey(job.chatRef)===getStmbChatKey())
@@ -8832,6 +8833,7 @@ async function finishArchiveCollectionReset(receipt,search,context,markers,asser
       if(oldState)context.chatMetadata[STATE_KEY]=oldState;
       throw error;
     }
+    if(globalThis.archiveLoreStateIndex?.bookScoped)await globalThis.archiveLoreStateIndex.prune({start:options.start,end:receipt.source.end});
     check();
   }
   if(options.clearPending){await discardPendingCollectionProgress(receipt.chatKey);check();}
@@ -8977,6 +8979,7 @@ async function undoLastArchiveCollection() {
     if(oldState) context.chatMetadata[STATE_KEY]=pruneState(readState(context.chatMetadata),chat,receipt.source);
     try {await context.saveMetadata();}
     catch(error){if(oldState)context.chatMetadata[STATE_KEY]=oldState;throw error;}
+    if(globalThis.archiveLoreStateIndex?.bookScoped)await globalThis.archiveLoreStateIndex.prune(receipt.source);
     assertCurrent();
     await executeSlashCommands(`/unhide ${receipt.source.start}-${receipt.source.end}`);assertCurrent();
     if(chat.slice(receipt.source.start,receipt.source.end+1).some(message=>message.is_system))throw Error('메시지 숨김 해제를 완료하지 못했어. 직전 수집 되돌리기를 다시 눌러 이어서 완료해 줘.');

@@ -90,7 +90,7 @@ export function createLoreController(host) {
         } catch (error) { await trace?.finish(abort.signal.aborted?'canceled':'error',errorInfo(error,abort.signal));notify(abort.signal.aborted ? '작업 중지됨 · 저장한 기억은 유지돼' : error.message); throw error; }
         finally { active = null;trace=null;timings=null;invalidateEmbeddingCounts();host.changed?.(); }
     }
-    async function records(snapshot = host.context()) {
+    async function records(snapshot = host.context(), includeInheritedRecent = false) {
         const result = [];
         for (const book of host.books()) {
             const data = await host.loadBook(book), availability=[];
@@ -101,6 +101,9 @@ export function createLoreController(host) {
                 const entry = materializeEntry(scoped, snapshot.messages);
                 if (trace) availability.push({uid:entry.uid,title:entry.comment,available:entryAvailable(entry,snapshot.messages),core:isCore(entry),disabled:!!entry.disable,source:entry[NS]?.source});
                 if (entryAvailable(entry, snapshot.messages)) result.push({ id: entryId(book, entry.uid), book, entry });
+                else if(includeInheritedRecent && !entry.disable && !isCore(entry) && entry[EVENT_FIELD]?.key!==snapshot.key
+                    && recentEventCandidates([{id:entryId(book,entry.uid),book,entry}],snapshot).units.length)
+                    result.push({id:entryId(book,entry.uid),book,entry,recentOnly:true});
             }
             if (trace) await log('record.availability',{book,entries:availability});
         }
@@ -287,7 +290,7 @@ export function createLoreController(host) {
             const messages = simulation ? validateSimulationContext(simulation) : history;
             const referenceCount = simulation ? messages.length : config.recentCount;
             const blockedWords=blockedMemoryWords(config,recallMentionMessages(snapshot.messages,options));
-            const sourceRows = (await records(snapshot)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
+            const sourceRows = (await records(snapshot,config.recentEventsEnabled)).filter(r => entrySearchAllowed(r.entry, config.excludedSidePromptKeys));
             const rows = sourceRows.map(row=>isCore(row.entry)?filteredRecord(row,blockedWords):row).filter(row=>row.entry.content.trim());
             const narrativeNotes=availableNarrativeNotes(config,blockedWords);
             const subjects=availableStorySubjects(config,blockedWords);
@@ -349,7 +352,7 @@ export function createLoreController(host) {
             }
             const chunks = [], reviewChunks = [], cacheStatus=[]; let pending = 0;
             const cacheStarted=Date.now();
-            for (const row of sourceRows.filter(r => !isCore(r.entry))) {
+            for (const row of sourceRows.filter(r => !isCore(r.entry) && !r.recentOnly)) {
                 const original=await chunksFor(row,config);
                 reviewChunks.push(...filterRecallChunks(original,row.entry,blockedWords,textUnits));
             }

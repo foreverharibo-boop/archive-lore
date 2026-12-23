@@ -7,8 +7,9 @@ import { formatNarrativeNotes } from './lore-search-policy.js';
 export function formatRecentEvents(units, seenNotes = new Set()) {
     if(!units.length)return '';
     return wrapMemory('recent',formatNarrativeNotes(units,seenNotes)+units.slice()
-        .sort((a,b)=>a.source.end-b.source.end || a.source.start-b.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index)
-        .map(u=>`${u.title} (messages ${u.source.start}–${u.source.end})\n${u.text}`).join('\n\n'));
+        .sort((a,b)=>Number.isFinite(a.recentOrder)&&Number.isFinite(b.recentOrder)?a.recentOrder-b.recentOrder
+            :a.source.end-b.source.end || a.source.start-b.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index)
+        .map(u=>`${u.title} (${u.inherited?'previous chat source ':''}messages ${u.source.start}–${u.source.end})\n${u.text}`).join('\n\n'));
 }
 
 const overlaps=(a,b)=>a.entryId===b.entryId && (a.text.includes(b.text)||b.text.includes(a.text));
@@ -24,7 +25,7 @@ export async function fitRecentInjection(searchUnits,recentUnits,config,countTok
         if(!Number.isFinite(n)||n<0)throw Error('최근 기억 토큰 수를 확인하지 못했어.');
         return n;
     };
-    const excluded=(unit,reason,extra={})=>({entryId:unit.entryId,title:unit.title,event:unit.index,source:unit.source,reason,...extra});
+    const excluded=(unit,reason,extra={})=>({entryId:unit.entryId,title:unit.title,event:unit.index,source:unit.source,inherited:unit.inherited,sourceKey:unit.sourceKey,reason,...extra});
     // A recent copy must not replace a selected memory while dropping its current-story notes.
     const annotated=searchUnits.filter(unit=>[unit,...(unit.requiredContext || [])].some(part=>part.narrativeNotes?.length));
     recentUnits=recentUnits.filter(recent=>!annotated.some(unit=>[unit,...(unit.requiredContext || [])].some(part=>overlaps(recent,part))));

@@ -5,7 +5,7 @@ import {sourceRange,matchesRange} from './lore-core.js';
 // Hiding a collected message must not invalidate its source identity.
 export function serverChatSnapshot(context) {
     const messages=context.messages;
-    return {key:context.key,name:context.name,snapshotVersion:1,messageCount:messages.length,
+    return {key:context.key,name:context.name,...(context.branchCopies?{branchCopies:structuredClone(context.branchCopies)}:{}),snapshotVersion:1,messageCount:messages.length,
         source:messages.length?sourceRange(messages,0,messages.length-1):null};
 }
 

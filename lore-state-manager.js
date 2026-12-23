@@ -16,15 +16,15 @@ export function createStateManager(host) {
     const restored=new WeakMap();
     const announce=()=>{for(const listener of listeners){try{listener(progress);}catch(error){console.warn(error);}}};
     function snapshot() {
-        const {key,chatId,name,messages,metadata,save} = host.context();
+        const {key,chatId,name,messages,metadata,save,originKey,stateSequence} = host.context();
         if (!key || !metadata) throw Error('채팅방을 먼저 열어 주세요.');
         const ref = metadata;
         const check = () => {
             const current = host.context();
-            if (current.key !== key || current.metadata !== ref || current.messages !== messages)
+            if (current.key !== key || current.originKey !== originKey || current.metadata !== ref || current.messages !== messages)
                 throw Error('채팅방이 바뀌어 상태 인덱스 작업을 중단했어요.');
         };
-        return {key,name,messages,metadata,save,check,chatId};
+        return {key,name,messages,metadata,save,check,chatId,originKey,stateSequence};
     }
     async function flushBackground() {
         const live=host.context();
@@ -44,6 +44,7 @@ export function createStateManager(host) {
         }
     }
     async function restoreSaved({refresh=false}={}) {
+        if(!active && !saving)await host.beforeRead?.();
         const live=host.context();
         if(!host.stateSaves || !live.key || !live.metadata || active || saving)return;
         if(restored.has(live.metadata) && !refresh)return await restored.get(live.metadata);
@@ -71,6 +72,11 @@ export function createStateManager(host) {
     }
     async function save(ctx,next) {
         ctx.check();
+        if(ctx.detached && host.persistDetached){
+            await host.persistDetached(ctx,next);
+            ctx.metadata[STATE_KEY]=next;
+            return;
+        }
         if(ctx.detached){
             const existing=pendingWrites.get(ctx.key);
             const previous=existing?existing.previous:JSON.stringify(ctx.metadata[STATE_KEY]);
@@ -87,7 +93,7 @@ export function createStateManager(host) {
         if (old && old.version!==1) throw Error('이 상태 인덱스는 다른 데이터 버전을 사용하고 있어요.');
         saving=true;
         ctx.metadata[STATE_KEY] = next;
-        try { await ctx.save(); }
+        try { await ctx.save(old); }
         catch (error) {
             if (ctx.metadata[STATE_KEY] === next) {
                 if (old === undefined) delete ctx.metadata[STATE_KEY];
@@ -161,6 +167,10 @@ export function createStateManager(host) {
                 text = direct;
                 const part = evidenceFor(name,{...entry,STMB_start:start,STMB_end:end},ctx.messages);
                 Object.assign(evidence,part);
+            }
+            if(host.bookScoped){
+                Object.assign(evidence,{owner:ctx.key,bookScoped:true,originKey:range?ctx.originKey:(owner || ctx.originKey),
+                    order:Date.parse(entry.STMB_collectedAt || entry.archiveLore?.collectedAt || '') || (range?ctx.stateSequence:evidence.order) || 0});
             }
             const title = String(entry.comment || '').slice(0,240);
             const date = normalizeStoryDate(title);
@@ -499,6 +509,6 @@ export function createStateManager(host) {
                 throw Error('현재 채팅과 근거가 일치하는 상태 인덱스 백업인지 확인해 주세요.');
             return {...doc,task:null,error:''};
         }),
-        prune:range=>mutate((doc,ctx)=>pruneState(doc,ctx.messages,range)),
+        prune:range=>mutate((doc,ctx)=>pruneState(doc,ctx.messages,range,ctx.originKey)),
     };
 }

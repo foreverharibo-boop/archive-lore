@@ -25,6 +25,7 @@ test('migrated source exclusions affect only transient WI entries, even with sea
     const lists={character:[original],chat:[{uid:0,world:'new',disable:false}]};
     const policy=fn('nativePolicy','function init()',{
         chatSettings:()=>({nativeExcludedBooks:['old']}),settings:()=>({enabled:false}),
+        chatContext:()=>({key:'chat',messages:[]}),
     });
     policy(lists);
     assert.equal(original.disable,false);
@@ -41,4 +42,12 @@ test('home context with a residual chat id cannot become a selectable Archive Lo
     current={chatId:'group-chat',groupId:'group',chat:[]};
     assert.equal(context().key,JSON.stringify(['group','group-chat']));
     current={characterId:0,characters:[{avatar:'신.png'}],chat:[]};assert.equal(context().key,'');
+});
+
+test('copied branch provenance reaches recall only in the matching branch room',()=>{
+    const marker={status:'completed',branchChatId:'fork',parentChatId:'parent',mappings:[{sourceName:'Book',copyName:'Book Branch'}]};
+    const current={chatId:'fork',characterId:0,characters:[{avatar:'char.png'}],chat:[],chatMetadata:{STMemoryBooks:{branchLorebookCopies:marker}}};
+    const context=fn('chatContext','function chatSettings',{getContext:()=>current});
+    assert.equal(context().branchCopies['Book Branch'],'parent');
+    current.chatId='other';assert.equal(context().branchCopies,undefined);
 });

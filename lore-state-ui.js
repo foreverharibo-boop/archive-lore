@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=>{}}) {
+    const openedBook=manager.book?.(),checkChat=assertCurrent;
+    assertCurrent=()=>{checkChat();if(manager.bookScoped && manager.book()!==openedBook)throw Error('연결 로어북이 바뀌었어요. 상태 인덱스를 다시 열어 주세요.');};
     const root=document.createElement('section');
     root.style.cssText='text-align:left;overflow-wrap:anywhere;min-width:0';
     const add=(parent,tag,text='')=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
@@ -7,7 +9,8 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     const enable=add(root,'label');enable.className='checkbox_label';
     enable.style.cssText='display:flex;align-items:center;gap:.5em';
     const toggle=add(enable,'input');toggle.type='checkbox';toggle.checked=manager.enabled();
-    add(enable,'span','이 채팅에서 사용');
+    add(enable,'span',manager.bookScoped?'이 로어북에서 사용':'이 채팅에서 사용');
+    if(manager.bookScoped)add(root,'small',manager.book());
     const management=add(root,'details');
     management.style.margin='.75em 0';
     add(management,'summary','분석·백업 관리');
@@ -44,7 +47,7 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     button(tools,'누락된 상태 갱신',()=>build({findMissing:true}));
     const resume=button(tools,'중단된 작업 이어하기',()=>build({resume:true}));
     button(tools,'인물 상태 다시 분석',()=>build({rebuild:true,personOnly:true}));
-    button(tools,'초기화',async()=>{if(await confirm('이 채팅의 상태 인덱스를 초기화할까요?')){assertCurrent();await manager.reset();}});
+    button(tools,'초기화',async()=>{if(await confirm(manager.bookScoped?'이 로어북의 상태 인덱스를 초기화할까요? 같은 로어북을 쓰는 모든 채팅에 적용돼요.':'이 채팅의 상태 인덱스를 초기화할까요?')){assertCurrent();await manager.reset();}});
     button(tools,'백업 내보내기',()=>{
         const url=URL.createObjectURL(new Blob([manager.backup()],{type:'application/json'}));
         const link=document.createElement('a');link.href=url;link.download='archive-lore-state-index.json';link.click();
@@ -54,7 +57,7 @@ export function createStatePanel(manager,{confirm,review,types,assertCurrent=()=
     button(tools,'백업 복원',()=>upload.click());
     upload.onchange=()=>void perform(async()=>{
         const file=upload.files[0];upload.value='';
-        if (file&&await confirm('이 채팅의 상태 인덱스를 백업으로 복원할까요?')) {
+        if (file&&await confirm(manager.bookScoped?'이 로어북의 상태 인덱스를 백업으로 복원할까요? 같은 로어북을 쓰는 모든 채팅에 적용돼요.':'이 채팅의 상태 인덱스를 백업으로 복원할까요?')) {
             const raw=await file.text();
             assertCurrent();
             await manager.restore(raw);

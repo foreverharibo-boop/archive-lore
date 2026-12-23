@@ -42,14 +42,17 @@ export function validEvidence(evidence, messages, books) {
     return evidence.anchors.some(anchor => {
         const entry = books.get(anchor.id);
         const content = entry?.content;
-        return typeof content === 'string' && (!evidence.owner || (content.length===anchor.length &&
+        return typeof content === 'string' && (evidence.bookScoped || !evidence.owner || (content.length===anchor.length &&
                 hash(String(entry.comment || ''))===anchor.titleDigest)) &&
             hash(content.slice(0,anchor.length)) === anchor.digest;
     });
 }
 
-export function pruneState(doc, messages, removed = null) {
-    const survives = evidence => validEvidence(evidence,messages) && (!removed || !evidence.source ||
+export function pruneState(doc, messages, removed = null, originKey) {
+    const survives = evidence => validEvidence(evidence,messages) &&
+        (!evidence.bookScoped || evidence.originKey!==originKey || !evidence.source || matchesRange(evidence.source,messages)) &&
+        (!removed || !evidence.source ||
+        (evidence.bookScoped && evidence.originKey!==originKey) ||
         evidence.source.end < removed.start || evidence.source.start > removed.end);
     const changes = doc.changes.filter(change => survives(change.evidence));
     const processed = doc.processed.filter(survives);
@@ -216,6 +219,10 @@ export function linkStates(states, units, books = new Map()) {
         const body = normalize(unit.text || '');
         const text = normalize([unit.title,unit.text].filter(Boolean).join('\n'));
         for (const state of states) {
+            if(state.evidence?.bookScoped && unit.entryId){
+                const [book]=JSON.parse(unit.entryId);
+                if(!state.history.some(change=>change.evidence.anchors.some(anchor=>JSON.parse(anchor.id)[0]===book)))continue;
+            }
             // A selected excerpt must not pull in everyone mentioned elsewhere
             // in the same source entry (including consolidated source entries).
             const person=state.type==='person';

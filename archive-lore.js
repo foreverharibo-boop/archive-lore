@@ -1,5 +1,6 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
-import { createStateManager } from './lore-state-manager.js';
+import { createBookStateManager } from './lore-book-state.js';
+import { createLegacyStateReader } from './lore-state-legacy.js';
 import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
@@ -69,8 +70,10 @@ function saveSettings(patch = {}) {
 function chatContext() {
     const c = getContext(), char = c.characters?.[c.characterId];
     const id = c.getCurrentChatId?.() || c.chatId;
+    const branch=c.chatMetadata?.STMemoryBooks?.branchLorebookCopies;
     return { key: id && (c.groupId || char?.avatar) ? JSON.stringify([c.groupId || char.avatar, id]) : '',
-        name: c.groupId ? c.name2 || '그룹 대화' : `${c.name2 || ''} × ${c.name1 || ''}`, messages: c.chat || [] };
+        name: c.groupId ? c.name2 || '그룹 대화' : `${c.name2 || ''} × ${c.name1 || ''}`, messages: c.chat || [],
+        ...(branch?.status==='completed' && branch.branchChatId===id?{branchCopies:Object.fromEntries((branch.mappings || []).map(m=>[m.copyName,branch.parentChatId]))}:{}) };
 }
 function chatSettings() { return getContext().chatMetadata?.[NS] || {}; }
 function stateProfile(){
@@ -159,8 +162,11 @@ globalThis.archiveLoreOverallCore={
         saveSettingsDebounced();
     },
 };
-const stateIndex=createStateManager({
-    stateSaves:createStateSaveStore({headers:getRequestHeaders,hash:sha256}),
+const stateIndex=createBookStateManager({
+    legacyStates:createLegacyStateReader({headers:getRequestHeaders,pendingStore:createStateSaveStore({headers:getRequestHeaders,hash:sha256})}),
+    target,
+    writeLane:(name,work)=>globalThis.archiveLoreMemoryBooks?.writeLane(name,work) || work(),
+    saveBook,
     onSaveError:error,
     context:()=>{
         const c=getContext();
@@ -189,10 +195,10 @@ stateIndex.subscribeReady(draft=>void (async()=>{
     }
 })().catch(error).finally(()=>stateIndex.finishReview(draft.task)));
 async function lookupStates() {
-    if(!stateIndex.enabled())return null;
     const started=Date.now();
     try {
-        const view=await stateIndex.resolve();
+        const view=await stateIndex.lookup();
+        if(!view.doc.enabled)return null;
         return {states:view.states,books:view.books,lookupMs:Date.now()-started,error:view.doc.error,types:STATE_TYPES};
     } catch(error) {
         return {states:[],books:new Map(),lookupMs:Date.now()-started,error:error.message};

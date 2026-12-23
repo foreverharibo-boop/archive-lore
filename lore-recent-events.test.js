@@ -22,11 +22,58 @@ test('several paragraphs remain an exact, atomic event; latest source end wins',
     assert.equal(result.units[0].source.end,5);
     assert.equal(result.units[1].text,'They argued about lateness.\n\nThe bus had broken down. They apologized and reconciled.');
 });
-test('partial hiding includes a bundle; fully visible and another chat do not',()=>{
+test('current room uses hiding flags; the same book in another room carries saved events',()=>{
     const f=fixture();f.messages[4].is_system=false;
     assert.equal(f.candidates().units.length,2);
     f.messages[5].is_system=false;assert.equal(f.candidates().units.length,1);
-    f.context.key='other';assert.equal(f.candidates().units.length,0);
+    f.context.key='other';const inherited=f.candidates().units;
+    assert.equal(inherited.length,2);assert(inherited.every(u=>u.inherited && u.sourceKey==='chat'));
+});
+
+test('current-room events win the unchanged recent budget and inherited source numbers do not reorder new events',async()=>{
+    const old=fixture();old.entry.STMB_collectedAt='2026-01-01T00:00:00Z';
+    const messages=[{mes:'They arrived at their destination.',name:'Narrator',send_date:'new',is_system:true}];
+    const key='new-room',text=messages[0].mes;
+    const current={id:'book:1',book:'book',entry:{uid:1,content:text,comment:'Arrival',
+        [EVENT_FIELD]:bookmarkEvents(text,[{start:0,end:0,paragraphStart:0,paragraphEnd:0}],captureEventSources(messages,key,[0]),0,0)}};
+    const before=JSON.stringify([old.row,current]);
+    const candidates=recentEventCandidates([old.row,current],{key,messages}).units;
+    assert.equal(candidates[0].entryId,current.id);assert.equal(candidates[0].inherited,false);
+    assert(candidates.slice(1).every(u=>u.inherited&&u.sourceKey==='chat'));
+    const rendered=formatRecentEvents(candidates);
+    assert(rendered.indexOf('They argued')<rendered.indexOf('They chose'));
+    assert(rendered.indexOf('They chose')<rendered.indexOf(text));assert.match(rendered,/previous chat source messages/);
+    const exact=formatRecentEvents([candidates[0]]).length;
+    const result=await fitRecentInjection([],candidates,normalizeSettings({recentEventsEnabled:true,injectionTokens:exact*2,recentEventsPercent:50}),t=>t.length);
+    assert.equal(result.units.length,1);assert.equal(result.units[0].entryId,current.id);
+    assert.ok(result.recentTokens<=result.recentLimit);assert.ok(result.tokens<=exact*2);
+    assert.equal(JSON.stringify([old.row,current]),before);
+});
+
+test('inherited rooms use saved collection chronology, not unrelated message counts, and corrupt metadata stays excluded',()=>{
+    const a=fixture(),b=fixture();a.entry.STMB_collectedAt='2025-01-01';b.entry.STMB_collectedAt='2026-01-01';
+    b.meta.key='later-room';b.entry.uid=1;b.row.id='book:1';
+    const units=recentEventCandidates([a.row,b.row],{key:'new',messages:[]}).units;
+    assert.equal(units[0].sourceKey,'later-room');
+    b.meta.events[0].hashes=[];const result=recentEventCandidates([b.row],{key:'new',messages:[]});
+    assert.equal(result.units.length,1);assert.equal(result.skipped[0].reason,'invalid-bookmarks');
+});
+
+test('already-copied branches do not inherit events past the copied transcript boundary',()=>{
+    const f=fixture();
+    const result=recentEventCandidates([f.row],{key:'branch',messages:f.messages.slice(0,4),branchCopies:{book:'chat'}});
+    assert.equal(result.units.length,1);assert.equal(result.units[0].source.end,3);
+    assert.equal(result.skipped[0].reason,'branch-cutoff');
+});
+
+test('an already-created new chat retrieves inherited standalone events without AI or re-embedding',async()=>{
+    const f=fixture(),{sourceRange}=await import('./lore-core.js');
+    f.entry.archiveLore={source:sourceRange(f.messages,0,7),collectedAt:'2026-01-01'};
+    const host={settings:()=>normalizeSettings({recentEventsEnabled:true,recentEventsPercent:100,injectionTokens:2000}),
+        context:()=>({key:'already-moved',messages:[{mes:'Continue here.',is_user:true}]}),books:()=>['book'],loadBook:async()=>({entries:{0:f.entry}}),
+        store:{get:async()=>null},ask:async()=>{throw Error('Unexpected AI');},embed:async()=>{throw Error('Unexpected embedding');},countTokens:t=>t.length};
+    const result=await createLoreController(host).recall();assert.equal(result.units.length,2);
+    assert(result.units.every(u=>u.inherited));assert.match(result.text,/They chose/);
 });
 test('source edits invalidate only the affected event, and pure index shifts relocate',()=>{
     const f=fixture();f.messages[4].mes='Changed on reroll';

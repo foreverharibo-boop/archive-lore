@@ -85,6 +85,7 @@ function locate(event,hashes,positionsByHash) {
 
 export function recentEventCandidates(records,context) {
     const units=[],skipped=[],hashes=context.messages.map(fingerprint);
+    const groups=new Map();
     const positionsByHash=new Map();
     hashes.forEach((hash,i)=>{if(!positionsByHash.has(hash))positionsByHash.set(hash,[]);positionsByHash.get(hash).push(i);});
     for(const row of records) {
@@ -92,23 +93,42 @@ export function recentEventCandidates(records,context) {
         if(entry.constant || entry.disable)continue;
         const note=reason=>skipped.push({entryId:row.id,title:entry.comment || '',reason});
         if(!meta){note('legacy');continue;}
-        if(meta.version!==1 || meta.status!=='ready' || (!Array.isArray(meta.events) || !meta.events.length)){note('invalid-bookmarks');continue;}
-        if(meta.key!==context.key){note('other-chat');continue;}
+        if(meta.version!==1 || meta.status!=='ready' || typeof meta.key!=='string' || !meta.key || !context.key
+            || (!Array.isArray(meta.events) || !meta.events.length)){note('invalid-bookmarks');continue;}
         if(meta.contentHash!==contentFingerprint(entry.content)){note('edited-memory');continue;}
+        const inherited=meta.key!==context.key,group=JSON.stringify([row.book,meta.key]);
+        let sourceRoom;try{sourceRoom=JSON.parse(meta.key).at(-1);}catch{sourceRoom=meta.key;}
+        const branchParent=inherited && context.branchCopies?.[row.book]===sourceRoom;
+        const time=Date.parse(entry.STMB_collectedAt || entry.archiveLore?.collectedAt || '') || 0;
+        const uid=Number(entry.uid),order=Number.isSafeInteger(uid)&&uid>=0?uid:0;
+        const previous=groups.get(group) || {time:0,order:0};
+        groups.set(group,{time:Math.max(previous.time,time),order:Math.max(previous.order,order)});
         for(const [index,event] of meta.events.entries()) {
-            const source=locate(event,hashes,positionsByHash);
             const item={entryId:row.id,title:entry.comment || '',event:index};
-            if(!source){skipped.push({...item,reason:'changed-source'});continue;}
-            if(!context.messages.slice(source.start,source.end+1).some(m=>m?.is_system===true)){
-                skipped.push({...item,source,reason:'visible'});continue;
-            }
-            if(!Number.isSafeInteger(event.from)||!Number.isSafeInteger(event.to)||event.from<0||event.to<=event.from||event.to>entry.content.length){
+            if(!event || !Number.isSafeInteger(event.start) || event.start<0 || !Number.isSafeInteger(event.end) || event.end<event.start
+                || !Array.isArray(event.hashes) || event.hashes.length!==event.end-event.start+1
+                || event.hashes.some(hash=>typeof hash!=='string'||!hash)
+                || !Number.isSafeInteger(event.from)||!Number.isSafeInteger(event.to)||event.from<0||event.to<=event.from||event.to>entry.content.length){
                 skipped.push({...item,reason:'invalid-bookmarks'});continue;
             }
+            const source=inherited?{start:event.start,end:event.end}:locate(event,hashes,positionsByHash);
+            if(branchParent && !locate(event,hashes,positionsByHash)){skipped.push({...item,reason:'branch-cutoff'});continue;}
+            if(!source){skipped.push({...item,reason:'changed-source'});continue;}
+            if(!inherited && !context.messages.slice(source.start,source.end+1).some(m=>m?.is_system===true)){
+                skipped.push({...item,source,reason:'visible'});continue;
+            }
             units.push({...item,id:`recent:${row.id}:${index}`,index,book:row.book,
-                text:entry.content.slice(event.from,event.to),source,lane:'recent'});
+                text:entry.content.slice(event.from,event.to),source,lane:'recent',inherited,sourceKey:meta.key,sourceGroup:group});
         }
     }
-    units.sort((a,b)=>b.source.end-a.source.end || b.source.start-a.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index);
+    units.sort((a,b)=>{
+        if(a.inherited!==b.inherited)return a.inherited?1:-1;
+        if(a.inherited && a.sourceGroup!==b.sourceGroup){
+            const ga=groups.get(a.sourceGroup),gb=groups.get(b.sourceGroup);
+            return gb.time-ga.time || gb.order-ga.order || a.sourceGroup.localeCompare(b.sourceGroup);
+        }
+        return b.source.end-a.source.end || b.source.start-a.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index;
+    });
+    units.forEach((unit,index)=>{unit.recentOrder=units.length-index;delete unit.sourceGroup;});
     return {units,skipped};
 }

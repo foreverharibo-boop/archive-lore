@@ -36,6 +36,18 @@ function scanEntry(row,content) {
         automationId:'',_archiveLoreNative:true};
 }
 
+// Ephemeral WI entry: never written to a book, embedded, or counted as a core.
+// ST reverses descending insertion order for After, so place the state block
+// after Archive's own After memories while leaving every real entry unchanged.
+function stateEntry(entries,text){
+    if(!text)return [];
+    const anchor=entries.find(entry=>entry.position===1) || entries[0];
+    if(!anchor)throw Error('상태 인덱스와 연결된 기억을 확인하지 못했어요.');
+    const order=Math.max(100,...entries.filter(entry=>entry.position===1).map(entry=>Number(entry.order)).filter(Number.isFinite))+1;
+    return [{...scanEntry({book:anchor.world,entry:{uid:'archive-lore-state-index',comment:'상태 인덱스',
+        position:1,order,constant:false,vectorized:false}},text),_archiveLoreState:true}];
+}
+
 export async function prepareNativeInjection(result,recall,config,countTokens) {
     const rows=recall?.records || [],byId=new Map(rows.map(row=>[row.id,row]));
     const originalUnits=result.units || [];
@@ -109,7 +121,8 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
             const coreTokens=await countCoreTokens(coreUnits.map(unit=>unit.text),count);
             const overallCoreTokens=await count(cores.filter(row=>row.entry.archiveLoreOverallCore).map(row=>row.entry.content).join('\n\n'));
             const selected=new Set(fitted.units.map(u=>u.entryId));
-            return {entries:[...cores.map(row=>scanEntry(row,row.entry.content)),...entries],
+            const nativeEntries=[...cores.map(row=>scanEntry(row,row.entry.content)),...entries];
+            return {entries:[...nativeEntries,...stateEntry(nativeEntries,stateText)],
                 result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,overallCoreTokens,
                     coreTokens,injectionTotalTokens:total+coreTokens,
                     core:cores.map(row=>row.entry.content).join('\n\n'),

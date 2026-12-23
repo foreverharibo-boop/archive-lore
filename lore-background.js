@@ -27,12 +27,19 @@ export function createBackgroundRecall(host) {
             const tokenizer=await withAbort(host.tokenizer,p.abort.signal);check();
             const input=await withAbort(()=>host.input('recall',{generationType:type||'normal',replyTokenizer:tokenizer},
                 (stage,elapsedMs)=>trace?.event('server.input-stage',{stage,elapsedMs})),p.abort.signal);check();
+            // State selection must finish before ST assembles World Info After.
+            // Do not reserve the older in-chat Relay slots for this request.
+            if(input.stateView?.states?.length){
+                pending=null;
+                await trace?.event('relay.fallback',{reason:'state-index-native-placement'});
+                return null;
+            }
             p.snapshot={...chatSnapshotInfo(input.context),snapshotVersion:1};
             if(config.recentEventsEnabled)p.hidden=host.context().messages.map(m=>m.is_system===true);
             const result=await withAbort(()=>host.call('/reply/prepare',{ticket:p.ticket,input},{signal:p.abort.signal}),p.abort.signal);check();
-            if(result.nativeCorePlacement){
+            if(result.nativeCorePlacement || result.nativeStatePlacement){
                 pending=null;
-                await trace?.event('relay.fallback',{reason:'overall-core-native-placement'});
+                await trace?.event('relay.fallback',{reason:result.nativeStatePlacement?'state-index-native-placement':'overall-core-native-placement'});
                 return null;
             }
             const slots=await withAbort(()=>reserveReplySlots(p.ticket,config.injectionTokens,host.countTokens),p.abort.signal);check();

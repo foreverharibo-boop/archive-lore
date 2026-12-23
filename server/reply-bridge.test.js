@@ -24,6 +24,19 @@ test('ticket creation never invokes AI; server replaces slots without changing p
     assert.equal(f.counts().submitted,1);
     await assert.rejects(f.bridge.prepare({user,ticket:id,jobId:'another',payload:f.payload,signal:new AbortController().signal}));assert.equal(f.counts().submitted,1);
 });
+
+test('State Index requests require native World Info placement before reserving a Relay ticket',()=>{
+    let snapshots=0;
+    const bridge=createReplyBridge({service:{replySnapshot:()=>{snapshots++;return {core:'',fingerprint:'same'};},
+        submit:()=>assert.fail('No analysis during placement selection')},countMessages:()=>assert.fail('No reserved slots')});
+    const input={options:{generationType:'normal',replyTokenizer:'gemma'},stateView:{states:[{id:'maren'}]}};
+    try{
+        assert.deepEqual(bridge.prepareInput(user,{ticket:id,input}),{nativeStatePlacement:true});
+        assert.equal(snapshots,1);
+        assert.throws(()=>bridge.get(user,id),/만료/);
+        assert.deepEqual(bridge.prepareInput(user,{ticket:id,input}),{nativeStatePlacement:true});
+    }finally{bridge.close();}
+});
 test('other accounts, missing slots and edited sources cannot launch recall',async()=>{
     for(const mode of ['owner','slot','source']){
         const f=await fixture(),other={...user,profile:{handle:'other'}};

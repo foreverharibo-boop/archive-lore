@@ -586,10 +586,6 @@ async function intercept(_chat,_contextSize,abort,type) {
             getContext().setExtensionPrompt(GUIDANCE_PROMPT,result.guidance||'',extension_prompt_types.IN_CHAT,1,false);
             slots=[{name:PROMPT,text:result.text,position:'IN_CHAT',depth:1},{name:CORE_PROMPT,text:result.core,position:'IN_CHAT',depth:1},{name:GUIDANCE_PROMPT,text:result.guidance||'',position:'IN_CHAT',depth:1}];
         }
-        if(native && result.stateText){
-            getContext().setExtensionPrompt(STATE_PROMPT_SLOT,result.stateText,extension_prompt_types.IN_CHAT,1,false);
-            slots.push({name:STATE_PROMPT_SLOT,text:result.stateText,position:'IN_CHAT',depth:1});
-        }
         await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,route:native?'world-info':'relay-slots',slots,selected:[...result.selected],
             ...(!result.deferred?{tokenUsage:{tokens:result.tokens,coreTokens:result.coreTokens,injectionTotalTokens:result.injectionTotalTokens}}:{})});
         if(epoch===generationEpoch && !generationStopped){

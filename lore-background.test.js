@@ -94,6 +94,27 @@ test('unsupported generation uses existing recall instead of partial background 
     const f=fixture();f.host.supported=()=>false;f.host.relay=()=>assert.fail();
     assert.equal(await f.background.prepare('normal'),null);
 });
+
+test('linked states wait for native WI assembly without reserving an in-chat Relay ticket',async()=>{
+    const f=fixture(),events=[];
+    const input=f.host.input;
+    f.host.input=async(...args)=>({...await input(...args),stateView:{states:[{id:'maren'}]}});
+    assert.equal(await f.background.prepare('normal',{event:async(stage,data)=>events.push({stage,data})}),null);
+    assert.equal(f.calls.length,0);
+    assert.equal(events.at(-1).data.reason,'state-index-native-placement');
+    f.background.attach({messages:[{role:'user',content:'Hello'}]});
+    f.background.cancel();assert.equal(f.calls.length,0);
+    f.host.input=async(...args)=>({...await input(...args),stateView:{states:[]}});
+    assert.equal((await f.background.prepare('normal')).deferred,true);
+});
+
+test('server native-state fallback creates no deferred prompt or later handoff',async()=>{
+    const f=fixture();
+    f.host.call=async()=>({nativeStatePlacement:true});
+    assert.equal(await f.background.prepare('normal'),null);
+    const payload={messages:[{role:'user',content:'Hello'}]};
+    f.background.attach(payload);assert.equal(payload.__silly_relay_prepare,undefined);
+});
 for(const type of ['normal','regenerate','swipe'])test(`keyword activation keeps background handoff for ${type}`,async()=>{
     const f=fixture();f.host.settings().keywordActivation=true;
     const slots=await f.background.prepare(type);

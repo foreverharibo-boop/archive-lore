@@ -26,7 +26,7 @@ export function simpleSettings(settings) {
     }));
     return {...settings, profiles, moduleSettings: {...settings.moduleSettings,
         archiveLoreSimple: mode, archiveLoreBookMode: 'chat', autoCreateLorebook: true,
-        lorebookNameTemplate: 'Archive Lore - {{char}} - {{chat}}',
+        lorebookNameTemplate: '{{char}}-{{user}}',
         maxTokens: 30000, tokenWarningThreshold: 100000, defaultMemoryCount: 1,
         archiveLoreCollectionNoKeywords: true, showMemoryPreviews: false,
         showConsolidationPreviews: false, autoHideMode: 'all', unhiddenEntriesCount: 5,

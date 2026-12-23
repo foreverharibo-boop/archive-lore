@@ -88,13 +88,13 @@ test('standard collection expands the saved character/user template and reuses t
  assert.equal(h.calls.filter(c=>c[0]==='create').length,1);
 });
 
-test('simple naming uses character plus chat title, not the user placeholder, without overwriting the saved template',async()=>{
+test('simple naming uses character and persona without overwriting the saved standard template',async()=>{
  const h=harness();h.settings.moduleSettings.archiveLoreSimple={enabled:true};
- h.settings.moduleSettings.lorebookNameTemplate='{{char}}-{{user}}';
+ h.settings.moduleSettings.lorebookNameTemplate='Custom {{char}} {{chat}}';
  h.scope.name2='Anthony';h.scope.name1='Dana';h.scope.getCurrentChatId=()=> 'Anthony - 2026-12-22';
  const result=await h.scope.validateLorebookRequirement();
- assert.equal(result.name,'Archive Lore - Anthony - Anthony - 2026-12-22');
- assert.equal(h.settings.moduleSettings.lorebookNameTemplate,'{{char}}-{{user}}');
+ assert.equal(result.name,'Anthony-Dana');
+ assert.equal(h.settings.moduleSettings.lorebookNameTemplate,'Custom {{char}} {{chat}}');
  const template=simpleSettings({...h.settings,moduleSettings:{...h.settings.moduleSettings,archiveLoreSimple:{enabled:false}}}).moduleSettings.lorebookNameTemplate;
- assert.equal(h.scope.generateLorebookName(template),'Anthony-Dana');
+ assert.equal(h.scope.generateLorebookName(template),'Custom Anthony Anthony - 2026-12-22');
 });

@@ -1,6 +1,6 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { createStateManager } from './lore-state-manager.js';
-import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, OVERALL_CORE_PROMPT } from './lore-overall-core.js';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
 import { STATE_TYPES } from './lore-state-index.js';
@@ -86,7 +86,7 @@ function snapshotStateAsk(){
     return (system,data,signal,maxTokens)=>ask(frozen,profile,system,data,signal,maxTokens);
 }
 const coreJobs=new Set();
-const overallCorePrompt=()=>extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreOverallCorePrompt || OVERALL_CORE_PROMPT;
+const overallCorePrompt=()=>resolveOverallCorePrompt(extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreOverallCorePrompt);
 const automaticOverallCore=()=>extension_settings.STMemoryBooks?.moduleSettings?.archiveLoreSimple?.enabled===true ||
     chatSettings().overallCoreAuto===true;
 function overallCoreContext(){

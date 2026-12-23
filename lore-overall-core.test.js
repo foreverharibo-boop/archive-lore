@@ -1,12 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry } from './lore-overall-core.js';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
 import { entryAvailable, estimateTokens } from './lore-core.js';
 
 const context={key:'room-A',chatId:'chat-A',messages:[]};
 const memory=(uid,text,chatId='chat-A')=>({uid,comment:'Memory '+uid,content:text,
     stmemorybooks:true,STMB_chatId:chatId,STMB_start:uid,STMB_end:uid});
 const newEntry=data=>(data.entries[9]={uid:9});
+
+test('unmodified saved defaults adopt the new core prompt while custom instructions remain unchanged',async()=>{
+    const savedDefault='Write the durable overall story outline for a fictional chat of any genre. Preserve the premise and central stakes, then the few turning points that materially changed the story, then its current direction and unresolved central thread. Keep those points in chronological story order. Merge related developments into the same turning point. Omit minor events, repeated scenes, and routine details. Preserve the actual names, roles and direction of relationships. Do not turn plans into completed events or speculate. Rewrite one self-contained outline rather than appending a recap of the newest scene. Use the language of the saved memories. Aim for 3–6 brief paragraphs.';
+    for(const value of [undefined,'',savedDefault,'\n'+savedDefault+'\n'])
+        assert.equal(resolveOverallCorePrompt(value),OVERALL_CORE_PROMPT);
+    const custom=savedDefault+'\nKeep my customized format.';
+    assert.equal(resolveOverallCorePrompt(custom),custom);
+    await draftOverallCore({entries:[memory(1,'Premise')],context,prompt:savedDefault,request:async(system)=>{
+        assert.ok(system.startsWith(OVERALL_CORE_PROMPT+'\n\n'));
+        return {outline:'Premise'};
+    }});
+});
 
 test('overall core creates one lorebook entry and refreshes it from newly saved memories',async()=>{
     const data={entries:{2:memory(2,'Second turn'),1:memory(1,'Premise'),8:memory(8,'Other room','chat-B')}};
@@ -101,7 +113,7 @@ test('failed core retry preserves existing lorebook and reports the specific rea
 
 test('core retry does not restart completed batches',async()=>{
     const calls=[];
-    await draftOverallCore({entries:[memory(1,'x'.repeat(20000))],context,threshold:5000,request:async(_system,payload)=>{
+    await draftOverallCore({entries:[memory(1,'x'.repeat(20000))],context,threshold:6000,request:async(_system,payload)=>{
         calls.push(structuredClone(payload));
         return calls.length===2?{outline:''}:{outline:'Outline '+calls.length};
     }});
@@ -129,12 +141,12 @@ test('long cores below 1500 estimated tokens survive every batch within the requ
     const outline='가'.repeat(1200);
     assert.ok(estimateTokens(outline)>1000 && estimateTokens(outline)<=1500);
     let calls=0;
-    const draft=await draftOverallCore({entries:[memory(1,'Saved events. '.repeat(2000))],context,threshold:5000,
+    const draft=await draftOverallCore({entries:[memory(1,'Saved events. '.repeat(2000))],context,threshold:6000,
         request:async(system,payload,_signal,limit)=>{
             calls++;
             assert.match(system,/Aim for 1000 tokens, never exceed 1500 tokens/);
             assert.ok(limit>=1500);
-            assert.ok(estimateTokens(system)+estimateTokens(JSON.stringify(payload))+limit<=5000);
+            assert.ok(estimateTokens(system)+estimateTokens(JSON.stringify(payload))+limit<=6000);
             if(calls>1)assert.equal(payload.previousOutline,outline);
             return {outline};
         }});

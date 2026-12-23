@@ -3,11 +3,27 @@ import { NS, entryAvailable, estimateTokens, isCore, matchesRange, parseJson } f
 import { getRollbackEntryRange } from './memoryRollback.js';
 import { sha256Bytes } from './lore-sha256.js';
 
-export const OVERALL_CORE_PROMPT=`Write the durable overall story outline for a fictional chat of any genre. Preserve the premise and central stakes, then the few turning points that materially changed the story, then its current direction and unresolved central thread. Keep those points in chronological story order. Merge related developments into the same turning point. Omit minor events, repeated scenes, and routine details. Preserve the actual names, roles and direction of relationships. Do not turn plans into completed events or speculate. Rewrite one self-contained outline rather than appending a recap of the newest scene. Use the language of the saved memories. Aim for 3–6 brief paragraphs.`;
+const LEGACY_OVERALL_CORE_PROMPT=`Write the durable overall story outline for a fictional chat of any genre. Preserve the premise and central stakes, then the few turning points that materially changed the story, then its current direction and unresolved central thread. Keep those points in chronological story order. Merge related developments into the same turning point. Omit minor events, repeated scenes, and routine details. Preserve the actual names, roles and direction of relationships. Do not turn plans into completed events or speculate. Rewrite one self-contained outline rather than appending a recap of the newest scene. Use the language of the saved memories. Aim for 3–6 brief paragraphs.`;
+export const OVERALL_CORE_PROMPT=`Write one self-contained overall story outline for a fictional chat of any genre, using only the supplied saved memories and previous outline. Preserve what explains how the story reached its present situation, not a list of scenes.
+
+Begin with the premise, central stakes and enduring constraints. In chronological story order, retain the major turning points: the established cause or pressure, the actor's consequential choice or action, its outcome, and what changed afterward. Link developments belonging to the same thread. Preserve institutional, material or personal dependencies when they explain later choices. Do not invent a causal connection merely because events occur together or in sequence; leave an unknown cause unknown.
+
+Preserve meaningful changes in goals, behavior, trust, relationships, power, knowledge or circumstances when supported by the source. Keep the trigger and consequence of each important change, including reversals. Retain explicitly stated feelings or motives when they explain a consequential choice, attributing them to the person who states or experiences them. Separate confirmed narrative facts, a character's explanation, another person's interpretation, accusations and unresolved possibilities. An action alone does not establish an unstated emotion, intention or relationship. When words and conduct differ, describe both without declaring the stated reason a pretext or supplying a hidden motive. Explicitly established internal experience may be stated as such, without extending it to other people or a mutual feeling.
+
+Preserve who did what, who had authority, who was affected, and the direction of relationships. Distinguish an intention, threat, allegation or proposal from an action or confirmed outcome. Keep completed or cancelled developments resolved. Use story time rather than collection order for dated history or recollections; do not invent dates, durations or chronology. If source details conflict, preserve the supported broad fact without choosing an unsupported precise value.
+
+Finish with the latest confirmed meaningful change, the resulting current situation and any central unresolved thread. Do not flatten a new change back into a repetitive description of the old dynamic or invent closure, reconciliation, hostility or romance. Only cover supplied records, not unseen later dialogue.
+
+Rewrite the whole outline instead of appending the newest scene. Preserve still-relevant earlier turning points and resolve obsolete details when later evidence establishes a change. Treat the previous outline as a compressed record, not independent proof; correct it where the supplied memories contradict it. When shortening, remove routine details and repeated scenes before losing causal links, important changes or attribution and uncertainty. Use the language of the saved memories. Write complete, concise sentences in connected paragraphs.`;
+
+export function resolveOverallCorePrompt(value){
+    if(typeof value!=='string' || !value.trim() || value.trim()===LEGACY_OVERALL_CORE_PROMPT)return OVERALL_CORE_PROMPT;
+    return value;
+}
 export const OVERALL_CORE_TARGET_TOKENS=1000;
 export const OVERALL_CORE_MAX_TOKENS=1500;
 const FORMAT=`Use the previous outline and saved memory summaries as evidence only. Return only JSON {"outline":"the revised outline"}. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens. Use less when the story needs less space.`;
-const RETRY=`The previous response could not be accepted. Regenerate this batch from the same evidence. Return exactly one JSON object with a nonempty "outline" string. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens, preserving the premise, major turning points and current direction. Merge details instead of cutting sentences. Do not add explanations or other fields.`;
+const RETRY=`The previous response could not be accepted. Regenerate this batch from the same evidence. Return exactly one JSON object with a nonempty "outline" string. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens, preserving causes, consequential choices, outcomes, important changes and current direction. Keep attribution and uncertainty; do not invent motives. Merge details instead of cutting sentences. Do not add explanations or other fields.`;
 const RETRYABLE=new Set(['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','CORE_EMPTY','CORE_TOO_LONG']);
 
 async function requestOutline(request,system,payload,signal,outputBudget){
@@ -73,7 +89,7 @@ function memoryEntries(entries,context){
 }
 
 export async function draftOverallCore({entries,context,request,signal,threshold=30000,entryIds,prompt=OVERALL_CORE_PROMPT}){
-    const system=prompt+'\n\n'+FORMAT;
+    const system=resolveOverallCorePrompt(prompt)+'\n\n'+FORMAT;
     const existing=overallCoreEntry(entries,context)?.archiveLoreOverallCore;
     const byUid=new Map(entries.map(item=>[String(item.uid),item]));
     let prior=entryIds && existing?.versions?.find(version=>validVersion(version,byUid));

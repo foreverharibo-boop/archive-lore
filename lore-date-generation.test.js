@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {createCollectionDiagnostics} from './lore-collection-diagnostics.js';
 import dirtyJson from 'dirty-json';
 import {withCollectionDate,DATE_COLLECTION_JSON_SCHEMA,validateDateCollectionResponse,splitDateMemoryResult} from './lore-date-collection.js';
 import {withArchiveLoreTitle,ARCHIVE_LORE_TITLE_FORMAT} from './lore-native-title.js';
@@ -47,6 +48,22 @@ test('actual parser accepts complete fenced output, rejects truncated/missing/du
 test('provider truncation is rejected even if the returned batch happens to be valid JSON',async()=>{
  const h=harness();h.scope.sendRawCompletionRequest=async()=>({text:JSON.stringify(response),full:{choices:[{finish_reason:'length'}]}});
  await assert.rejects(h.run(),e=>e.code==='PROVIDER_TRUNCATION');
+});
+
+test('real collection validation adds failed response and usage to debug without changing failure',async()=>{
+ const h=harness(),d=createCollectionDiagnostics({enabled:()=>true});h.scope.archiveLoreCollectionDiagnostics=d;
+ h.scope.sendRawCompletionRequest=async request=>{
+   request.onDiagnostic('request',{body:{model:'collection-model',max_tokens:30000},transport:'test'});
+   return {text:JSON.stringify(response),full:{choices:[{finish_reason:'length'}],usage:{completion_tokens:30000,completion_tokens_details:{reasoning_tokens:29000}}}};
+ };
+ await assert.rejects(h.run(),/truncated/);
+ const text=d.preview();assert.match(text,/구간: 0-3/);assert.match(text,/종료 사유: length/);assert.match(text,/생각 29000/);assert.match(text,/Detailed events A/);assert.match(text,/실패/);
+});
+
+test('real collection success does not retain output and debug-disabled collection is unchanged',async()=>{
+ const h=harness(),d=createCollectionDiagnostics({enabled:()=>true});h.scope.archiveLoreCollectionDiagnostics=d;
+ await h.run();assert.match(d.preview(),/응답 검증 완료/);assert.doesNotMatch(d.preview(),/Detailed events A/);
+ const off=createCollectionDiagnostics();h.scope.archiveLoreCollectionDiagnostics=off;await h.run();assert.equal(off.preview(),'');
 });
 test('ordinary single-memory generation retains original JSON schema and result',async()=>{
  const h=harness();delete h.scene.metadata.archiveLoreDateRanges;

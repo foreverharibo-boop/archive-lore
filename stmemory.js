@@ -273,7 +273,7 @@ function makeSyntheticStreamingResponse(text, lastEvent, lastRawEvent, finishRea
     };
 }
 
-async function parseSseCompletionResponseBody(body, api) {
+async function parseSseCompletionResponseBody(body, api, onDiagnostic = null) {
     if (!body) {
         throw makeStreamingParseError('Streaming response did not include a readable body.', '');
     }
@@ -306,6 +306,7 @@ async function parseSseCompletionResponseBody(body, api) {
                 throw makeStreamingParseError('Failed to parse streaming completion event JSON.', rawData, error);
             }
 
+            onDiagnostic?.('response-metadata', parsed);
             lastEvent = parsed;
             finishReason = getStreamingFinishReason(parsed) || finishReason;
             text += getStreamingReply(parsed, state, { chatCompletionSource: api, overrideShowThoughts: false });
@@ -321,14 +322,14 @@ async function parseSseCompletionResponseBody(body, api) {
     return makeSyntheticStreamingResponse(text, lastEvent, lastRawEvent, finishReason);
 }
 
-async function parseCompletionResponse(response, api) {
+async function parseCompletionResponse(response, api, onDiagnostic = null) {
     if (isEventStreamResponse(response)) {
-        return await parseSseCompletionResponseBody(response.body, api);
+        return await parseSseCompletionResponseBody(response.body, api, onDiagnostic);
     }
 
     const bodyText = await response.text();
     if (looksLikeSsePayload(bodyText)) {
-        return await parseSseCompletionResponseBody(new Response(bodyText).body, api);
+        return await parseSseCompletionResponseBody(new Response(bodyText).body, api, onDiagnostic);
     }
 
     return JSON.parse(bodyText);
@@ -355,7 +356,7 @@ function getChatCompletionServiceOrNull() {
     return null;
 }
 
-async function sendViaChatCompletionService(body, signal, presetName = '', connection = null) {
+async function sendViaChatCompletionService(body, signal, presetName = '', connection = null, onDiagnostic = null) {
     const service = connection ? null : getChatCompletionServiceOrNull();
     if (!connection && !service) {
         return {
@@ -370,19 +371,21 @@ async function sendViaChatCompletionService(body, signal, presetName = '', conne
         stream: !!oai_settings?.stream_openai,
     };
     const connectionRequest = prepareConnectionProfileRequest(
-        connection, serviceBody, signal,
+        connection, serviceBody, signal, prepared => onDiagnostic?.('request', {transport:'connection-profile',body:prepared.overrides,preset:true}),
     );
     let full;
     try {
         if (connectionRequest) {
             full = await connectionRequest();
         } else if (normalizedPresetName && typeof service.processRequest === 'function') {
+            onDiagnostic?.('request', {transport:'chat-completion-preset',body:serviceBody,preset:true});
             full = await service.processRequest(serviceBody, { presetName: normalizedPresetName }, false, signal);
         } else {
             if (normalizedPresetName && typeof service.processRequest !== 'function') {
                 console.warn(`${MODULE_NAME}: ChatCompletionService.processRequest is unavailable; falling back to sendRequest.`);
             }
             const routedServiceBody = applyOpenRouterRoutingSettings(serviceBody, oai_settings);
+            onDiagnostic?.('request', {transport:'chat-completion-service',body:routedServiceBody});
             full = await service.sendRequest(routedServiceBody, false, signal);
         }
 
@@ -390,6 +393,7 @@ async function sendViaChatCompletionService(body, signal, presetName = '', conne
             let text = '';
             let lastChunk = null;
             for await (const chunk of full()) {
+                onDiagnostic?.('response-metadata', chunk);
                 lastChunk = chunk;
                 if (typeof chunk?.text === 'string') {
                     text = chunk.text;
@@ -474,7 +478,10 @@ export async function sendRawCompletionRequest({
     useChatCompletionService = false,
     chatCompletionPreset = '',
     archiveLoreConnectionProfileId = '',
+    onDiagnostic = null,
 }) {
+    const diagnosticSink=onDiagnostic;
+    onDiagnostic=(stage,data)=>{try{diagnosticSink?.(stage,data);}catch{}};
     let url = getCurrentCompletionEndpoint();
     let headers = getRequestHeaders();
     if(archiveLoreConnectionProfileId)useChatCompletionService=true;
@@ -636,7 +643,7 @@ export async function sendRawCompletionRequest({
     let chatCompletionServiceError = null;
     if (api !== 'full-manual' && useChatCompletionService) {
         const routedFallbackBody = applyOpenRouterRoutingSettings(body, oai_settings);
-        const serviceAttempt = await sendViaChatCompletionService(body, signal, chatCompletionPreset, connection);
+        const serviceAttempt = await sendViaChatCompletionService(body, signal, chatCompletionPreset, connection, onDiagnostic);
         if (serviceAttempt.result) {
             return serviceAttempt.result;
         }
@@ -647,6 +654,7 @@ export async function sendRawCompletionRequest({
 
     let res;
     try {
+        onDiagnostic('request', {transport:api==='full-manual'?'direct-api':'sillytavern-backend',body});
         res = await fetch(url, {
             method: 'POST',
             headers: headers,
@@ -674,7 +682,7 @@ export async function sendRawCompletionRequest({
 
     let data;
     try {
-        data = await parseCompletionResponse(res, api);
+        data = await parseCompletionResponse(res, api, onDiagnostic);
     } catch (error) {
         throw attachChatCompletionServiceError(error, chatCompletionServiceError);
     }
@@ -1216,6 +1224,9 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
     }
 
     const conn = profile?.effectiveConnection || profile?.connection || {};
+    let diagnostic=null;
+    try { diagnostic=globalThis.archiveLoreCollectionDiagnostics?.begin({range:options.sceneRange,profile:profile?.name},[conn.apiKey,oai_settings?.proxy_password]); } catch {}
+    let diagnosticError=null;
 
     try {
         // Prepare connection info
@@ -1234,6 +1245,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
         const baseSchema = options.dateRanges ? DATE_COLLECTION_JSON_SCHEMA : MEMORY_RESPONSE_JSON_SCHEMA;
         const responseSchema = profile.archiveLoreRecentEventsEnabled ? withEventSchema(baseSchema) : baseSchema;
         const requestOptions = {
+            onDiagnostic:(stage,data)=>diagnostic?.event(stage,data),
             model: conn.model,
             prompt: promptString,
             temperature: conn.temperature,
@@ -1265,6 +1277,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
             });
         }
 
+        diagnostic?.event('response',aiResponse);
         const aiResponseText = aiResponse.text;
         const aiFull = aiResponse.full;
         assertProviderDidNotTruncate(aiFull, aiResponseText);
@@ -1299,6 +1312,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
             profile: profile
         };
     } catch (error) {
+        diagnosticError=error;
         if (isStmbStopError(error)) throw error;
         if (error instanceof AIResponseError) throw error;
         const chatCompletionServiceError = typeof error?.chatCompletionServiceError === 'string'
@@ -1317,6 +1331,8 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
             }
         } catch {}
         throw e;
+    } finally {
+        try { diagnostic?.finish(diagnosticError); } catch {}
     }
 }
 
@@ -1358,7 +1374,7 @@ export async function createMemory(compiledScene, profile, options = {}) {
         }
 
         const dateRanges = compiledScene.metadata.archiveLoreDateRanges;
-        const response = await generateMemoryWithAI(promptString, profile, { signal: options?.signal || null, dateRanges });
+        const response = await generateMemoryWithAI(promptString, profile, { signal: options?.signal || null, dateRanges, sceneRange:`${compiledScene.metadata.sceneStart}-${compiledScene.metadata.sceneEnd}` });
         const processedMemory = processJsonResult(dateRanges
             ? {content:response.memories.map(m=>m.content).join('\n\n'),title:'날짜별 기억',keywords:[]}
             : response, compiledScene);

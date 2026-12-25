@@ -165,6 +165,17 @@ function senderHarness(context) {
     return { send: scope.sendRawCompletionRequest, calls };
 }
 
+test('collection diagnostics sees prepared provider limits and cannot disrupt the sender', async()=>{
+    const {context,calls}=fixture('openai');const h=senderHarness(context),events=[];
+    await h.send({api:'openai',model:'gpt-5-test',prompt:'private prompt',extra:{max_tokens:90000},useChatCompletionService:true,onDiagnostic:(stage,data)=>events.push({stage,data})});
+    assert.equal(events[0].stage,'request');assert.equal(events[0].data.transport,'connection-profile');
+    assert.equal(events[0].data.body.max_completion_tokens,90000);
+    assert.equal(events[0].data.body.max_tokens,undefined);
+    assert.equal(calls.length,1);
+    await h.send({api:'openai',model:'test',prompt:'private prompt',onDiagnostic:()=>{throw Error('diagnostic failure');}});
+    assert.equal(h.calls.length,1);
+});
+
 test('checked sender uses active connection even with a separate STMB preset and provider', async () => {
     const { context, calls: connectionCalls } = fixture();
     const { send, calls } = senderHarness(context);

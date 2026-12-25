@@ -32,6 +32,7 @@ import { errorInfo, observer, redact } from './lore-telemetry.js';
 import { createLoreController } from './lore-controller.js';
 import { formatDiagnosticPreview } from './lore-diagnostic-preview.js';
 import { createDiagnostics, createDiagnosticStore } from './lore-diagnostics.js';
+import { createCollectionDiagnostics } from './lore-collection-diagnostics.js';
 import { linkedTranslation } from './lore-translations.js';
 import { createInjectionRecorder } from './lore-injection-view.js';
 import { proxies } from '../../../openai.js';
@@ -411,6 +412,11 @@ const backgroundRecall=createBackgroundRecall({
             void injectionRecorder.capture(job.result,job.result.lastRecall);
     },
 });
+const collectionDiagnostics=createCollectionDiagnostics({
+    enabled:()=>settings()?.diagnosticsDetailed===true,
+    secrets:()=>[settings()?.embeddingKey,...Object.values(settings()?.embeddingKeys || {}),...proxies.map(p=>p.password)],
+});
+globalThis.archiveLoreCollectionDiagnostics=collectionDiagnostics;
 const diagnosticView={
     async armSearch(chatKey){
         if(settings()?.serverEnabled)return serverCall('/debug/search/arm',{chatKey});
@@ -420,7 +426,8 @@ const diagnosticView={
         if(settings()?.serverEnabled)return (await serverCall('/debug/search/export',{chatKey})).text;
         return diagnostics.exportSearch(chatKey);
     },
-    async preview(key){
+    async preview(key){return await this.searchPreview(key)+collectionDiagnostics.preview();},
+    async searchPreview(key){
         const local=await diagnostics.previewRuns(key);if(!settings()?.serverEnabled)return formatDiagnosticPreview(local);
         try{
             const server=await serverCall('/debug/recent',{chatKey:key},{signal:AbortSignal.timeout(5000)});

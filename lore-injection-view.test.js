@@ -4,8 +4,19 @@ import assert from 'node:assert/strict';
 import { translatedExcerpt, injectionSnapshot, createInjectionRecorder } from './lore-injection-view.js';
 import { managerSourceHash } from './lore-translations.js';
 import { formatInjection } from './lore-core.js';
+import { recentEventReport } from './lore-recent-report.js';
 const entry={uid:1,comment:'부산',content:'He arrived. He sat down.\nShe smiled.'};
 const settings={'simple-lorebook':{translations:{'Book␟1':{sourceHash:managerSourceHash(entry.content),text:'그가 도착했다. 그가 앉았다.\n그녀가 웃었다.',language:'Korean'}}}};
+
+test('normal injection snapshots hide budget exclusions while debug retains their full details',async()=>{
+    const result={text:'Injected fact.'},recall={...result,recentTokens:20,recentLimit:100,
+        units:[{entryId:'id',index:0,title:'Used',text:result.text,lane:'recent',source:{start:1,end:2}}],
+        recentSkipped:[{reason:'budget',title:'Oversized',source:{start:3,end:4},requiredTokens:999},{reason:'partial-bookmarks',title:'Partial'}]};
+    const debug=recentEventReport(recall),snapshot=await injectionSnapshot({key:'chat',result,recall,settings:{},countTokens:s=>s.length});
+    assert.match(debug,/최근 사건 한도 초과/);assert.match(debug,/제외: Oversized/);
+    assert.doesNotMatch(snapshot.recentReport,/한도 초과|제외:|Oversized/);
+    assert.match(snapshot.recentReport,/주입: Used/);assert.match(snapshot.recentReport,/출처가 확인된 일부 사건만 사용/);
+});
 test('cuts matching sentence positions, without including adjacent untranslated facts',()=>{
     assert.deepEqual(translatedExcerpt(settings,'Book',entry,'He sat down.'),{text:'그가 앉았다.',aligned:true});
     assert.equal(translatedExcerpt(settings,'Book',entry,'He sat down.\nShe smiled.').text,'그가 앉았다.\n그녀가 웃었다.');

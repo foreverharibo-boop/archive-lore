@@ -62,7 +62,7 @@ export async function injectionSnapshot({key,result,recall,settings,countTokens,
     // or dialogue search text. Older snapshots simply have no questions field.
     const questions=recall?.mode==='questions' && recall.text===text && Array.isArray(recall.questions)
         ? recall.questions.filter(q=>typeof q==='string' && q.trim()) : [];
-    return {version:1,key,time,text,core,guidance,rows,tokens,questions,...(recall?.recentLimit!==undefined?{recentReport:recentEventReport(recall)}:{})};
+    return {version:1,key,time,text,core,guidance,rows,tokens,questions,...(recall?.recentLimit!==undefined?{recentReport:recentEventReport(recall,{includeBudgetExcluded:false})}:{})};
 }
 
 // Store only one compact display per chat. Asynchronous token counting must not
@@ -96,7 +96,8 @@ export function createInjectionView(snapshot,doc=globalThis.document) {
     if(!snapshot){add(node,'p','아직 기록된 주입 내용이 없습니다. 주입 내용 보기를 켠 뒤 새 답변을 생성해 주세요.');return node;}
     add(node,'p',formatInjectionUsage({tokens:snapshot.tokens.memory+snapshot.tokens.guidance,coreTokens:snapshot.tokens.core}));
     add(node,'small',`표시 원문 기준 · ${new Date(snapshot.time).toLocaleString()} · 아카이브가 처리한 기억 주입분만 집계하며 채팅·캐릭터 설정·다른 로어북은 제외합니다.`);
-    if(snapshot.recentReport)add(node,'pre',snapshot.recentReport);
+    // Hide verbose budget exclusions in already-saved display snapshots too.
+    if(snapshot.recentReport)add(node,'pre',snapshot.recentReport.split('\n').filter(line=>!line.startsWith('최근 사건 한도 초과:')&&!line.startsWith('제외:')).join('\n'));
     if(snapshot.questions?.length){
         const block=add(node,'details','');add(block,'summary',`이번 검색 질문 · ${snapshot.questions.length}개`);
         for(const question of snapshot.questions)add(block,'pre',question);

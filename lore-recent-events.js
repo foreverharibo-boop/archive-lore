@@ -42,25 +42,44 @@ function paragraphs(content) {
     return spans;
 }
 
+// Conflicting ranges cannot both identify an independent event. Reject only
+// those overlapping bundles; never splice a cause away from its outcome.
+function disjointEvents(events){
+    const unique=[...new Map(events.map(event=>[JSON.stringify(event),event])).values()];
+    return unique.filter((event,i)=>!unique.some((other,j)=>i!==j && event.from<other.to && other.from<event.to));
+}
+
+export function validBookmarkEvents(content,events){
+    return disjointEvents((events || []).filter(event=>event && Number.isSafeInteger(event.start) && event.start>=0
+        && Number.isSafeInteger(event.end) && event.end>=event.start && Array.isArray(event.hashes)
+        && event.hashes.length===event.end-event.start+1 && event.hashes.every(hash=>typeof hash==='string'&&hash)
+        && Number.isSafeInteger(event.from) && Number.isSafeInteger(event.to)
+        && event.from>=0 && event.to>event.from && event.to<=content.length));
+}
+
 export function bookmarkEvents(content,events,snapshot,start,end) {
     const base={version:1,key:snapshot?.key || '',contentHash:contentFingerprint(content),events:[]};
     if(!snapshot?.key || !Array.isArray(events) || !events.length)return {...base,status:'missing'};
-    const parts=paragraphs(content),sources=new Map(snapshot.messages.map(m=>[m.index,m.hash]));
-    let next=0;
+    const parts=paragraphs(content),sources=new Map((snapshot.messages || []).map(m=>[m.index,m.hash]));
+    let rejected=0;
     for(const event of events) {
         const {paragraphStart:a,paragraphEnd:b,start:from,end:to}=event || {};
-        if(![a,b,from,to].every(Number.isSafeInteger) || a!==next || b<a || b>=parts.length
-            || from<start || to>end || to<from)return {...base,status:'invalid'};
+        if(![a,b,from,to,start,end].every(Number.isSafeInteger) || a<0 || b<a || b>=parts.length
+            || start<0 || from<start || to>end || to<from){rejected++;continue;}
         const hashes=[];
         for(let i=from;i<=to;i++) {
             // A skipped/hidden message was not offered to the collecting AI.
-            if(!sources.has(i))return {...base,status:'invalid'};
+            if(typeof sources.get(i)!=='string' || !sources.get(i))break;
             hashes.push(sources.get(i));
         }
+        if(hashes.length!==to-from+1){rejected++;continue;}
         base.events.push({start:from,end:to,hashes,from:parts[a].start,to:parts[b].end});
-        next=b+1;
     }
-    return next===parts.length ? {...base,status:'ready'} : {...base,events:[],status:'invalid'};
+    const valid=disjointEvents(base.events).sort((a,b)=>a.from-b.from);
+    rejected+=base.events.length-valid.length;
+    const uncovered=parts.filter(part=>!valid.some(event=>event.from<=part.start&&event.to>=part.end)).length;
+    return {...base,events:valid,status:valid.length?'ready':'invalid',
+        ...(rejected||uncovered?{partial:true,rejectedEvents:rejected,uncoveredParagraphs:uncovered}:{})};
 }
 
 export function attachEventBookmarks(result,response,snapshot) {
@@ -93,9 +112,13 @@ export function recentEventCandidates(records,context) {
         if(entry.constant || entry.disable)continue;
         const note=reason=>skipped.push({entryId:row.id,title:entry.comment || '',reason});
         if(!meta){note('legacy');continue;}
-        if(meta.version!==1 || meta.status!=='ready' || typeof meta.key!=='string' || !meta.key || !context.key
+        // Older all-or-nothing writers sometimes retained a verified prefix in
+        // an invalid record. Validate that prefix individually without rewriting it.
+        if(meta.version!==1 || !['ready','invalid'].includes(meta.status) || typeof meta.key!=='string' || !meta.key || !context.key
             || (!Array.isArray(meta.events) || !meta.events.length)){note('invalid-bookmarks');continue;}
         if(meta.contentHash!==contentFingerprint(entry.content)){note('edited-memory');continue;}
+        if(meta.partial || meta.status==='invalid')note('partial-bookmarks');
+        const nonConflicting=new Set(validBookmarkEvents(entry.content,meta.events));
         const inherited=meta.key!==context.key,group=JSON.stringify([row.book,meta.key]);
         let sourceRoom;try{sourceRoom=JSON.parse(meta.key).at(-1);}catch{sourceRoom=meta.key;}
         const branchParent=inherited && context.branchCopies?.[row.book]===sourceRoom;
@@ -105,7 +128,7 @@ export function recentEventCandidates(records,context) {
         groups.set(group,{time:Math.max(previous.time,time),order:Math.max(previous.order,order)});
         for(const [index,event] of meta.events.entries()) {
             const item={entryId:row.id,title:entry.comment || '',event:index};
-            if(!event || !Number.isSafeInteger(event.start) || event.start<0 || !Number.isSafeInteger(event.end) || event.end<event.start
+            if(!event || !nonConflicting.has(event) || !Number.isSafeInteger(event.start) || event.start<0 || !Number.isSafeInteger(event.end) || event.end<event.start
                 || !Array.isArray(event.hashes) || event.hashes.length!==event.end-event.start+1
                 || event.hashes.some(hash=>typeof hash!=='string'||!hash)
                 || !Number.isSafeInteger(event.from)||!Number.isSafeInteger(event.to)||event.from<0||event.to<=event.from||event.to>entry.content.length){

@@ -33,6 +33,7 @@ try{
             mountInjectionPreference(document,{settings:preferences,save:()=>window.saves++,changed:refresh});refresh();
             window.empty=()=>document.querySelector('#view').replaceChildren(createInjectionView(null));
             window.withoutQuestions=()=>{const old={...snapshot};delete old.questions;document.querySelector('#view').replaceChildren(createInjectionView(old));};
+            window.oldRecentReport=()=>document.querySelector('#view').replaceChildren(createInjectionView({...snapshot,recentReport:'최근 사건 1개 · 100 / 750토큰\n주입: Saved event · #1–2\n출처 표시 확인 필요: 1개\n최근 사건 한도 초과: 6개\n제외: Oversized event · #3–4 · 단독 주입 999토큰'}));
             window.blank=()=>document.querySelector('#view').replaceChildren(createInjectionView({...snapshot,rows:[],core:'',text:'',guidance:'',tokens:{total:0,core:0,memory:0,guidance:0}}));
         });
         assert.equal(await page.locator('#archive-lore-injection-menu').count(),0);
@@ -56,6 +57,11 @@ try{
         await page.locator('#al-show-injection').uncheck();assert.equal(await page.locator('#archive-lore-injection-menu').count(),0);
         assert.equal(await page.evaluate(()=>window.saves),2);
         await page.evaluate(()=>window.withoutQuestions());assert.doesNotMatch(await page.locator('#view').innerText(),/이번 검색 질문/);
+        await page.evaluate(()=>window.oldRecentReport());
+        assert.match(await page.locator('#view').innerText(),/주입: Saved event/);
+        assert.match(await page.locator('#view').innerText(),/출처 표시 확인 필요/);
+        assert.doesNotMatch(await page.locator('#view').innerText(),/한도 초과|제외:|Oversized event/);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.evaluate(()=>window.empty());assert.match(await page.locator('#view').innerText(),/아직 기록된/);
         await page.evaluate(()=>window.blank());assert.match(await page.locator('#view').innerText(),/이번에는.*없습니다/);
     }

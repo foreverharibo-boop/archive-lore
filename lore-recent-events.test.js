@@ -87,16 +87,71 @@ test('source deletion, edited saved body, ambiguous duplicates and legacy never 
     const duplicate=fixture();duplicate.messages.push(...structuredClone(duplicate.messages));assert.equal(duplicate.candidates().units.length,0);
     delete f.entry[EVENT_FIELD];assert.equal(f.candidates().skipped[0].reason,'legacy');
 });
-test('invalid AI indices or missing supplied source keep prose but disable recent bookmarks',()=>{
+test('invalid AI indices or missing supplied source exclude only affected independent events',()=>{
     const f=fixture(),snapshot=captureEventSources(f.messages,'chat',[0,1,3,4,5,6,7]);
-    assert.equal(bookmarkEvents(f.content,f.descriptors,snapshot,0,7).status,'invalid');
+    const partial=bookmarkEvents(f.content,f.descriptors,snapshot,0,7);
+    assert.equal(partial.status,'ready');assert.equal(partial.partial,true);
+    assert.deepEqual(partial.events.map(e=>e.start),[4]);
     for(const events of [[{start:0,end:99,paragraphStart:0,paragraphEnd:2}],
-        [{start:0,end:1,paragraphStart:1,paragraphEnd:2}],
-        [{start:0,end:1,paragraphStart:0,paragraphEnd:0}],
         [{start:0,end:1,paragraphStart:0,paragraphEnd:2},{start:2,end:3,paragraphStart:2,paragraphEnd:2}]]) {
         assert.equal(bookmarkEvents(f.content,events,captureEventSources(f.messages,'chat',f.messages.map((_,i)=>i)),0,7).status,'invalid');
     }
     assert.equal(f.entry.content,f.content);
+});
+
+test('a bad middle paragraph leaves exact independent paragraphs before and after it usable',()=>{
+    const f=fixture(),snapshot=captureEventSources(f.messages,'chat',f.messages.map((_,i)=>i));
+    f.entry[EVENT_FIELD]=bookmarkEvents(f.content,[
+        {start:4,end:5,paragraphStart:2,paragraphEnd:2},
+        {start:2,end:99,paragraphStart:1,paragraphEnd:1},
+        {start:0,end:1,paragraphStart:0,paragraphEnd:0}],snapshot,0,7);
+    const result=f.candidates();
+    assert.deepEqual(result.units.map(u=>u.text),[f.content.split('\n\n')[2],f.content.split('\n\n')[0]]);
+    assert.equal(f.entry[EVENT_FIELD].uncoveredParagraphs,1);
+    assert(result.skipped.some(s=>s.reason==='partial-bookmarks'));
+    assert.equal(f.entry.content,f.content);
+});
+
+test('conflicting overlapping bookmarks are isolated, exact duplicates count once, legacy invalid prefixes remain readable',()=>{
+    const f=fixture(),snapshot=captureEventSources(f.messages,'chat',f.messages.map((_,i)=>i));
+    const valid=f.descriptors[1];
+    const meta=bookmarkEvents(f.content,[{...f.descriptors[0]},{start:2,end:3,paragraphStart:1,paragraphEnd:1},valid,valid],snapshot,0,7);
+    assert.equal(meta.events.length,1);assert.equal(meta.events[0].start,4);
+    f.entry[EVENT_FIELD]={...f.meta,status:'invalid',events:[f.meta.events[0]]};
+    const before=JSON.stringify(f.entry);
+    assert.equal(f.candidates().units.length,1);assert.equal(JSON.stringify(f.entry),before);
+    f.messages[2].mes='Edited';assert.equal(f.candidates().units.length,0);
+});
+
+test('whitespace differences deduplicate the same source without losing selected dependencies',async()=>{
+    const f=fixture(),recent=f.candidates().units,config=normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:3000});
+    const root={entryId:f.row.id,index:10,title:'Selected',text:recent[1].text.replace(/\s+/g,' ')};
+    let result=await fitRecentInjection([root],recent,config,t=>t.length);
+    assert.equal(result.text.split('They argued').length,2);
+    const dependency={entryId:'other',index:0,title:'Cause',text:'A previously unresolved promise explained their disagreement.'};
+    result=await fitRecentInjection([{...root,requiredContext:[dependency]}],recent,config,t=>t.length);
+    assert(result.text.includes(dependency.text));assert(result.text.includes(root.text));
+    assert.equal(result.text.split('They argued').length,2);assert(result.tokens<=config.injectionTokens);
+});
+
+test('partial exact sentence overlap preserves a complete selected search group; an unfittable group cannot evict recent facts',async()=>{
+    const f=fixture(),recent=[f.candidates().units[1]],config=normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:2000});
+    const root={entryId:f.row.id,index:10,title:'Selected',text:'They apologized and reconciled. They renewed their promise to write each week.'};
+    let result=await fitRecentInjection([root],recent,config,t=>t.length);
+    assert.equal(result.text.split('They apologized and reconciled.').length,2);
+    assert(result.text.includes(root.text));assert.equal(result.recentTokens,0);
+    result=await fitRecentInjection([{...root,requiredContext:[{entryId:'other',index:0,title:'Long',text:'Required cause. '.repeat(1000)}]}],recent,config,t=>t.length);
+    assert(result.text.includes(recent[0].text));assert(result.recentTokens>0);
+    assert(result.tokens<=config.injectionTokens);
+});
+
+test('similar but distinct statements and unrelated entry identities are not guessed to be duplicates',async()=>{
+    const f=fixture(),recent=[f.candidates().units[0]],config=normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:3000});
+    for(const root of [{entryId:f.row.id,index:10,title:'Other fact',text:'They had not chosen a weekend destination.'},
+        {entryId:'different-entry',index:10,title:'Other source',text:recent[0].text}]){
+        const result=await fitRecentInjection([root],recent,config,t=>t.length);
+        assert(result.units.some(u=>u.lane==='recent'));assert(result.searchText.includes(root.text));
+    }
 });
 test('schema extension does not mutate normal or date schema; date entries use their own ranges',()=>{
     const schema={value:{required:['content'],properties:{content:{type:'string'}}}};

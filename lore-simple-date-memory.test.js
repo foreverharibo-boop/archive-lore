@@ -112,6 +112,20 @@ test('a missing bookmark in a new fragment does not discard valid earlier proven
     save(data,first,batch('one',0,1));save(data,memory(1,2,3,'No metadata.'),batch('one',0,3));
     assert.equal(data.entries[0][EVENT_FIELD].events.length,1);assert.equal(data.entries[0][EVENT_FIELD].partial,true);
 });
+
+test('appending a partial entry retains verified old and new events and undo restores exact provenance',()=>{
+    const source=messages.map(m=>({...m,is_system:true})),data={entries:{}};
+    const first=memory(0,0,1,'Old verified event.');
+    first[EVENT_FIELD]=bookmarkEvents(first.content,[{start:0,end:1,paragraphStart:0,paragraphEnd:0}],captureEventSources(source,'chat',[0,1]),0,1);
+    save(data,first,batch('one',0,1));const before=structuredClone(data.entries[0]);
+    const second=memory(1,2,3,'Unverified paragraph.\n\nNew verified event.');
+    second[EVENT_FIELD]=bookmarkEvents(second.content,[{start:2,end:99,paragraphStart:0,paragraphEnd:0},{start:2,end:3,paragraphStart:1,paragraphEnd:1}],captureEventSources(source,'chat',[2,3]),2,3);
+    save(data,second,batch('two',2,3));
+    const result=recentEventCandidates([{id:'Book:0',book:'Book',entry:data.entries[0]}],{key:'chat',messages:source});
+    assert.deepEqual(result.units.map(u=>u.text),['New verified event.','Old verified event.']);
+    assert(data.entries[0].content.includes('Unverified paragraph.'));
+    assert.deepEqual(undo(data,3).states[0].data.entries[0],before);
+});
 test('new-content instructions exist only in the simple runtime overlay',()=>{
     const native={profiles:[{prompt:'My custom prompt',effectivePrompt:'My custom prompt'}],moduleSettings:{archiveLoreSimple:{enabled:true}}};
     assert.match(simpleSettings(native).profiles[0].prompt,/Previous memories are reference context only/);

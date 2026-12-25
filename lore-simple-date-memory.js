@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { normalizeStoryDate } from './lore-date-collection.js';
-import { EVENT_FIELD, contentFingerprint } from './lore-recent-events.js';
+import { EVENT_FIELD, contentFingerprint, validBookmarkEvents } from './lore-recent-events.js';
 import { isRollbackBaseMemory, getRollbackEntryRange, collectConsolidationRollbackPlan, fingerprintRollbackEntry, rollbackEntryVariants } from './memoryRollback.js';
 import { sha256Bytes } from './lore-sha256.js';
 
@@ -44,11 +44,11 @@ function combineBookmarks(entries, offsets, content) {
     let partial = false;
     entries.forEach((entry,i)=>{
         const meta = entry[EVENT_FIELD];
-        if (meta?.version !== 1 || meta.status !== 'ready' || meta.key !== key
+        if (meta?.version !== 1 || !['ready','invalid'].includes(meta.status) || meta.key !== key
             || meta.contentHash !== contentFingerprint(entry.content) || !Array.isArray(meta.events)) { partial = true; return; }
-        for (const event of meta.events) {
-            if (!Number.isInteger(event.from) || !Number.isInteger(event.to) || event.from < 0
-                || event.to <= event.from || event.to > entry.content.length) { partial = true; continue; }
+        const valid=validBookmarkEvents(entry.content,meta.events);
+        if(meta.partial || meta.status==='invalid' || valid.length!==meta.events.length)partial=true;
+        for (const event of valid) {
             events.push({...structuredClone(event),from:event.from+offsets[i],to:event.to+offsets[i]});
         }
     });

@@ -3758,7 +3758,7 @@ async function executeMemoryGeneration(
     if(globalThis.archiveLoreOverallCore?.automatic() && savedMemoryChat===chat && getStmbChatKeySafe()===memoryOriginSnapshot.chatKey &&
         (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast)){
       await updateOverallCoreAfterCollection(lorebookValidation.name,dateCollection?.batch.autoSplit
-        ? dateCollection.batch.savedEntryIds : addResult.entryIds || [addResult.entryId]);
+        ? dateCollection.batch.savedEntryIds : addResult.entryIds || [addResult.entryId],settings);
     }
     try {
       const connDbg =
@@ -3836,6 +3836,7 @@ async function executeMemoryGeneration(
       return false;
     }
     console.error("ArchiveLore: Error creating memory:", error);
+    try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'기억 수집·저장',range:`${sceneData.sceneStart}-${sceneData.sceneEnd}`},error); } catch {}
 
     // Determine if we should retry
     const shouldRetry = !collectionReceipt && retryCount < maxRetries && isRetryableError(error);
@@ -4194,12 +4195,13 @@ async function updateStateAfterCollection(result,book,scene,compiled) {
     if(error.name!=='AbortError')toastr.warning('기억을 저장했지만 상태 인덱스를 갱신하지 못했어요. 관리 화면에서 누락된 상태를 갱신해 주세요.','Archive Lore');
   }
 }
-async function updateOverallCoreAfterCollection(book,entryIds){
+async function updateOverallCoreAfterCollection(book,entryIds,settings){
   const core=globalThis.archiveLoreOverallCore;
   const ids=new Set([...entryIds].filter(id=>id!=null).map(String));
   if(!ids.size)return;
   try{await core.update(book,ids);}
   catch(error){
+    try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'저장 후 전체 코어 갱신',book},error); } catch {}
     if(error.name!=='AbortError')toastr.warning(simpleMode(settings).enabled
       ? '기억은 저장했지만 전체 코어를 갱신하지 못했어요. 다음 기억 수집 때 다시 갱신해요. 일반모드의 전체 코어에서 직접 재시도할 수도 있어요.'
       : '기억은 저장했지만 전체 코어를 갱신하지 못했어요. 전체 코어에서 다시 시도할 수 있어요.','Archive Lore');
@@ -4338,7 +4340,7 @@ async function executeQueuedMemoryJob(job, jobContext) {
     await updateStateAfterCollection(addResult,lorebookName,sceneData,compiledScene);
   }
   if(globalThis.archiveLoreOverallCore?.automatic() && getStmbChatKey(job.chatRef)===getStmbChatKey())
-    await updateOverallCoreAfterCollection(lorebookName,addResult.entryIds || [addResult.entryId]);
+    await updateOverallCoreAfterCollection(lorebookName,addResult.entryIds || [addResult.entryId],settings);
   await applyQueuedMemoryAutoHide(job, finalMemoryResult, settings);
   jobContext.throwIfCancelled();
 

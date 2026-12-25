@@ -24,9 +24,18 @@ export function collectionResponseMetadata(full) {
 // Separate bounded ring: later search stages cannot evict the collection failure.
 // Session-only, enabled by the existing debug switch. No timers or API requests.
 export function createCollectionDiagnostics({enabled=()=>false,secrets=()=>[],now=()=>Date.now()}={}) {
-    const records=[];
+    const records=[],failures=[];
     const clean=(value,extra=[])=>String(redact(String(value ?? ''),[...secrets(),...extra]));
     return {
+        failure(meta={},error) {
+            try {
+                if(!enabled() || error?.name==='AbortError')return;
+                failures.push({at:now(),phase:clean(meta.phase),book:clean(meta.book),range:clean(meta.range),
+                    message:clean(error?.message || error).slice(0,1200),name:clean(error?.name),code:clean(error?.code),
+                    stack:clean(error?.stack).slice(0,6000)});
+                if(failures.length>3)failures.shift();
+            }catch{/* An error reporter must not replace the original error. */}
+        },
         begin(meta={},extraSecrets=[]) {
             if(!enabled())return null;
             const record={at:now(),status:'수집 응답 대기',range:clean(meta.range),profile:clean(meta.profile),attempts:[]};
@@ -68,7 +77,7 @@ export function createCollectionDiagnostics({enabled=()=>false,secrets=()=>[],no
             };
         },
         preview() {
-            if(!records.length)return '';
+            if(!records.length && !failures.length)return '';
             let text='\n\n[기억 수집 진단 · 최근 3건 · 새로고침 시 초기화]\n출력 한도는 확장이 전송한 값입니다. ST 프리셋·서버·공급자에서 이후 변경한 값은 확인할 수 없습니다.\n사용량은 공급자가 반환한 수치이며, 출력과 생각 토큰의 포함 관계는 공급자마다 다릅니다. 미제공은 0이 아닙니다.\n';
             for(const r of records){
                 text+=`\n${new Date(r.at).toISOString()} · ${r.status} · ${r.elapsed ?? now()-r.at}ms\n구간: ${r.range || '미제공'} · 프로필: ${r.profile || '미제공'}\n`;
@@ -79,8 +88,12 @@ export function createCollectionDiagnostics({enabled=()=>false,secrets=()=>[],no
                 if(r.error)text+=`오류: ${r.code || ''} ${r.error}${r.httpStatus?' · HTTP '+r.httpStatus:''}\n`;
                 if(r.response)text+=`실패 응답 발췌 (최대 8,000자${r.responseChars!==undefined?', 원문 '+r.responseChars+'자':''}):\n${r.response}\n`;
             }
+            if(failures.length){
+                text+='\n[수집·저장·후속 처리 오류 · 최근 3건]\n';
+                for(const f of failures)text+=`${new Date(f.at).toISOString()} · ${f.phase}\n로어북: ${f.book || '미제공'} · 구간: ${f.range || '미제공'}\n${f.name} ${f.code}: ${f.message}\n${f.stack}\n`;
+            }
             return text;
         },
-        clear(){records.length=0;},
+        clear(){records.length=0;failures.length=0;},
     };
 }

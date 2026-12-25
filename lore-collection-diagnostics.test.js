@@ -44,3 +44,12 @@ test('independent concurrent requests cannot mix model, usage or excerpts',()=>{
     a.event('response',{text:'body-A',full:{choices:[{finish_reason:'stop'}]}});a.finish();
     const text=d.preview();assert.doesNotMatch(text,/body-A/);assert.match(text,/body-B/);assert.match(text,/model-A/);assert.match(text,/model-B/);
 });
+
+test('post-save failure retains original phase and stack without evicting generation usage',()=>{
+    const d=createCollectionDiagnostics({enabled:()=>true,secrets:()=>['private-secret']});
+    const t=d.begin();t.event('response',{full:{usage:{completion_tokens:123}},text:'success body'});t.finish();
+    for(let i=0;i<4;i++)d.failure({phase:'core-'+i,book:'book'},Object.assign(Error('private-secret failure'),{stack:'private-secret at coreUpdate:42'}));
+    const text=d.preview();assert.match(text,/출력 123/);assert.match(text,/coreUpdate:42/);assert.doesNotMatch(text,/private-secret|core-0|success body/);assert.match(text,/core-3/);
+    d.clear();assert.equal(d.preview(),'');
+    const off=createCollectionDiagnostics();off.failure({phase:'core'},Error('ignored'));assert.equal(off.preview(),'');
+});

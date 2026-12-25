@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {SIMPLE_DATE_MEMORY,appendSimpleDateMemory,finishSimpleDateBatch,simpleDateRestorations,simpleDateMessageIndices} from './lore-simple-date-memory.js';
 import {planCollectionUndo} from './lore-collection-undo.js';
 import {EVENT_FIELD,contentFingerprint,recentEventCandidates,captureEventSources,bookmarkEvents} from './lore-recent-events.js';
@@ -43,15 +44,76 @@ test('later collection click appends and undo restores the exact earlier daily e
     assert.deepEqual(reversed.states[0].data.entries[0],before);
     assert.deepEqual(undo(reversed.states[0].data,1).states[0].data.entries,{});
 });
-test('existing split entries for the same date are retained in source order and can be restored separately',()=>{
+test('existing split entries keep every published UID and only the last source receives new text',()=>{
     const old1=memory(0,0,1,'Old first.'),old2=memory(1,2,3,'Old second.');
     const data={entries:{0:old1,1:old2,9:memory(9,0,3,'Other chat.',date,'other-chat')}};
     const original=structuredClone(data);
     save(data,memory(2,4,5,'New.'),batch('new',4,5));
-    assert.deepEqual(Object.keys(data.entries),['0','9']);assert.equal(data.entries[0].content,'Old first.\n\nOld second.\n\nNew.');
+    assert.deepEqual(Object.keys(data.entries),['0','1','9']);
+    assert.deepEqual(data.entries[0],original.entries[0]);
+    assert.equal(data.entries[1].content,'Old second.\n\nNew.');
     assert.deepEqual(data.entries[9],original.entries[9]);
     const restored=undo(data,5).states[0].data;
     assert.deepEqual(restored.entries,original.entries);
+});
+
+test('repeated chunks keep old UIDs, source numbers and metadata without duplicating earlier prose',()=>{
+    // Source order, not UID order or editor order, chooses the append target.
+    const data={entries:{10:memory(10,0,1,'Morning.'),0:memory(0,2,3,'Evening.')}};
+    const original=structuredClone(data);
+    assert.equal(save(data,memory(11,4,5,'Night.'),batch('new',4,5)).uid,0);
+    assert.equal(save(data,memory(11,6,7,'Dawn.'),batch('new',4,7)).uid,0);
+    assert.deepEqual(Object.keys(data.entries),['0','10']);
+    assert.deepEqual(data.entries[10],original.entries[10]);
+    assert.equal(data.entries[0].ARCHIVE_LORE_memoryNumber,original.entries[0].ARCHIVE_LORE_memoryNumber);
+    assert.equal(data.entries[0].content,'Evening.\n\nNight.\n\nDawn.');
+    assert.deepEqual(simpleDateMessageIndices(data.entries[0]),[2,3,4,5,6,7]);
+    const restored=undo(data,7);
+    assert.equal(restored.checkpoint,3);assert.deepEqual(restored.states[0].data.entries,original.entries);
+});
+
+test('an external edit to a retained earlier entry survives append and undo of a later entry',()=>{
+    const data={entries:{0:memory(0,0,1,'First.'),1:memory(1,2,3,'Second.')}};
+    const targetBefore=structuredClone(data.entries[1]);
+    save(data,memory(2,4,5,'Third.'),batch('new',4,5));
+    data.entries[0].content='Edited through the original UID.';
+    save(data,memory(2,6,7,'Fourth.'),batch('new',4,7));
+    const restored=undo(data,7).states[0].data;
+    assert.deepEqual(restored.entries[0],data.entries[0]);
+    assert.deepEqual(restored.entries[1],targetBefore);
+});
+
+test('pre-update merge receipts still restore all original UIDs, including after another append',()=>{
+    const {original,merged}=JSON.parse(readFileSync(new URL('./tests/fixtures/simple-date-merge-0544.json',import.meta.url),'utf8'));
+    assert.deepEqual(undo(merged,5).states[0].data.entries,original.entries);
+    const data=structuredClone(merged);
+    save(data,memory(1,6,7,'Later.'),batch('new',6,7));
+    const restored=undo(data,7).states[0].data;
+    assert.deepEqual(restored.entries,merged.entries);
+    assert.deepEqual(undo(restored,5).states[0].data.entries,original.entries);
+});
+
+test('overlap with a retained earlier entry still rejects the collection without changing any UID',()=>{
+    const data={entries:{0:memory(0,0,1,'First.'),1:memory(1,2,3,'Second.'),2:memory(2,0,1,'Duplicate.')}};
+    const before=structuredClone(data);
+    assert.throws(()=>appendSimpleDateMemory(data,2,date,batch('new',0,1)),/이미 저장/);
+    assert.deepEqual(data,before);
+});
+
+test('split-entry recent events retain their original entry links and each paragraph appears once',()=>{
+    const source=messages.map(m=>({...m,is_system:true}));
+    const data={entries:{0:memory(0,0,1,'Morning.'),1:memory(1,2,3,'Evening.')}};
+    const fresh=memory(2,4,5,'Night.');
+    for(const entry of [...Object.values(data.entries),fresh])entry[EVENT_FIELD]=bookmarkEvents(entry.content,
+        [{start:entry.ARCHIVE_LORE_start,end:entry.ARCHIVE_LORE_end,paragraphStart:0,paragraphEnd:0}],
+        captureEventSources(source,'chat',[0,1,2,3,4,5]),entry.ARCHIVE_LORE_start,entry.ARCHIVE_LORE_end);
+    const earlier=structuredClone(data.entries[0]);
+    save(data,fresh,batch('new',4,5));
+    assert.deepEqual(data.entries[0],earlier);
+    const result=recentEventCandidates(Object.values(data.entries).map(entry=>({id:`Book:${entry.uid}`,book:'Book',entry})),{key:'chat',messages:source});
+    assert.deepEqual(result.units.map(unit=>unit.text),['Night.','Evening.','Morning.']);
+    assert.deepEqual(result.skipped,[]);
+    assert.deepEqual(result.units.map(unit=>unit.entryId),['Book:1','Book:1','Book:0']);
 });
 test('noncontiguous same-date ranges retain only their own sources for regeneration',()=>{
     const data={entries:{}};

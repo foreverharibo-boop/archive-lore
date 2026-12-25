@@ -78,12 +78,16 @@ export function appendSimpleDateMemory(data, freshUid, date, batch) {
     if (dependencies.parents.length || dependencies.issues.length)
         throw Error('같은 날짜의 기억이 압축 기록에 사용되어 자동으로 변경하지 않았습니다. 해당 압축 기록을 먼저 정리해 주세요.');
 
-    const [targetKey,target] = matches[0] || freshPair;
+    // Published UIDs may be referenced by other extensions or slash commands.
+    // Keep every older entry; append only the unpublished fragment to the last
+    // source entry for this date. Never coalesce previously saved split entries.
+    const prior = matches.length ? [matches.at(-1)] : [];
+    const [targetKey,target] = prior[0] || freshPair;
     const existingState = target[SIMPLE_DATE_MEMORY];
     const continuing = existingState?.undo?.batch.id === batch.id;
-    if (continuing && (matches.length !== 1 || !matchesDigest(target)))
+    if (continuing && !matchesDigest(target))
         throw Error('수집 도중 같은 날짜의 기억이 변경되어 이어 붙이기를 중단했습니다.');
-    const sources = [...matches.map(([,e])=>e),fresh];
+    const sources = [...prior.map(([,e])=>e),fresh];
     const offsets = []; let content = '';
     for (const source of sources) {
         if (offsets.length) content += '\n\n';
@@ -91,7 +95,7 @@ export function appendSimpleDateMemory(data, freshUid, date, batch) {
     }
     // Undo stores metadata plus slices into the unchanged prefix, never another
     // full copy of the accumulated day's prose on every collection click.
-    const before = continuing ? existingState.undo.before : matches.map(([key,entry],i)=>{
+    const before = continuing ? existingState.undo.before : prior.map(([key,entry],i)=>{
         const state = structuredClone(entry); delete state.content;
         return {key,state,from:offsets[i],to:offsets[i]+entry.content.length};
     });
@@ -104,7 +108,7 @@ export function appendSimpleDateMemory(data, freshUid, date, batch) {
     target.ARCHIVE_LORE_dateCollection = {...batch};
     target[EVENT_FIELD] = bookmarks;
     target[SIMPLE_DATE_MEMORY] = {version:1,date,segments,lastFragment:{from:offsets.at(-1),to:content.length},undo:{batch:{...batch},before,afterHash:''}};
-    for (const [key] of [...matches,freshPair]) if (key !== targetKey) delete data.entries[key];
+    if (freshKey !== targetKey) delete data.entries[freshKey];
     target[SIMPLE_DATE_MEMORY].undo.afterHash = digest(target);
     return String(target.uid??targetKey);
 }

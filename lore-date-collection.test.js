@@ -270,6 +270,37 @@ test('ordinary mode keeps repeated visits to the same date in separate entries',
  assert(entries.every(e=>!e[SIMPLE_DATE_MEMORY]));
 });
 
+for(const interrupted of [false,true])test(`existing same-day UIDs survive staged collection, downstream core IDs and undo (interrupted=${interrupted})`,async()=>{
+ const h=splitHarness(),s=h.scope,updates=[];
+ const initial={entries:Object.fromEntries([0,1].map(uid=>[uid,{uid,content:`Old ${uid}.`,comment:'2028-11-12',archiveLoreMemory:true,
+  ARCHIVE_LORE_chatId:'chat',ARCHIVE_LORE_start:uid*2,ARCHIVE_LORE_end:uid*2+1,displayIndex:uid}]))};
+ await s.saveSidePromptLorebookChecked('Book',initial);h.counts.write=0;
+ h.markers.highestMemoryProcessed=3;
+ h.messages[2].mes='Date: 2028-11-12';
+ h.messages.push(...['Date: 2028-11-12','New A','New B','New C'].map(msg));
+ s.archiveLoreOverallCore={automatic:()=>true,update:async(book,ids)=>updates.push({book,ids:[...ids]})};
+ const writer=s.saveSidePromptLorebookChecked;
+ if(interrupted){
+  s.saveSidePromptLorebookChecked=async(...args)=>{if(h.counts.write===1)throw Error('failed later append');return writer(...args);};
+  await assert.rejects(h.run());
+  assert.deepEqual(Object.keys(h.readBook().entries),['0','1']);
+  assert.deepEqual(h.readBook().entries[0],initial.entries[0]);
+  assert.equal(h.markers.highestMemoryProcessed,5);
+  s.saveSidePromptLorebookChecked=writer;
+ }
+ const beforeLastRun=h.readBook();
+ await h.run();
+ const after=h.readBook();
+ assert.deepEqual(Object.keys(after.entries),['0','1']);
+ assert.deepEqual(after.entries[0],initial.entries[0]);
+ assert.equal(after.entries[1].content,'Old 1.\n\nDate: 2028-11-12\nNew A\n\nNew B\nNew C');
+ assert.equal(h.markers.highestMemoryProcessed,7);
+ assert.equal(updates.length,1);assert.deepEqual(updates[0],{book:'Book',ids:['1']});
+ const reversed=planCollectionUndo([{name:'Book',data:after}],{chatId:'chat',messages:h.messages,checkpoint:7});
+ assert.deepEqual(reversed.states[0].data.entries,beforeLastRun.entries);
+ assert.equal(reversed.checkpoint,interrupted?5:3);
+});
+
 test('native working notices say split collection only for actual token-based splits',async()=>{
  const short=splitHarness({cost:1000});
  await short.run();

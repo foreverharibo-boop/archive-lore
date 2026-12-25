@@ -1,0 +1,138 @@
+{
+  "original": {
+    "entries": {
+      "0": {
+        "uid": 0,
+        "content": "Old first.",
+        "comment": "2028-11-12",
+        "archiveLoreMemory": true,
+        "ARCHIVE_LORE_chatId": "chat",
+        "ARCHIVE_LORE_start": 0,
+        "ARCHIVE_LORE_end": 1,
+        "ARCHIVE_LORE_memoryNumber": 1,
+        "ARCHIVE_LORE_collectedAt": "2026-12-14T01:00:00Z",
+        "position": 1,
+        "order": 100,
+        "key": [],
+        "displayIndex": 0
+      },
+      "1": {
+        "uid": 1,
+        "content": "Old second.",
+        "comment": "2028-11-12",
+        "archiveLoreMemory": true,
+        "ARCHIVE_LORE_chatId": "chat",
+        "ARCHIVE_LORE_start": 2,
+        "ARCHIVE_LORE_end": 3,
+        "ARCHIVE_LORE_memoryNumber": 2,
+        "ARCHIVE_LORE_collectedAt": "2026-12-14T01:00:00Z",
+        "position": 1,
+        "order": 100,
+        "key": [],
+        "displayIndex": 1
+      }
+    }
+  },
+  "merged": {
+    "entries": {
+      "0": {
+        "uid": 0,
+        "content": "Old first.\n\nOld second.\n\nNew.",
+        "comment": "2028-11-12",
+        "archiveLoreMemory": true,
+        "ARCHIVE_LORE_chatId": "chat",
+        "ARCHIVE_LORE_start": 0,
+        "ARCHIVE_LORE_end": 5,
+        "ARCHIVE_LORE_memoryNumber": 1,
+        "ARCHIVE_LORE_collectedAt": "2026-12-14T01:00:00Z",
+        "position": 1,
+        "order": 100,
+        "key": [],
+        "displayIndex": 0,
+        "ARCHIVE_LORE_dateCollection": {
+          "id": "legacy-0544",
+          "start": 4,
+          "end": 5
+        },
+        "archiveLoreRecentEvents": {
+          "version": 1,
+          "key": "",
+          "contentHash": "84891a65",
+          "status": "missing",
+          "events": [],
+          "partial": true
+        },
+        "ARCHIVE_LORE_simpleDateMemory": {
+          "version": 1,
+          "date": "2028-11-12",
+          "segments": [
+            {
+              "start": 0,
+              "end": 1
+            },
+            {
+              "start": 2,
+              "end": 3
+            },
+            {
+              "start": 4,
+              "end": 5
+            }
+          ],
+          "lastFragment": {
+            "from": 25,
+            "to": 29
+          },
+          "undo": {
+            "batch": {
+              "id": "legacy-0544",
+              "start": 4,
+              "end": 5
+            },
+            "before": [
+              {
+                "key": "0",
+                "state": {
+                  "uid": 0,
+                  "comment": "2028-11-12",
+                  "archiveLoreMemory": true,
+                  "ARCHIVE_LORE_chatId": "chat",
+                  "ARCHIVE_LORE_start": 0,
+                  "ARCHIVE_LORE_end": 1,
+                  "ARCHIVE_LORE_memoryNumber": 1,
+                  "ARCHIVE_LORE_collectedAt": "2026-12-14T01:00:00Z",
+                  "position": 1,
+                  "order": 100,
+                  "key": [],
+                  "displayIndex": 0
+                },
+                "from": 0,
+                "to": 10
+              },
+              {
+                "key": "1",
+                "state": {
+                  "uid": 1,
+                  "comment": "2028-11-12",
+                  "archiveLoreMemory": true,
+                  "ARCHIVE_LORE_chatId": "chat",
+                  "ARCHIVE_LORE_start": 2,
+                  "ARCHIVE_LORE_end": 3,
+                  "ARCHIVE_LORE_memoryNumber": 2,
+                  "ARCHIVE_LORE_collectedAt": "2026-12-14T01:00:00Z",
+                  "position": 1,
+                  "order": 100,
+                  "key": [],
+                  "displayIndex": 1
+                },
+                "from": 12,
+                "to": 23
+              }
+            ],
+            "afterHash": "40cc8e72be1dfe1659d80adda950df08c46f3324d97fe6c553ccd5c7242a75ef"
+          }
+        }
+      }
+    }
+  }
+}

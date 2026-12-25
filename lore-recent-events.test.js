@@ -134,14 +134,48 @@ test('whitespace differences deduplicate the same source without losing selected
     assert.equal(result.text.split('They argued').length,2);assert(result.tokens<=config.injectionTokens);
 });
 
-test('partial exact sentence overlap preserves a complete selected search group; an unfittable group cannot evict recent facts',async()=>{
+test('partial overlap preserves both complete events; an unfittable group cannot evict recent facts',async()=>{
     const f=fixture(),recent=[f.candidates().units[1]],config=normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:2000});
     const root={entryId:f.row.id,index:10,title:'Selected',text:'They apologized and reconciled. They renewed their promise to write each week.'};
     let result=await fitRecentInjection([root],recent,config,t=>t.length);
-    assert.equal(result.text.split('They apologized and reconciled.').length,2);
-    assert(result.text.includes(root.text));assert.equal(result.recentTokens,0);
+    assert.equal(result.text.split('They apologized and reconciled.').length,3);
+    assert(result.text.includes(root.text));assert(result.text.includes(recent[0].text));assert(result.recentTokens>0);
+    assert(!result.recentSkipped.some(row=>row.reason==='duplicate'));
     result=await fitRecentInjection([{...root,requiredContext:[{entryId:'other',index:0,title:'Long',text:'Required cause. '.repeat(1000)}]}],recent,config,t=>t.length);
     assert(result.text.includes(recent[0].text));assert(result.recentTokens>0);
+    assert(result.tokens<=config.injectionTokens);
+});
+
+for(const outcome of ['She later cancelled the delivery.','She later completed the delivery.'])
+test(`partial overlap retains a distinct recent outcome: ${outcome}`,async()=>{
+    const shared='Maren agreed to deliver the medicine to the palace.';
+    const recent={entryId:'Book:1',index:0,title:'Delivery',text:shared+' '+outcome,source:{start:0,end:3},lane:'recent'};
+    const search={entryId:'Book:1',index:1,title:'Delivery',text:shared+' She packed it in a wooden box.',priority:3};
+    const before=structuredClone({recent,search});
+    const config=normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:10000});
+    const result=await fitRecentInjection([search],[recent],config,t=>t.length);
+    assert(result.recentText.includes(recent.text));assert(result.searchText.includes(search.text));
+    assert(!result.recentSkipped.some(row=>row.reason==='duplicate'));assert(result.tokens<=config.injectionTokens);
+    assert.deepEqual({recent,search},before);
+});
+
+test('a recent event fully contained in fitted search prose is removed without losing the longer event',async()=>{
+    const recent={entryId:'Book:1',index:0,title:'Delivery',text:'Maren cancelled the delivery.',source:{start:0,end:3},lane:'recent'};
+    const search={entryId:'Book:1',index:1,title:'Delivery',text:'The road flooded. Maren cancelled the delivery.',priority:3};
+    const result=await fitRecentInjection([search],[recent],normalizeSettings({recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:3000}),t=>t.length);
+    assert.equal(result.text.split(recent.text).length,2);assert(result.searchText.includes(search.text));
+    assert.equal(result.recentTokens,0);assert.equal(result.recentSkipped[0].reason,'duplicate');
+});
+
+test('freeing recent tokens cannot evict the search event that was supposed to replace it',async()=>{
+    const recent={entryId:'Book:1',index:0,title:'Delivery',text:'Maren cancelled the delivery. '+ 'The road was flooded. '.repeat(3),source:{start:0,end:3},lane:'recent'};
+    const covering={entryId:'Book:1',index:1,title:'Delivery',text:'She checked the route. '+recent.text,priority:2};
+    const earlier={entryId:'Book:2',index:0,title:'Other',text:'Other details. '.repeat(24),priority:3};
+    const config=normalizeSettings({mode:'embedding',recentEventsEnabled:true,recentEventsPercent:50,injectionTokens:400});
+    const format=units=>units.map(u=>u.text).join('\n');
+    const result=await fitRecentInjection([earlier,covering],[recent],config,t=>t.length,{recent:format,search:format});
+    assert(result.recentText.includes(recent.text));assert(result.searchText.includes(covering.text));
+    assert(!result.text.includes(earlier.text));assert(!result.recentSkipped.some(row=>row.reason==='duplicate'));
     assert(result.tokens<=config.injectionTokens);
 });
 

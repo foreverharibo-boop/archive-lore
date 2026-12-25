@@ -21,6 +21,21 @@ async function fixture(rows,units,patch={}) {
     return {...await prepareNativeInjection(result,recall,config,count),source:rows,config,recall};
 }
 
+for(const position of [0,1,4])test(`partial overlap keeps the recent cancellation in final native placement ${position}`,async()=>{
+    const shared='Maren agreed to deliver medicine to the palace.';
+    const recentText=shared+' She later cancelled the delivery.';
+    const searchText=shared+' She packed a wooden box.';
+    const source=row(1,{position,depth:4,content:recentText+'\n\n'+searchText});
+    const recent=unit(source,{lane:'recent',text:recentText,source:{start:0,end:3}});
+    const search=unit(source,{index:1,text:searchText});
+    const before=structuredClone(source);
+    const plan=await fixture([source],[recent,search],{recentEventsEnabled:true,recentEventsPercent:50});
+    const content=plan.entries.map(e=>e.content).join('\n');
+    assert(content.includes(recentText));assert(content.includes(searchText));
+    assert(plan.entries.every(e=>e.position===position));assert(plan.result.tokens<=plan.config.injectionTokens);
+    assert.deepEqual(source,before);
+});
+
 for(const overall of [false,true])for(const enabled of [false,true])test(`${overall?'Overall Core':'Ordinary constant'} stays outside recall budget with State Index ${enabled?'on':'off'}`,async()=>{
     const core=row(0,{constant:true,content:'Maren left the palace. '.repeat(70),...(overall?{archiveLoreOverallCore:{owner:'room'}}:{})});
     const memory=row(1),units=[unit(memory)];

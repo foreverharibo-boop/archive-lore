@@ -4169,3 +4169,12 @@ During updates, supplied evidence describing only specific conduct or one commit
 The resolver also recognizes the exact 0.5.35–0.5.38 built-in text, with surrounding whitespace ignored. User-edited prompts remain unchanged, even for small edits. Existing core prose is not rewritten on update: the next generation uses the resolved prompt, and manual rebuild rereads eligible saved memories from the connected book. No source memory or embedding changes. Incorrect statements already present in those source memories can still propagate; prompt guidance does not verify truth against unseen chat text.
 
 Validation covers serialized default migration/custom preservation, actual request and retry instructions, multi-batch budgets, existing-core protection and collection/injection regressions with mocked model replies. Live provider interpretation and physical-phone behavior are not tested.
+
+
+### Preserve distinct outcomes during recent/search deduplication (0.5.40)
+
+This supersedes the partial-overlap preference introduced in 0.5.34. A shared sentence no longer removes an entire recent event: both complete bundles remain eligible, so a cancellation, completion, cause or other unique fact is not discarded as a duplicate. Fully covered search groups can still be omitted only with all required context covered by retained recent events. A recent bundle can be replaced only by actually fitted search prose containing its entire normalized text from the same entry. No semantic guessing, sentence clipping or additional AI call is used.
+
+The replacement is tentative: after rebudgeting, every originally reserved recent event must still be fully covered by the proposed final units. If newly promoted search results evict the covering group, the original fitted result is retained. The existing total cap, recent-event reservation, guidance accounting, source text, native placements and State Index fitting remain in effect. Ordinary budget exclusion is still possible; partial overlap itself is no longer an exclusion reason.
+
+Regression cases cover distinct cancellation/completion outcomes, exact containment, context dependencies, a covering group lost during rebudgeting, and final native injection before/after character definitions and at depth. Existing sources remain unchanged. Update/reload the extension; server-execution users also update the server plugin to 0.3.44 and restart SillyTavern. No re-embedding or recollection is required.

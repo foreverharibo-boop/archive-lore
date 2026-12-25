@@ -45,7 +45,7 @@ function withWeaveKit(input){
     }}};
     input.books.push(name);return input;
 }
-for(const mode of ['embedding','dialogue','questions'])test(`native Weave Kit ${mode} recall preserves outlets, exclusions and source data`,async t=>{
+for(const mode of ['embedding','dialogue','questions'])test(`native Weave Kit ${mode} recall preserves outlets and sources despite retired exclusions`,async t=>{
     const f=fixture(t),input=withWeaveKit(f.input());
     input.settings=normalizeSettings({...input.settings,mode,injectionTokens:3000,mentionOnlyMemoryNames:['Minsu']});
     const before=structuredClone(input.weaveKit),bookBefore=fs.readFileSync(f.book,'utf8');
@@ -54,12 +54,12 @@ for(const mode of ['embedding','dialogue','questions'])test(`native Weave Kit ${
     const select=payload=>{
         const data=decodeRequest(payload.messages.find(m=>m.role==='user').content);
         if(!data.memories)return JSON.stringify({questions:['Who works at the hospital?']});
-        assert(!JSON.stringify(data.memories).includes('Minsu'));
+        assert(JSON.stringify(data.memories).includes('Minsu'));
         return JSON.stringify({selections:data.memories.map(m=>({id:m.id,priority:3}))});
     };
     f.replies.push(select,select,select);
     const submitted=await f.service.submit(f.user,'recall',input,randomUUID()),job=await done(f.service,f.user,submitted.id);
-    assert.equal(job.status,'completed',job.message);assert(job.result.text.includes('Lee works'));assert(!job.result.text.includes('Minsu'));
+    assert.equal(job.status,'completed',job.message);assert(job.result.text.includes('Lee works'));assert(job.result.text.includes('Minsu'));
     assert.equal(job.result.core,'A quiet personality.');
     const npc=job.result.lastRecall.records.find(r=>r.entry.uid===2);
     assert.equal(npc.book,input.weaveKit.name);assert.equal(npc.entry.position,7);assert.equal(npc.entry.outletName,'NPC');
@@ -846,7 +846,7 @@ for(const mode of ['questions','dialogue','embedding'])test(`server simulation r
     assert(!stored.input.options.simulationContext);assert.equal(input.settings.recentCount,100);
 });
 
-for(const mode of ['questions','dialogue','embedding'])test(`server named subjects link automatically and gate only on user input in ${mode}`,async t=>{
+for(const mode of ['questions','dialogue','embedding'])test(`server ignores retired named subjects and name restrictions in ${mode}`,async t=>{
     const f=fixture(t);
     f.messages.at(-1).mes='Blaise visited the hospital.';f.writeChat(f.messages);
     atomic(f.book,{entries:{0:{uid:0,comment:'Hospital',content:'Blaise kept the key. Lee visited the hospital.'}}});
@@ -858,11 +858,10 @@ for(const mode of ['questions','dialogue','embedding'])test(`server named subjec
     for(const [restricted,mentioned] of [[false,false],[true,false],[true,true]]){
         subject.mentionOnly=restricted;
         if(mentioned){f.messages.push({name:'A',mes:'블레이즈는 열쇠를 왜 가지고 있어?',is_user:true});f.writeChat(f.messages);input.context=f.input().context;}
-        const allowed=!restricted || mentioned,oldCalls=f.calls.length;
+        const allowed=true,oldCalls=f.calls.length;
         const respond=payload=>{
             const data=decodeRequest(payload.messages.at(-1).content);
-            assert.equal(!!data.storyContext,allowed);assert.equal(data.narrativeNotes,undefined);
-            if(allowed)assert.equal(data.storyContext[0].text,subject.note);
+            assert.equal(data.storyContext,undefined);assert.equal(data.narrativeNotes,undefined);
             if(!data.memories)return '{"questions":["Who kept the key?"]}';
             assert.equal(JSON.stringify(data.memories).includes('Blaise'),allowed);
             return JSON.stringify({selections:data.memories.map(m=>({id:m.id,priority:3,contextIds:[],outcomeIds:[]}))});
@@ -870,27 +869,27 @@ for(const mode of ['questions','dialogue','embedding'])test(`server named subjec
         if(mode==='questions')f.replies.push(respond);
         if(mode!=='embedding')f.replies.push(respond);
         const submitted=await f.service.submit(f.user,'recall',input,randomUUID()),job=await done(f.service,f.user,submitted.id);
-        assert.equal(job.status,'completed',job.message);assert.equal(job.result.text.includes(subject.note),allowed);
+        assert.equal(job.status,'completed',job.message);assert.equal(job.result.text.includes(subject.note),false);
         assert.equal(job.result.text.includes('Blaise kept'),allowed);
         assert.equal(f.calls.length-oldCalls,mode==='questions'?2:mode==='dialogue'?1:0);
         assert.equal(f.embeddingCalls.filter(c=>!c.query).length,documentCalls);assert.equal(fs.readFileSync(f.book,'utf8'),before);
     }
 });
 
-for(const mode of ['questions','dialogue','embedding'])test(`server policy round-trip filters memories and keeps original note text in ${mode}`,async t=>{
+for(const mode of ['questions','dialogue','embedding'])test(`server ignores retired notes across recall and reply snapshots in ${mode}`,async t=>{
     const f=fixture(t);f.messages.at(-1).mes='Minsu was at the hospital.';f.writeChat(f.messages);atomic(f.book,{entries:{0:{uid:0,comment:'Minsu and Lee',content:'MIN-SU visited the hospital. Lee kept the key.'},1:{uid:1,constant:true,content:'Minsu is a friend. Lee is a doctor.'}}});
     const before=fs.readFileSync(f.book,'utf8'),input=f.input();input.settings.mode=mode;
     const indexed=await f.service.submit(f.user,'index',input,randomUUID());assert.equal((await done(f.service,f.user,indexed.id)).status,'completed');
     const note={id:'chat:n',scope:'chat',text:'Lee no longer meets the protagonist.',enabled:true};
     Object.assign(input.settings,{narrativeNotes:[note],mentionOnlyMemoryNames:['minsu']});
-    if(mode==='questions')f.replies.push(payload=>{const data=decodeRequest(payload.messages.at(-1).content);assert.deepEqual(data.narrativeNotes,[note]);return '{"questions":["Why did Lee keep the key?"]}';});
-    if(mode!=='embedding')f.replies.push(payload=>{const data=decodeRequest(payload.messages.at(-1).content);assert.deepEqual(data.narrativeNotes,[note]);assert(!JSON.stringify(data.memories).includes('MIN-SU'));return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,contextIds:[],outcomeIds:[],noteIds:[note.id]}]});});
+    if(mode==='questions')f.replies.push(payload=>{const data=decodeRequest(payload.messages.at(-1).content);assert.equal(data.narrativeNotes,undefined);return '{"questions":["Why did Lee keep the key?"]}';});
+    if(mode!=='embedding')f.replies.push(payload=>{const data=decodeRequest(payload.messages.at(-1).content);assert.equal(data.narrativeNotes,undefined);assert(JSON.stringify(data.memories).includes('MIN-SU'));return JSON.stringify({selections:[{id:data.memories[0].id,priority:3,contextIds:[],outcomeIds:[],noteIds:[note.id]}]});});
     const job=await f.service.submit(f.user,'recall',input,randomUUID()),result=await done(f.service,f.user,job.id);
-    assert.equal(result.status,'completed',result.message);assert(!result.result.text.includes('MIN-SU'));assert(!result.result.core.includes('Minsu'));
-    assert.equal(result.result.text.includes(note.text),mode!=='embedding');assert.equal(f.calls.length,mode==='questions'?2:mode==='embedding'?0:1);
+    assert.equal(result.status,'completed',result.message);assert(result.result.text.includes('MIN-SU'));assert(result.result.core.includes('Minsu'));
+    assert.equal(result.result.text.includes(note.text),false);assert.equal(f.calls.length,mode==='questions'?2:mode==='embedding'?0:1);
     assert.equal(fs.readFileSync(f.book,'utf8'),before);
-    Object.assign(input.settings,{serverEnabled:true,relayEnabled:true});const reply=f.service.replySnapshot(f.user,input);assert(!reply.core.includes('Minsu'));assert.match(reply.core,/Lee is a doctor/);
-    // A Korean alias in the actual next turn reopens English memory text and relay core.
+    Object.assign(input.settings,{serverEnabled:true,relayEnabled:true});const reply=f.service.replySnapshot(f.user,input);assert(reply.core.includes('Minsu'));assert.match(reply.core,/Lee is a doctor/);
+    // Changing the old restriction cannot alter recall or trigger re-embedding.
     f.messages.push({name:'A',mes:'민수씨는 병원에서 뭘 했어?',is_user:true});f.writeChat(f.messages);
     const mentioned={...f.input(),settings:{...input.settings,mentionOnlyMemoryNames:['민수, Min-su, Minsu']}};
     const select=payload=>{

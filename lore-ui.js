@@ -1,5 +1,4 @@
 import { showArchiveDialog } from './lore-scoped-toast.js';
-import { openSearchPolicyEditor } from './lore-search-policy-ui.js';
 import { recentEventReport } from './lore-recent-report.js';
 import { formatInjectionUsage } from './lore-injection-usage.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
@@ -83,7 +82,6 @@ export function createLoreUI(api) {
             </div>
             ${check('keywordActivation','아카이브 검색 대상 책의 기존 키워드 주입 허용',s.keywordActivation)}
             ${check('sideEnabled','사이드 기록 변화 자동 반영',s.sideEnabled !== false)}</details>
-            ${api.searchPolicy?`<div class="al-actions">${button('search-policy',escape(translate('이름·서사 메모','ArchiveLore_Policy_Title')))}</div>`:''}
             <details data-selection-focus><summary>기억 선별 중점</summary>
             <fieldset class="al-selection-focus" aria-label="기억 선별 중점" ${s.mode==='embedding'?'disabled':''}>
             ${SELECTION_FOCUS.map(item=>check('selectionFocus.'+item.id,item.label,s.selectionFocus.includes(item.id))).join('')}
@@ -241,7 +239,6 @@ export function createLoreUI(api) {
         container.addEventListener('click', safe(async event => {
             const target = event.target.closest('[data-action]'); if (!target) return;
             switch (target.dataset.action) {
-                case 'search-policy':openSearchPolicyEditor(api);break;
                 case 'settings-tab':settingsTab(container,target.dataset.settingsTab);if(target.dataset.settingsTab==='connection')void loadDebugLog(container);break;
                 case 'connection-test':{
                     const node=container.querySelector('[data-connection-status]');node.textContent='검색 AI 연결 확인 중';target.disabled=true;

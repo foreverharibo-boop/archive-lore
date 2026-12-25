@@ -1,5 +1,3 @@
-import { recallMentionMessages } from '../lore-mention-context.js';
-import { blockedMemoryWords, filterMemoryText } from '../lore-search-policy.js';
 // Archive Lore server © 2026 foreverharibo-boop — AGPL-3.0-only
 import { compactSelectionData, selectionInputStats } from '../lore-selection-request.js';
 import fs from 'node:fs';
@@ -173,9 +171,8 @@ export function createJobService({sanitize,ask,embedRequest=embed,countTokens}) 
                 return consolidationView(rows,live).map(entry=>materializeOverallCore(entry,rows,{...input.context,messages:live,book:input.books[index]})).filter(Boolean);
             })
                 .map(entry=>materializeEntry(entry,live)).filter(entry=>entryAvailable(entry,live) && entrySearchAllowed(entry,excludedKeys));
-            const blockedWords=blockedMemoryWords(normalizeSettings(input.settings),recallMentionMessages(live,input.options));
             const cores=entries.filter(isCore);
-            return {core:cores.map(entry=>filterMemoryText(entry.content,blockedWords)).filter(text=>text.trim()).join('\n\n'),
+            return {core:cores.map(entry=>entry.content).filter(text=>text.trim()).join('\n\n'),
                 ...(cores.some(entry=>entry.archiveLoreOverallCore)?{nativeCorePlacement:true}:{}),
                 fingerprint:hash(JSON.stringify([sourceRange(live,0,live.length-1),raw]))};
         },

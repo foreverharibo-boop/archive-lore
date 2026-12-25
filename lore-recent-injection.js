@@ -2,11 +2,10 @@
 import { estimateTokens, formatInjection, textUnits } from './lore-core.js';
 import { fitFocusedInjection } from './lore-focus-injection.js';
 import { wrapMemory } from './lore-memory-wrappers.js';
-import { formatNarrativeNotes } from './lore-search-policy.js';
 
-export function formatRecentEvents(units, seenNotes = new Set()) {
+export function formatRecentEvents(units) {
     if(!units.length)return '';
-    return wrapMemory('recent',formatNarrativeNotes(units,seenNotes)+units.slice()
+    return wrapMemory('recent',units.slice()
         .sort((a,b)=>Number.isFinite(a.recentOrder)&&Number.isFinite(b.recentOrder)?a.recentOrder-b.recentOrder
             :a.source.end-b.source.end || a.source.start-b.source.start || a.entryId.localeCompare(b.entryId) || a.index-b.index)
         .map(u=>`${u.title} (${u.inherited?'previous chat source ':''}messages ${u.source.start}–${u.source.end})\n${u.text}`).join('\n\n'));
@@ -41,9 +40,6 @@ export async function fitRecentInjection(searchUnits,recentUnits,config,countTok
         return n;
     };
     const excluded=(unit,reason,extra={})=>({entryId:unit.entryId,title:unit.title,event:unit.index,source:unit.source,inherited:unit.inherited,sourceKey:unit.sourceKey,reason,...extra});
-    // A recent copy must not replace a selected memory while dropping its current-story notes.
-    const annotated=searchUnits.filter(unit=>groupParts(unit).some(part=>part.narrativeNotes?.length));
-    recentUnits=recentUnits.filter(recent=>!annotated.some(unit=>groupParts(unit).some(part=>overlaps(recent,part))));
     const recentLimit=Math.floor(config.injectionTokens*config.recentEventsPercent/100),skipped=[];
     let kept=[];
     for(const unit of recentUnits) {
@@ -55,8 +51,7 @@ export async function fitRecentInjection(searchUnits,recentUnits,config,countTok
     let allowance=null,fitted;
     for(;;) {
         const recentText=formatRecent(kept),recentTokens=await count(recentText);
-        const recentNoteIds=kept.flatMap(unit=>(unit.narrativeNotes || []).map(note=>note.id));
-        const formatSearch=units=>(formats.search || formatInjection)(units,new Set(recentNoteIds));
+        const formatSearch=units=>(formats.search || formatInjection)(units);
         // A search group may be omitted only when ALL its facts and dependencies
         // are supplied by kept recent bundles. Otherwise preserve the whole group.
         const deduped=searchUnits.filter(unit=>!groupParts(unit).every(part=>kept.some(recent=>covers(recent,part))));

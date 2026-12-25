@@ -1,4 +1,3 @@
-import { normalizeNotes, normalizeStorySubjects, normalizeMentionNames, blockedMemoryWords, formatNarrativeNotes, mergeUnitNotes, filterMemoryText } from './lore-search-policy.js';
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
 import { parseResponseJson as parseJson } from './lore-response.js';
@@ -33,7 +32,8 @@ export function integer(value, fallback, min, max) {
 }
 export function normalizeSettings(value = {}) {
     value = { ...value, prompts: { ...value.prompts } };
-    for (const key of ['autoCollect','autoMode','autoMessages','autoTokens']) delete value[key];
+    // Retired UI settings remain on disk but never participate in runtime recall.
+    for (const key of ['autoCollect','autoMode','autoMessages','autoTokens','narrativeNotes','storySubjects','mentionOnlyMemoryNames','excludedMemoryWords','characterSearchPolicies','searchPolicy']) delete value[key];
     if ((value.promptRevision || 0) < 2) {
         if (value.prompts.collect === LEGACY_COLLECT) value.prompts.collect = COLLECT_PROMPT;
         if (value.sidePrompt === LEGACY_SIDE) value.sidePrompt = SIDE_PROMPT;
@@ -75,9 +75,6 @@ export function normalizeSettings(value = {}) {
     if ((value.promptRevision || 0) < 16 && value.prompts.questions === PREVIOUS_LABEL_QUESTIONS) value.prompts.questions = QUESTIONS_PROMPT;
     return { ...DEFAULTS, ...value, promptRevision: 16,
         excludedSidePromptKeys: normalizeSideSearchExclusions(value.excludedSidePromptKeys),
-        narrativeNotes: normalizeNotes(value.narrativeNotes),
-        storySubjects: normalizeStorySubjects(value.storySubjects),
-        mentionOnlyMemoryNames: normalizeMentionNames(value.mentionOnlyMemoryNames ?? value.excludedMemoryWords),
         enabled: value.enabled === true,
         simulationEnabled: value.simulationEnabled === true,
         autoEmbed: value.autoEmbed !== false,
@@ -289,11 +286,11 @@ export function selectedUnits(response, offered, selectionFocus = []) {
     ].map(unit=>[unit.id,unit])).values()]}))
         .sort((a,b)=>b.priority-a.priority).slice(0,MAX_EVENT_SELECTIONS);
 }
-export function formatInjection(units, seenNotes = new Set()) {
+export function formatInjection(units) {
     if (!units.length) return '';
     const groups = new Map();
     for (const u of units) { if (!groups.has(u.entryId)) groups.set(u.entryId, []); groups.get(u.entryId).push(u); }
-    return wrapMemory('search', formatNarrativeNotes(units,seenNotes) + [...groups.values()].map(group => {
+    return wrapMemory('search', [...groups.values()].map(group => {
         const { title, source } = group[0];
         const label = source ? ` (messages ${source.start}–${source.end})` : '';
         return `${title}${label}\n${group.sort((a, b) => a.index - b.index).map(u => u.text).join('\n')}`;
@@ -322,8 +319,7 @@ export async function fitInjection(units, budget, countTokens = estimateTokens, 
         const next = new Map(chosen.map(u=>[key(u),u]));
         for (const item of group) {
             const old=next.get(key(item));
-            if (!old || (old.contextOnly && !item.contextOnly)) next.set(key(item),{...item,...mergeUnitNotes(old,item)});
-            else next.set(key(item),{...old,...mergeUnitNotes(old,item)});
+            if (!old || (old.contextOnly && !item.contextOnly)) next.set(key(item),item);
         }
         const proposed=[...next.values()];
         if (await countTokens(format(proposed)) <= budget) chosen = proposed;
@@ -331,12 +327,10 @@ export async function fitInjection(units, budget, countTokens = estimateTokens, 
     const text = format(chosen);
     return { text, units: chosen, tokens: text ? await countTokens(text) : 0 };
 }
-export function applyNativePolicy(lists, { enabled, keywordActivation, books, messages, mentionMessages = messages, selected = new Set(), mentionOnlyMemoryNames, excludedMemoryWords = [] }) {
+export function applyNativePolicy(lists, { enabled, keywordActivation, books, messages, selected = new Set() }) {
     if (!enabled) return;
-    const blockedWords=blockedMemoryWords({mentionOnlyMemoryNames,excludedMemoryWords},mentionMessages);
     for (const list of Object.values(lists)) if (Array.isArray(list)) for (const entry of list) {
         if (!books.includes(entry.world)) continue;
-        if (blockedWords.length) entry.content = filterMemoryText(entry.content,blockedWords);
         if (!entryAvailable(entry, messages) || (!isCore(entry) && (!keywordActivation || selected.has(entryId(entry.world, entry.uid))))) entry.disable = true;
     }
 }

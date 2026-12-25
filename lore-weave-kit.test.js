@@ -31,7 +31,7 @@ test('actual browser bindings read active slots without persisting virtual books
 
 test('server requests include slots only for recall/index and explain missing server support',async()=>{
     let active=kit(),capabilities=['weaveKitArchiveV2'];const routes=[];
-    const scope={Date,normalizeSettings,availableNarrativeNotes:()=>[],lookupStates:async()=>null,
+    const scope={Date,normalizeSettings,lookupStates:async()=>null,
         vectorStore:{ready:async()=>{}},chatContext:()=>({key:'chat',messages:[]}),
         getContext:()=>({saveChat:async()=>{},getCurrentChatId:()=> 'chat',characters:[{avatar:'char.png'}],characterId:0}),
         settings:()=>({mode:'embedding'}),profileTemplate:async()=>({}),proxies:[],
@@ -51,13 +51,9 @@ test('server requests include slots only for recall/index and explain missing se
     capabilities=[];await assert.rejects(scope.input('recall',{}),/서버 플러그인을 업데이트/);
     routes.length=0;active=null;assert.deepEqual([...(await scope.input('recall',{})).books],['Book']);assert.deepEqual(routes,[]);
     scope.settings=()=>({mode:'embedding',mentionOnlyMemoryNames:['민수, Minsu']});
-    capabilities=['searchPolicyV1','mentionOnlyMemoryV1'];
-    await assert.rejects(scope.input('recall',{}),/직접 언급할 때만 검색/);
-    capabilities.push('inputMentionMemoryV1');
-    assert.deepEqual([...(await scope.input('recall',{})).settings.mentionOnlyMemoryNames],['민수, Minsu']);
-    scope.settings=()=>({mode:'embedding',storySubjects:[{id:'chat:person',aliases:['블레이즈','Blaise'],note:'현재는 만나지 않는다.',mentionOnly:false}]});
-    await assert.rejects(scope.input('recall',{}),/이름에 연결된 서사 메모/);
-    capabilities.push('storySubjectsV1');
-    assert.equal((await scope.input('recall',{})).settings.storySubjects[0].note,'현재는 만나지 않는다.');
+    capabilities=[];
+    assert.equal((await scope.input('recall',{})).settings.mentionOnlyMemoryNames,undefined);
+    scope.settings=()=>({mode:'embedding',storySubjects:[{id:'chat:person',aliases:['Blaise'],note:'Old note',mentionOnly:true}]});
+    assert.equal((await scope.input('recall',{})).settings.storySubjects,undefined);
 });
 import {convertLegacyData,archiveBook} from './lore-namespace.js';

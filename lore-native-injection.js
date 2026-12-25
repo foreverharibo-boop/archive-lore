@@ -96,8 +96,7 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
     let allowance=config.injectionTokens;
     const search=originalUnits.filter(u=>u.lane!=='recent'),recent=originalUnits.filter(u=>u.lane==='recent');
     const recentText=formats.recent(recent);
-    const recentNoteIds=recent.flatMap(unit=>(unit.narrativeNotes || []).map(note=>note.id));
-    const searchText=formats.search(search,new Set(recentNoteIds));
+    const searchText=formats.search(search);
     let fitted={...result,text:[recentText,searchText].filter(Boolean).join('\n\n'),searchText,recentText};
     const recentTokens=await count(recentText);
     if(config.recentEventsEnabled)fitted.recentTokens=recentTokens;
@@ -106,11 +105,10 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
     if(config.recentEventsEnabled && recentTokens>Math.floor(allowance*config.recentEventsPercent/100))
         fitted=await fitRecentInjection(search,recent,config,count,formats);
     for(;;){
-        const seenNotes=new Set();
         const entries=[...groups(fitted.units)].map(([id,units])=>{
             const sections=[
-                {kind:'recent',text:formatRecentEvents(units.filter(u=>u.lane==='recent'),seenNotes)},
-                {kind:'search',text:formatInjection(units.filter(u=>u.lane!=='recent'),seenNotes)},
+                {kind:'recent',text:formatRecentEvents(units.filter(u=>u.lane==='recent'))},
+                {kind:'search',text:formatInjection(units.filter(u=>u.lane!=='recent'))},
             ].filter(section=>section.text);
             return {...scanEntry(byId.get(id),sections.map(s=>s.text).join('\n\n')),
                 _archiveLoreSections:sections.map(({kind,text})=>{

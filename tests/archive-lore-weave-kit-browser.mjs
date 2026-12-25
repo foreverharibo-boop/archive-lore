@@ -49,6 +49,8 @@ const page=await browser.newPage({viewport:{width:390,height:844}});const runtim
 await page.route('https://generativelanguage.googleapis.com/**',r=>r.fulfill({json:{embedding:{values:[1,0]}}}));
 await page.goto('http://127.0.0.1:'+server.address().port);
 await page.waitForFunction(()=>typeof archiveLoreInterceptor==='function' && commands['al-embed']);
+assert.equal(await page.locator('#archive-lore-settings').count(),1);
+assert.equal(await page.locator('[data-action="search-policy"]').count(),0);
 await page.evaluate(()=>{
     ctx.chatMetadata.archiveLore={};
     Object.assign(settings.archiveLore,{enabled:true,mode:'embedding',embeddingProvider:'gemini',embeddingKey:'fixture-only',profile:'',searchProfile:'',keywordActivation:false});
@@ -76,7 +78,7 @@ const weaveCheck=await page.evaluate(async()=>{
 assert(weaveCheck.unchanged);assert(!weaveCheck.leaked);
 assert.equal(weaveCheck.entries.length,2);
 assert(weaveCheck.entries.some(e=>e.outletName==='per'&&e.content==='SLOT_PERSONALITY'));
-assert(weaveCheck.entries.some(e=>e.outletName==='NPC'&&e.content.includes('SLOT_DOCTOR')&&!e.content.includes('Minsu')));
+assert(weaveCheck.entries.some(e=>e.outletName==='NPC'&&e.content.includes('SLOT_DOCTOR')&&e.content.includes('Minsu')));
 assert.deepEqual(runtimeErrors,[]);assert.deepEqual(await page.evaluate(()=>window.errors),[]);
 console.log(JSON.stringify({passed:true,slotEntries:weaveCheck.entries.length,sourceUnchanged:weaveCheck.unchanged,staleSlotRemoved:!weaveCheck.leaked}));
 await browser.close();server.close();

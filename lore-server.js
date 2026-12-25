@@ -1,5 +1,3 @@
-import { recallMentionMessages } from './lore-mention-context.js';
-import { blockedMemoryWords, availableStorySubjects, attachStorySubjects, searchPolicySignature, filterMemoryText, hasExcludedWord } from './lore-search-policy.js';
 // Archive Lore © 2026 foreverharibo-boop — AGPL-3.0-only
 import {fitRecentInjection} from './lore-recent-injection.js';
 import {recentEventCandidates} from './lore-recent-events.js';
@@ -221,14 +219,11 @@ export function createServerController({local,enabled,settings,context,input,cal
                         if(!matchesChatSnapshot(payload.context,context().messages))throw Error('검색 중 대화가 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
                         clientStages.validationMs=Date.now()-validationStarted;
                         const config=normalizeSettings(settings()),requested=normalizeSettings(payload.settings||config);
-                        if(searchPolicySignature(config)!==searchPolicySignature(requested) || config.recentEventsEnabled!==requested.recentEventsEnabled || config.recentEventsPercent!==requested.recentEventsPercent || config.injectionTokens!==requested.injectionTokens || config.mode!==requested.mode || config.generousRecall!==requested.generousRecall || JSON.stringify(config.selectionFocus)!==JSON.stringify(requested.selectionFocus) || JSON.stringify(config.excludedSidePromptKeys)!==JSON.stringify(requested.excludedSidePromptKeys))throw Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
+                        if(config.recentEventsEnabled!==requested.recentEventsEnabled || config.recentEventsPercent!==requested.recentEventsPercent || config.injectionTokens!==requested.injectionTokens || config.mode!==requested.mode || config.generousRecall!==requested.generousRecall || JSON.stringify(config.selectionFocus)!==JSON.stringify(requested.selectionFocus) || JSON.stringify(config.excludedSidePromptKeys)!==JSON.stringify(requested.excludedSidePromptKeys))throw Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
                         if(config.recentEventsEnabled && result.lastRecall.recentLimit===undefined)throw Error('최근 사건 주입을 사용하려면 아카이브 로어 서버 플러그인도 업데이트해 줘.');
-                        const blockedWords=blockedMemoryWords(config,recallMentionMessages(context().messages,payload.options));
                         const recentHidden=context().messages.map(m=>m.is_system===true);
                         const recent=config.recentEventsEnabled ? recentEventCandidates(result.lastRecall.records,context()) : {units:[],skipped:[]};
-                        if(blockedWords.length)recent.units=recent.units.map(unit=>({...unit,text:filterMemoryText(unit.text,blockedWords),title:hasExcludedWord(unit.title,blockedWords)?'Memory':unit.title})).filter(unit=>unit.text.trim());
-                        const subjects=availableStorySubjects(config,blockedWords);
-                        const fitted=await measured('fitMs',()=>fitRecentInjection(result.lastRecall.units.filter(u=>u.lane!=='recent'),attachStorySubjects(recent.units,subjects),config,countTokens));
+                        const fitted=await measured('fitMs',()=>fitRecentInjection(result.lastRecall.units.filter(u=>u.lane!=='recent'),recent.units,config,countTokens));
                         fitted.recentSkipped=[...(result.lastRecall.recentSkipped||[]),...recent.skipped,...(fitted.recentSkipped||[])];
                         check();
                         if(config.recentEventsEnabled && (JSON.stringify(recentHidden)!==JSON.stringify(context().messages.map(m=>m.is_system===true)) || !matchesChatSnapshot(payload.context,context().messages)))throw Error('최근 사건을 준비하는 중 대화 또는 하이드 상태가 바뀌었어. 다시 생성해 줘.');

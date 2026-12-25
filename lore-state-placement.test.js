@@ -10,7 +10,6 @@ import {fitRecentInjection} from './lore-recent-injection.js';
 import {fitWithStates} from './lore-state-recall.js';
 import {prepareNativeInjection,installNativeInjection,activateNativeInjection} from './lore-native-injection.js';
 import {createSimulationCapture} from './lore-simulation.js';
-import {recallMentionMessages} from './lore-mention-context.js';
 import {errorInfo} from './lore-telemetry.js';
 
 const count=text=>text.length;
@@ -130,7 +129,7 @@ test('native keyword activation cannot restore a source dropped to fit its repea
     const {plan,input,recall,config}=await multiFixture([{position:0},{position:1}],{budget:600});
     assert.equal(plan.result.units.length,1);
     const source=readFileSync(new URL('./archive-lore.js',import.meta.url),'utf8');
-    const scope={Date,DOMException,Set,Error,errorInfo,normalizeSettings,prepareNativeInjection,recallMentionMessages,
+    const scope={Date,DOMException,Set,Error,errorInfo,normalizeSettings,prepareNativeInjection,
         materializeEntry,isCore,applyNativePolicy,consolidationView,entrySearchAllowed,installNativeInjection,
         chatSettings:()=>({}),event_types:{WORLDINFO_SCAN_DONE:'scan'},
         kitSource:()=>null,simulationCapture:createSimulationCapture(),injectionRecorder:{invalidate(){},stage(){}},
@@ -192,7 +191,7 @@ test('the real prompt hook carries states only through WI entries and clears the
     const {result,recall,config}=await fixture();
     const prompts=new Map([['state','Old in-chat state']]),events=[];
     const source=readFileSync(new URL('./archive-lore.js',import.meta.url),'utf8');
-    const scope={Date,DOMException,Set,Error,errorInfo,normalizeSettings,prepareNativeInjection,recallMentionMessages,
+    const scope={Date,DOMException,Set,Error,errorInfo,normalizeSettings,prepareNativeInjection,
         kitSource:()=>null,simulationCapture:createSimulationCapture(),injectionRecorder:{invalidate(){},stage(){}},
         backgroundRecall:{prepare:async()=>null,cancel(){}},pendingGeneration:null,generationEpoch:0,generationStopped:false,writing:false,
         settings:()=>config,books:()=>['Book'],chatContext:()=>({key:'chat',messages:[]}),

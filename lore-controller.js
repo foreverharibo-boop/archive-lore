@@ -326,6 +326,7 @@ export function createLoreController(host) {
             const stateDiagnostics=fitted=>view ? {enabled:true,total:view.states.length,lookupMs:view.lookupMs,
                 error:view.error,candidates:observedStates.size,linked:[...observedStates.values()].map(({id,subject,status,history})=>({id,subject,status,sources:history.flatMap(c=>c.evidence.anchors.map(a=>a.id))})),
                 prepared:fitted.stateText || '',stateTokens:fitted.stateTokens || 0,fitMs:fitted.stateFitMs || 0,duplicateCandidateLinks:stateMatches-observedStates.size,
+                constantStateOmitted:fitted.stateOmitted || [],
                 budgetDropped:(fitted.stateDropped || []).filter(item=>!fitted.units.some(unit=>unit.entryId===item.entryId && unit.index===item.index) &&
                     !fitted.activeCores?.some(unit=>unit.entryId===item.entryId))} : {enabled:false};
             const recent = recentDialogue(messages, referenceCount);

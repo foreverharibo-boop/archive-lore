@@ -4178,3 +4178,12 @@ This supersedes the partial-overlap preference introduced in 0.5.34. A shared se
 The replacement is tentative: after rebudgeting, every originally reserved recent event must still be fully covered by the proposed final units. If newly promoted search results evict the covering group, the original fitted result is retained. The existing total cap, recent-event reservation, guidance accounting, source text, native placements and State Index fitting remain in effect. Ordinary budget exclusion is still possible; partial overlap itself is no longer an exclusion reason.
 
 Regression cases cover distinct cancellation/completion outcomes, exact containment, context dependencies, a covering group lost during rebudgeting, and final native injection before/after character definitions and at depth. Existing sources remain unchanged. Update/reload the extension; server-execution users also update the server plugin to 0.3.44 and restart SillyTavern. No re-embedding or recollection is required.
+
+
+### Constant entries survive State Index budget pressure (0.5.41)
+
+All eligible enabled constant entry bodies, including Overall Core and ordinary always-active entries, remain outside the Archive recall cap. Neither preliminary State Index fitting nor final native placement can remove a constant body because its linked states do not fit. Existing source validity, disabled-entry and branch checks remain unchanged. Constant entries continue to bypass embedding and AI search selection; this update does not introduce or change embedding behavior.
+
+When the existing recall budget is insufficient, omit optional state links from constant entries, preserving the full constant prose and its configured placement. Required state links from searched/recent memories remain atomic with those memories. A state shared by a constant and a recalled memory remains required for the recalled memory; per-placement deduplication and repeated-placement accounting still apply. Omitted constant-state annotations are reported separately from dropped memories. Source lorebooks and State Index storage are not modified.
+
+Regression checks cover oversized states, oversized constant bodies, mixed constant/search sources, State Index on/off, all three search modes over repeated turns with no embedding/model requests, disabled entries, and native activation before/after character definitions, at depth and in outlets. Update/reload the extension; server-execution users also update the server plugin to 0.3.45 and restart SillyTavern. No recollection or re-embedding is needed.

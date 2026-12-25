@@ -13,14 +13,14 @@ import {createSimulationCapture} from './lore-simulation.js';
 import {errorInfo} from './lore-telemetry.js';
 
 const count=text=>text.length;
-async function fixture({position=1,core=false,enabled=true,budget=3000}={}){
+async function fixture({position=1,core=false,enabled=true,budget=3000,stateDescription='No longer employed at the palace.'}={}){
     const row={id:entryId('Book',1),book:'Book',entry:{uid:1,position,order:100,depth:4,role:0,outletName:'archive',
         constant:core,content:'Maren baked a pie.',comment:'Memory'}};
     const unit={entryId:row.id,...(!core?{index:0}:{}),title:row.entry.comment,text:row.entry.content};
     const config=normalizeSettings({enabled:true,injectionTokens:budget,recentEventsEnabled:false});
     const fit=(units,limit)=>fitRecentInjection(units,[],{...config,injectionTokens:limit},count);
     const states=enabled?[{id:'maren',type:'person',subject:'Maren',aliases:['Maren'],status:'Departed',
-        description:'No longer employed at the palace.',history:[]}]:[];
+        description:stateDescription,history:[]}]:[];
     const fitted=await fitWithStates({units:core?[]:[unit],cores:core?[unit]:[],
         view:{states,books:new Map()},budget,fit,count});
     const records=core&&!fitted.activeCores.length?[]:[row];
@@ -153,10 +153,38 @@ test('native keyword activation cannot restore a source dropped to fit its repea
 
 test('repeated core-linked states remain budgeted even though constant bodies are outside the cap',async()=>{
     const {plan}=await multiFixture([{position:0},{position:1}],{core:true,budget:400});
-    assert.equal(plan.entries.filter(e=>e.constant).length,1);
+    assert.equal(plan.entries.filter(e=>e.constant).length,2);
     assert.equal(plan.entries.filter(e=>e._archiveLoreState).length,1);
-    assert.equal(plan.entries.find(e=>e.constant).position,plan.entries.find(e=>e._archiveLoreState).position);
+    assert(plan.entries.some(e=>e.constant&&e.position===plan.entries.find(e=>e._archiveLoreState).position));
+    assert.equal(plan.result.stateOmitted.length,1);
     assert.ok(plan.result.tokens<=400);
+});
+
+for(const position of [0,1,4,7])test(`constant survives an unfit state at position ${position} through actual native activation`,async()=>{
+    const {plan,recall,config,result}=await fixture({core:true,position,budget:256,stateDescription:'A confirmed lasting change. '.repeat(30)});
+    assert.equal(result.activeCores.length,1);assert.equal(plan.result.core,recall.records[0].entry.content);
+    assert.equal(plan.result.stateText,'');assert.equal(plan.entries.length,1);
+    const lists={chatLore:[]};installNativeInjection(lists,plan.entries,{books:['Book'],defer:true,generation:4});
+    const scan={sortedEntries:lists.chatLore,activated:{entries:new Map()}};
+    activateNativeInjection(scan,plan.entries,4);
+    const entry=[...scan.activated.entries.values()][0];
+    assert.equal(entry.content,'Maren baked a pie.');assert.equal(entry.constant,true);assert.equal(entry.position,position);
+    assert(plan.result.tokens<=config.injectionTokens);
+});
+
+test('omitting core state links keeps a shared required state with the recalled memory',async()=>{
+    const {input,recall,config}=await multiFixture([{position:0},{position:1}],{budget:3000});
+    const core=recall.records[0];core.entry.constant=true;
+    const coreUnit={entryId:core.id,text:core.entry.content,title:core.entry.comment};
+    const memory=input.units[1];
+    const states=[{id:'Maren',type:'person',subject:'Maren',aliases:['Maren'],status:'Departed',description:'No longer employed at the palace.',history:[]}];
+    const fitted=await fitWithStates({units:[memory],cores:[coreUnit],view:{states,books:new Map()},budget:600,count,
+        fit:(rows,limit)=>fitRecentInjection(rows,[],{...config,injectionTokens:limit},count)});
+    const plan=await prepareNativeInjection({...fitted,core:core.entry.content},recall,{...config,injectionTokens:600},count);
+    assert.equal(plan.entries.filter(e=>e.constant).length,1);assert.equal(plan.result.units.length,1);
+    assert.equal(plan.entries.filter(e=>e._archiveLoreState).length,1);
+    assert.equal(plan.entries.find(e=>e._archiveLoreState).position,1);
+    assert.match(plan.result.stateText,/Departed/);assert(plan.result.tokens<=600);
 });
 
 test('search, recent and constant sources share one state block at the same placement',async()=>{

@@ -2,7 +2,7 @@
 import { entryId, formatInjection, isCore } from './lore-core.js';
 import { fitRecentInjection, formatRecentEvents } from './lore-recent-injection.js';
 import { MEMORY_WRAPPERS } from './lore-memory-wrappers.js';
-import { projectedText } from './lore-state-recall.js';
+import { projectedText, withoutStateLinks } from './lore-state-recall.js';
 import { countCoreTokens } from './lore-injection-usage.js';
 
 function groups(units) {
@@ -76,7 +76,9 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
     const originalUnits=result.units || [];
     if(originalUnits.some(unit=>!byId.has(unit.entryId)))
         throw Error('검색 기억의 원본 항목을 확인할 수 없어 주입을 중단했어.');
-    let cores=rows.filter(row=>isCore(row.entry));
+    const cores=rows.filter(row=>isCore(row.entry));
+    let projection=result.stateProjection;
+    const stateOmitted=[...(result.stateOmitted || [])];
     if(cores.map(row=>row.entry.content).join('\n\n')!==(result.core || ''))
         throw Error('코어 기억의 원본 항목을 확인할 수 없어 주입을 중단했어.');
     // A turn with no recalled excerpts can still carry verified states linked
@@ -135,7 +137,7 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
         const memoryTokens=await count(fitted.text),guidanceTokens=await count(fitted.guidance);
         const coreUnits=cores.map(row=>({entryId:row.id,text:row.entry.content,title:row.entry.comment}));
         const nativeEntries=[...cores.map(row=>scanEntry(row,row.entry.content)),...entries];
-        const states=stateEntries(nativeEntries,[...fitted.units,...coreUnits],result.stateProjection);
+        const states=stateEntries(nativeEntries,[...fitted.units,...coreUnits],projection);
         const stateText=states.map(entry=>entry.content).join('\n\n');
         const stateTokens=Math.max(await count(stateText),(await Promise.all(states.map(e=>count(e.content)))).reduce((a,b)=>a+b,0));
         const placedTokens=(await Promise.all(placementGroups([...entries,...states]).map(slot=>
@@ -147,7 +149,7 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
             const overallCoreTokens=await count(cores.filter(row=>row.entry.archiveLoreOverallCore).map(row=>row.entry.content).join('\n\n'));
             const selected=new Set(fitted.units.map(u=>u.entryId));
             return {entries:[...nativeEntries,...states],
-                result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,overallCoreTokens,
+                result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,overallCoreTokens,stateProjection:projection,stateOmitted,
                     statePlacements:states.map(entry=>({...placement(entry),text:entry.content})),
                     nativeExcludedIds:[...new Set(originalUnits.map(unit=>unit.entryId).filter(id=>!selected.has(id)))],
                     coreTokens,injectionTotalTokens:total+coreTokens,
@@ -155,11 +157,16 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
                     text:[fitted.text,stateText].filter(Boolean).join('\n\n'),
                     recentSkipped:[...(result.recentSkipped || []),...(fitted.recentSkipped || [])]}};
         }
-        // Repack only already selected facts, preserving atomic dependencies.
-        if(allowance===0 && stateText){
-            const index=coreUnits.findLastIndex(unit=>Boolean(projectedText(result.stateProjection,[unit])));
-            if(index>=0)cores=cores.filter((_,i)=>i!==index);
+        // Constant bodies always survive. Drop only their optional state links;
+        // required links from recalled facts remain intact, including shared IDs.
+        const coreState=coreUnits.findLast(unit=>Boolean(projectedText(projection,[unit])));
+        if(coreState){
+            const remaining=withoutStateLinks(projection,[coreState]);
+            stateOmitted.push({entryId:coreState.entryId,reason:'constant-state-placement-budget'});
+            projection=remaining;
+            continue;
         }
+        // Repack only already selected facts, preserving atomic dependencies.
         allowance=Math.max(0,allowance-Math.max(1,total-config.injectionTokens));
         fitted=await fitRecentInjection(search,recent,{...config,injectionTokens:allowance},count,formats);
     }

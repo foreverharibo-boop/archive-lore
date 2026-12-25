@@ -19,37 +19,44 @@ export function projectedText(projection,units) {
     return formatStates(projection.states.filter(state=>ids.has(state.id)));
 }
 
+export function withoutStateLinks(projection,units) {
+    const omitted=new Set(units.map(key));
+    const links=Object.fromEntries(Object.entries(projection.links).filter(([id])=>!omitted.has(id)));
+    const retained=new Set(Object.values(links).flat());
+    return {...projection,links,states:projection.states.filter(state=>retained.has(state.id))};
+}
+
 export async function fitWithStates({units,cores,view,budget,fit,count}) {
     const started=Date.now();
     let allowance=budget;
-    let activeCores=cores;
-    const dropped=[];
+    const activeCores=cores;
+    let stateCores=cores;
+    const dropped=[],stateOmitted=[];
     for (;;) {
         const result=await fit(units,allowance);
-        const projection=stateProjection(view,result.units,activeCores);
+        const projection=stateProjection(view,result.units,stateCores);
         const stateText=projectedText(projection,[...result.units,...activeCores]);
-        if (!stateText) return {...result,activeCores,stateFitMs:Date.now()-started,stateDropped:dropped};
+        if (!stateText) return {...result,activeCores,stateProjection:projection,stateOmitted,stateFitMs:Date.now()-started,stateDropped:dropped};
         const stateTokens=await count(stateText);
         const text=[result.text,stateText].filter(Boolean).join('\n\n');
         // All constant entry bodies are outside the recall budget. Their
-        // required state blocks remain inside it and cannot be detached.
+        // state annotations are optional when they exceed the recall budget.
         const combined=[text,result.guidance].filter(Boolean).join('\n\n');
         const tokens=Math.max(result.tokens+stateTokens,await count(combined));
-        if (tokens<=budget) return {...result,text,tokens,stateTokens,stateText,stateProjection:projection,activeCores,
+        if (tokens<=budget) return {...result,text,tokens,stateTokens,stateText,stateProjection:projection,activeCores,stateOmitted,
             stateFitMs:Date.now()-started,stateDropped:dropped};
+        const coreIndex=stateCores.findLastIndex(unit=>Boolean(projectedText(projection,[unit])));
+        if(coreIndex>=0){
+            const unit=stateCores[coreIndex];
+            stateOmitted.push({entryId:unit.entryId,states:projection.links[key(unit)],reason:'constant-state-budget'});
+            stateCores=stateCores.filter((_,i)=>i!==coreIndex);
+            continue;
+        }
         for(const unit of result.units.filter(unit=>projectedText(projection,[unit]))) {
             if(!dropped.some(item=>item.entryId===unit.entryId&&item.index===unit.index))
                 dropped.push({entryId:unit.entryId,index:unit.index,states:projection.links[key(unit)]});
         }
-        if (allowance===0) {
-            // Core entries have their own host budget. Remove only cores whose
-            // required state cannot fit in the existing Archive Lore budget.
-            const index=activeCores.findLastIndex(unit=>Boolean(projectedText(projection,[unit])));
-            if(index<0)return {...result,activeCores};
-            dropped.push({entryId:activeCores[index].entryId,states:projection.links[key(activeCores[index])]});
-            activeCores=activeCores.filter((_,i)=>i!==index);
-            continue;
-        }
+        if (allowance===0) throw Error('상태 인덱스 주입 토큰 상한을 지킬 수 없어요.');
         allowance=Math.max(0,allowance-Math.max(1,tokens-budget));
     }
 }

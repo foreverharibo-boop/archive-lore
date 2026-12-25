@@ -63,7 +63,7 @@ for(const overall of [false,true])for(const enabled of [false,true])test(`${over
     else assert.equal(plan.result.stateTokens,0);
 });
 
-test('mixed constant bodies do not evict recall; a state too large for the budget still removes its source',async()=>{
+test('oversized constant-linked states cannot remove constant bodies or unrelated recalled facts',async()=>{
     const a=row(0,{constant:true,content:'Maren is the palace cook. '.repeat(100)});
     const b=row(2,{constant:true,content:'The expedition continues. '.repeat(100),archiveLoreOverallCore:{owner:'room'}});
     const memory=row(1),units=[unit(memory)];
@@ -76,16 +76,16 @@ test('mixed constant bodies do not evict recall; a state too large for the budge
         if(oversized)states.push({...states[0],id:'maren-condition',status:'Recovered'});
         const fitted=await fitWithStates({units,cores,view:{states,books:new Map()},budget:700,fit,count});
         const active=[a,b].filter(r=>fitted.activeCores.some(u=>u.entryId===r.id));
-        assert.deepEqual(active.map(r=>r.id),oversized?[b.id]:[a.id,b.id]);
+        assert.deepEqual(active.map(r=>r.id),[a.id,b.id]);
         const core=active.map(r=>r.entry.content).join('\n\n');
         const plan=await prepareNativeInjection({...fitted,core},{records:[...active,memory]},config,count);
         assert.equal(plan.result.core,core);
         assert.equal(plan.result.coreTokens,count(core));
-        assert.equal(plan.entries.some(e=>e.uid===a.entry.uid),!oversized);
-        assert.equal(plan.result.units.length,oversized?0:1);
+        assert.equal(plan.entries.some(e=>e.uid===a.entry.uid),true);
+        assert.equal(plan.result.units.length,1);
         assert.ok(plan.result.tokens<=700);
         assert.ok(plan.result.injectionTotalTokens>700);
-        if(oversized){assert.equal(plan.result.stateText,'');assert(fitted.stateDropped.some(u=>u.entryId===a.id));}
+        if(oversized){assert.equal(plan.result.stateText,'');assert(fitted.stateOmitted.some(u=>u.entryId===a.id));assert(!fitted.stateDropped.some(u=>u.entryId===a.id));}
         else assert.match(plan.result.stateText,/Departed/);
     }
 });

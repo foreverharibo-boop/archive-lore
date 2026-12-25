@@ -87,6 +87,28 @@ for(const enabled of [false,true])test(`shared overall core stays outside recall
     f.book={entries:{}};
     assert.equal((await f.controller.recall()).core,'');
 });
+for(const mode of ['questions','dialogue','embedding'])for(const enabled of [false,true])
+test(`constant-only recall survives oversized states on every turn without embedding: ${mode}, states=${enabled}`,async()=>{
+    const f=fixture();f.config={mode,injectionTokens:256};f.host.countTokens=async text=>text.length;
+    const content='Maren maintains the palace archive. '.repeat(70);
+    f.book={entries:{0:{uid:0,comment:'Always present',content,constant:true},
+        1:{uid:1,comment:'Disabled',content:'Do not inject this.',constant:true,disable:true}}};
+    if(enabled)f.host.lookupStates=async()=>({states:[{id:'maren',type:'person',subject:'Maren',aliases:['Maren'],
+        status:'Retired',description:'A confirmed lasting change. '.repeat(30),history:[]}],books:new Map()});
+    const before=structuredClone(f.book);
+    await f.controller.index();
+    for(let turn=0;turn<2;turn++){
+        f.messages.push({name:'A',mes:'Continue '+turn,is_user:true});
+        const result=await f.controller.recall();
+        assert.equal(result.core,content);assert.equal(result.units.length,0);assert(result.tokens<=256);
+        assert.equal(result.stateText || '','');assert(result.coreTokens>256);
+        const plan=await prepareNativeInjection(result,f.controller.state().lastRecall,f.host.settings(),f.host.countTokens);
+        assert.equal(plan.entries.length,1);assert.equal(plan.entries[0].content,content);
+        assert.equal(plan.entries[0].constant,true);assert.equal(plan.result.core,content);
+    }
+    assert.deepEqual(f.calls,[]);assert.equal(f.cache.size,0);assert.deepEqual(f.book,before);
+});
+
 test('bulk cache reads and parallel queries retain the same reviewed sources and selected original text',async()=>{
     const runs=[];
     for(const parallel of [false,true]){

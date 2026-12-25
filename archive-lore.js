@@ -2,7 +2,7 @@ import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { convertLegacyData, archiveBook } from './lore-namespace.js';
 import { createBookStateManager } from './lore-book-state.js';
 import { createLegacyStateReader } from './lore-state-legacy.js';
-import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt, overallCoreResponseLimit } from './lore-overall-core.js';
 import { createCoreEvidenceUpgrade } from './lore-overall-core-evidence.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
@@ -35,7 +35,7 @@ import { createDiagnostics, createDiagnosticStore } from './lore-diagnostics.js'
 import { createCollectionDiagnostics } from './lore-collection-diagnostics.js';
 import { linkedTranslation } from './lore-translations.js';
 import { createInjectionRecorder } from './lore-injection-view.js';
-import { proxies } from '../../../openai.js';
+import { proxies, oai_settings } from '../../../openai.js';
 import { createServerClient,createServerController,profileTemplate,serverChatSnapshot } from './lore-server.js';
 import { sharedVectorStore } from './lore-shared-embeddings.js';
 import { fileVectorStore } from './lore-file-vectors.js';
@@ -117,11 +117,13 @@ async function updateOverallCore(book=target(),ids){
     try{
         const request=snapshotStateAsk();
         const prompt=overallCorePrompt();
-        const threshold=simpleSettings(extension_settings.ArchiveLore)?.moduleSettings?.tokenWarningThreshold;
+        const moduleSettings=simpleSettings(extension_settings.ArchiveLore)?.moduleSettings;
+        const threshold=moduleSettings?.tokenWarningThreshold;
+        const maxResponseTokens=overallCoreResponseLimit(moduleSettings?.maxTokens,oai_settings?.openai_max_tokens);
         await coreEvidence.ensure(book);
         task.throwIfStopped();
         const entries=Object.values((await loadBook(book)).entries);
-        const draft=await draftOverallCore({entries,context:origin,request,threshold,entryIds:ids,prompt,signal:task.signal});
+        const draft=await draftOverallCore({entries,context:origin,request,threshold,maxResponseTokens,entryIds:ids,prompt,signal:task.signal});
         task.throwIfStopped();
         if(!draft)return false;
         if(!ids){

@@ -84,6 +84,14 @@ export function resolveOverallCorePrompt(value){
 }
 export const OVERALL_CORE_TARGET_TOKENS=1000;
 export const OVERALL_CORE_MAX_TOKENS=1500;
+// Generation room (including provider reasoning) is independent of saved length.
+// Zero uses SillyTavern's response setting, matching memory collection.
+export function overallCoreResponseLimit(configured, inherited) {
+    const value=Number.parseInt(configured,10);
+    if(Number.isFinite(value) && value>0)return value;
+    const fallback=Number.parseInt(inherited,10);
+    return Number.isFinite(fallback) && fallback>0 ? fallback : 4000;
+}
 export const overallCoreAutomatic=(settings={},simple=false)=>simple || settings.overallCoreAuto!==false;
 const FORMAT=`Use the previous outline and saved memory summaries as evidence only. Return only JSON {"outline":"the revised outline"}. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens. Use less when the story needs less space.`;
 const RETRY=`The previous response could not be accepted. Regenerate this batch from the same evidence. Return exactly one JSON object with a nonempty "outline" string. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens, preserving causes, consequential choices, outcomes, important changes and current direction. Keep attribution and uncertainty; do not invent motives. Merge details instead of cutting sentences. Do not add explanations or other fields.`;
@@ -222,7 +230,7 @@ function memoryEntries(entries,context){
     });
 }
 
-export async function draftOverallCore({entries,context,request,signal,threshold=30000,entryIds,prompt=OVERALL_CORE_PROMPT}){
+export async function draftOverallCore({entries,context,request,signal,threshold=30000,maxResponseTokens=4000,entryIds,prompt=OVERALL_CORE_PROMPT}){
     const system=resolveOverallCorePrompt(prompt)+'\n\n'+FORMAT;
     const existingEntry=overallCoreEntry(entries,context),existing=existingEntry?.archiveLoreOverallCore;
     const byUid=new Map(entries.map(item=>[String(item.uid),item]));
@@ -242,9 +250,9 @@ export async function draftOverallCore({entries,context,request,signal,threshold
         selected=memory;
     }
     if(!selected.length)return null;
-    const outputBudget=2000;
+    const outputBudget=overallCoreResponseLimit(maxResponseTokens);
     const payloadBudget=Math.min(6500,threshold-outputBudget-estimateTokens(system+'\n\n'+RETRY)-160);
-    if(payloadBudget<OVERALL_CORE_MAX_TOKENS+700)throw Error('전체 코어를 만들려면 토큰 경고 임계값을 높여 주세요.');
+    if(payloadBudget<OVERALL_CORE_MAX_TOKENS+700)throw Error(`전체 코어를 만들려면 토큰 경고 임계값을 높여 주세요. 설정한 최대 응답 ${outputBudget}토큰과 코어 입력을 함께 담을 여유가 필요해요.`);
     let outline=prior?.outline || '';
     const pieces=[];
     for(const {title,text,ref} of selected){

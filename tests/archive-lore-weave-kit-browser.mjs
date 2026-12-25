@@ -15,7 +15,7 @@ ctx.extensionSettings.connectionManager={profiles:[]};ctx.ConnectionManagerReque
 </script><script type="module" src="/scripts/extensions/third-party/archive-lore/archive-lore.js"></script>`;
 const modules={
 '/lib.js':`export const sha256=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');`,
-'/scripts/openai.js':`export const proxies=[];`,
+'/scripts/openai.js':`export const proxies=[];export const oai_settings={openai_max_tokens:4000};`,
 '/scripts/slash-commands.js':`export async function executeSlashCommands(command){const parts=command.match(new RegExp('^/hide ([0-9]+)-([0-9]+)$'));if(!parts)throw Error('unexpected command');for(let i=+parts[1];i<=+parts[2];i++)ctx.chat[i].is_system=true;}`,
 '/script.js':`export const eventSource={on:(n,cb)=>(window.events[n]||=[]).push(cb),emit:async(n,...a)=>{for(const cb of window.events[n]||[])await cb(...a)}};export const event_types={WORLDINFO_UPDATED:'world',WORLDINFO_ENTRIES_LOADED:'entries',CHAT_CHANGED:'chat',MESSAGE_EDITED:'edit',MESSAGE_DELETED:'delete',MESSAGE_SWIPED:'swipe',MESSAGE_RECEIVED:'received',GENERATION_STARTED:'started',GENERATION_ENDED:'ended',GENERATION_STOPPED:'stopped'};export const extension_prompt_types={IN_CHAT:1};export const getRequestHeaders=()=>({'Content-Type':'application/json'});export const saveSettingsDebounced=()=>{};export const getCurrentChatId=()=>ctx.getCurrentChatId();export const name1='User',name2='Character',chat_metadata=ctx.chatMetadata,saveMetadata=()=>ctx.saveMetadata();`,
 '/scripts/extensions.js':`export const getContext=()=>window.ctx;export const extension_settings=window.settings;`,

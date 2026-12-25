@@ -4201,3 +4201,10 @@ Streaming metadata is collected as it arrives so a final usage-only chunk does n
 Automatic overall-core refresh receives the collection settings snapshot on both direct and queued save paths. Previously its error handler referenced an undefined settings variable; a core failure could therefore replace the original cause with a ReferenceError and interrupt remaining post-save work after memories were already committed. The handler now warns using the correct mode, retains the original error, and lets side updates, auto-hide and completion processing continue under their existing rules. It does not retry or rewrite the saved memory.
 
 Debug copy additionally includes a bounded ring of three collection/save/post-save failures with stage, lorebook/range and sanitized original error stack. Core aborts are excluded. Generation usage records remain separate, so a successful AI response no longer obscures a later core-refresh failure. Existing core data protection and next-collection catch-up behavior are unchanged.
+
+
+### Overall-core generation follows collection response limits (0.5.44)
+
+The whole-core request no longer uses a fixed 2,000-token output allowance. Manual rebuild and automatic refresh snapshot the effective collection maximum response length before analysis: general mode uses moduleSettings.maxTokens, zero inherits SillyTavern openai_max_tokens, and simple mode retains its existing 30,000-token overlay. Invalid/missing limits fall back to the 4,000-token collection default when no host value is available. Retries and all source batches use the same captured limit even if settings change while the request runs.
+
+The outline target remains 1,000 tokens and the saved-body ceiling remains 1,500 estimated tokens. More generation room does not authorize longer stored cores. Input batching reserves the configured output allowance within the existing warning threshold. If that threshold cannot fit the requested allowance and minimum input, the operation reports the conflict without issuing a request, reducing the chosen maximum, or overwriting the saved core. Custom prompts and saved user settings are unchanged.

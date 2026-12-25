@@ -254,7 +254,7 @@ test('failed core retry preserves existing lorebook and reports the specific rea
 
 test('core retry does not restart completed batches',async()=>{
     const calls=[];
-    await draftOverallCore({entries:[memory(1,'x'.repeat(40000))],context,threshold:8000,request:async(_system,payload)=>{
+    await draftOverallCore({entries:[memory(1,'x'.repeat(40000))],context,threshold:8000,maxResponseTokens:2000,request:async(_system,payload)=>{
         calls.push(structuredClone(payload));
         return calls.length===2?{outline:''}:{outline:'Outline '+calls.length};
     }});
@@ -284,7 +284,7 @@ test('long cores below 1500 estimated tokens survive every batch within the requ
     let calls=0;
     // Include the expanded story-level instructions in the request budget.
     const threshold=8000;
-    const draft=await draftOverallCore({entries:[memory(1,'Saved events. '.repeat(2000))],context,threshold,
+    const draft=await draftOverallCore({entries:[memory(1,'Saved events. '.repeat(2000))],context,threshold,maxResponseTokens:2000,
         request:async(system,payload,_signal,limit)=>{
             calls++;
             assert.match(system,/Aim for 1000 tokens, never exceed 1500 tokens/);

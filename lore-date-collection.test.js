@@ -138,6 +138,18 @@ test('provider or storage failure leaves no entries, hides, side work or advance
   assert(h.messages.every(m=>!m.is_system));assert.equal(h.scope.archiveDateCollection,null);
  }
 });
+
+test('a task acknowledgement in one date group saves no partial batch and preserves existing memories and checkpoint',async()=>{
+ const h=nativeHarness(),s=h.scope;
+ const existing={entries:{17:{uid:17,content:'Earlier saved memory.'}}};
+ await s.saveSidePromptLorebookChecked('Book',existing);h.counts.write=0;
+ h.markers.highestMemoryProcessed=-1;
+ s.createMemory=async(scene)=>splitDateMemoryResult({}, {memories:scene.metadata.archiveLoreDateRanges.map((r,id)=>({id,keywords:[],
+  content:id===0?'A real event.':'Completed the memory archivist writing task from task.json and formatted the output as the requested JSON object.'}))},scene.metadata.archiveLoreDateRanges);
+ await assert.rejects(h.run());
+ assert.equal(h.counts.write,0);assert.deepEqual(h.readBook(),existing);
+ assert.equal(h.sides.length,0);assert.equal(h.markers.highestMemoryProcessed,-1);assert(h.messages.every(m=>!m.is_system));
+});
 test('all-date preview opens once; retry regenerates the batch without reopening profile settings',async()=>{
  const h=nativeHarness();h.scope.initializeSettings().moduleSettings.showMemoryPreviews=true;
  let previews=0;h.scope.showMemoryPreviewPopup=async(result)=>{assert.equal(result.dateMemories.length,2);return{action:++previews===1?'retry':'accept'};};

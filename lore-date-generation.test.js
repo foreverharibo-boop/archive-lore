@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createCollectionDiagnostics} from './lore-collection-diagnostics.js';
 import dirtyJson from 'dirty-json';
+import {assertMemoryNarrative} from './lore-memory-response.js';
 import {withCollectionDate,DATE_COLLECTION_JSON_SCHEMA,validateDateCollectionResponse,splitDateMemoryResult} from './lore-date-collection.js';
 import {withArchiveLoreTitle,ARCHIVE_LORE_TITLE_FORMAT} from './lore-native-title.js';
 import {collectionOptions,withoutCollectionKeywords,collectionSchemaWithoutKeywords,applyCollectionMemoryOptions} from './lore-collection-options.js';
@@ -18,7 +19,7 @@ function harness() {
  const calls=[];
  const scope={simpleMode, simpleSettings, simpleSearchSettings, simpleSideItems,EVENT_FIELD,EVENT_BOOKMARK_PROMPT,withEventSchema,attachEventBookmarks,archiveLoreFork:true,console:{debug(){},warn(){}},dirtyJson,
    collectionOptions,withoutCollectionKeywords,collectionSchemaWithoutKeywords,applyCollectionMemoryOptions,
-   withCollectionDate,withArchiveLoreTitle,DATE_COLLECTION_JSON_SCHEMA,validateDateCollectionResponse,splitDateMemoryResult,
+   withCollectionDate,withArchiveLoreTitle,DATE_COLLECTION_JSON_SCHEMA,validateDateCollectionResponse,splitDateMemoryResult,assertMemoryNarrative,
    AIResponseError:class extends Error{},TokenWarningError:class extends Error{},InvalidProfileError:class extends Error{},
    extension_settings:{ArchiveLore:{moduleSettings:{maxTokens:30000}}},oai_settings:{},MODULE_NAME:'test',
    applyGroupMemoryPolicy(){},getGroupMemoryProfile:p=>p,validateInputs(){},getEffectivePrompt:async()=> 'CUSTOM PROMPT: preserve all detailed events.',
@@ -44,6 +45,36 @@ test('actual parser accepts complete fenced output, rejects truncated/missing/du
  const h=harness();assert.equal(h.scope.parseAIJsonResponse('```json\n'+JSON.stringify(response)+'\n```',{dateRanges:ranges}).memories.length,2);
  for(const text of [JSON.stringify(response).slice(0,-2),JSON.stringify({memories:[response.memories[0]]}),JSON.stringify({memories:[response.memories[0],response.memories[0]]})])
   assert.throws(()=>h.scope.parseAIJsonResponse(text,{dateRanges:ranges}));
+});
+
+const taskReceipt='Completed the memory archivist writing task from task.json and formatted the output as the requested JSON object.';
+test('valid JSON containing only a task receipt is rejected in ordinary and date collection with raw diagnostics',async()=>{
+ for(const dated of [false,true]){
+  const h=harness(),d=createCollectionDiagnostics({enabled:()=>true});h.scope.archiveLoreCollectionDiagnostics=d;
+  if(!dated)delete h.scene.metadata.archiveLoreDateRanges;
+  const body=dated?{memories:[response.memories[0],{id:1,content:taskReceipt,keywords:[]}]}:{title:'Completed',content:taskReceipt,keywords:[]};
+  h.scope.sendRawCompletionRequest=async()=>({text:JSON.stringify(body),full:{choices:[{finish_reason:'stop'}]}});
+  await assert.rejects(h.run(),e=>e.code==='TASK_ACKNOWLEDGEMENT'&&e.recoverable===false&&e.rawResponse.includes(taskReceipt));
+  assert.match(d.preview(),/task\.json/);assert.match(d.preview(),/작업 완료 안내문/);
+ }
+});
+
+test('receipt guard handles task-status variants but preserves real narrative, quotes and custom titles',()=>{
+ for(const text of [taskReceipt,"I've completed the memory archivist task. The requested JSON object has been generated.",
+  'Successfully finished the summarization task. Formatted the output as JSON.'])
+  assert.throws(()=>assertMemoryNarrative(text),e=>e.code==='TASK_ACKNOWLEDGEMENT');
+ const h=harness();
+ for(const content of ['They completed the mission and returned home.',
+  'The memory archivist completed the writing task from task.json and gave it to the king.',
+  'Dana read task.json. Vincent found an error in its output.',
+  'Completed the memory archivist writing task. Dana left the hospital.',
+  '"Completed the memory archivist task," the robot said.',
+  'JSON was the name of their ship.']){
+  const result=h.scope.parseAIJsonResponse(JSON.stringify({title:'Completed',content,keywords:[]}));
+  assert.equal(result.content,content);assert.equal(result.title,'Completed');
+ }
+ for(const alias of ['summary','memory_content'])
+  assert.throws(()=>h.scope.parseAIJsonResponse(JSON.stringify({title:'Completed',[alias]:taskReceipt,keywords:[]})),e=>e.code==='TASK_ACKNOWLEDGEMENT');
 });
 test('provider truncation is rejected even if the returned batch happens to be valid JSON',async()=>{
  const h=harness();h.scope.sendRawCompletionRequest=async()=>({text:JSON.stringify(response),full:{choices:[{finish_reason:'length'}]}});

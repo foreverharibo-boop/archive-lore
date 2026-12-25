@@ -1,5 +1,6 @@
 // Archive Lore — AGPL-3.0-only.
 // Dates come only from scene headings / labelled story-time fields, never send_date.
+import { assertMemoryNarrative } from './lore-memory-response.js';
 const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
 export function normalizeStoryDate(value) {
     const text = String(value || '').trim().replace(/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s*,?\s+/i, '');
@@ -133,6 +134,7 @@ export function validateDateCollectionResponse(result, ranges) {
         if (m?.id !== i || typeof m.content !== 'string' || !m.content.trim()
             || !Array.isArray(m.keywords) || m.keywords.some(k=>typeof k !== 'string'))
             throw Error(`날짜별 결과 ${i+1}의 번호·본문·키워드를 확인할 수 없어 저장하지 않았습니다.`);
+        assertMemoryNarrative(m.content);
     }
     return memories;
 }

@@ -3,6 +3,7 @@ import { simpleSettings, simpleSearchSettings } from './lore-simple-mode.js';
 import { EVENT_FIELD, EVENT_BOOKMARK_PROMPT, withEventSchema, attachEventBookmarks } from './lore-recent-events.js';
 import { withCollectionDate, DATE_COLLECTION_JSON_SCHEMA, validateDateCollectionResponse, splitDateMemoryResult } from './lore-date-collection.js';
 import { withArchiveLoreTitle } from './lore-native-title.js';
+import { assertMemoryNarrative } from './lore-memory-response.js';
 import { collectionOptions, withoutCollectionKeywords, collectionSchemaWithoutKeywords, applyCollectionMemoryOptions } from './lore-collection-options.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -1062,7 +1063,7 @@ export function parseAIJsonResponse(aiResponse, options = {}) {
     const validateParsed = (obj) => {
         if (options.dateRanges) {
             try { validateDateCollectionResponse(obj, options.dateRanges); return null; }
-            catch (error) { return makeAIError('INVALID_DATE_MEMORIES', error.message, false); }
+            catch (error) { return makeAIError(error.code || 'INVALID_DATE_MEMORIES', error.message, false); }
         }
         if (!obj || typeof obj !== 'object') {
             return makeAIError('EMPTY_OR_INVALID', 'AI response is empty or invalid', false);
@@ -1076,6 +1077,8 @@ export function parseAIJsonResponse(aiResponse, options = {}) {
         if (!Array.isArray(obj.keywords)) {
             return makeAIError('INVALID_KEYWORDS', 'AI response missing or invalid keywords array.', false);
         }
+        try { assertMemoryNarrative(obj.content || obj.summary || obj.memory_content); }
+        catch (error) { return makeAIError(error.code, error.message, false); }
         return null;
     };
 
@@ -1111,6 +1114,12 @@ export function parseAIJsonResponse(aiResponse, options = {}) {
         }
     }
 
+    // Report a task receipt explicitly, not as a response-length problem.
+    if (lastFieldError?.code === 'TASK_ACKNOWLEDGEMENT') {
+        lastFieldError.rawResponse = normalized;
+        throw lastFieldError;
+    }
+
     // Classify failure
     if (!hasAnyJsonDelimiter(normalized)) {
         const err = makeAIError('NO_JSON_BLOCK', 'AI response did not contain a JSON block. The model may have returned prose or declined the request.', true);
@@ -1131,7 +1140,6 @@ export function parseAIJsonResponse(aiResponse, options = {}) {
         throw err;
     }
 
-    // If we parsed something but it was missing required fields, surface that error
     if (lastFieldError) {
         lastFieldError.rawResponse = normalized;
         throw lastFieldError;

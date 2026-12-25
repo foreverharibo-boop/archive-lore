@@ -697,7 +697,7 @@ export const localeData_en = {
     'ArchiveLore_UnknownProfile': 'Unknown Profile',
 
     // Prompt Manager
-    'ArchiveLore_PromptManager_Title': '🧩 Summary Prompt Manager',
+    'ArchiveLore_PromptManager_Title': 'Summary Prompt Manager',
     'ArchiveLore_PromptManager_Desc': 'Manage your summary generation prompts. All presets are editable.',
     'ArchiveLore_PromptManager_Search': 'Search presets...',
     'ArchiveLore_PromptManager_DisplayName': 'Display Name',
@@ -1343,7 +1343,7 @@ export const localeData_en = {
     
     // Arcs
     'ArchiveLore_ArcPromptManager': 'Consolidation Prompt Manager',
-    'ArchiveLore_ArcPromptManager_Title': '🧱 Consolidation Prompt Manager',
+    'ArchiveLore_ArcPromptManager_Title': 'Consolidation Prompt Manager',
     'ArchiveLore_ArcPromptManager_Desc': 'Manage your Consolidation Analysis prompts. All presets are editable.',
     'ArchiveLore_ArcPromptManager_Search': 'Search consolidation presets...',
     'ArchiveLore_ArcPromptManager_New': '➕ New Consolidation Preset',

@@ -4170,3 +4170,5 @@ Validation: 1,514 Node tests passed, build, JavaScript syntax and whitespace che
 ### Overall core prompt button layout (0.5.36)
 
 The summary manager's overall-core prompt button explicitly joins the existing horizontal action-button CSS rule, including when the popup has no Archive surface wrapper. This prevents host/theme min-content widths from wrapping the Korean label character by character. Browser checks with production button markup and stylesheet at 320/390/1000 pixels, both with and without the wrapper, confirmed one text line and no horizontal overflow under a forced min-content host rule. This is a CSS-only behavior fix; prompt text, saved data and generation are unchanged. The user's exact theme and physical phone were not exercised.
+
+In 0.5.37, the Summary Prompt Manager and Consolidation Prompt Manager headings omit their decorative puzzle/brick emoji in markup, built-in English fallback strings and non-English locale titles. Action controls and prompt content are unchanged. Locale JSON parsing, the two rendered Korean headings, build and syntax checks were verified.

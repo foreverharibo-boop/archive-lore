@@ -499,7 +499,7 @@
   "ArchiveLore_KeywordsDesc": "Separe las palabras clave con comas",
   "ArchiveLore_KeywordsPlaceholder": "palabra clave1, palabra clave2, palabra clave3",
   "ArchiveLore_UnknownProfile": "Perfil Desconocido",
-  "ArchiveLore_PromptManager_Title": "🧩 Gestor de prompts de resumen",
+  "ArchiveLore_PromptManager_Title": "Gestor de prompts de resumen",
   "ArchiveLore_PromptManager_Desc": "Gestiona tus prompts de generación de resúmenes. Todas las plantillas son editables.",
   "ArchiveLore_PromptManager_Search": "Buscar plantillas...",
   "ArchiveLore_PromptManager_DisplayName": "Nombre visible",

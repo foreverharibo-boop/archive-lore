@@ -499,7 +499,7 @@
   "ArchiveLore_KeywordsDesc": "Séparez par des virgules",
   "ArchiveLore_KeywordsPlaceholder": "mot1, mot2, mot3",
   "ArchiveLore_UnknownProfile": "Profil Inconnu",
-  "ArchiveLore_PromptManager_Title": "🧩 Gestionnaire de Prompts de Résumé",
+  "ArchiveLore_PromptManager_Title": "Gestionnaire de Prompts de Résumé",
   "ArchiveLore_PromptManager_Desc": "Gérez vos prompts. Tous les préréglages sont éditables.",
   "ArchiveLore_PromptManager_Search": "Chercher...",
   "ArchiveLore_PromptManager_DisplayName": "Nom d'affichage",

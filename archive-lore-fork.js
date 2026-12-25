@@ -23,9 +23,9 @@ globalThis.archiveLoreFork=true;
 try { await initializeArchiveNamespace(); }
 catch(error){toastr.error(error.message,'아카이브 로어');throw error;}
 configureArchiveToastTheme(() => nativePreferences(extension_settings.ArchiveLore));
-await import('./index.build.js?v=overall-core-0535');
+await import('./index.build.js?v=prompt-titles-0537');
 await globalThis.archiveLoreMemoryBooks.initialize();
-await import('./archive-lore.js?v=overall-core-0535');
+await import('./archive-lore.js?v=prompt-titles-0537');
 const native=globalThis.archiveLoreMemoryBooks;
 const search=()=>globalThis.archiveLoreSearch;
 installSettingsHelp({

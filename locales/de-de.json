@@ -499,7 +499,7 @@
   "ArchiveLore_KeywordsDesc": "Schlüsselwörter mit Kommas trennen",
   "ArchiveLore_KeywordsPlaceholder": "Keyword1, Keyword2, Keyword3",
   "ArchiveLore_UnknownProfile": "Unbekanntes Profil",
-  "ArchiveLore_PromptManager_Title": "🧩 Zusammenfassungs-Prompt-Manager",
+  "ArchiveLore_PromptManager_Title": "Zusammenfassungs-Prompt-Manager",
   "ArchiveLore_PromptManager_Desc": "Verwalte deine Prompts zur Zusammenfassung. Alle Vorlagen sind bearbeitbar.",
   "ArchiveLore_PromptManager_Search": "Vorlagen suchen...",
   "ArchiveLore_PromptManager_DisplayName": "Anzeigename",

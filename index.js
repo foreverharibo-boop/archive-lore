@@ -5423,7 +5423,7 @@ async function showPromptManagerPopup() {
 
     // Build the popup content
     let content =
-      '<h3 data-i18n="ArchiveLore_PromptManager_Title">🧩 Summary Prompt Manager</h3>';
+      '<h3 data-i18n="ArchiveLore_PromptManager_Title">Summary Prompt Manager</h3>';
     content += '<div class="world_entry_form_control">';
     content +=
       '<p data-i18n="ArchiveLore_PromptManager_Desc">Manage your summary generation prompts. All presets are editable.</p>';
@@ -6023,7 +6023,7 @@ async function showArcPromptManagerPopup() {
 
     // Build the popup content
     let content =
-      '<h3 data-i18n="ArchiveLore_ArcPromptManager_Title">🧱 Consolidation Prompt Manager</h3>';
+      '<h3 data-i18n="ArchiveLore_ArcPromptManager_Title">Consolidation Prompt Manager</h3>';
     content += '<div class="world_entry_form_control">';
     content +=
       '<p data-i18n="ArchiveLore_ArcPromptManager_Desc">Manage your Consolidation Analysis prompts. All presets are editable.</p>';

@@ -40,7 +40,10 @@ test(`state block follows native source position ${position}, constant=${core}`,
     assert.equal(state.position,position);
     if(position===4)assert.deepEqual([state.depth,state.role],[4,0]);
     if(position===7)assert.equal(state.outletName,'archive');
-    assert.equal(state.content,plan.result.stateText);
+    assert.equal(state._archiveLoreStateText,plan.result.stateText);
+    assert.equal(state.uid,1);
+    assert.equal(plan.entries.length,1,'State text must not create another activated UID');
+    assert(state.content.endsWith(plan.result.stateText));
     assert.match(state.content,/Departed/);
     assert.equal(state.preventRecursion,true);assert.equal(state.ignoreBudget,true);
     const memory=plan.entries.find(e=>e.uid===1);
@@ -56,7 +59,8 @@ test(`state block follows native source position ${position}, constant=${core}`,
     if(position!==7)after.reverse();
     const text=after.map(e=>e.content).join('\n');
     assert.equal(text.split('<ARCHIVE_LORE_STATE_INDEX>').length-1,1);
-    assert.equal(after.at(-1)._archiveLoreState,true);
+    assert.equal(scan.activated.entries.get('Book.1')._archiveLoreStateText,plan.result.stateText);
+    assert.equal(scan.activated.entries.size,2,'Only the real memory and unrelated lore activate');
     assert.equal(scan.activated.entries.get('Other.0'),ordinary);
     assert.ok(plan.result.tokens<=config.injectionTokens);
     assert.equal(recall.records[0].entry.content,'Maren baked a pie.');
@@ -89,11 +93,50 @@ test('states deduplicate within each position, depth, role and outlet but repeat
     assert.equal(new Set(states.map(e=>e.uid)).size,states.length);
     for(const state of states)assert.equal(state.content.split('- Maren |').length-1,1);
     assert.equal(plan.result.stateText.split('- Maren |').length-1,slots.length);
-    assert.ok(plan.result.stateTokens>=states.reduce((n,e)=>n+count(e.content),0));
+    assert.ok(plan.result.stateTokens>=states.reduce((n,e)=>n+count(e._archiveLoreStateText),0));
     const lists={chatLore:[]};installNativeInjection(lists,plan.entries,{books:['Book'],defer:true,generation:1});
     const scan={sortedEntries:lists.chatLore,activated:{entries:new Map()}};
     activateNativeInjection(scan,plan.entries,1);activateNativeInjection(scan,plan.entries,1);
     assert.equal([...scan.activated.entries.values()].filter(e=>e._archiveLoreState).length,slots.length);
+});
+
+test('state-bearing activation exposes only stored identities in modern and legacy host scans',async()=>{
+ for(const defer of [false,true]){
+  const {plan,recall}=await multiFixture([{position:1,order:25},{position:1,order:80},{position:0}],{people:['Maren','Dorian','Maren']});
+  const originals=new Map(recall.records.map(row=>[row.id,structuredClone(row.entry)]));
+  const lists={chatLore:[]};installNativeInjection(lists,plan.entries,{books:['Book'],defer,generation:4});
+  const scan={sortedEntries:lists.chatLore,activated:{entries:new Map()}};
+  if(defer)activateNativeInjection(scan,plan.entries,4);
+  const activated=defer?[...scan.activated.entries.values()]:lists.chatLore.filter(e=>!e.disable);
+  assert.equal(activated.length,originals.size);
+  for(const entry of activated){
+   const original=originals.get(entryId(entry.world,entry.uid));
+   assert(original,'Every activated UID resolves to a saved entry');
+   assert.equal(entry.order,original.order);assert.equal(entry.position,original.position);
+   assert(entry.content.includes(original.content));
+   if(entry._archiveLoreStateText){
+    assert(entry.content.endsWith(entry._archiveLoreStateText));
+    assert.equal(entry.content.split('<ARCHIVE_LORE_STATE_INDEX>').length-1,1);
+    if(entry._archiveLoreSections)assert(entry.content.indexOf('</ARCHIVE_LORE>')<entry.content.indexOf('<ARCHIVE_LORE_STATE_INDEX>'));
+   }
+  }
+  assert.deepEqual(recall.records.map(row=>row.entry),[...originals.values()]);
+ }
+});
+
+test('state suffix survives repeated native activation, tied ordering and unrelated interleaved lore',async()=>{
+ const {plan}=await multiFixture([{position:1,order:100},{position:1,order:100}]);
+ const lists={chatLore:[]};installNativeInjection(lists,plan.entries,{books:['Book'],defer:true,generation:1});
+ const unrelated={uid:9,world:'Other',position:1,order:100,content:'Unrelated original.'};
+ const scan={sortedEntries:lists.chatLore,activated:{entries:new Map([['Book.0',{...lists.chatLore[0]}],['Other.9',unrelated]])}};
+ for(let i=0;i<3;i++){
+  activateNativeInjection(scan,plan.entries,1);
+  const text=[...scan.activated.entries.values()].sort((a,b)=>b.order-a.order).reverse().map(e=>e.content).join('\n');
+  assert.equal(text.split('<ARCHIVE_LORE_STATE_INDEX>').length-1,1);
+  assert.equal(text.split('<ARCHIVE_LORE>').length-1,text.split('</ARCHIVE_LORE>').length-1);
+  assert.equal(scan.activated.entries.get('Other.9'),unrelated);
+  assert.equal(scan.activated.entries.size,3);
+ }
 });
 
 test('only states linked to that placement appear there, including default depth and system role equivalence',async()=>{

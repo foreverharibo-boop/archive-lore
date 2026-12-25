@@ -68,13 +68,13 @@ for(const enabled of [false,true])test(`shared overall core stays outside recall
     assert.equal(result.injectionTotalTokens,result.tokens+result.coreTokens);
     if(enabled)assert.match(result.stateText,/Retired/);
     const native=await prepareNativeInjection(result,f.controller.state().lastRecall,f.host.settings(),f.host.countTokens);
-    assert.equal(native.entries.length,enabled?2:1);
+    assert.equal(native.entries.length,1);
     assert.equal(native.entries[0].comment,'전체 코어');
-    assert.equal(native.entries[0].content,outline);
+    assert.equal(native.entries[0].content,enabled?outline+'\n\n'+result.stateText:outline);
     if(enabled){
-        assert.equal(native.entries[1].position,1);
-        assert.equal(native.entries[1].content,result.stateText);
-        assert.equal(native.entries[1]._archiveLoreState,true);
+        assert.equal(native.entries[0].position,1);
+        assert.equal(native.entries[0]._archiveLoreStateText,result.stateText);
+        assert.equal(native.entries[0]._archiveLoreState,true);
     }
     assert.ok(native.result.overallCoreTokens>300);
     assert.ok(native.result.tokens<=300);

@@ -51,23 +51,24 @@ function placementGroups(entries){
     return [...slots.values()];
 }
 
-// Ephemeral WI entries: never saved, embedded, or counted as constant bodies.
+// Attach states to an actual recalled entry's transient content. Never publish
+// synthetic book/UID pairs to native activation listeners or editor commands.
 // Each placement gets only its linked states, deduplicated within that slot.
-function stateEntries(entries,units,projection){
+function stateAttachments(entries,units,projection){
     if(!projection)return [];
     const byId=groups(units);
-    return placementGroups(entries).flatMap((slot,index)=>{
+    return placementGroups(entries).flatMap(slot=>{
         const text=projectedText(projection,slot.flatMap(entry=>byId.get(entryId(entry.world,entry.uid)) || []));
         if(!text)return [];
-        const anchor=slot[0],where=placement(anchor),orders=slot.map(e=>Number(e.order)).filter(Number.isFinite);
+        const where=placement(slot[0]);
         // Native depth assembly stores raw depth/role on its first entry.
         // Materialize defaults on transient copies so matching sources and
         // states cannot split into undefined and explicit-default buckets.
         if(where.position===4)for(const entry of slot){entry.depth=where.depth;entry.role=where.role;}
         // Native assembly reverses descending order except for outlet lists.
-        const order=where.position===7?Math.min(100,...orders)-1:Math.max(100,...orders)+1;
-        return [{...scanEntry({book:anchor.world,entry:{uid:`archive-lore-state-index-${index}`,comment:'상태 인덱스',
-            ...where,order,constant:false,vectorized:false}},text),_archiveLoreState:true}];
+        const ordered=[...slot].sort((a,b)=>b.order-a.order);
+        const anchor=where.position===7?ordered.at(-1):ordered[0];
+        return [{anchor,...where,content:text}];
     });
 }
 
@@ -137,18 +138,29 @@ export async function prepareNativeInjection(result,recall,config,countTokens) {
         const memoryTokens=await count(fitted.text),guidanceTokens=await count(fitted.guidance);
         const coreUnits=cores.map(row=>({entryId:row.id,text:row.entry.content,title:row.entry.comment}));
         const nativeEntries=[...cores.map(row=>scanEntry(row,row.entry.content)),...entries];
-        const states=stateEntries(nativeEntries,[...fitted.units,...coreUnits],projection);
+        const states=stateAttachments(nativeEntries,[...fitted.units,...coreUnits],projection);
         const stateText=states.map(entry=>entry.content).join('\n\n');
         const stateTokens=Math.max(await count(stateText),(await Promise.all(states.map(e=>count(e.content)))).reduce((a,b)=>a+b,0));
+        const suffixes=new Map(states.map(state=>[state.anchor,state.content]));
+        const attachedText=entry=>[entry.content,suffixes.get(entry)].filter(Boolean).join('\n\n');
+        // Count actual joined memory bodies too; constant bodies remain outside
+        // the recall budget, but their state suffixes are still charged to it.
+        const attachedTokens=(await Promise.all(nativeEntries.map(entry=>count(entry.constant
+            ? suffixes.get(entry) : attachedText(entry))))).reduce((a,b)=>a+b,0);
         const placedTokens=(await Promise.all(placementGroups([...entries,...states]).map(slot=>
             count(slot.map(e=>e.content).join('\n\n'))))).reduce((a,b)=>a+b,0);
-        const total=Math.max(memoryTokens+guidanceTokens+stateTokens,separate+stateTokens,placedTokens,
+        const total=Math.max(memoryTokens+guidanceTokens+stateTokens,separate+stateTokens,placedTokens,attachedTokens,
             await count([...entries.map(e=>e.content),stateText].filter(Boolean).join('\n\n')));
         if(total<=config.injectionTokens){
             const coreTokens=await countCoreTokens(coreUnits.map(unit=>unit.text),count);
             const overallCoreTokens=await count(cores.filter(row=>row.entry.archiveLoreOverallCore).map(row=>row.entry.content).join('\n\n'));
             const selected=new Set(fitted.units.map(u=>u.entryId));
-            return {entries:[...nativeEntries,...states],
+            for(const {anchor,content} of states){
+                anchor.content=attachedText(anchor);
+                anchor._archiveLoreState=true;
+                anchor._archiveLoreStateText=content;
+            }
+            return {entries:nativeEntries,
                 result:{...result,...fitted,tokens:total,memoryTokens,guidanceTokens,selected,stateText,stateTokens,overallCoreTokens,stateProjection:projection,stateOmitted,
                     statePlacements:states.map(entry=>({...placement(entry),text:entry.content})),
                     nativeExcludedIds:[...new Set(originalUnits.map(unit=>unit.entryId).filter(id=>!selected.has(id)))],
@@ -245,10 +257,12 @@ function compactWrappers(activated,recalled) {
                 return section;
             });
             rendered.push({entry,sections});
+            // A state block is outside memory wrappers and ends their group.
+            if(entry._archiveLoreStateText)previous=null;
         }
         for(const {entry,sections} of rendered){
             const body=sections.map(s=>s.open+s.body+s.close).join('\n\n');
-            entry.content=[entry._archiveLoreGuidance,body].filter(Boolean).join('\n\n');
+            entry.content=[entry._archiveLoreGuidance,body,entry._archiveLoreStateText].filter(Boolean).join('\n\n');
         }
     }
 }

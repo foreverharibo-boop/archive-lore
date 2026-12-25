@@ -30,6 +30,7 @@
 /* Host themes may size .menu_button to min-content. Keep action labels horizontal. */
 :is(.al-fork-surface,.al-search-tools,.al-fork-settings,.al-feature-home) .menu_button,
 .al-compression-popup .menu_button,
+#al-overall-core-prompt,
 #top_chat_archive_lore_jobs .menu_button {
     display:inline-flex;align-items:center;justify-content:center;gap:6px;
     box-sizing:border-box;flex:0 0 auto!important;width:max-content!important;

@@ -6,7 +6,7 @@
     "js": "archive-lore-fork.js",
     "css": "lore-fork.css",
     "author": "foreverharibo-boop; based on Memory Books by aikohanasaki",
-    "version": "0.5.35",
+    "version": "0.5.36",
     "license": "AGPL-3.0",
     "homePage": "https://github.com/foreverharibo-boop/archive-lore",
     "auto_update": true,

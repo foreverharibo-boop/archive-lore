@@ -121,11 +121,40 @@ test('0.5.34 saved defaults upgrade at request time; edited copies survive reloa
     }
 });
 
+test('0.5.38 defaults migrate but edited relationship instructions survive reload and requests',async()=>{
+    const previous=JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-prompt-0538.json',import.meta.url),'utf8')).prompt;
+    for(const saved of [undefined,'',previous,'\n'+previous+'\n']){
+        const settings=JSON.parse(JSON.stringify({prompt:saved}));
+        assert.equal(resolveOverallCorePrompt(settings.prompt),OVERALL_CORE_PROMPT);
+        const before=structuredClone(settings);
+        await draftOverallCore({entries:[memory(1,'They agreed to meet once next week.')],context,prompt:settings.prompt,request:async(system)=>{
+            assert.ok(system.startsWith(OVERALL_CORE_PROMPT+'\n\n'));
+            assert.match(system,/Relationship labels require explicit source confirmation/);
+            assert.match(system,/One invitation, promise or scheduled meeting remains one occasion/);
+            return {outline:'They agreed to meet once next week.'};
+        }});
+        assert.deepEqual(settings,before);
+    }
+    for(const custom of [previous+'\nKeep my format.',previous.replace('any genre','a mystery'),previous.replace('ONLY in English','in Korean')]){
+        const restored=JSON.parse(JSON.stringify({prompt:custom}));
+        assert.equal(resolveOverallCorePrompt(restored.prompt),custom);
+        await draftOverallCore({entries:[memory(1,'Source')],context,prompt:restored.prompt,request:async(system)=>{
+            assert.ok(system.startsWith(custom+'\n\n'));
+            assert.doesNotMatch(system,/Relationship labels require explicit source confirmation/);
+            return {outline:'Source'};
+        }});
+    }
+});
+
 test('English-only default survives retries with mixed-language evidence and preserves existing source data',async()=>{
     const entries=[memory(1,'한국어로 기록된 과거 기억. A later confirmed change.')],before=structuredClone(entries);let calls=0;
     await draftOverallCore({entries,context,request:async(system,payload)=>{
         assert.match(system,/entire core body ONLY in English/);
         assert.match(system,/Aim for 1000 tokens, never exceed 1500 tokens/);
+        assert.match(system,/Relationship labels require explicit source confirmation/);
+        assert.match(system,/One invitation, promise or scheduled meeting remains one occasion/);
+        assert.match(system,/Preserve explicitly confirmed relationships/);
+        assert.match(system,/absence from that batch is not grounds to delete an established important thread/);
         assert.match(payload.memories[0].text,/한국어/);
         return ++calls===1?{outline:''}:{outline:'A confirmed change shapes the present.'};
     }});

@@ -4158,3 +4158,14 @@ Validation: 1,514 Node tests passed, build, JavaScript syntax and whitespace che
 The summary manager's overall-core prompt button explicitly joins the existing horizontal action-button CSS rule, including when the popup has no Archive surface wrapper. This prevents host/theme min-content widths from wrapping the Korean label character by character. Browser checks with production button markup and stylesheet at 320/390/1000 pixels, both with and without the wrapper, confirmed one text line and no horizontal overflow under a forced min-content host rule. This is a CSS-only behavior fix; prompt text, saved data and generation are unchanged. The user's exact theme and physical phone were not exercised.
 
 In 0.5.37, the Summary Prompt Manager and Consolidation Prompt Manager headings omit their decorative puzzle/brick emoji in markup, built-in English fallback strings and non-English locale titles. Action controls and prompt content are unchanged. Locale JSON parsing, the two rendered Korean headings, build and syntax checks were verified.
+
+
+### Evidence scope in overall core relationships and commitments (0.5.39)
+
+The default overall-core prompt requires explicit source confirmation for relationship labels. Care, flirtation, intimacy, overnight stays and planned visits alone cannot establish a couple, exclusivity or mutual love. This applies equally to friendship, alliances, reconciliation and enmity; confirmed relationships remain intact and unilateral claims retain attribution. One invitation or promise remains one occasion. Recorded repetition or an explicit recurring agreement supports only its stated scope, not guaranteed future contact or completed plans.
+
+During updates, supplied evidence describing only specific conduct or one commitment must not inherit an exaggerated relationship/routine label from the previous core. Partial-batch absence alone still cannot erase established earlier threads. The prompt keeps English-only output, story-level causes and changes, and the existing 1,000-token target / 1,500-token estimated cap.
+
+The resolver also recognizes the exact 0.5.35–0.5.38 built-in text, with surrounding whitespace ignored. User-edited prompts remain unchanged, even for small edits. Existing core prose is not rewritten on update: the next generation uses the resolved prompt, and manual rebuild rereads eligible saved memories from the connected book. No source memory or embedding changes. Incorrect statements already present in those source memories can still propagate; prompt guidance does not verify truth against unseen chat text.
+
+Validation covers serialized default migration/custom preservation, actual request and retry instructions, multi-batch budgets, existing-core protection and collection/injection regressions with mocked model replies. Live provider interpretation and physical-phone behavior are not tested.

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, trimOverallCoresForBranch, OVERALL_CORE_PROMPT, resolveOverallCorePrompt } from './lore-overall-core.js';
 import { entryAvailable, estimateTokens } from './lore-core.js';
 
@@ -97,6 +98,40 @@ test('unmodified saved defaults adopt the new core prompt while custom instructi
     }});
 });
 
+test('0.5.34 saved defaults upgrade at request time; edited copies survive reload byte for byte',async()=>{
+    const previous=JSON.parse(readFileSync(new URL('./tests/fixtures/overall-core-prompt-0534.json',import.meta.url),'utf8')).prompt;
+    for(const saved of [previous,'\n'+previous+'\n']){
+        const settings=JSON.parse(JSON.stringify({prompt:saved}));
+        const before=JSON.stringify(settings);let calls=0;
+        await draftOverallCore({entries:[memory(1,'An established change.')],context,prompt:settings.prompt,request:async(system)=>{
+            calls++;assert.ok(system.startsWith(OVERALL_CORE_PROMPT+'\n\n'));
+            assert.match(system,/entire core body ONLY in English/);
+            assert.doesNotMatch(system,/Use the language of the saved memories/);
+            return {outline:'An established change.'};
+        }});
+        assert.equal(calls,1);assert.equal(JSON.stringify(settings),before);
+    }
+    for(const saved of [previous+'\nMy custom instruction.',previous.replace('any genre','a mystery'),
+        '  My custom core prompt.\n',OVERALL_CORE_PROMPT+'\nMy chosen format.']){
+        const restored=JSON.parse(JSON.stringify({prompt:saved}));
+        assert.equal(resolveOverallCorePrompt(restored.prompt),saved);
+        await draftOverallCore({entries:[memory(1,'Source')],context,prompt:restored.prompt,request:async(system)=>{
+            assert.ok(system.startsWith(saved+'\n\n'));return {outline:'Source'};
+        }});
+    }
+});
+
+test('English-only default survives retries with mixed-language evidence and preserves existing source data',async()=>{
+    const entries=[memory(1,'한국어로 기록된 과거 기억. A later confirmed change.')],before=structuredClone(entries);let calls=0;
+    await draftOverallCore({entries,context,request:async(system,payload)=>{
+        assert.match(system,/entire core body ONLY in English/);
+        assert.match(system,/Aim for 1000 tokens, never exceed 1500 tokens/);
+        assert.match(payload.memories[0].text,/한국어/);
+        return ++calls===1?{outline:''}:{outline:'A confirmed change shapes the present.'};
+    }});
+    assert.equal(calls,2);assert.deepEqual(entries,before);
+});
+
 test('overall core creates one lorebook entry and refreshes it from newly saved memories',async()=>{
     const data={entries:{2:memory(2,'Second turn'),1:memory(1,'Premise')}};
     const calls=[];
@@ -190,7 +225,7 @@ test('failed core retry preserves existing lorebook and reports the specific rea
 
 test('core retry does not restart completed batches',async()=>{
     const calls=[];
-    await draftOverallCore({entries:[memory(1,'x'.repeat(20000))],context,threshold:6000,request:async(_system,payload)=>{
+    await draftOverallCore({entries:[memory(1,'x'.repeat(40000))],context,threshold:8000,request:async(_system,payload)=>{
         calls.push(structuredClone(payload));
         return calls.length===2?{outline:''}:{outline:'Outline '+calls.length};
     }});
@@ -218,15 +253,24 @@ test('long cores below 1500 estimated tokens survive every batch within the requ
     const outline='가'.repeat(1200);
     assert.ok(estimateTokens(outline)>1000 && estimateTokens(outline)<=1500);
     let calls=0;
-    const draft=await draftOverallCore({entries:[memory(1,'Saved events. '.repeat(2000))],context,threshold:6000,
+    // Include the expanded story-level instructions in the request budget.
+    const threshold=8000;
+    const draft=await draftOverallCore({entries:[memory(1,'Saved events. '.repeat(2000))],context,threshold,
         request:async(system,payload,_signal,limit)=>{
             calls++;
             assert.match(system,/Aim for 1000 tokens, never exceed 1500 tokens/);
             assert.ok(limit>=1500);
-            assert.ok(estimateTokens(system)+estimateTokens(JSON.stringify(payload))+limit<=6000);
+            assert.ok(estimateTokens(system)+estimateTokens(JSON.stringify(payload))+limit<=threshold);
             if(calls>1)assert.equal(payload.previousOutline,outline);
             return {outline};
         }});
     assert.ok(calls>1);
     assert.equal(draft.outline,outline);
+});
+
+test('an insufficient request threshold never sends an over-budget request or mutates a saved core',async()=>{
+    const entries=[memory(1,'Source'),{uid:9,content:'Existing saved core.',archiveLoreOverallCore:{owner:context.key,versions:[]}}];
+    const before=structuredClone(entries);let calls=0;
+    await assert.rejects(draftOverallCore({entries,context,threshold:6000,request:async()=>{calls++;return {outline:'Unreachable'};}}),/토큰 경고 임계값/);
+    assert.equal(calls,0);assert.deepEqual(entries,before);
 });

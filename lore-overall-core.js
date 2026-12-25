@@ -4,7 +4,7 @@ import { getRollbackEntryRange } from './memoryRollback.js';
 import {coreBodyDigest,legacyCoreFingerprint as fingerprint,coreReferenceMatches,coreSource} from './lore-overall-core-evidence.js';
 
 const LEGACY_OVERALL_CORE_PROMPT=`Write the durable overall story outline for a fictional chat of any genre. Preserve the premise and central stakes, then the few turning points that materially changed the story, then its current direction and unresolved central thread. Keep those points in chronological story order. Merge related developments into the same turning point. Omit minor events, repeated scenes, and routine details. Preserve the actual names, roles and direction of relationships. Do not turn plans into completed events or speculate. Rewrite one self-contained outline rather than appending a recap of the newest scene. Use the language of the saved memories. Aim for 3–6 brief paragraphs.`;
-export const OVERALL_CORE_PROMPT=`Write one self-contained overall story outline for a fictional chat of any genre, using only the supplied saved memories and previous outline. Preserve what explains how the story reached its present situation, not a list of scenes.
+const PREVIOUS_OVERALL_CORE_PROMPT=`Write one self-contained overall story outline for a fictional chat of any genre, using only the supplied saved memories and previous outline. Preserve what explains how the story reached its present situation, not a list of scenes.
 
 Begin with the premise, central stakes and enduring constraints. In chronological story order, retain the major turning points: the established cause or pressure, the actor's consequential choice or action, its outcome, and what changed afterward. Link developments belonging to the same thread. Preserve institutional, material or personal dependencies when they explain later choices. Do not invent a causal connection merely because events occur together or in sequence; leave an unknown cause unknown.
 
@@ -16,8 +16,38 @@ Finish with the latest confirmed meaningful change, the resulting current situat
 
 Rewrite the whole outline instead of appending the newest scene. Preserve still-relevant earlier turning points and resolve obsolete details when later evidence establishes a change. Treat the previous outline as a compressed record, not independent proof; correct it where the supplied memories contradict it. When shortening, remove routine details and repeated scenes before losing causal links, important changes or attribution and uncertainty. Use the language of the saved memories. Write complete, concise sentences in connected paragraphs.`;
 
+export const OVERALL_CORE_PROMPT=`Write one self-contained overall story core for a fictional chat of any genre, using only the supplied saved memories and previous core. This is lasting background: explain the premise, why the story changed, and its present direction without recreating scenes or writing a dated event diary.
+
+WHAT TO KEEP
+Begin with the central participants' starting situation, central goals or stakes, and constraints that still shape the story. Do not inventory the cast or setting.
+Keep turning points that durably changed goals, choices, relationships, authority, knowledge, living circumstances or the central problem. Connect the established cause or pressure, consequential choice or action, outcome, and changed conditions. Preserve dependencies that explain later choices.
+Turning points need not be dramatic: in everyday stories, repeated contact leading to a new routine or an explicit commitment can matter. The change must be evidenced, not inferred from repetition alone.
+Finish with the latest confirmed meaningful change, resulting current situation, and central unresolved goal, constraint or commitment affecting what comes next. Do not list every unfinished task or flatten a new change back into the old dynamic.
+
+HOW TO COMBINE AND OMIT
+Combine scenes advancing the same thread into one development. A new date or place does not require a new paragraph. Describe a repeated pattern and its confirmed change once, without listing multiple scenes to prove it. Retain an individual scene only for a consequential trigger or result.
+For each detail ask: would omitting it make a later important choice, change or present condition hard to understand? If not, omit it or integrate it briefly into the larger development.
+Normally omit food, clothing, routes, precise times, room numbers, dialogue wording, minor requests and routine care. Keep such a detail when it is itself an important cause, constraint, clue or lasting consequence, regardless of genre. Keep exact dates and place names only when needed to understand chronology, identity or important deadlines. Recency alone does not justify detail.
+
+FACTS AND INTERPRETATION
+Use confirmed source facts. Sequence or co-occurrence alone does not prove causation; leave unknown causes unknown. Preserve who acted, who was affected, who held authority or responsibility, and the direction and participants of relationships.
+Actions alone do not establish unstated feelings, motives, trust, romance or mutual attachment. Keep explicitly established feelings or motives when they explain a consequential choice, attributing them to the person who states or experiences them. Do not extend one person's inner experience to another.
+Distinguish confirmed narrative facts, personal claims, others' interpretations, accusations and possibilities. When words and conduct differ, describe the supported difference without calling the stated reason a pretext or supplying a hidden motive.
+Distinguish plans, proposals, threats and promises from execution and confirmed outcomes. Keep completed or cancelled matters resolved; do not invent unknown outcomes, closure, reconciliation or hostility. If details conflict, retain the supported broad fact without inventing a precise value.
+
+TIME AND UPDATES
+Connect major changes in story-time order. Do not mistake a flashback or a later-collected historical record for a new present event. Never invent dates, durations or order, or include unseen later dialogue.
+Rewrite the whole core instead of appending the latest scene. Preserve earlier causes and turning points that still explain the present; update changed conditions and remove repetition or obsolete detail. The previous core is a compressed reference, not independent proof: correct it when supplied memories contradict it. When input covers only part of the story, absence from that batch is not grounds to delete an established important thread.
+Do not assume recent events or search memories will also be injected and omit essential context on that basis. The core must stand alone. Reduce overlap by explaining changes at the story level and omitting scene detail, not by deleting necessary causes or current conditions.
+
+OUTPUT
+Write the entire core body ONLY in English, regardless of the language of the dialogue, saved memories or previous core. Keep names and proper nouns consistent.
+Use complete, concise sentences in connected paragraphs: premise, linked major changes, then current situation and central next direction. Do not use dated subheadings, event lists or character inventories. Do not add events to fill a paragraph count or token target.
+Shorten repetition, routine detail and multiple examples of the same change first. Preserve important causal links, turning-point outcomes, attribution, uncertainty and the current situation.`;
+
 export function resolveOverallCorePrompt(value){
-    if(typeof value!=='string' || !value.trim() || value.trim()===LEGACY_OVERALL_CORE_PROMPT)return OVERALL_CORE_PROMPT;
+    // Match known defaults exactly; even small user edits remain authoritative.
+    if(typeof value!=='string' || !value.trim() || [LEGACY_OVERALL_CORE_PROMPT,PREVIOUS_OVERALL_CORE_PROMPT].includes(value.trim()))return OVERALL_CORE_PROMPT;
     return value;
 }
 export const OVERALL_CORE_TARGET_TOKENS=1000;

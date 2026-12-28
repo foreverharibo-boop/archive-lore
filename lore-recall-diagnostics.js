@@ -79,10 +79,12 @@ export function createRecallAudit(sanitize=value=>value){
                 case 'selection.invalid':{
                     const batch=data.batch??'?',attempt=data.attempt??'?';
                     const response=String(data.response??'');
-                    detail(`selection-error:${batch}`,`[선별 형식 오류 · 묶음 ${batch}/${data.batchCount??'?'} · 시도 ${attempt}]\n${data.code?data.code+' · ':''}${data.message||''}\n`+
+                    // Two fixed slots per batch retain both the initial and correction
+                    // failure without letting repeated events grow the evidence forever.
+                    detail(`selection-error:${batch}:${attempt===1?'initial':'correction'}`,`[선별 형식 오류 · 묶음 ${batch}/${data.batchCount??'?'} · 시도 ${attempt}]\n${data.code?data.code+' · ':''}${data.message||''}\n`+
                         `[검사 상세]\n${JSON.stringify(data.details||{},null,2)}\n`+
                         `[해당 묶음의 허용 ID · 항목별]\n`+(data.offered||[]).map(u=>`${u.id} · ${u.entryId}`).join('\n')+
-                        `\n[마지막 실패 응답 · 미검증, 주입되지 않음]\n${response.slice(0,32000)}${response.length>32000?'\n… 실패 응답 표시 32,000자 한도':''}`);
+                        `\n[이 시도의 실패 응답 · ${response.length}자 · 미검증, 주입되지 않음]\n${response.slice(0,32000)}${response.length>32000?'\n… 실패 응답 표시 32,000자 한도':''}`);
                     add('선별 오류·재시도',`묶음 ${batch} · 시도 ${attempt}: ${data.message||'형식 검사 실패'}\n`,1400);break;
                 }
                 case 'selection.validated':{

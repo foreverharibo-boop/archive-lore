@@ -19,12 +19,36 @@ A different date/location alone does not disprove a concrete connection. Omit un
 Return ONLY JSON: {"selections":[{"id":"u0","priority":2,"contextIds":[],"outcomeIds":[]}]} with focusMatches when selectionFocus is supplied. Do NOT output inclusion/exclusion reasons, explanations, rejected IDs or a review of every unit; this overrides earlier reason requirements. For no related material return {"selections":[]}. There is no minimum fill quota or second review to fill unused space.`;
 
 export function parseGenerousSelections(response, offered, selectionFocus = []) {
-    const rows = parseJson(response,{allowSurroundingText:true})?.selections;
+    const parsed = parseJson(response,{allowSurroundingText:true});
+    const type = value => value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+    const fail = (message, field, code, actual, expected, rowIndex) => {
+        throw Object.assign(Error(`넉넉한 주입 선별 형식 오류: ${message}`), {
+            code:'SELECTION_FORMAT',category:'response-format',stage:'selection.validate',
+            details:{field,...(rowIndex === undefined ? {} : {rowIndex}),problems:[{code,
+                actualType:type(actual),
+                ...(typeof actual === 'string' ? {actual:actual.slice(0,100)} :
+                    typeof actual === 'number' || typeof actual === 'boolean' || actual === null ? {actual} : {}),expected}]},
+        });
+    };
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+        fail('응답의 최상위 값이 JSON 객체가 아니야.', '$', 'expected-object', parsed, 'object containing selections');
+    const rows = parsed.selections;
     const allowed = new Map(offered.map(u => [u.id, u])), seen = new Set();
-    if (!Array.isArray(rows)) throw Error('넉넉한 주입 선별 형식이 올바르지 않아.');
-    for (const row of rows) {
-        if (!row || !allowed.has(row.id) || seen.has(row.id) || ![2,3].includes(row.priority))
-            throw Error('넉넉한 주입 선별 형식이 올바르지 않아.');
+    if (!Array.isArray(rows))
+        fail(rows === undefined ? '선택 목록(selections)이 빠졌어.' : '선택 목록(selections)이 배열이 아니야.',
+            'selections', rows === undefined ? 'missing-selections' : 'expected-array', rows, 'array');
+    for (const [rowIndex,row] of rows.entries()) {
+        const label = `${rowIndex+1}번째 선택`;
+        if (!row || typeof row !== 'object' || Array.isArray(row))
+            fail(`${label}이 JSON 객체가 아니야.`, 'selections', 'expected-object', row, 'selection object', rowIndex);
+        if (typeof row.id !== 'string')
+            fail(`${label}의 기억 번호(id)가 없거나 문자열이 아니야.`, 'id', 'expected-string', row.id, 'exact source ID string', rowIndex);
+        if (!allowed.has(row.id))
+            fail(`${label}에 이번 요청에서 제공하지 않은 기억 번호가 있어.`, 'id', 'id-not-in-batch', row.id, 'ID from this batch only', rowIndex);
+        if (seen.has(row.id))
+            fail(`${label}에서 같은 기억 번호를 중복 선택했어.`, 'id', 'duplicate-id', row.id, 'unique selection ID', rowIndex);
+        if (![2,3].includes(row.priority))
+            fail(`${label}의 중요도(priority)는 숫자 2 또는 3이어야 해.`, 'priority', 'invalid-priority', row.priority, 'integer 2 or 3 (not a string)', rowIndex);
         seen.add(row.id);
         outcomeContext(row, allowed);
         linkedSelectionUnits(row, allowed, {field:'contextIds',limit:MAX_EVENT_CONTEXT});

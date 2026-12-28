@@ -117,12 +117,17 @@ test('full selected/context source units and exact final slots survive preview, 
 });
 test('selection failure evidence survives the ten-event ring and server summary round trips with secrets redacted',async()=>{
     const secret='private-selector-key',d=createDiagnostics({secrets:()=>[secret]}),t=d.begin();
+    await t.event('selection.invalid',{batch:2,batchCount:2,attempt:1,message:'First failure',
+        details:{field:'selections',problems:[{code:'missing-selections'}]},
+        response:'FIRST-REJECTED '+secret+'x'.repeat(33000)+'OMITTED-END'});
     await t.event('selection.invalid',{batch:2,batchCount:2,attempt:2,message:'Invalid reference',
         details:{field:'contextIds',anchorId:'u84',problems:[{code:'id-not-in-batch',id:'u0'}]},
         offered:[{id:'u84',entryId:'day'}],response:JSON.stringify({selections:[{id:'u84',reason:secret,contextIds:['u0']}]})});
     for(let i=0;i<20;i++)await t.event('request',{model:'test'});
     await t.finish('error');const text=await d.preview();
     assert.match(text,/묶음 2\/2 · 시도 2/);assert.match(text,/id-not-in-batch/);assert.match(text,/u84 · day/);
+    assert.match(text,/묶음 2\/2 · 시도 1/);assert.match(text,/missing-selections/);assert.match(text,/FIRST-REJECTED/);
+    assert.match(text,/32,000자 한도/);assert(!text.includes('OMITTED-END'));
     assert.match(text,/REDACTED/);assert(!text.includes(secret));assert(!text.includes('[주입 준비 완료]'));
     const transported=JSON.parse(JSON.stringify(await d.list()));
     for(const run of transported)for(const event of run.events)event.data=diagnosticSummary(diagnosticSummary(event.data));

@@ -5,6 +5,7 @@ import { generousRecall, parseGenerousSelections } from './lore-generous-recall.
 import { normalizeSettings, formatInjection, reviewUnits } from './lore-core.js';
 import { reviewCandidates, reviewBatches } from './lore-retrieval.js';
 import { fitFocusedInjection } from './lore-focus-injection.js';
+import { createDiagnostics } from './lore-diagnostics.js';
 
 const unit=(id,index=0,entryId='entry')=>({id,entryId,index,title:'Memory',text:`Source fact ${id}.`});
 const accept=memories=>JSON.stringify({selections:memories.map(m=>({id:m.id,priority:2,contextIds:[]}))});
@@ -93,6 +94,77 @@ test('malformed selections retry once; transport errors do not retry',async()=>{
     await assert.rejects(generousRecall(f.options),/형식/);assert.equal(calls,2);
     calls=0;f.options.ask=async()=>{calls++;throw Error('provider failed');};
     await assert.rejects(generousRecall(f.options),/provider failed/);assert.equal(calls,1);
+});
+
+test('generous format failures identify the exact rule without changing source data',()=>{
+    const offered=[unit('u0')], before=structuredClone(offered);
+    const valid={id:'u0',priority:2};
+    const cases=[
+        [[], 'expected-object', '$'],
+        [null, 'expected-object', '$'],
+        [{}, 'missing-selections', 'selections'],
+        [{selections:{}}, 'expected-array', 'selections'],
+        [{selections:[null]}, 'expected-object', 'selections',0],
+        [{selections:[[]]}, 'expected-object', 'selections',0],
+        [{selections:[{priority:2}]}, 'expected-string', 'id',0],
+        [{selections:[{...valid,id:0}]}, 'expected-string', 'id',0],
+        [{selections:[{...valid,id:'u99'}]}, 'id-not-in-batch', 'id',0],
+        [{selections:[valid,valid]}, 'duplicate-id', 'id',1],
+        ...['2',1,4,2.5,null].map(priority=>[{selections:[{...valid,priority}]},'invalid-priority','priority',0]),
+    ];
+    for(const [payload,code,field,rowIndex] of cases){
+        assert.throws(()=>parseGenerousSelections(JSON.stringify(payload),offered),error=>{
+            assert.equal(error.code,'SELECTION_FORMAT');assert.equal(error.stage,'selection.validate');
+            assert.equal(error.category,'response-format');assert.equal(error.details.field,field);
+            assert.equal(error.details.rowIndex,rowIndex);assert.equal(error.details.problems[0].code,code);
+            assert(error.details.problems[0].expected);assert.match(error.message,/선별 형식 오류:/);return true;
+        });
+        assert.deepEqual(offered,before);
+    }
+    assert.throws(()=>parseGenerousSelections('{"selections":[',offered),{code:'INCOMPLETE_JSON'});
+    assert.throws(()=>parseGenerousSelections('not JSON',offered),{code:'INVALID_JSON'});
+    assert.equal(parseGenerousSelections(JSON.stringify({selections:[valid]}),offered)[0].priority,2);
+});
+
+test('specific validation feedback repairs the existing single retry with unchanged sources',async()=>{
+    const f=fixture(1);let count=0,first;
+    f.options.ask=async(_system,data)=>{
+        count++;
+        if(count===1){first=structuredClone(data.memories);return JSON.stringify({selections:[{id:data.memories[0].id,priority:'2'}]});}
+        assert.equal(data.selectionRepair.details.problems[0].code,'invalid-priority');
+        assert.equal(data.selectionRepair.details.problems[0].actualType,'string');
+        assert.match(data.selectionRepair.message,/숫자 2 또는 3/);
+        assert.deepEqual(data.memories,first);
+        return accept(data.memories);
+    };
+    const result=await generousRecall(f.options);
+    assert.equal(count,2);assert.equal(result.units.length,1);assert(result.tokens<=3000);
+});
+
+test('actual generous failure pipeline reaches debug preview and copy with both attempts',async()=>{
+    for(const enabled of [true,false]){
+        const secret='selector-private-key';
+        const d=createDiagnostics({detailed:()=>enabled,secrets:()=>[secret]}),trace=d.begin({kind:'search'}),f=fixture(1);
+        let calls=0,fits=0;
+        f.options.log=trace.event;
+        f.options.ask=async(_system,data)=>{
+            calls++;
+            return calls===1 ? JSON.stringify({selections:[{id:secret,priority:2}]}) :
+                JSON.stringify({selections:[{id:data.memories[0].id,priority:'3'}]});
+        };
+        f.options.fit=async()=>{fits++;throw Error('must not fit invalid selection');};
+        await assert.rejects(generousRecall(f.options),error=>{
+            assert.equal(error.details.problems[0].code,'invalid-priority');return true;
+        });
+        for(let i=0;i<20;i++)await trace.event('request',{model:'fixture'});
+        await trace.finish('error');
+        const text=await d.preview();assert.equal(text,await d.export());
+        assert.equal(calls,2);assert.equal(fits,0);assert(!text.includes(secret));
+        if(enabled){
+            for(const expected of ['시도 1','시도 2','id-not-in-batch','invalid-priority','REDACTED','허용 ID'])assert(text.includes(expected));
+            assert(!text.includes('주입 슬롯 등록 완료'));
+        }else assert.equal((await d.list()).length,0);
+    }
 });
 test('dense source units use normal input batching without the former 48-unit restriction',async()=>{
     const f=fixture(1);f.chunks[0].units=Array.from({length:140},(_,i)=>({index:i,text:'Fact '+i+'.'}));

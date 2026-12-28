@@ -3607,6 +3607,16 @@ The ten-stage limit bounds event count, not total text size; large lorebooks pro
 large diagnostic records. Secrets are masked before retention and display.
 Context dependencies are marked as selected. Budget omissions are reported as
 counts only. Failed response evidence remains available for troubleshooting.
+Generous selection validation distinguishes missing/non-array selections, malformed
+rows, missing/non-string IDs, out-of-batch IDs, duplicate anchors and invalid numeric
+priorities. Structured feedback includes the field, zero-based row index, expected
+value and bounded actual value/type, and is passed to the existing single correction
+request. Validation remains strict; no source IDs or priorities are guessed or coerced.
+With debug enabled before execution, both the initial failure and correction failure
+are retained per batch in recall evidence, including allowed IDs and up to 32,000
+characters of each rejected response (with an explicit truncation marker). Preview,
+Copy and export preserve this evidence with secret redaction. Refresh still clears
+session diagnostics, and subsequent operations can evict the ten-stage record.
 
 Prepared output, deferred server reservation and installed prompt slots are
 explicitly distinct. The full injection block is displayed first: preparation

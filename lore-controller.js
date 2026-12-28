@@ -24,11 +24,11 @@ import { mapOrdered } from './lore-parallel.js';
 import { searchReport } from './lore-search-capture.js';
 import { questionSpellings } from './lore-query-spellings.js';
 import { queryVectors } from './lore-query-vectors.js';
-import { generousRecall } from './lore-generous-recall.js';
+import { generousRecall } from './lore-generous-recall.js?v=selection-protocol-v2';
 import { errorInfo, observer } from './lore-telemetry.js';
 import { OUTCOME_QUESTION_PROMPT } from './lore-outcome-context.js';
-import { SELECTION_REFERENCE_LIMITS, selectionRepairFeedback, validateSelectionAttempt } from './lore-selection-repair.js';
-import { selectionTask, selectionRequestPrompt } from './lore-selection-request.js';
+import { SELECTION_REFERENCE_LIMITS, selectionRepairFeedback, validateSelectionAttempt } from './lore-selection-repair.js?v=selection-protocol-v2';
+import { selectionTask, selectionRequestPrompt } from './lore-selection-request.js?v=selection-protocol-v2';
 import { recallOutput } from './lore-recall-output.js';
 
 const QUESTION_SCHEMA = '\nQuestions are the selector’s only task context: preserve explicit exclusions, dates, order qualifiers and the people and circumstances needed to resolve references. Return ONLY JSON: {"questions":["question"]}. Require one to six nonblank strings, at most 2000 characters each; no empty or missing questions array.';
@@ -450,7 +450,7 @@ export function createLoreController(host) {
                                 signal.throwIfAborted();
                                 await log('selection.invalid',{batch:index+1,batchCount:batches.length,attempt:attempt+1,code:error.code,message:error.message,details:error.details,response,offered:batch});
                                 if(attempt===1){error.category='response-format';error.stage='selection.validate';throw error;}
-                                repair=selectionRepairFeedback(error,response);
+                                repair=selectionRepairFeedback(error,response,selectorMemories(batch));
                                 notify('선별 응답 형식 다시 확인 중');
                             }
                         }

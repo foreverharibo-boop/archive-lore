@@ -3617,6 +3617,31 @@ are retained per batch in recall evidence, including allowed IDs and up to 32,00
 characters of each rejected response (with an explicit truncation marker). Preview,
 Copy and export preserve this evidence with secret redaction. Refresh still clears
 session diagnostics, and subsequent operations can evict the ten-stage record.
+The client manifest entry and the search controller/API/selector/diagnostics import
+chain use the `selection-protocol-v2` URL revision. A query on a parent ES module
+does not propagate to its relative dependencies; bumping only archive-lore.js can
+leave cached validators or evidence formatters in use. The selection-plan diagnostic
+now identifies the executing selector and diagnostic revisions. The browser cache
+fixture reproduces the old parent-only behavior using cacheable child responses,
+then verifies both rejection attempts reach copied diagnostics through the revised
+import chain. This does not establish the cache policy of any individual user server.
+Selection instructions distinguish tuple element zero (the source ID) from entry
+aliases and source indices, forbid duplicate anchors, and require numeric priorities.
+For batches with 1–256 distinct IDs, structured output includes the complete allowed
+ID set for anchors and both link arrays. Larger batches omit the enum entirely to
+bound schema overhead without excluding any valid source. Empty source batches
+allow only an empty selection list. Provider schema enforcement is not assumed:
+the existing source checks, single correction attempt and token limits remain.
+If a rejected answer confuses entry aliases with source IDs, correction feedback
+lists every mistaken alias found in the answer's anchor/context/outcome ID fields
+and the exact source IDs in that same wire group. The model must re-read those
+sources to choose an anchor; the extension never replaces eN with uN, takes the
+first sentence automatically, or expands the entire entry. Unknown IDs without a
+matching wire group receive no guessed mapping. The original rejected answer and
+all existing strict checks remain unchanged, with at most one correction request.
+Regression fixtures reproduce the reported five entry aliases over 103 source
+units without storing the user's story content, testing both model correction and
+an identical invalid second answer.
 
 Prepared output, deferred server reservation and installed prompt slots are
 explicitly distinct. The full injection block is displayed first: preparation

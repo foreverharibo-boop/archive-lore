@@ -7,9 +7,17 @@ import { SELECTION_REFERENCE_LIMITS } from './lore-selection-repair.js';
 // for source validation. Do not truncate or repair returned evidence here.
 export function selectionOutputSchema(data) {
     if (!['ranked', 'generous'].includes(data?.selectionFormat) || !Array.isArray(data.memories)) return undefined;
-    const ids = limit => ({ type:'array', items:{type:'string'}, maxItems:limit });
+    // Constrain to the same flat IDs used by validation, not entry aliases or
+    // sourceIndex from the compact wire representation. Empty enums are invalid.
+    const allowedIds = [...new Set(data.memories.flatMap(unit=>Array.isArray(unit.units)
+        ? unit.units.map(tuple=>tuple[0]) : [unit.id]).filter(id=>typeof id==='string'))].sort();
+    // Bound schema overhead for unusually large batches; never offer a partial
+    // ID enum that would make some otherwise valid source units unselectable.
+    const constrainIds = allowedIds.length > 0 && allowedIds.length <= 256;
+    const sourceId = () => ({type:'string',...(constrainIds?{enum:allowedIds}:{})});
+    const ids = limit => ({ type:'array', items:sourceId(), maxItems:limit });
     const properties = {
-        id:{type:'string',description:'One exact source ID from the supplied memories.'},
+        id:{...sourceId(),description:'Copy units[n][0] exactly; not entryId, sourceIndex, or entryId + id.'},
         // Google's response_schema accepts only strings in enum. Integer bounds
         // preserve numeric priorities 2/3 without provider-specific enum values.
         priority:{type:'integer',minimum:2,maximum:3},
@@ -20,7 +28,7 @@ export function selectionOutputSchema(data) {
     if (focus.length) properties.focusMatches = {type:'array',items:{type:'string',enum:focus},maxItems:focus.length};
     return {
         name:'archive_lore_selection', strict:true,
-        value:{type:'object',properties:{selections:{type:'array',maxItems:MAX_EVENT_SELECTIONS,
+        value:{type:'object',properties:{selections:{type:'array',maxItems:allowedIds.length?MAX_EVENT_SELECTIONS:0,
             items:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}},
         required:['selections'],additionalProperties:false},
     };
@@ -79,7 +87,9 @@ export async function requestSelectionOutput({data,request,signal,source,log=asy
         await report('unsupported','이 연결은 구조화 출력 제한 없이 성공한 기록이 있어 기존 지시·검증 방식으로 선별합니다. 생성 시 개수 준수는 보장되지 않습니다.');
         return request(undefined);
     }
-    await report('requested','첫 선별 요청부터 구조화 출력 제한을 전달합니다: 중심 사건 최대 48개, 사건별 연결 32개·결과 8개. 우선순위는 정수 2~3(minimum/maximum, 숫자 enum 없음). API의 실제 강제 여부는 별도입니다.');
+    await report('requested','첫 선별 요청부터 구조화 출력 제한을 전달합니다: 중심 사건 최대 48개, 사건별 연결 32개·결과 8개. '+
+        (schema.value.properties.selections.items.properties.id.enum?'기억 번호는 이번 묶음의 실제 ID 목록으로 제한합니다. ':'이 묶음에는 ID 목록 제한을 추가하지 않으며 응답 후 실제 ID를 검사합니다. ')+
+        '우선순위는 정수 2~3입니다. API의 실제 강제 여부는 별도입니다.');
     try { return await request(schema); }
     catch (error) {
         signal?.throwIfAborted();

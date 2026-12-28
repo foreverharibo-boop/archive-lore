@@ -6,9 +6,9 @@ import { fitFocusedInjection } from './lore-focus-injection.js';
 import { normalizeSelectionFocus, orderFocusedUnits, MAX_EVENT_CONTEXT } from './lore-selection-focus.js';
 import { mapOrdered } from './lore-parallel.js';
 import { outcomeContext } from './lore-outcome-context.js';
-import { linkedSelectionUnits, SELECTION_REFERENCE_LIMITS, selectionRepairFeedback, validateSelectionAttempt } from './lore-selection-repair.js';
+import { linkedSelectionUnits, SELECTION_REFERENCE_LIMITS, selectionRepairFeedback, validateSelectionAttempt } from './lore-selection-repair.js?v=selection-protocol-v2';
 
-import { selectionTask, selectionRequestPrompt } from './lore-selection-request.js';
+import { selectionTask, selectionRequestPrompt } from './lore-selection-request.js?v=selection-protocol-v2';
 
 const unitKey = u => JSON.stringify([u.entryId, u.index]);
 
@@ -68,7 +68,7 @@ export async function generousRecall({candidates, chunks, config, latestUser, di
     // Use the same candidates and input batching as normal selection. A smaller
     // final injection never triggers more candidates, reviews or explanations.
     const plan=prepareReview(candidates,chunks,config.reviewTokens,questions?.length?questions:[latestUser]),{offered,batches,...reviewStats}=plan;
-    await log('selection.plan',{...reviewStats,policy:'generous-related-v2',selectionFocus:config.selectionFocus,
+    await log('selection.plan',{...reviewStats,policy:'generous-related-v2',selectorRevision:'selection-protocol-v2',selectionFocus:config.selectionFocus,
         units:offered.length,batches:batches.length,concurrency:config.selectionConcurrency});
     const results=await mapOrdered(batches,config.selectionConcurrency,async(batch,index,signal)=>{
         notify('관련 기억을 넉넉하게 고르는 중');
@@ -87,7 +87,7 @@ export async function generousRecall({candidates, chunks, config, latestUser, di
                 signal.throwIfAborted();
                 await log('selection.invalid',{policy:'generous-related-v2',batch:index+1,batchCount:batches.length,attempt:attempt+1,code:error.code,message:error.message,details:error.details,response,offered:batch});
                 if(attempt===1){error.category='response-format';error.stage='selection.validate';throw error;}
-                repair=selectionRepairFeedback(error,response);
+                repair=selectionRepairFeedback(error,response,selectorMemories(batch));
             }
         }
     },signal);

@@ -17,6 +17,9 @@ test('both selection modes request no reasons and override custom explanation in
         for(const repair of [false,true]){
             const prompt=selectionRequestPrompt(config,repair);
             assert.match(prompt,/No reasons or rejected IDs, even if earlier rules ask for them/);
+            assert.match(prompt,/copy units\[n\]\[0\] exactly/);
+            assert.match(prompt,/No duplicate anchor IDs/);
+            assert.match(prompt,/numeric 2 or 3, not strings/);
             assert(!prompt.includes('"reason":'));
         }
         const schema=selectionOutputSchema({selectionFormat:generousRecall?'generous':'ranked',memories:[]});
@@ -74,7 +77,8 @@ test('repeated source metadata shrinks materially without removing any original 
     const data={...selectionTask({mode:'questions'},'private','private',['Which agreement?']),selectionFormat:'ranked',memories,batch:1};
     const system=selectionRequestPrompt(normalizeSettings({mode:'questions'})),stats=selectionInputStats(system,data);
     assert(stats.memoryPayload.chars<stats.flatMemoryPayload.chars*.7);
-    assert(system.length<2200);assert.equal(unpack(compactSelectionData(data)).length,160);
+    // Allow the explicit ID/type rules, still bounded independently of sources.
+    assert(system.length<2350);assert.equal(unpack(compactSelectionData(data)).length,160);
     const audit=createRecallAudit();audit.capture('selection.request-size',diagnosticSummary(diagnosticSummary({selectionInput:stats})));
     assert.match(audit.details(),/최근 대화 재전송 없음/);assert.match(audit.details(),/추정/);
     assert.match(audit.details(),/확장 구성 요청/);assert(!audit.details().includes('private'));

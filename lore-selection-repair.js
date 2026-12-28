@@ -2,6 +2,7 @@
 // Shared strict validation and bounded retry feedback. Never drop, relabel or
 // accept excess references locally, including after a correction attempt.
 import { MAX_EVENT_CONTEXT } from './lore-selection-focus.js';
+import { parseResponseJson } from './lore-response.js';
 
 export const SELECTION_REFERENCE_LIMITS = Object.freeze({contextIds:MAX_EVENT_CONTEXT,outcomeIds:8});
 export const SELECTION_REFERENCE_RULES = `\n\nREFERENCE VALIDATION
@@ -36,8 +37,29 @@ export function linkedSelectionUnits(row, allowed, {field, limit, sameEntry = fa
     return [...new Set(refs)].filter(id=>id!==row.id).map(id=>allowed.get(id));
 }
 
-export function selectionRepairFeedback(error, response) {
-    return {message:error.message,details:error.details || null,previousResponse:response};
+export function selectionRepairFeedback(error, response, memories = []) {
+    const feedback={message:error.message,details:error.details || null,previousResponse:response};
+    // Use the actual selector wire aliases. An entry alias identifies a GROUP,
+    // not an alternative spelling of one source ID. Never auto-convert it.
+    const groups=new Map(),sourceIds=new Set(memories.map(unit=>unit.id));
+    for(const unit of memories){
+        if(typeof unit.entryId!=='string'||typeof unit.id!=='string')continue;
+        if(!groups.has(unit.entryId))groups.set(unit.entryId,new Set());
+        groups.get(unit.entryId).add(unit.id);
+    }
+    let rows;
+    try { rows=parseResponseJson(response,{allowSurroundingText:true})?.selections; } catch { return feedback; }
+    if(!Array.isArray(rows))return feedback;
+    const mistaken=new Set();
+    for(const row of rows){
+        for(const id of [row?.id,...(Array.isArray(row?.contextIds)?row.contextIds:[]),...(Array.isArray(row?.outcomeIds)?row.outcomeIds:[])])
+            if(typeof id==='string' && !sourceIds.has(id) && groups.has(id))mistaken.add(id);
+    }
+    if(mistaken.size){
+        feedback.entryIdHints=[...mistaken].map(entryId=>({entryId,sourceIds:[...groups.get(entryId)]}));
+        feedback.correction='The rejected entryId values name groups, NOT selectable source units. Re-read the corresponding units and choose the exact source ID for the intended anchor or link. Do not change e to u, choose the first unit by default, expand the whole group, or erase valid events just to pass validation. Return the complete corrected selections with supported context and outcomes.';
+    }
+    return feedback;
 }
 
 // The first response and the one permitted correction use identical hard limits.

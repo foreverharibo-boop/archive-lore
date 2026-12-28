@@ -4,7 +4,7 @@ import { makeId } from './lore-api.js';
 import { DIAGNOSTIC_EVENT_LIMIT, diagnosticSummary } from './lore-retention.js';
 import { redact } from './lore-telemetry.js';
 import { formatDiagnosticPreview } from './lore-diagnostic-preview.js';
-import { createRecallAudit } from './lore-recall-diagnostics.js';
+import { createRecallAudit } from './lore-recall-diagnostics.js?v=selection-protocol-v2';
 export { redact } from './lore-telemetry.js';
 
 // Migration only: never open, read or write a diagnostic database again.

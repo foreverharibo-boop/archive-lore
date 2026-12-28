@@ -40,6 +40,7 @@ export function createRecallAudit(sanitize=value=>value){
                 }
                 case 'selection.plan':{
                     set('선별 계획',`정책 ${data.policy} · 원문 ${data.units}단위 · ${data.batches}묶음 · 동시 처리 ${data.concurrency}`+
+                        `\n선별 코드: ${data.selectorRevision||'버전 정보 없음'} · 진단 코드: selection-protocol-v2`+
                         (Number.isFinite(data.reviewTokenLimit)?`\n기억 원문 검토: ${data.reviewSourceTokens} / ${data.reviewTokenLimit} 추정 토큰 (묶음 간 중복 포함) · 후보 ${data.reviewedCandidates}개 검토 / ${data.skippedCandidates}개 제외 · 범위 ${data.reviewScope}`:'')+
                         (data.reviewOrderPolicy?`\n검토 예산 배분 순서: ${data.reviewOrderPolicy}`:''),1000);
                     if(Array.isArray(data.reviewOrder))detail('review-order','[후보별 검토 예산 배분 · AI 선택 결과 아님]\n'+data.reviewOrder.map((u,i)=>

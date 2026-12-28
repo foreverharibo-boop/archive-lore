@@ -26,12 +26,12 @@ import { SlashCommandArgument, ARGUMENT_TYPE } from '../../../slash-commands/Sla
 import { generateLorebookName } from './autocreate.js';
 import { NS, normalizeSettings, applyNativePolicy, materializeEntry, isCore, entryAvailable, SIDE_PROMPT, sideSnapshot, sourceRange } from './lore-core.js';
 import { dateDay, relationshipPhase, relationshipLabel, formatRelationship } from './lore-relationship.js';
-import { ask, embed, createVectorStore, makeId, resolveConnection, connectionInfo, completionText } from './lore-api.js';
+import { ask, embed, createVectorStore, makeId, resolveConnection, connectionInfo, completionText } from './lore-api.js?v=selection-protocol-v2';
 import { testSearchConnection } from './lore-connection-test.js';
 import { errorInfo, observer, redact } from './lore-telemetry.js';
-import { createLoreController } from './lore-controller.js';
+import { createLoreController } from './lore-controller.js?v=selection-protocol-v2';
 import { formatDiagnosticPreview } from './lore-diagnostic-preview.js';
-import { createDiagnostics, createDiagnosticStore } from './lore-diagnostics.js';
+import { createDiagnostics, createDiagnosticStore } from './lore-diagnostics.js?v=selection-protocol-v2';
 import { createCollectionDiagnostics } from './lore-collection-diagnostics.js';
 import { linkedTranslation } from './lore-translations.js';
 import { createInjectionRecorder } from './lore-injection-view.js';

@@ -11,6 +11,26 @@ const data = (selectionFormat='ranked') => ({selectionFormat,batch:3,memories:[{
 const error = (message,status=400) => Object.assign(Error(message),{status});
 const vertexEnumError = "Invalid value at 'generation_config.response_schema.properties[0].value.items.properties[1].value.enum[0]' (TYPE_STRING), \nInvalid value at 'generation_config.response_schema.properties[0].value.items.properties[1].value.enum[1]' (TYPE_STRING), ";
 const wrapped = cause => new Error('API request failed',{cause});
+
+test('schema source IDs exactly match compact wire tuple IDs, including links and nonzero batch offsets',()=>{
+    const input={...data(),memories:[
+        {id:'u158',entryId:'e0',index:0,text:'Original A'},
+        {id:'u200',entryId:'e0',index:1,text:'Original B'},
+        {id:'u201',entryId:'e1',index:0,text:'Original C'},
+    ]};
+    const before=structuredClone(input),schema=selectionOutputSchema(input);
+    const sent=compactSelectionData(input).memories.flatMap(entry=>entry.units.map(tuple=>tuple[0])).sort();
+    const fields=schema.value.properties.selections.items.properties;
+    assert.deepEqual(fields.id.enum,sent);
+    assert.deepEqual(fields.contextIds.items.enum,sent);assert.deepEqual(fields.outcomeIds.items.enum,sent);
+    for(const wrong of ['e0','u0','e0:u158',0])assert(!fields.id.enum.includes(wrong));
+    assert.deepEqual(input,before);
+    const empty=selectionOutputSchema({...input,memories:[]}).value.properties.selections;
+    assert.equal(empty.maxItems,0);assert(!empty.items.properties.id.enum);
+    const large=selectionOutputSchema({...input,memories:Array.from({length:257},(_,i)=>({id:'u'+i}))});
+    assert(!large.value.properties.selections.items.properties.id.enum);
+    assert(!large.value.properties.selections.items.properties.contextIds.items.enum);
+});
 for (const mode of ['ranked','generous']) test(`first ${mode} request carries strict limits with the correct response fields`,async()=>{
     const input=data(mode),before=structuredClone(input),calls=[];
     const reply=await requestSelectionOutput({data:input,request:async schema=>{calls.push(schema);return '{"selections":[]}';}});

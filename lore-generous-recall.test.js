@@ -6,6 +6,7 @@ import { normalizeSettings, formatInjection, reviewUnits } from './lore-core.js'
 import { reviewCandidates, reviewBatches } from './lore-retrieval.js';
 import { fitFocusedInjection } from './lore-focus-injection.js';
 import { createDiagnostics } from './lore-diagnostics.js';
+import { selectionOutputSchema } from './lore-selection-output.js';
 
 const unit=(id,index=0,entryId='entry')=>({id,entryId,index,title:'Memory',text:`Source fact ${id}.`});
 const accept=memories=>JSON.stringify({selections:memories.map(m=>({id:m.id,priority:2,contextIds:[]}))});
@@ -164,6 +165,42 @@ test('actual generous failure pipeline reaches debug preview and copy with both 
             for(const expected of ['시도 1','시도 2','id-not-in-batch','invalid-priority','REDACTED','허용 ID'])assert(text.includes(expected));
             assert(!text.includes('주입 슬롯 등록 완료'));
         }else assert.equal((await d.list()).length,0);
+    }
+});
+
+for(const corrected of [true,false])test(`reported 103-unit entry-alias failure: targeted correction, corrected=${corrected}`,async()=>{
+    const f=fixture(8,{reviewTokens:32000});f.options.candidates=f.chunks;
+    const counts=[11,8,18,19,15,19,4,9];
+    f.chunks.forEach((chunk,i)=>{chunk.units=Array.from({length:counts[i]},(_,index)=>({index,text:`Record ${i} source ${index}.`}));});
+    // Exact identifiers and structure from the report; no private story text.
+    const rejected={selections:[
+        {id:'e2',priority:3,contextIds:['u34','u35','u36'],outcomeIds:[]},
+        {id:'e0',priority:2,contextIds:['u5','u6','u7','u8','u9','u10'],outcomeIds:[]},
+        {id:'e1',priority:2,contextIds:['u11','u12','u13','u14','u15'],outcomeIds:[]},
+        {id:'e4',priority:2,contextIds:['u56','u57','u58','u59','u60','u61','u62','u63','u66','u67','u68'],outcomeIds:[]},
+        {id:'e5',priority:2,contextIds:['u81','u82'],outcomeIds:[]},
+    ]};
+    let calls=0,original;
+    f.options.ask=async(_system,data)=>{
+        calls++;
+        const fields=selectionOutputSchema(data).value.properties.selections.items.properties;
+        assert.equal(fields.id.enum.length,103);assert(!fields.id.enum.includes('e2'));
+        if(calls===1){original=structuredClone(data.memories);return JSON.stringify(rejected);}
+        assert.equal(calls,2);assert.deepEqual(data.memories,original);
+        const hints=data.selectionRepair.entryIdHints;
+        assert.deepEqual(hints.map(row=>row.entryId),['e2','e0','e1','e4','e5']);
+        assert.deepEqual(hints[0].sourceIds,Array.from({length:18},(_,i)=>'u'+(19+i)));
+        assert.equal(data.selectionRepair.previousResponse,JSON.stringify(rejected));
+        const anchors={e2:'u34',e0:'u5',e1:'u11',e4:'u56',e5:'u81'};
+        return JSON.stringify(corrected?{selections:rejected.selections.map(row=>({...row,id:anchors[row.id]}))}:rejected);
+    };
+    if(corrected){
+        const result=await generousRecall(f.options);
+        assert.equal(calls,2);assert(result.units.some(unit=>unit.id==='u34'));assert(!result.units.some(unit=>unit.id==='u2'));
+        assert(result.units.some(unit=>unit.id==='u82'));assert(result.tokens<=3000);
+    }else{
+        await assert.rejects(generousRecall(f.options),error=>error.details.problems[0].actual==='e2');
+        assert.equal(calls,2);assert(!f.events.some(event=>event.stage==='injection.budget'));
     }
 });
 test('dense source units use normal input batching without the former 48-unit restriction',async()=>{

@@ -1,10 +1,10 @@
 // Archive Lore modifications Copyright (C) 2026 foreverharibo-boop
 // SPDX-License-Identifier: AGPL-3.0-only
-import { compactSelectionData, selectionInputStats } from './lore-selection-request.js';
+import { compactSelectionData, selectionInputStats } from './lore-selection-request.js?v=selection-protocol-v2';
 import { embeddingIdentity } from './lore-vector-identity.js';
 import { getSelectedConnectionProfile, prepareConnectionProfileRequest } from './connectionProfileRequest.js';
 import { observer, errorInfo } from './lore-telemetry.js';
-import { requestSelectionOutput } from './lore-selection-output.js';
+import { requestSelectionOutput } from './lore-selection-output.js?v=selection-protocol-v2';
 import { NANOGPT_BASE, nanoInputType } from './lore-nanogpt.js';
 import { completionMetadata } from './lore-response.js';
 

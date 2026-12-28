@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { selectedUnits, fitInjection } from './lore-core.js';
 import { parseGenerousSelections } from './lore-generous-recall.js';
+import { selectionRepairFeedback } from './lore-selection-repair.js';
 
 const offered=[
     {id:'u84',entryId:'day',index:0,title:'Day',text:'Lee borrowed a coat.'},
@@ -10,6 +11,21 @@ const offered=[
     {id:'u86',entryId:'return',index:0,title:'Return',text:'Lee returned the coat.'},
 ];
 const anchor={id:'u84',priority:3,reason:'Coat status',contextIds:['u85'],outcomeIds:['u86']};
+
+test('entry alias feedback uses exact wire groups without guessing a replacement or mutating output',()=>{
+    const memories=[{id:'u34',entryId:'e2'},{id:'u35',entryId:'e2'},{id:'u81',entryId:'e5'}];
+    const error=Error('invalid ID'),response=JSON.stringify({selections:[
+        {id:'e2',priority:3,contextIds:['u35','e5'],outcomeIds:['e2','e999']},
+    ]});
+    const before=structuredClone(memories),feedback=selectionRepairFeedback(error,response,memories);
+    assert.deepEqual(feedback.entryIdHints,[{entryId:'e2',sourceIds:['u34','u35']},{entryId:'e5',sourceIds:['u81']}]);
+    assert.equal(feedback.previousResponse,response);assert.deepEqual(memories,before);
+    assert.match(feedback.correction,/Do not change e to u/);assert.match(feedback.correction,/choose the first unit by default/);
+    for(const raw of ['broken JSON','{"selections":[',JSON.stringify({selections:[{id:'u999'}]}),JSON.stringify({selections:[{id:'u34',priority:'3'}]})])
+        assert(!selectionRepairFeedback(error,raw,memories).entryIdHints);
+    // An exact source ID wins even if another source uses it as an entry label.
+    assert(!selectionRepairFeedback(error,'{"selections":[{"id":"e2"}]}',[...memories,{id:'e2',entryId:'e8'}]).entryIdHints);
+});
 for(const [name,parse] of [['normal',selectedUnits],['generous',parseGenerousSelections]]){
     for(const [field,refs,code] of [
         ['contextIds',['u0'],'id-not-in-batch'],

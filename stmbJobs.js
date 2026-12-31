@@ -1,3 +1,4 @@
+import {collectionRunning,COLLECTION_LIMIT} from './lore-collection-followups.js';
 import { isRetiredSideIntervalJob } from './lore-retired-side-interval.js';
 import { isGroupChatJob } from './lore-solo-chat.js';
 import { isRetiredMemoryAssistanceJob } from './retiredMemoryAssistance.js';
@@ -346,7 +347,21 @@ function notifyJobListeners() {
     renderStmbJobsUi();
 }
 
+function retainInterruptedSides(store,parent) {
+    // Some siblings can now finish before the parent. A parent retry must
+    // replay only unfinished sides, including ones waiting for a request slot.
+    const children=[...store.recentHistory,...getRunningJobs(store)].filter(child=>
+        child.parentJobId===parent.id && child.type==='sidePrompt' && child.payload?.trigger==='onAfterMemory');
+    if(!children.length)return;
+    const interrupted=children.filter(child=>child.state==='canceled' || (child.cancelled && !child.result?.title))
+        .map(child=>({...child,state:'canceled'}));
+    const pending=collectCanceledAfterMemoryJobs(parent,interrupted);
+    if(pending.length)parent.payload.retryAfterMemoryJobs=pending.map(buildRetryJobInput);
+    else if(children.every(child=>child.state==='completed' || child.result?.title))parent.payload.skipAfterMemoryJobs=true;
+}
+
 function finishJob(store, job, state, patch = {}) {
+    if(state==='canceled' && job.type==='memory' && job.result?.memorySaved)retainInterruptedSides(store,job);
     job.state = state;
     job.finishedAt = Date.now();
     job.updatedAt = job.finishedAt;
@@ -417,9 +432,16 @@ function canStartQueuedJob(store, job) {
         return runningJobs.length === 0;
     }
 
-    if (runningJobs.some(running => !CONCURRENT_JOB_TYPES.has(String(running.type || '')))) {
-        return false;
+    const afterMemory = job.parentJobId && job.payload?.trigger === 'onAfterMemory';
+    // Do not unblock another collection, manual prompts or unrelated jobs.
+    for(const running of runningJobs){
+        if(CONCURRENT_JOB_TYPES.has(String(running.type || '')))continue;
+        if(!afterMemory || running.type!=='memory' || running.id!==job.parentJobId ||
+           running.state!=='post_save' || !running.result?.memorySaved || running.cancelled ||
+           !collectionRunning(running.id))return false;
     }
+    if(afterMemory && runningJobs.filter(r=>r.type==='sidePrompt' && r.parentJobId===job.parentJobId).length>=COLLECTION_LIMIT)
+        return false;
 
     const runningSameType = runningJobs.filter(running => String(running.type || '') === jobType).length;
     const limit = jobType === 'sidePrompt' ? getSidePromptJobLimit() : 1;
@@ -628,6 +650,10 @@ export function cancelActiveStmbJob(chatKey = null, jobId = null) {
     try {
         job.abortController.abort('archive-lore-job-cancel');
     } catch {}
+    if(job.type==='memory'){
+        for(const child of runningJobs.filter(r=>r.type==='sidePrompt' && r.parentJobId===job.id))
+            cancelActiveStmbJob(key,child.id);
+    }
     cancelQueuedAfterMemoryJobs(store, job);
     const approval = pendingApprovals.get(job.id);
     if (approval) {

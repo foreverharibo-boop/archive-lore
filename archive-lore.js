@@ -1,9 +1,9 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { convertLegacyData, archiveBook } from './lore-namespace.js';
 import {acknowledge} from './lore-followup-recovery.js';
-import { createBookStateManager } from './lore-book-state.js?v=simple-collection-0551';
+import { createBookStateManager } from './lore-book-state.js?v=simple-collection-0552';
 import { createLegacyStateReader } from './lore-state-legacy.js';
-import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt, overallCoreResponseLimit } from './lore-overall-core.js?v=simple-collection-0551';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt, overallCoreResponseLimit } from './lore-overall-core.js?v=simple-collection-0552';
 import { createCoreEvidenceUpgrade } from './lore-overall-core-evidence.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';

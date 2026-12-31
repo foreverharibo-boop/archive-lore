@@ -1,6 +1,6 @@
 // Archive Lore — AGPL-3.0-only. State is extension metadata, never a lore entry.
 import {acknowledge} from './lore-followup-recovery.js';
-import {createStateManager} from './lore-state-manager.js?v=simple-collection-0551';
+import {createStateManager} from './lore-state-manager.js?v=simple-collection-0552';
 import {STATE_KEY,blankState,validEvidence,rebindStateBooks} from './lore-state-index.js';
 import {entryId,matchesRange} from './lore-core.js';
 import {EVENT_FIELD} from './lore-recent-events.js';

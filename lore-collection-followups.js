@@ -3,14 +3,15 @@
 // requests already possible with all built-in sides enabled. Job snapshots
 // stay cloneable: they carry the existing receipt id, never a callback.
 const pools = new Map();
-const LIMIT = 3;
+export const COLLECTION_LIMIT = 3;
+export const collectionRunning = id => pools.has(id);
 
 function createPool() {
     let active = 0;
     const waiting = new Set();
     return async (work, signal) => {
         if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
-        if (active < LIMIT) active++;
+        if (active < COLLECTION_LIMIT) active++;
         else {
             await new Promise((resolve, reject) => {
                 const cancel = () => {
@@ -59,8 +60,7 @@ export async function runCollectionFollowups(id, state, core, sides) {
         const failure = results.find(result => result.status === 'rejected');
         if (failure) throw failure.reason;
     } finally {
-        // Queued sides may outlive dispatch. Once state and core have settled
-        // the three built-in sides alone cannot exceed the limit.
+        // The queue keeps its own per-collection limit after dispatch.
         pools.delete(id);
     }
 }

@@ -263,9 +263,9 @@ export function createStateManager(host) {
                 return 0;
             }
             // Keep source boundaries and evidence keys stable. Only pack more
-            // existing fragments per automatic simple-mode request. The normal
+            // existing fragments per automatic collection request. The normal
             // split-and-retry path still handles malformed/truncated responses.
-            const batchBudget=Math.min(options.range && options.simpleBatch ? 6000 : 3000,payloadBudget-45);
+            const batchBudget=Math.min(options.range && (options.autoCollection || options.simpleBatch) ? 6000 : 3000,payloadBudget-45);
             let completed=0, batchLimit=4, retrySingle=false;
             const retried=new Set();
             if(simple)partial=async()=>{

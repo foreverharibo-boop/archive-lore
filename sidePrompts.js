@@ -1248,6 +1248,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 if (!snapshot || !['sidePrompt', 'sidePromptBatch'].includes(String(snapshot.type || ''))) {
                     continue;
                 }
+                options.parentSignal?.throwIfAborted();
                 const queuedJob = enqueueStmbJob({
                     ...structuredClone(snapshot),
                     chatRef: options.chatRef || snapshot.chatRef || null,
@@ -1395,6 +1396,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                 const item = preparedItems[index];
                 failureName = item.displayName;
                 throwIfStmbStopped(runEpoch);
+                options.parentSignal?.throwIfAborted();
                 enqueueStmbJob(buildSidePromptJob({
                     tpl: item.tpl,
                     lore: item.lore,

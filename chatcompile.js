@@ -1,3 +1,4 @@
+import {simpleMode} from './lore-simple-mode.js';
 import { assertSoloChat } from './lore-solo-chat.js';
 // Copyright (C) 2024–2026 Aiko Hanasaki
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -108,7 +109,7 @@ export function compileScene(sceneRequest, { includeHiddenMessages = false, mess
     };
 
 
-    if (globalThis.archiveLoreFork && extension_settings.archiveLore?.recentEventsEnabled) {
+    if (globalThis.archiveLoreFork && (extension_settings.archiveLore?.recentEventsEnabled || simpleMode(extension_settings.ArchiveLore).enabled)) {
         metadata[EVENT_FIELD] = captureEventSources(chat,recentContextKey(getContext()),sceneMessages.map(m=>m.id));
     }
 

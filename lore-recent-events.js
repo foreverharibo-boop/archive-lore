@@ -16,16 +16,26 @@ export function captureEventSources(messages,key,indices) {
     return {key,messages:indices.map(index=>({index,hash:fingerprint(messages[index])}))};
 }
 
-export const EVENT_BOOKMARK_PROMPT = `
+function bookmarkPrompt(compact) {
+    const format=compact
+        ? '[[0,3,0,2]]. Each event is exactly four integers in this order [start, end, paragraphStart, paragraphEnd]'
+        : '[{"start":0,"end":3,"paragraphStart":0,"paragraphEnd":2}]';
+    return `
 RECENT EVENT BOOKMARKS — additional metadata, not an abbreviated summary
 Preserve the user's full requested detail and language in content. Organize that SAME content into self-contained event bundles; an event can span multiple paragraphs. Keep causes, conditions, attribution, negation and the known outcome together. Do not split a conflict from its resolution just to make smaller bundles. Do not shorten or repeat the prose for this metadata.
-Also return "events": [{"start":0,"end":3,"paragraphStart":0,"paragraphEnd":2}]. start/end are inclusive SOURCE message numbers explicitly labelled in the supplied scene, never paragraph numbers, dates or positions in reference memories. Cite only messages in this collection range. paragraphStart/paragraphEnd are inclusive ZERO-BASED paragraph indices in the returned content; paragraphs are separated by a blank line. The event ranges of paragraphs must partition ALL content in order, with no gaps or overlap. Headers count as paragraphs when separated by a blank line; keep each header with its event. Events can cover several paragraphs. Each event must be independently understandable. A later recollection of an old incident is not a newly occurring incident: cite its actual source only when present in this scene; otherwise leave events empty rather than invent provenance. If reliable bookmarks are impossible, return events: [] and keep the full content.
+Also return "events": ${format}. start/end are inclusive SOURCE message numbers explicitly labelled in the supplied scene, never paragraph numbers, dates or positions in reference memories. Cite only messages in this collection range. paragraphStart/paragraphEnd are inclusive ZERO-BASED paragraph indices in the returned content; paragraphs are separated by a blank line. The event ranges of paragraphs must partition ALL content in order, with no gaps or overlap. Headers count as paragraphs when separated by a blank line; keep each header with its event. Events can cover several paragraphs. Each event must be independently understandable. A later recollection of an old incident is not a newly occurring incident: cite its actual source only when present in this scene; otherwise leave events empty rather than invent provenance. If reliable bookmarks are impossible, return events: [] and keep the full content.
 For an entries array add events to EACH entry, never only to the top-level object. For date-grouped output add events to EACH memory using only that memory's allowed source range. All other required JSON fields remain unchanged.`;
+}
+export const EVENT_BOOKMARK_PROMPT=bookmarkPrompt(false);
+export const COMPACT_BOOKMARK_PROMPT=bookmarkPrompt(true);
 
-export function withEventSchema(schema) {
+export function withEventSchema(schema,{compact=false}={}) {
     const copy=structuredClone(schema),memory=copy.value.properties.memories?.items || copy.value;
     memory.required=[...memory.required,'events'];
-    memory.properties.events={type:'array',items:{type:'object',additionalProperties:false,
+    memory.properties.events={type:'array',items:compact?{
+        type:'array',items:{type:'integer'},minItems:4,maxItems:4,
+        description:'Inclusive message start, message end, paragraph start and paragraph end, in order.',
+    }:{type:'object',additionalProperties:false,
         required:['start','end','paragraphStart','paragraphEnd'],properties:Object.fromEntries(
             ['start','end','paragraphStart','paragraphEnd'].map(key=>[key,{type:'integer'}]))}};
     return copy;
@@ -63,7 +73,10 @@ export function bookmarkEvents(content,events,snapshot,start,end) {
     const parts=paragraphs(content),sources=new Map((snapshot.messages || []).map(m=>[m.index,m.hash]));
     let rejected=0;
     for(const event of events) {
-        const {paragraphStart:a,paragraphEnd:b,start:from,end:to}=event || {};
+        // Accept older named fields as well as the compact collection form.
+        const [from,to,a,b]=Array.isArray(event)
+            ? (event.length===4?event:[])
+            : [event?.start,event?.end,event?.paragraphStart,event?.paragraphEnd];
         if(![a,b,from,to,start,end].every(Number.isSafeInteger) || a<0 || b<a || b>=parts.length
             || start<0 || from<start || to>end || to<from){rejected++;continue;}
         const hashes=[];

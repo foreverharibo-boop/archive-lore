@@ -350,14 +350,14 @@ test('simple collection overlaps only after the checkpoint and hides only after 
  assert.equal(hidden,true);assert.equal(h.receipts[0].complete,true);
  assert.equal(h.counts.write,1);
 });
-test('advanced mode preserves serial execution, and a failed simple core never repeats a saved chunk',async()=>{
+test('advanced and simple follow-ups overlap and a failed core never repeats a saved chunk',async()=>{
  for(const simple of [false,true]){
   const h=simple?splitHarness({cost:1000}):nativeHarness(),events=[];
   h.scope.archiveLoreStateIndex={bookScoped:true,run:async()=>{events.push('state');await tick();events.push('state done');}};
   h.scope.archiveLoreOverallCore={automatic:()=>true,update:async()=>{events.push('core');throw Error('invalid outline');}};
   h.scope.runAfterMemory=async()=>{events.push('sides');};
   await h.run();
-  assert.deepEqual(events,simple?['state','core','sides','state done']:['state','state done','core','sides']);
+  assert.deepEqual(events,['state','core','sides','state done']);
   assert.equal(h.counts.write,1);assert.equal(h.counts.generate,1);assert.equal(h.markers.highestMemoryProcessed,3);
  }
 });
@@ -420,4 +420,66 @@ test('an interrupted split restores earlier hidden source only for the unfinishe
  assert.deepEqual(captured.items.preferences.messages.map(m=>m.id),[0,1]);
  assert.equal(captured.items.feelings.messages.length,0);
  assert.equal(captured.items.commitments.keys.length,2);
+});
+
+test('the next simple body can generate during indexing but commits only after the preceding state settles',async()=>{
+ const h=splitHarness(),s=h.scope,starts=[];
+ let release;
+ const hold=new Promise(resolve=>{release=resolve;});
+ s.archiveLoreStateIndex={bookScoped:true,run:async({range})=>{
+  starts.push(range.start);
+  if(range.start===0)await hold;
+ }};
+ const work=h.run();
+ await tick();
+ try{
+  assert.deepEqual(h.generated,[[0,1],[2,3]]);
+  assert.equal(h.counts.write,1);
+  assert.deepEqual(h.checkpoints,[1]);
+  assert.deepEqual(starts,[0]);
+  assert.equal(h.sides.length,0);
+ }finally{release();await work;}
+ assert.deepEqual(starts,[0,2]);assert.equal(h.counts.write,2);assert.equal(h.sides.length,1);
+ assert.deepEqual(h.checkpoints,[1,3]);
+});
+
+test('a failed second body drains the earlier state before allowing another collection',async()=>{
+ const h=splitHarness(),s=h.scope,generate=s.createMemory;
+ let release,done=false,failed=false;
+ const hold=new Promise(resolve=>{release=resolve;});
+ s.archiveLoreStateIndex={bookScoped:true,run:()=>hold};
+ s.createMemory=async(...args)=>{if(h.counts.write){failed=true;throw Error('second request failed');}return generate(...args);};
+ const work=assert.rejects(h.run()).finally(()=>{done=true;});
+ await tick();
+ try{
+  assert(failed);assert(!done);assert(s.isMemoryProcessing());
+ }finally{release();await work;}
+ assert(!s.isMemoryProcessing());assert.equal(h.markers.highestMemoryProcessed,1);assert.equal(h.counts.write,1);
+});
+
+test('queued ordinary collection starts its own sides, core and state after a single successful save',async()=>{
+ const h=nativeHarness(),s=h.scope,events=[];
+ const job={id:'ordinary',type:'memory',chatKey:'chat',chatRef:{},payload:{
+  settings:{moduleSettings:{}},profileSettings:{name:'example'},sceneData:{sceneStart:0,sceneEnd:3},
+  lorebookName:'Book',compiledScene:s.compileScene({sceneStart:0,sceneEnd:3}),
+ }};
+ const context={setState:state=>job.state=state,patch:patch=>Object.assign(job,patch),throwIfCancelled(){}};
+ let release;
+ const hold=new Promise(resolve=>{release=resolve;});
+ Object.assign(s,{
+  deepClone:structuredClone,isStmbJobChatCurrent:()=>true,
+  createMemory:async()=>({content:'Body'}),addMemoryToLorebook:async()=>{events.push('saved');return {success:true,entryId:0};},
+  updateHighestMemoryProcessedForChatRef:async()=>{events.push('checkpoint');return {status:'saved'};},
+  archiveLoreStateIndex:{bookScoped:true,run:async opts=>{events.push('state '+opts.autoCollection);await hold;}},
+  archiveLoreOverallCore:{automatic:()=>true,update:async()=>{events.push('core');await hold;}},
+  applyQueuedMemoryAutoHide:async()=>events.push('hide'),
+  runAfterMemory:async(scene,profile,options)=>{events.push(options.parentJobId+' '+job.state);},
+ });
+ for(const name of ['executeQueuedMemoryJob','completeQueuedMemoryPostSave'])vm.runInContext(extract(name),s);
+ const work=s.executeQueuedMemoryJob(job,context);
+ await tick();
+ try{
+  assert.equal(job.result.memorySaved,true);
+  assert.deepEqual(events,['saved','checkpoint','state true','core','hide','ordinary post_save']);
+ }finally{release();await work;}
 });

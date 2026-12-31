@@ -819,6 +819,8 @@ async function collectArchiveDates({ start, end, ranges, onProgress, autoSplit =
     if (batch.receipt) batch.receipt.interrupted = true;
     throw error;
   } finally {
+    // A failed or stopped next chunk must not orphan a previous index write.
+    await batch.stateWork;
     task.finish(); if (archiveDateCollection === batch) archiveDateCollection = null;
     refreshCollectionStatus(); notifyCollectionCompletion();
   }
@@ -2338,6 +2340,9 @@ async function showAndGetMemorySettings(
   // Build effective connection settings
   const { profileSettings, advancedOptions } = confirmationResult;
 
+  // Resolve a preset once per run, including all size probes and queued work.
+  if(!profileSettings.prompt?.trim())profileSettings.prompt=profileSettings.effectivePrompt;
+
   // Check if this profile should dynamically use ST settings
   if (
     profileSettings?.connection?.api === "current_st" ||
@@ -3461,7 +3466,6 @@ async function executeMemoryGeneration(
   currentProfile = profileSettings;
   let compiledScene = null;
   let memoryFetchResult = null;
-  let sceneStats = null;
 
   // Optional global conversion of recursion flags on existing STMB entries
   try {
@@ -3583,6 +3587,7 @@ async function executeMemoryGeneration(
         summaryCount,
         settings,
         chat_metadata,
+        retryCount === 0 ? lorebookValidation : null,
       );
       previousMemories = memoryFetchResult.summaries;
 
@@ -3651,11 +3656,6 @@ async function executeMemoryGeneration(
     workingToast = toastr.info(__st_t_tag`${workingToastMessage}`, "ArchiveLore", {
       timeOut: 0,
     });
-
-    // Add context and get stats (no intermediate toast)
-    compiledScene.previousSummariesContext = previousMemories;
-    sceneStats = await getSceneStats(compiledScene);
-    const actualTokens = sceneStats?.estimatedTokens;
 
     // Generate memory silently
     const memoryResult = await createMemory(compiledScene, profileSettings, {
@@ -3768,6 +3768,14 @@ async function executeMemoryGeneration(
     throwIfStmbStopped(runEpoch);
     effectiveSettings.dateCollection?.assertCurrent();
 
+    // Wait only at the next commit. The new prompt already has the previous
+    // saved prose, and does not consume its State Index.
+    if(dateCollection?.batch.stateWork){
+      await dateCollection.batch.stateWork;
+      dateCollection.batch.stateWork=null;
+      dateCollection.assertCurrent();
+    }
+
     // Add to lorebook silently
     const saveContext = memoryOriginSnapshot.sceneContext;
 
@@ -3861,7 +3869,12 @@ async function executeMemoryGeneration(
         console.warn("ArchiveLore: runAfterMemory failed:", e);
       }
     };
-    await runCollectionFollowups(simpleBatch ? collectionReceipt?.id : null, updateState, updateCore, updateSides);
+    if(simpleBatch && !effectiveSettings.collectionChunk.isLast){
+      // Keep one analysis in flight at most. Failed rows remain pending.
+      dateCollection.batch.stateWork=updateState().catch(error=>console.warn('Archive Lore: state follow-up failed',error));
+    }else{
+      await runCollectionFollowups(collectionReceipt?.id, updateState, updateCore, updateSides);
+    }
     if (getStmbChatKeySafe(memoryOriginSnapshot.chatRef) === getStmbChatKeySafe()) {
       await applySavedMemoryAutoHide(finalMemoryResult, settings.moduleSettings, savedMemoryChat, result=>{
         if(collectionReceipt)collectionReceipt.hide=result.status==='done' && collectionReceipt.hide?.status==='done'
@@ -3972,7 +3985,7 @@ async function executeMemoryGeneration(
         profileSettings,
         lorebookValidation,
         memoryFetchResult,
-        sceneStats,
+        sceneStats: compiledScene && !effectiveSettings.dateCollection ? await getSceneStats(compiledScene).catch(()=>null) : null,
         settings,
         chatRef: deepClone(memoryOriginSnapshot.chatRef),
         chatKey: memoryOriginSnapshot.chatKey,
@@ -4080,7 +4093,7 @@ async function buildQueuedMemoryJob(
 
   let memoryFetchResult = { summaries: [], actualCount: 0, requestedCount: 0 };
   if (summaryCount > 0) {
-    memoryFetchResult = await fetchPreviousSummaries(summaryCount, settings, chat_metadata);
+    memoryFetchResult = await fetchPreviousSummaries(summaryCount, settings, chat_metadata, lorebookValidation);
   }
   compiledScene.previousSummariesContext = Array.isArray(memoryFetchResult?.summaries)
     ? memoryFetchResult.summaries
@@ -4246,6 +4259,7 @@ async function completeQueuedMemoryPostSave({
         sceneMarkers: payload.sceneMarkers || {},
         settings,
         parentJobId: job.id,
+        parentSignal: jobContext.signal,
         parentJobOrderOffset: 0,
         retryJobSnapshots,
       });
@@ -4266,7 +4280,7 @@ async function updateStateAfterCollection(result,book,scene,compiled,simpleBatch
   const ids=new Set((result.entryIds || [result.entryId]).filter(id=>id!=null).map(String));
   if((!manager?.bookScoped && !manager?.enabled()) || !ids.size)return;
   try {
-    await manager.run({book,ids,simpleBatch,recovery,request,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
+    await manager.run({book,ids,simpleBatch,autoCollection:true,recovery,request,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
   } catch(error) {
     try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'저장 후 상태 인덱스 갱신',book},error); } catch {}
     if(error.name!=='AbortError')toastr.warning(simpleBatch
@@ -4415,26 +4429,25 @@ async function executeQueuedMemoryJob(job, jobContext) {
   });
   jobContext.patch({ result: { ...job.result, progressStatus: progressResult.status } });
   jobContext.throwIfCancelled();
-  if((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && getStmbChatKey(job.chatRef)===getStmbChatKey()) {
-    await updateStateAfterCollection(addResult,lorebookName,sceneData,compiledScene);
-  }
-  if(globalThis.archiveLoreOverallCore?.automatic() && getStmbChatKey(job.chatRef)===getStmbChatKey())
-    await updateOverallCoreAfterCollection(lorebookName,addResult.entryIds || [addResult.entryId],settings);
-  await applyQueuedMemoryAutoHide(job, finalMemoryResult, settings);
+  // Only this saved job's own sides may join the two analysis requests.
+  await runCollectionFollowups(job.id,
+    async()=>{
+      if((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && isStmbJobChatCurrent(job.chatRef))
+        await updateStateAfterCollection(addResult,lorebookName,sceneData,compiledScene);
+    },
+    async()=>{
+      if(globalThis.archiveLoreOverallCore?.automatic() && isStmbJobChatCurrent(job.chatRef))
+        await updateOverallCoreAfterCollection(lorebookName,addResult.entryIds || [addResult.entryId],settings);
+    },
+    async()=>{
+      await applyQueuedMemoryAutoHide(job, finalMemoryResult, settings);
+      jobContext.throwIfCancelled();
+      await completeQueuedMemoryPostSave({
+        job,jobContext,payload,compiledScene,profileSettings,settings,lorebookName,
+        queuedContext,latestLorebookData,lorebookNames:lorebookWriteLaneNames,
+      });
+    });
   jobContext.throwIfCancelled();
-
-  await completeQueuedMemoryPostSave({
-    job,
-    jobContext,
-    payload,
-    compiledScene,
-    profileSettings,
-    settings,
-    lorebookName,
-    queuedContext,
-    latestLorebookData,
-    lorebookNames: lorebookWriteLaneNames,
-  });
 }
 
 function fingerprintLorebookEntry(entry) {

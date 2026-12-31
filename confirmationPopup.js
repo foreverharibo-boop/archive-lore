@@ -503,7 +503,7 @@ async function saveNewProfileFromAdvancedSettings(popupElement, settings, profil
  * @param {Object} chat_metadata - Chat metadata for lorebook access
  * @returns {Promise<Object>} Summaries result; readFailed distinguishes unavailable data from an empty book.
  */
-export async function fetchPreviousSummaries(count, settings, chat_metadata) {
+export async function fetchPreviousSummaries(count, settings, chat_metadata, validated = null) {
   if (count <= 0) {
     return { summaries: [], actualCount: 0, requestedCount: 0 };
   }
@@ -518,7 +518,10 @@ export async function fetchPreviousSummaries(count, settings, chat_metadata) {
       return { summaries: [], actualCount: 0, requestedCount: count, readFailed: true };
     }
 
-    const lorebookData = await loadWorldInfo(lorebookName);
+    // Collection has just validated this book. Reuse the snapshot solely
+    // for prompt context. Writes still reload under the book's write lane.
+    const lorebookData = validated?.valid && validated.name === lorebookName && validated.data?.entries
+      ? validated.data : await loadWorldInfo(lorebookName);
     if (!lorebookData) {
       return { summaries: [], actualCount: 0, requestedCount: count, readFailed: true };
     }

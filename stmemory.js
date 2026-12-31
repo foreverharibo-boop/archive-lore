@@ -1,6 +1,6 @@
 import { simpleSettings, simpleSearchSettings } from './lore-simple-mode.js';
 
-import { EVENT_FIELD, EVENT_BOOKMARK_PROMPT, withEventSchema, attachEventBookmarks } from './lore-recent-events.js';
+import { EVENT_FIELD, COMPACT_BOOKMARK_PROMPT, withEventSchema, attachEventBookmarks } from './lore-recent-events.js';
 import { withCollectionDate, DATE_COLLECTION_JSON_SCHEMA, validateDateCollectionResponse, splitDateMemoryResult } from './lore-date-collection.js';
 import { withArchiveLoreTitle } from './lore-native-title.js';
 import { assertMemoryNarrative } from './lore-memory-response.js';
@@ -1251,7 +1251,7 @@ async function generateMemoryWithAI(promptString, profile, options = {}) {
 
         const useStructuredOutput = shouldUseStructuredOutput(profile, apiType);
         const baseSchema = options.dateRanges ? DATE_COLLECTION_JSON_SCHEMA : MEMORY_RESPONSE_JSON_SCHEMA;
-        const responseSchema = profile.archiveLoreRecentEventsEnabled ? withEventSchema(baseSchema) : baseSchema;
+        const responseSchema = profile.archiveLoreRecentEventsEnabled ? withEventSchema(baseSchema,{compact:true}) : baseSchema;
         const requestOptions = {
             onDiagnostic:(stage,data)=>diagnostic?.event(stage,data),
             model: conn.model,
@@ -1574,7 +1574,7 @@ async function buildPrompt(compiledScene, profile) {
         ? withCollectionDate(metadata.archiveLoreDateRanges ? basePrompt : withArchiveLoreTitle(basePrompt, profile.titleFormat), metadata) : basePrompt;
     if (globalThis.archiveLoreFork && profile.archiveLoreCollectionOptions?.skipKeywords) systemPrompt = withoutCollectionKeywords(systemPrompt);
 
-    if (profile.archiveLoreRecentEventsEnabled) systemPrompt += EVENT_BOOKMARK_PROMPT;
+    if (profile.archiveLoreRecentEventsEnabled) systemPrompt += COMPACT_BOOKMARK_PROMPT;
 
     // Use substituteParams to allow for standard macros like {{char}} and {{user}}
     const groupName = metadata.groupName || metadata.characterName || '';

@@ -1,3 +1,4 @@
+import {acknowledge,stageFollowups,pendingFor,sideRecovery} from './lore-followup-recovery.js';
 import { runCollectionFollowups, runCollectionSide } from './lore-collection-followups.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -74,7 +75,7 @@ function nativeHarness() {
  const settings={moduleSettings:{allowSceneOverlap:true},profiles:[]};
  const task={epoch:0,signal:new AbortController().signal,throwIfStopped(){if(task.stopped)throw Error('aborted');},finish(){}};
  const context={chatId:'chat',characterName:'Char',isGroupChat:false};
- const scope={lastFailureToast:null,runCollectionFollowups,
+ const scope={lastFailureToast:null,runCollectionFollowups,stageFollowups,pendingFor,sideRecovery,createSimpleFollowupRequest:()=>null,
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
    validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,clipCollectionDates,fitCollectionChunk,runCollectionChunks,isSplitCollectionChunk,
    simpleMode,SIMPLE_DATE_MEMORY,appendSimpleDateMemory,finishSimpleDateBatch,
@@ -107,7 +108,7 @@ function nativeHarness() {
    toastr:{info(message){const handle={message};notices.push(handle);return handle;},success(){assert.fail("Collection completion must use its receipt");},warning(){},clear(handle){assert(handle,"Never clear unrelated recovery/errors");cleared.push(handle);},error:m=>errors.push(m)},console:{debug(){},log(){},warn(){},error:(...e)=>errors.push(e.map(String).join(' '))},
  };
  vm.createContext(scope);
- for(const name of ['collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration','updateStateAfterCollection','updateOverallCoreAfterCollection'])vm.runInContext(extract(name),scope);
+ for(const name of ['compilePendingMessages','recoverSimpleFollowups','collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration','updateStateAfterCollection','updateOverallCoreAfterCollection'])vm.runInContext(extract(name),scope);
  return{scope,messages,saved,sides,markers,task,errors,counts,notices,cleared,receipts,readBook:()=>structuredClone(disk),run:()=>scope.collectArchiveDates({start:0,end:3,ranges:planDateCollection(messages,0,3)})};
 }
 test('native date batch saves each day, retains custom profiles, skips queueing, and sends all source messages to sides once',async()=>{
@@ -375,4 +376,48 @@ test('canceling a waiting side prevents a model call and lets the remaining queu
  await assert.rejects(jobs[1],{name:'AbortError'});
  free();await tick();assert.deepEqual(events,['last']);
  finish();await Promise.all([done,jobs[0],jobs[2]]);
+});
+
+test('simple retry with no new dialogue only dispatches unacknowledged tasks and never repeats collection',async()=>{
+ const h=splitHarness(),s=h.scope;
+ await h.run();
+ const data=h.readBook(),keys=data.archiveLorePendingFollowups.map(row=>row.key);
+ for(const task of ['preferences','feelings','state'])acknowledge(data,task,keys);
+ const events=[];
+ s.loadWorldInfo=async()=>structuredClone(data);
+ s.archiveLoreStateIndex={bookScoped:true,run:async()=>events.push('state')};
+ s.archiveLoreOverallCore={automatic:()=>true,update:async(book,ids,options)=>{
+  events.push('core');acknowledge(data,'core',options.keys);
+ }};
+ s.runAfterMemory=async(scene,profile,options)=>{
+  for(const [id,item] of Object.entries(options.simpleRecovery)){
+   events.push(id+':'+item.messages.map(m=>m.id).join(','));
+   acknowledge(data,id,item.keys);
+  }
+ };
+ s.nextCollectionRange=nextCollectionRange;
+ vm.runInContext(extract('collectNextArchiveLore'),s);
+ const before=structuredClone(h.generated);
+ assert.equal(await s.collectNextArchiveLore(),true);
+ assert.deepEqual(events.sort(),['commitments:0,1,2,3','core']);
+ assert.equal(data.archiveLorePendingFollowups,undefined);
+ assert.equal(await s.collectNextArchiveLore(),false);
+ assert.deepEqual(h.generated,before);assert.equal(h.markers.highestMemoryProcessed,3);
+});
+
+test('an interrupted split restores earlier hidden source only for the unfinished side',async()=>{
+ const h=splitHarness(),s=h.scope,generate=s.createMemory;
+ s.createMemory=async(...args)=>{if(h.counts.write)throw Error('second request failed');return generate(...args);};
+ await assert.rejects(h.run());
+ const data=h.readBook(),keys=data.archiveLorePendingFollowups.map(row=>row.key);
+ acknowledge(data,'feelings',keys);
+ await s.saveSidePromptLorebookChecked('Book',data);
+ s.createMemory=generate;
+ let captured;
+ s.runAfterMemory=async(scene,profile,options)=>{captured={scene,items:options.simpleRecovery};};
+ await h.run();
+ assert.deepEqual(captured.scene.messages.map(m=>m.id),[2,3]);
+ assert.deepEqual(captured.items.preferences.messages.map(m=>m.id),[0,1]);
+ assert.equal(captured.items.feelings.messages.length,0);
+ assert.equal(captured.items.commitments.keys.length,2);
 });

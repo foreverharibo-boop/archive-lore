@@ -1,5 +1,6 @@
 // Archive Lore — AGPL-3.0-only. State is extension metadata, never a lore entry.
-import {createStateManager} from './lore-state-manager.js?v=simple-collection-0550';
+import {acknowledge} from './lore-followup-recovery.js';
+import {createStateManager} from './lore-state-manager.js?v=simple-collection-0551';
 import {STATE_KEY,blankState,validEvidence,rebindStateBooks} from './lore-state-index.js';
 import {entryId,matchesRange} from './lore-core.js';
 import {EVENT_FIELD} from './lore-recent-events.js';
@@ -66,11 +67,13 @@ export function createBookStateManager(host){
         const record={name,metadata:{},expected:undefined,virtual:undefined,loaded:false,syncing:null};
         const persistedBase=value=>record.expected===undefined&&value===record.virtual?undefined:value;
         const owner=bookStateOwner(name);
-        const write=async(next,expected=record.expected)=>host.writeLane(name,async()=>{
+        const write=async(next,expected=record.expected,keys)=>host.writeLane(name,async()=>{
             const data=await host.loadBook(name);
             if(JSON.stringify(data[STATE_KEY])!==expected)throw Error('다른 작업에서 이 로어북의 상태가 변경됐어요. 다시 열어 주세요.');
             const scoped={...next,bookScope:{version:1,name}};
-            await host.saveBook(name,{...data,[STATE_KEY]:scoped});
+            const latest={...data,[STATE_KEY]:scoped};
+            acknowledge(latest,'state',keys);
+            await host.saveBook(name,latest);
             record.expected=JSON.stringify(scoped);record.virtual=undefined;record.loaded=true;
             record.metadata[STATE_KEY]=scoped;
         });
@@ -119,7 +122,7 @@ export function createBookStateManager(host){
             const live=host.context();
             return {...live,key:owner,originKey:live.key,name,metadata:record.metadata,
                 stateSequence:Math.max(0,...(record.metadata[STATE_KEY]?.changes || []).map(c=>c.evidence.order || 0))+1,
-                save:previous=>write(record.metadata[STATE_KEY],persistedBase(JSON.stringify(previous)))};
+                save:(previous,keys)=>write(record.metadata[STATE_KEY],persistedBase(JSON.stringify(previous)),keys)};
         };
         const manager=createStateManager({...host,bookScoped:true,context,books:()=>[name],beforeRead:sync,
             stateSaves:{read:async()=>null,write:async(_key,bases,doc)=>{

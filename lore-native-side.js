@@ -29,10 +29,11 @@ export function migrateArchiveSideTemplates(doc) {
 }
 
 export function validatePlainSideRecord(text) {
-    const value = String(text || '').trim();
+    const value = String(text || '').trim().replace(
+        /^[ \t]*(\[(?:Proposed|Planned|In progress|Ongoing|Unresolved|On hold|Refused|Completed|Resolved|Cancelled|Withdrawn)\])(?=[ \t]+[^\s\[\{])/gim,'- $1');
     if (/```|^\s*[\[{]|[\[{]\s*"[^"\n]+"\s*:/m.test(value)
         || /^(?:no (?:new |permanent )?(?:changes?|turning points?)\b[^\n]*(?:this scene|occurred)|(?:there (?:are|were) )?no (?:new )?changes[.!]?\s*$)/im.test(value)) {
-        throw new Error('사이드 응답이 기록 대신 JSON 또는 변화 없음 설명으로 반환되어 저장하지 않았습니다. 기존 기록은 유지됩니다. 사이드 프롬프트를 다시 실행해 주세요.');
+        throw Object.assign(new Error('사이드 응답이 기록 대신 JSON 또는 변화 없음 설명으로 반환되어 저장하지 않았습니다. 기존 기록은 유지됩니다. 사이드 프롬프트를 다시 실행해 주세요.'),{code:'INVALID_SIDE'});
     }
     return value;
 }

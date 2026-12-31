@@ -1,3 +1,4 @@
+import {runSideRequest} from './lore-followup-recovery.js';
 import { runCollectionSide } from './lore-collection-followups.js';
 import { simpleMode, simpleSettings, simpleSideItems } from './lore-simple-mode.js';
 import { isRetiredSideIntervalRun } from './lore-retired-side-interval.js';
@@ -312,6 +313,7 @@ async function runLLM(prompt, overrides = null, options = {}) {
         console.warn('ArchiveLore: sideprompt incoming regex application failed', e);
     }
 
+    if(overrides?.simpleFollowup && !output.trim())throw Object.assign(Error('사이드 응답이 비어 있어요.'),{code:'EMPTY_RESPONSE'});
     if (overrides?.sideWriteMode === 'append') {
         if (String(output).trim() !== NO_SIDE_CHANGES && overrides?.archiveLorePlainRecord) output = validatePlainSideRecord(output);
         return appendSideRecord(overrides.sidePriorContent, output);
@@ -602,7 +604,29 @@ async function withFreshSidePromptLorebook(lorebookName, task) {
     });
 }
 
+// Use the collection's resolved connection even when no Connection Manager
+// profile is selected (current ST settings, custom or full-manual transport).
+export function createSimpleFollowupRequest(profile){
+    if(profile?.archiveLoreConnectionProfileId)return null;
+    const connection=resolveSidePromptConnection(profile);
+    return async (system,data,signal,maxTokens)=>{
+        const timeout=AbortSignal.timeout(180000);
+        const combined=signal?AbortSignal.any([signal,timeout]):timeout;
+        const {text,full}=await requestCompletion({...connection,temperature:.2,signal:combined,
+            extra:{max_tokens:maxTokens},prompt:system+'\n\n'+JSON.stringify(data)});
+        combined.throwIfAborted();
+        try {assertProviderDidNotTruncate(full,text);}
+        catch(error){
+            if(['PROVIDER_TRUNCATION','PROVIDER_TRUNCATION_FLAG'].includes(error.code))error.code='OUTPUT_TRUNCATED';
+            throw error;
+        }
+        if(!text?.trim())throw Object.assign(Error('AI 응답이 비어 있어요.'),{code:'EMPTY_RESPONSE'});
+        return text;
+    };
+}
+
 async function prepareSidePromptRun({
+    recovery=null,
     tpl,
     loreData,
     compiledScene,
@@ -615,6 +639,7 @@ async function prepareSidePromptRun({
     if (isRetiredMemoryAssistanceTemplate(tpl)) throw new Error('Side prompt template no longer exists.');
     const unifiedTitle = getUnifiedSidePromptTitle(tpl, runtimeMacros);
     const sidePromptHistory = getSidePromptHistory(tpl, runtimeMacros, fallbackKinds, chatRef || getCurrentStmbChatRef());
+    if(recovery)sidePromptHistory.followup={id:tpl.archiveLoreBuiltin.id,keys:recovery.keys};
     const existing = priorContentOverride === undefined
         ? resolveSidePromptHistory(loreData, sidePromptHistory).latest
         : null;
@@ -627,13 +652,14 @@ async function prepareSidePromptRun({
     const instructions = sidePresetInstructions(tpl, writeMode);
     const finalPrompt = buildPrompt(instructions.prompt, prior, compiledScene, instructions.responseFormat, [], runtimeMacros, writeMode);
     const conn = { ...(defaultOverrides || resolveSidePromptConnection(null)) };
+    conn.simpleFollowup = !!recovery;
     conn.archiveLorePlainRecord = tpl.settings?.archiveLorePlainRecord === true && (tpl.responseFormat === PLAIN_SIDE_FORMAT || isArchiveSideRecordFormat(tpl));
     conn.sideWriteMode = writeMode;
     conn.sidePriorContent = prior;
     if (priorContentOverride === undefined) sidePromptHistory.expectedPriorContent = prior;
 
     const chosenProfile=extension_settings.ArchiveLore?.profiles?.[extension_settings.ArchiveLore?.defaultProfile || 0];
-    if(!conn.archiveLoreConnectionProfileId && chosenProfile?.archiveLoreConnectionProfileId)conn.archiveLoreConnectionProfileId=chosenProfile.archiveLoreConnectionProfileId;
+    if(!recovery && !conn.archiveLoreConnectionProfileId && chosenProfile?.archiveLoreConnectionProfileId)conn.archiveLoreConnectionProfileId=chosenProfile.archiveLoreConnectionProfileId;
     return { unifiedTitle, sidePromptHistory, existing, prior, finalPrompt, conn };
 }
 
@@ -715,7 +741,8 @@ async function runSidePromptAttempt({ taskLabel, finalPrompt, conn, runEpoch, pa
     throwIfStmbStopped(runEpoch);
     const task = createStmbInFlightTask(taskLabel);
     try {
-        const text = await runCollectionSide(parentJobId, task.signal, () => runLLM(finalPrompt, conn, { signal: task.signal }));
+        const text = await runCollectionSide(parentJobId, task.signal, () =>
+            runSideRequest(conn?.simpleFollowup,task.signal,()=>runLLM(finalPrompt, conn, { signal: task.signal })));
         task.throwIfStopped();
         return text;
     } finally {
@@ -915,7 +942,8 @@ async function executeQueuedSidePromptJob(job, context) {
         throw new Error('Side prompt job snapshot is incomplete.');
     }
     context.setState('generating', { detail: tpl.name || 'Side Prompt' });
-    let text = await runCollectionSide(job.parentJobId, context.signal, () => runLLM(payload.finalPrompt, payload.conn, { signal: context.signal }));
+    let text = await runCollectionSide(job.parentJobId, context.signal, () =>
+        runSideRequest(payload.conn?.simpleFollowup,context.signal,()=>runLLM(payload.finalPrompt, payload.conn, { signal: context.signal })));
     context.throwIfCancelled();
     if (!ensureSidePromptTextNotBlank(text, tpl, payload.trigger || 'queued')) {
         throw new Error('Blank side prompt response');
@@ -1285,6 +1313,19 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
             }));
         }
 
+        if(simple && options.simpleRecovery){
+            runItems=runItems.flatMap(item=>{
+                const recovery=options.simpleRecovery[item.tpl.archiveLoreBuiltin.id];
+                if(!recovery)return options.recoveryOnly?[]:[item];
+                const current=options.recoveryOnly?[]:compiledScene.messages;
+                if(!recovery.messages.length)return [{...item,recovery}];
+                const messages=[...new Map([...recovery.messages,...current].map(m=>[m.id,m])).values()].sort((a,b)=>a.id-b.id);
+                const metadata={...compiledScene.metadata,sourceMode:'selection',messageCount:messages.length,
+                    // Keep rollback tied to this collection, not all recovered history.
+                    ...(options.recoveryOnly?{sceneStart:recovery.start,sceneEnd:recovery.end}:{})};
+                return [{...item,recovery,compiledScene:{...compiledScene,metadata,messages}}];
+            });
+        }
         runItems = filterSidePromptsForCollection(runItems || [], options.collectionChunk);
         if (runItems.length === 0) return;
 
@@ -1324,6 +1365,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                         tpl,
                         loreData: lore.data,
                         compiledScene: itemScene,
+                        recovery:runItem.recovery,
                         chatRef: options.chatRef || null,
                         defaultOverrides,
                         fallbackKinds: ['plotpoints', 'scoreboard'],
@@ -1393,6 +1435,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                         tpl,
                         loreData: lore.data,
                         compiledScene: itemScene,
+                        recovery:runItem.recovery,
                         chatRef: options.chatRef || null,
                         defaultOverrides,
                         fallbackKinds: ['plotpoints', 'scoreboard'],

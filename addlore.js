@@ -1,3 +1,4 @@
+import {acknowledge} from './lore-followup-recovery.js';
 import { simpleSettings } from './lore-simple-mode.js';
 import { archiveToast as toastr } from './lore-scoped-toast.js';
 import { EVENT_FIELD } from './lore-recent-events.js';
@@ -58,6 +59,7 @@ function applySidePromptHistory(data, title, history, entry, createEntry) {
     if (typeof history.expectedPriorContent === 'string' && String(resolved.latest?.content || '') !== history.expectedPriorContent) {
         throw new Error('사이드 생성 요청 이후 기존 내용이 변경되었습니다. 최신 기록을 보존했으니 다시 실행해 주세요.');
     }
+    if(history.followup)acknowledge(data,history.followup.id,history.followup.keys);
     const group = resolved.versions[0]?.group || history.group;
     const stamp = (target, sequence) => {
         target[SIDE_PROMPT_HISTORY_KEY] = { version: 1, templateKey: history.templateKey, chatKey: history.chatKey,

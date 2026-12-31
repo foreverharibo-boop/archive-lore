@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {matchesAnchor,matchesSelection,retryableFollowup} from './lore-followup-recovery.js';
 import { entryId, estimateTokens, isCore, matchesRange, parseJson } from './lore-core.js';
 import { normalizeStoryDate } from './lore-date-collection.js';
 import { compactState, compactStateText, COMPACT_STATE_INSTRUCTION } from './lore-state-compact.js';
@@ -71,7 +72,7 @@ export function createStateManager(host) {
         restored.set(ctx.metadata,work);
         await work;
     }
-    async function save(ctx,next) {
+    async function save(ctx,next,keys) {
         ctx.check();
         if(ctx.detached && host.persistDetached){
             await host.persistDetached(ctx,next);
@@ -94,7 +95,7 @@ export function createStateManager(host) {
         if (old && old.version!==1) throw Error('이 상태 인덱스는 다른 데이터 버전을 사용하고 있어요.');
         saving=true;
         ctx.metadata[STATE_KEY] = next;
-        try { await ctx.save(old); }
+        try { await ctx.save(old,keys); }
         catch (error) {
             if (ctx.metadata[STATE_KEY] === next) {
                 if (old === undefined) delete ctx.metadata[STATE_KEY];
@@ -144,13 +145,13 @@ export function createStateManager(host) {
         const states=candidatesForRecall.filter(isVerifiedState);
         return {doc,states,preview,reviewCount:candidatesForRecall.length-states.length,books:rows};
     }
-    function inputsFor(rows,ctx,{range,ids,book,messageIds,sourceBudget}={}) {
+    function inputsFor(rows,ctx,{range,ids,book,messageIds,sourceBudget,simpleBatch}={}) {
         const inputs = [];
         let ordinal=0;
         for (const [id,entry] of rows) {
             const [name,uid] = JSON.parse(id);
             if ((book && name!==book) || (ids && !ids.has(uid)) || !entry.content?.trim())continue;
-            if(range && (isCore(entry) || entry.archiveLoreCompression || entry.archiveLoreSummary || entry.ARCHIVE_LORE_sidePromptHistory))continue;
+            if(range && ((isCore(entry) && !(simpleBatch && entry.archiveLoreMemory)) || entry.archiveLoreOverallCore || entry.archiveLoreCompression || entry.archiveLoreSummary || entry.ARCHIVE_LORE_sidePromptHistory))continue;
             const owner=entry.archiveLoreRecentEvents?.key;
             const sameChat = (!owner || owner===ctx.key || entry.archiveLoreRecentEvents.events?.some(event=>matchesRange(event,ctx.messages))) &&
                 (entry.archiveLore?.source ? matchesRange(entry.archiveLore.source,ctx.messages) : String(entry.ARCHIVE_LORE_chatId || '')===String(ctx.chatId));
@@ -201,7 +202,11 @@ export function createStateManager(host) {
         const ctx=detached?{...live,detached:true,messages:structuredClone(live.messages),
             books:options.book?[options.book]:host.books(),metadata:{[STATE_KEY]:live.metadata[STATE_KEY],
                 ArchiveLore:structuredClone(live.metadata.ArchiveLore)},check:()=>{}}:live;
-        const request=detached?host.snapshotAsk():host.ask;
+        const simple=!!(options.range && options.simpleBatch);
+        const recovery=simple?options.recovery || []:[];
+        const receiptKeys=recovery.map(row=>row.key);
+        const request=detached?host.snapshotAsk():(simple && options.request) || host.ask;
+        let partial=null;
         const controller = new AbortController();
         active = controller;
         background=detached;
@@ -224,7 +229,20 @@ export function createStateManager(host) {
             const outputBudget=Math.min(5500,Math.floor(threshold*.3));
             const payloadBudget=threshold-outputBudget-promptTokens;
             if(payloadBudget<350)throw Error('토큰 경고 임계값이 상태 분석 프롬프트보다 낮아요.');
-            const inputs = inputsFor(rows,ctx,{...options,sourceBudget:Math.min(3000,payloadBudget-220)});
+            const sourceBudget=Math.min(3000,payloadBudget-220);
+            // Recreate the exact prefix and message selection for each saved
+            // chunk. Later same-date appends must not change processed keys.
+            const inputs=recovery.length?recovery.flatMap(row=>{
+                if(!matchesSelection(row,ctx.messages))throw Error('갱신할 대화가 변경됐어요.');
+                const selected=new Map();
+                for(const anchor of row.anchors){
+                    const id=entryId(options.book,anchor.uid),entry=rows.get(id);
+                    if(!matchesAnchor(entry,anchor))throw Error('갱신할 기억의 원본이 변경됐어요.');
+                    selected.set(id,{...entry,content:entry.content.slice(0,anchor.length),ARCHIVE_LORE_collectedAt:anchor.at});
+                }
+                return inputsFor(selected,ctx,{book:options.book,range:row,sourceBudget,simpleBatch:true,
+                    messageIds:new Set(row.messages.map(m=>m.id))});
+            }):inputsFor(rows,ctx,{...options,sourceBudget});
             check();
             const rebuild = options.rebuild || saved?.rebuild === true;
             const taskMode={rebuild,stage,...(personOnly?{personOnly}:{}),...(findMissing?{findMissing}:{})};
@@ -240,6 +258,7 @@ export function createStateManager(host) {
             const pending = inputs.filter(input=>findMissing
                 ? !reviewed.has(input.evidence.key) : !done.has(input.evidence.key));
             if(!pending.length && !saved && !rebuild) {
+                if(receiptKeys.length)await save(ctx,original,receiptKeys);
                 update(0,0);
                 return 0;
             }
@@ -248,6 +267,17 @@ export function createStateManager(host) {
             // split-and-retry path still handles malformed/truncated responses.
             const batchBudget=Math.min(options.range && options.simpleBatch ? 6000 : 3000,payloadBudget-45);
             let completed=0, batchLimit=4, retrySingle=false;
+            const retried=new Set();
+            if(simple)partial=async()=>{
+                check();
+                const added=doc.processed.slice(base.processed.length);
+                if(!added.length)return original;
+                const fresh=await loadBooks(ctx,names);
+                check();
+                if(added.some(e=>!validEvidence(e,ctx.messages,fresh) ||
+                    !matchesRange(e.source,ctx.messages)))return original;
+                return {...doc,task:original.task};
+            };
             for (let cursor=0;cursor<pending.length;) {
                 check();
                 const start=cursor;
@@ -285,10 +315,30 @@ export function createStateManager(host) {
                         for(const evidence of result.processed)reviewed.add(evidence.key);
                         const processedKeys=new Set(doc.processed.map(e=>e.key));
                         doc={...doc,changes:result.changes,processed:[...doc.processed,...result.processed.filter(e=>!processedKeys.has(e.key))]};
-                    }else doc=applyStateResponse(doc,response,batch,{indexedOnly:true,personOnly:true});
+                    }else {
+                        doc=applyStateResponse(doc,response,batch,{indexedOnly:true,personOnly:true});
+                        if(simple){
+                            const accepted=new Set(doc.processed.slice(-batch.length).map(e=>e.key));
+                            const missing=batch.filter(input=>!accepted.has(input.evidence.key) && !retried.has(input));
+                            if(missing.length){
+                                missing.forEach(input=>retried.add(input));
+                                const retry={known:payload.known,sources:missing.map(({title,text,date},source)=>({source,title,text,date}))};
+                                const answer=await request(prompt+'\nUse only exact verbatim quotes from the numbered sources. Return JSON only.',retry,controller.signal,outputBudget);
+                                check();
+                                doc=applyStateResponse(doc,answer,missing,{indexedOnly:true,personOnly:true});
+                            }
+                        }
+                    }
                 }catch(error){
                     check();
+                    if(simple && batch.some(input=>retried.has(input)))throw error;
+                    if(simple && retryableFollowup(error)){
+                        batch.forEach(input=>retried.add(input));
+                        cursor=start;
+                        continue;
+                    }
                     if(!['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','STATE_RESPONSE_SHAPE'].includes(error.code))throw error;
+                    if(simple)batch.forEach(input=>retried.add(input));
                     if(batch.length===1 && retrySingle){
                         const detail=error.code==='OUTPUT_TRUNCATED'?'AI 응답이 출력 한도에서 잘렸어요.':'AI가 상태 분석용 JSON 형식으로 응답하지 않았어요.';
                         const resume=completed || saved?' 확인된 구간은 저장했어요. 중단된 작업 이어하기로 남은 구간을 다시 분석할 수 있어요.':' 첫 구간을 읽지 못했어요.';
@@ -307,9 +357,11 @@ export function createStateManager(host) {
                 }
             }
             check();
+            partial=null;
             const fresh = await loadBooks(ctx,names);
+            check();
             const keys = new Set(inputs.map(input=>input.evidence.key));
-            if (doc.processed.some(e=>keys.has(e.key) && !validEvidence(e,ctx.messages,fresh))) throw Error('분석 중 원본이 바뀌었어요. 다시 확인해 주세요.');
+            if (doc.processed.some(e=>keys.has(e.key) && (!validEvidence(e,ctx.messages,fresh) || (simple && !matchesRange(e.source,ctx.messages))))) throw Error('분석 중 원본이 바뀌었어요. 다시 확인해 주세요.');
             const overrides = rebuild ? Object.fromEntries(Object.entries(original.overrides).filter(([id])=>doc.changes.some(change=>change.id===id))) : original.overrides;
             const completedKeys=new Set(doc.processed.map(e=>e.key));
             const unresolved=pending.filter(input=>findMissing
@@ -340,11 +392,18 @@ export function createStateManager(host) {
             const archivedOverrides=Object.fromEntries(archived.filter(change=>Object.hasOwn(original.overrides,change.id))
                 .map(change=>[change.id,original.overrides[change.id]]));
             await save(ctx,{...doc,changes:[...archived,...doc.changes],enabled:original.enabled,
-                overrides:{...archivedOverrides,...overrides},task:null,error});
+                overrides:{...archivedOverrides,...overrides},task:simple?original.task:null,error},unresolved?undefined:receiptKeys);
+            if(simple && unresolved)throw Error(error);
             update(pending.length,pending.length);
             return pending.length;
         } catch (error) {
-            try { ctx.check(); if (error.name!=='AbortError') await save(ctx,{...readState(ctx.metadata),error:String(error.message).slice(0,500)}); }
+            try {
+                ctx.check();
+                if(error.name!=='AbortError' && !controller.signal.aborted && (!simple || partial)){
+                    const retained=partial?await partial():readState(ctx.metadata);
+                    await save(ctx,{...retained,error:String(error.message).slice(0,500)});
+                }
+            }
             catch (saveError) { console.warn('[Archive Lore] State Index checkpoint',saveError); }
             throw error;
         } finally {

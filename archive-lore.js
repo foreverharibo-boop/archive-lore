@@ -1,8 +1,9 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { convertLegacyData, archiveBook } from './lore-namespace.js';
-import { createBookStateManager } from './lore-book-state.js?v=simple-collection-0550';
+import {acknowledge} from './lore-followup-recovery.js';
+import { createBookStateManager } from './lore-book-state.js?v=simple-collection-0551';
 import { createLegacyStateReader } from './lore-state-legacy.js';
-import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt, overallCoreResponseLimit } from './lore-overall-core.js';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt, overallCoreResponseLimit } from './lore-overall-core.js?v=simple-collection-0551';
 import { createCoreEvidenceUpgrade } from './lore-overall-core-evidence.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
@@ -78,9 +79,10 @@ function chatContext() {
 function chatSettings() { return getContext().chatMetadata?.[NS] || {}; }
 function stateProfile(){
     const native=extension_settings.ArchiveLore;
+    const inherited=native?.profiles?.[native.defaultProfile ?? 0]?.archiveLoreConnectionProfileId;
     return native?.moduleSettings?.archiveLoreSimple?.enabled
-        ? native.moduleSettings.archiveLoreSimple.connectionId
-        : native?.profiles?.[native.defaultProfile]?.archiveLoreConnectionProfileId || settings().profile;
+        ? native.moduleSettings.archiveLoreSimple.connectionId || inherited
+        : inherited || settings().profile;
 }
 function snapshotStateAsk(){
     const c=getContext(),connectionManager=structuredClone(c.extensionSettings?.connectionManager || {});
@@ -107,7 +109,7 @@ async function readOverallCore(){
     const entry=overallCoreEntry(entries,context);
     return entry?materializeOverallCore(entry,entries,context)?.content || '':'';
 }
-async function updateOverallCore(book=target(),ids){
+async function updateOverallCore(book=target(),ids,{keys=[],request:collectionRequest}={}){
     const origin=overallCoreContext(book);
     if(!origin.key || !book)throw Error('전체 코어를 저장할 채팅과 로어북을 먼저 연결해 주세요.');
     if(coreJobs.has(book))throw Error('이 로어북의 전체 코어를 갱신 중이에요.');
@@ -115,17 +117,36 @@ async function updateOverallCore(book=target(),ids){
     const simple=extension_settings.ArchiveLore?.moduleSettings?.archiveLoreSimple?.enabled===true;
     coreJobs.add(book);
     try{
-        const request=snapshotStateAsk();
+        const request=collectionRequest || snapshotStateAsk();
         const prompt=overallCorePrompt();
         const moduleSettings=simpleSettings(extension_settings.ArchiveLore)?.moduleSettings;
         const threshold=moduleSettings?.tokenWarningThreshold;
         const maxResponseTokens=overallCoreResponseLimit(moduleSettings?.maxTokens,oai_settings?.openai_max_tokens);
         await coreEvidence.ensure(book);
         task.throwIfStopped();
-        const entries=Object.values((await loadBook(book)).entries);
-        const draft=await draftOverallCore({entries,context:origin,request,threshold,maxResponseTokens,entryIds:ids,prompt,signal:task.signal});
+        const source=await loadBook(book),entries=Object.values(source.entries);
+        const pending=data=>keys.length?(data.archiveLorePendingFollowups || []).filter(r=>keys.includes(r.key) && r.tasks.includes('core')):[];
+        const checkpoint=pending(source).find(row=>row.coreDraft)?.coreDraft;
+        const onPartial=keys.length?draft=>globalThis.archiveLoreMemoryBooks.writeLane(book,async()=>{
+            const data=await loadBook(book),row=pending(data).at(-1);
+            task.throwIfStopped();
+            if(!row)return;
+            for(const item of pending(data))delete item.coreDraft;
+            row.coreDraft=draft;
+            await saveBook(book,data);
+        }):null;
+        const draft=await draftOverallCore({entries,context:origin,request,threshold,maxResponseTokens,entryIds:ids,prompt,
+            signal:task.signal,simple:simple && !!ids,checkpoint,onPartial});
         task.throwIfStopped();
-        if(!draft)return false;
+        if(!draft){
+            if(keys.length)await globalThis.archiveLoreMemoryBooks.writeLane(book,async()=>{
+                const data=await loadBook(book);
+                task.throwIfStopped();
+                acknowledge(data,'core',keys);
+                await saveBook(book,data);
+            });
+            return false;
+        }
         if(!ids){
             const root=document.createElement('section'),title=document.createElement('h3'),text=document.createElement('p');
             title.textContent='전체 코어 초안';
@@ -139,6 +160,7 @@ async function updateOverallCore(book=target(),ids){
             const data=await loadBook(book);
             task.throwIfStopped();
             applyOverallCore(data,origin,draft,current=>createWorldInfoEntry('',current),{simple});
+            acknowledge(data,'core',keys);
             await saveBook(book,data);
         });
         if(chatContext().key===origin.key){controller.clearRecall();backgroundRecall.cancel();}

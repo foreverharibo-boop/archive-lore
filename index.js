@@ -1,3 +1,4 @@
+import {stageFollowups,pendingFor,sideRecovery} from './lore-followup-recovery.js';
 import { runCollectionFollowups } from './lore-collection-followups.js';
 import { simpleMode, simpleSettings, SIMPLE_CONSOLIDATION_ENTRY_SETTINGS } from './lore-simple-mode.js';
 import { createSimpleHome, createSimpleToggle } from './lore-simple-ui.js';
@@ -97,7 +98,7 @@ import {
   generateSidePromptFromSnapshot,
   isSidePromptEntryTitle,
   prepareSidePromptRegenerationRun,
-  runAfterMemory,
+  runAfterMemory, createSimpleFollowupRequest,
   runSidePrompt,
   runSidePromptSet,
 } from "./sidePrompts.js";
@@ -694,9 +695,63 @@ function validateSceneMemoryRange(startId, endId) {
 async function collectNextArchiveLore() {
   if (isMemoryProcessing()) throw new Error('진행 중인 수집이 끝난 뒤 다시 눌러 주세요.');
   const range=nextCollectionRange(getSceneMarkers(),chat.length);
+  if (!range.count && simpleMode(initializeSettings()).enabled && await recoverSimpleFollowups()) return true;
   if (!range.count) { toastr.info('새로 수집할 메시지가 없습니다.','Archive Lore'); return false; }
   if (simpleMode(initializeSettings()).enabled) return collectArchiveDates({start:range.start,end:range.end,ranges:planDateCollection(chat,range.start,range.end,{mergeUndatedOpening:true}),autoSplit:true});
   return runSceneMemoryRange(range.start,range.end);
+}
+
+function compilePendingMessages(indices) {
+  return compileScene(createSceneRequest(indices[0],indices.at(-1)),{includeHiddenMessages:true,messageIndices:indices});
+}
+
+// A second click can finish a saved collection even without new dialogue.
+// Never re-enter memory generation, move markers, or hide messages here.
+async function recoverSimpleFollowups() {
+  const book=getCurrentCanonicalLorebookName(), origin=captureMemoryOriginSnapshot(), source=chat;
+  if(!book || !origin.chatKey || guardPendingProgress())return false;
+  const task=createStmbInFlightTask('ArchiveFollowups');
+  archiveDateCollection={task,book};
+  try {
+    const data=await loadWorldInfo(book);
+    const check=()=>{
+      task.throwIfStopped();
+      if(source!==chat || origin.chatKey!==getStmbChatKeySafe() || book!==getCurrentCanonicalLorebookName())
+        throw Error('채팅 또는 로어북이 바뀌어 갱신을 중단했어요.');
+    };
+    check();
+    if(!data?.entries)return false;
+    const rows=pendingFor(data,book,origin.chatKey,chat);
+    if(!rows.length)return false;
+    const {profileSettings,settings}=await showAndGetMemorySettings({}, {name:book,data});
+    check();
+    const mode=simpleMode(settings);
+    if(!mode.enabled)return false;
+    const valid=pendingFor(data,book,origin.chatKey,chat);
+    const state=valid.filter(r=>r.tasks.includes('state') && data.archiveLoreStateIndex?.enabled!==false);
+    const core=valid.filter(r=>r.tasks.includes('core'));
+    const sides=sideRecovery(valid,mode.sides,null,compilePendingMessages);
+    const ids=items=>items.flatMap(row=>row.anchors.map(a=>a.uid));
+    if(!state.length && !core.length && !Object.keys(sides).length)return false;
+    const request=createSimpleFollowupRequest(profileSettings);
+    const parentJobId='recover-'+Date.now();
+    await runCollectionFollowups(parentJobId,
+      async()=>{if(state.length)await updateStateAfterCollection({entryIds:ids(state)},book,
+        {sceneStart:state[0].start,sceneEnd:state.at(-1).end},{messages:[]},true,state,request);},
+      async()=>{if(core.length && globalThis.archiveLoreOverallCore?.automatic())
+        await updateOverallCoreAfterCollection(book,ids(core),settings,core,request);},
+      async()=>{
+        const first=Object.values(sides)[0];
+        if(!first)return;
+        const scene=compilePendingMessages(first.messages.map(m=>m.id));
+        await runAfterMemory(scene,profileSettings,{...origin,settings,lorebookName:book,
+          parentJobId,simpleRecovery:sides,recoveryOnly:true});
+      });
+    return true;
+  } finally {
+    task.finish(); archiveDateCollection=null;
+    refreshCollectionStatus(); notifyCollectionCompletion();
+  }
 }
 
 async function runSceneMemoryRange(startId, endId, options = {}) {
@@ -769,7 +824,7 @@ async function collectArchiveDates({ start, end, ranges, onProgress, autoSplit =
   }
 }
 
-async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings,sceneData,dateCollection,automaticGroupAddOptions}) {
+async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings,sceneData,compiledScene,dateCollection,automaticGroupAddOptions}) {
   const memories = memoryResult.dateMemories;
   if (!Array.isArray(memories) || memories.length !== dateCollection.ranges.length)
     throw Error('날짜별 결과가 모두 준비되지 않아 저장하지 않았습니다.');
@@ -813,7 +868,13 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
     if (splitBatch) for (const entry of Object.values(primary.entries)) {
       if (entry.ARCHIVE_LORE_dateCollection?.id === splitBatch.id && !entry[SIMPLE_DATE_MEMORY]) entry.ARCHIVE_LORE_dateCollection = {...batchMetadata};
     }
-    if (appendByDate) finishSimpleDateBatch(primary,batchMetadata);
+    if (appendByDate) {
+      finishSimpleDateBatch(primary,batchMetadata);
+      dateCollection.followups=stageFollowups(primary,states[0].originalData,{
+        book:lorebookValidation.name,chatKey:getStmbChatKeySafe(),chat,batch:splitBatch,
+        scene:compiledScene,ids:savedEntryIds,sides:simpleMode(settings).sides,
+      });
+    }
     dateCollection.onProgress?.({phase:'saving',total:memories.length});
     // All entries are staged before the first write; one checked save per book.
     // Reuse the existing optimistic checks and compensating multi-book writer.
@@ -3714,7 +3775,7 @@ async function executeMemoryGeneration(
     const copyTargets = [];
 
     const addResult = effectiveSettings.dateCollection
-      ? await saveArchiveDateMemories({memoryResult:finalMemoryResult,lorebookValidation,settings,sceneData,
+      ? await saveArchiveDateMemories({memoryResult:finalMemoryResult,lorebookValidation,settings,sceneData,compiledScene,
           dateCollection:effectiveSettings.dateCollection,automaticGroupAddOptions,
 })
       : await withStmbWriteLane({type:'lorebook',name:lorebookValidation.name},async()=>{
@@ -3754,20 +3815,25 @@ async function executeMemoryGeneration(
       dateCollection.assertCurrent();
     }
     const simpleBatch = !!dateCollection?.batch.autoSplit && simpleMode(settings).enabled;
+    const rows=dateCollection?.followups || [];
+    const request=simpleBatch?createSimpleFollowupRequest(profileSettings):null;
     const updateState = async () => {
       if ((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && savedMemoryChat === chat && getStmbChatKeySafe() === memoryOriginSnapshot.chatKey) {
-        await updateStateAfterCollection(addResult,lorebookValidation.name,sceneData,compiledScene,simpleBatch);
+        await updateStateAfterCollection(addResult,lorebookValidation.name,sceneData,compiledScene,simpleBatch,
+          rows.filter(row=>row.tasks.includes('state') && (row===rows.at(-1) || dateCollection.batch.number===1 && row.batch!==dateCollection.batch.id)),request);
       }
     };
     const updateCore = async () => {
       if(globalThis.archiveLoreOverallCore?.automatic() && savedMemoryChat===chat && getStmbChatKeySafe()===memoryOriginSnapshot.chatKey &&
           (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast)){
         await updateOverallCoreAfterCollection(lorebookValidation.name,dateCollection?.batch.autoSplit
-          ? dateCollection.batch.savedEntryIds : addResult.entryIds || [addResult.entryId],settings);
+          ? dateCollection.batch.savedEntryIds : addResult.entryIds || [addResult.entryId],settings,
+          rows.filter(row=>row.tasks.includes('core')),request);
       }
     };
     const updateSides = async () => {
       try {
+        if(simpleBatch && (savedMemoryChat!==chat || getStmbChatKeySafe()!==memoryOriginSnapshot.chatKey))return;
         const connDbg =
           profileSettings?.effectiveConnection ||
           profileSettings?.connection ||
@@ -3779,6 +3845,7 @@ async function executeMemoryGeneration(
         });
         if (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast) await runAfterMemory(
           dateCollection?.batch.autoSplit ? dateCollection.batch.sideScene : compiledScene, profileSettings, {
+          simpleRecovery:simpleBatch?sideRecovery(rows,simpleMode(settings).sides,dateCollection.batch.id,compilePendingMessages):null,
           collectionChunk: effectiveSettings.collectionChunk,
           parentJobId:collectionReceipt?.id || '',
           onSummary:summary=>{if(collectionReceipt)collectionReceipt.side=summary;},
@@ -4194,21 +4261,24 @@ async function completeQueuedMemoryPostSave({
   }
 }
 
-async function updateStateAfterCollection(result,book,scene,compiled,simpleBatch=false) {
+async function updateStateAfterCollection(result,book,scene,compiled,simpleBatch=false,recovery=[],request=null) {
   const manager=globalThis.archiveLoreStateIndex;
   const ids=new Set((result.entryIds || [result.entryId]).filter(id=>id!=null).map(String));
   if((!manager?.bookScoped && !manager?.enabled()) || !ids.size)return;
   try {
-    await manager.run({book,ids,simpleBatch,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
+    await manager.run({book,ids,simpleBatch,recovery,request,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
   } catch(error) {
-    if(error.name!=='AbortError')toastr.warning('기억을 저장했지만 상태 인덱스를 갱신하지 못했어요. 관리 화면에서 누락된 상태를 갱신해 주세요.','Archive Lore');
+    try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'저장 후 상태 인덱스 갱신',book},error); } catch {}
+    if(error.name!=='AbortError')toastr.warning(simpleBatch
+      ? '기억은 저장했지만 상태 인덱스 일부를 갱신하지 못했어요. 다음 수집 때 남은 구간을 다시 확인해요.'
+      : '기억을 저장했지만 상태 인덱스를 갱신하지 못했어요. 관리 화면에서 누락된 상태를 갱신해 주세요.','Archive Lore');
   }
 }
-async function updateOverallCoreAfterCollection(book,entryIds,settings){
+async function updateOverallCoreAfterCollection(book,entryIds,settings,recovery=[],request=null){
   const core=globalThis.archiveLoreOverallCore;
   const ids=new Set([...entryIds].filter(id=>id!=null).map(String));
   if(!ids.size)return;
-  try{await core.update(book,ids);}
+  try{await core.update(book,ids,{keys:recovery.map(row=>row.key),request});}
   catch(error){
     try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'저장 후 전체 코어 갱신',book},error); } catch {}
     if(error.name!=='AbortError')toastr.warning(simpleMode(settings).enabled

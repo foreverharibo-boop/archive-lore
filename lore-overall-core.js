@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {retryableFollowup} from './lore-followup-recovery.js';
+import {sha256Bytes} from './lore-sha256.js';
 import { NS, entryAvailable, estimateTokens, matchesRange, parseJson, sourceRange } from './lore-core.js';
 import { getRollbackEntryRange } from './memoryRollback.js';
 import {coreBodyDigest,legacyCoreFingerprint as fingerprint,coreReferenceMatches,coreSource} from './lore-overall-core-evidence.js';
@@ -97,7 +99,7 @@ const FORMAT=`Use the previous outline and saved memory summaries as evidence on
 const RETRY=`The previous response could not be accepted. Regenerate this batch from the same evidence. Return exactly one JSON object with a nonempty "outline" string. Aim for ${OVERALL_CORE_TARGET_TOKENS} tokens, never exceed ${OVERALL_CORE_MAX_TOKENS} tokens, preserving causes, consequential choices, outcomes, important changes and current direction. Keep attribution and uncertainty; do not invent motives. Merge details instead of cutting sentences. Do not add explanations or other fields.`;
 const RETRYABLE=new Set(['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','CORE_EMPTY','CORE_TOO_LONG']);
 
-async function requestOutline(request,system,payload,signal,outputBudget){
+async function requestOutline(request,system,payload,signal,outputBudget,simple){
     for(let attempt=0;attempt<2;attempt++){
         signal?.throwIfAborted();
         try {
@@ -112,7 +114,10 @@ async function requestOutline(request,system,payload,signal,outputBudget){
             return outline;
         } catch(error){
             signal?.throwIfAborted();
-            if(!RETRYABLE.has(error.code))throw error;
+            if(!RETRYABLE.has(error.code)){
+                if(!attempt && simple && retryableFollowup(error))continue;
+                throw error;
+            }
             if(attempt)throw Object.assign(Error(error.message+' 기존 코어는 보존했어요.',{cause:error}),{code:error.code});
         }
     }
@@ -230,7 +235,7 @@ function memoryEntries(entries,context){
     });
 }
 
-export async function draftOverallCore({entries,context,request,signal,threshold=30000,maxResponseTokens=4000,entryIds,prompt=OVERALL_CORE_PROMPT}){
+export async function draftOverallCore({entries,context,request,signal,threshold=30000,maxResponseTokens=4000,entryIds,prompt=OVERALL_CORE_PROMPT,simple=false,checkpoint,onPartial}){
     const system=resolveOverallCorePrompt(prompt)+'\n\n'+FORMAT;
     const existingEntry=overallCoreEntry(entries,context),existing=existingEntry?.archiveLoreOverallCore;
     const byUid=new Map(entries.map(item=>[String(item.uid),item]));
@@ -262,14 +267,35 @@ export async function draftOverallCore({entries,context,request,signal,threshold
         for(let start=0;start<addition.length;start+=chars)pieces.push({title,text:addition.slice(start,start+chars)});
         refs.set(ref.uid,ref);
     }
-    for(let cursor=0;cursor<pieces.length;){
+    // A failed later batch may resume only against the identical input
+    // prefix, prompt and prior outline. Never publish a partial outline.
+    const proof=count=>sha256Bytes(new TextEncoder().encode(JSON.stringify([
+        context.book,context.key,system,prior?.outline || '',pieces.slice(0,count),
+    ])));
+    let done=0;
+    if(simple && Number.isInteger(checkpoint?.count) && checkpoint.count>0 && checkpoint.count<pieces.length &&
+        typeof checkpoint.outline==='string' && checkpoint.outline.trim() && estimateTokens(checkpoint.outline)<=OVERALL_CORE_MAX_TOKENS &&
+        proof(checkpoint.count)===checkpoint.proof){
+        done=checkpoint.count;
+        outline=checkpoint.outline;
+    }
+    for(let cursor=done;cursor<pieces.length;){
         signal?.throwIfAborted();
         const memories=[];
         while(cursor<pieces.length &&
             estimateTokens(JSON.stringify({previousOutline:outline,memories:[...memories,pieces[cursor]]}))<=payloadBudget)
             memories.push(pieces[cursor++]);
         if(!memories.length)throw Error('전체 코어의 입력 예산을 초과했어요.');
-        outline=await requestOutline(request,system,{previousOutline:outline,memories},signal,outputBudget);
+        try {
+            outline=await requestOutline(request,system,{previousOutline:outline,memories},signal,outputBudget,simple);
+            done=cursor;
+        } catch(error){
+            if(simple && done && onPartial && !signal?.aborted && error.name!=='AbortError'){
+                try {await onPartial({count:done,outline,proof:proof(done)});}
+                catch(saveError){console.warn('[Archive Lore] Core checkpoint',saveError);}
+            }
+            throw error;
+        }
     }
     return {expected:existing || null,expectedContent:existingEntry?.content ?? null,outline,refs:[...refs.values()]};
 }

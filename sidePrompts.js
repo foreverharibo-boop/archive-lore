@@ -1,3 +1,4 @@
+import { runCollectionSide } from './lore-collection-followups.js';
 import { simpleMode, simpleSettings, simpleSideItems } from './lore-simple-mode.js';
 import { isRetiredSideIntervalRun } from './lore-retired-side-interval.js';
 import { isArchiveSideRecordFormat, sideRecordChatTarget, sidePresetInstructions } from './lore-side-presets.js';
@@ -710,11 +711,11 @@ export async function generateSidePromptFromSnapshot({ snapshot, compiledScene, 
     return { content: prepared.conn?.sideWriteMode === 'append' ? String(content) : String(content).trim(), template: prepared.template };
 }
 
-async function runSidePromptAttempt({ taskLabel, finalPrompt, conn, runEpoch }) {
+async function runSidePromptAttempt({ taskLabel, finalPrompt, conn, runEpoch, parentJobId }) {
     throwIfStmbStopped(runEpoch);
     const task = createStmbInFlightTask(taskLabel);
     try {
-        const text = await runLLM(finalPrompt, conn, { signal: task.signal });
+        const text = await runCollectionSide(parentJobId, task.signal, () => runLLM(finalPrompt, conn, { signal: task.signal }));
         task.throwIfStopped();
         return text;
     } finally {
@@ -914,7 +915,7 @@ async function executeQueuedSidePromptJob(job, context) {
         throw new Error('Side prompt job snapshot is incomplete.');
     }
     context.setState('generating', { detail: tpl.name || 'Side Prompt' });
-    let text = await runLLM(payload.finalPrompt, payload.conn, { signal: context.signal });
+    let text = await runCollectionSide(job.parentJobId, context.signal, () => runLLM(payload.finalPrompt, payload.conn, { signal: context.signal }));
     context.throwIfCancelled();
     if (!ensureSidePromptTextNotBlank(text, tpl, payload.trigger || 'queued')) {
         throw new Error('Blank side prompt response');
@@ -1405,6 +1406,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                         model: prepared.conn.model,
                     });
                     const text = await runSidePromptAttempt({
+                        parentJobId: options.parentJobId,
                         taskLabel: `SidePrompt:onAfterMemory:${tpl?.key || tpl?.name || 'unknown'}`,
                         finalPrompt: prepared.finalPrompt,
                         conn: prepared.conn,

@@ -243,6 +243,10 @@ export function createStateManager(host) {
                 update(0,0);
                 return 0;
             }
+            // Keep source boundaries and evidence keys stable. Only pack more
+            // existing fragments per automatic simple-mode request. The normal
+            // split-and-retry path still handles malformed/truncated responses.
+            const batchBudget=Math.min(options.range && options.simpleBatch ? 6000 : 3000,payloadBudget-45);
             let completed=0, batchLimit=4, retrySingle=false;
             for (let cursor=0;cursor<pending.length;) {
                 check();
@@ -252,7 +256,7 @@ export function createStateManager(host) {
                 let size=0;
                 while (cursor<pending.length && batch.length<batchLimit) {
                     const next=pending[cursor], tokens=estimateTokens(JSON.stringify({text:next.text,title:next.title,date:next.date,source:batch.length}));
-                    if (batch.length && size+tokens>Math.min(3000,payloadBudget-45)) break;
+                    if (batch.length && size+tokens>batchBudget) break;
                     cursor++; batch.push(next); size+=tokens;
                 }
                 const current=currentStates(doc,ctx.messages,undefined,ctx.key).filter(isPersonState);

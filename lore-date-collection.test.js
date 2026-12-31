@@ -1,3 +1,4 @@
+import { runCollectionFollowups, runCollectionSide } from './lore-collection-followups.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
@@ -73,7 +74,7 @@ function nativeHarness() {
  const settings={moduleSettings:{allowSceneOverlap:true},profiles:[]};
  const task={epoch:0,signal:new AbortController().signal,throwIfStopped(){if(task.stopped)throw Error('aborted');},finish(){}};
  const context={chatId:'chat',characterName:'Char',isGroupChat:false};
- const scope={lastFailureToast:null,
+ const scope={lastFailureToast:null,runCollectionFollowups,
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
    validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,clipCollectionDates,fitCollectionChunk,runCollectionChunks,isSplitCollectionChunk,
    simpleMode,SIMPLE_DATE_MEMORY,appendSimpleDateMemory,finishSimpleDateBatch,
@@ -106,7 +107,7 @@ function nativeHarness() {
    toastr:{info(message){const handle={message};notices.push(handle);return handle;},success(){assert.fail("Collection completion must use its receipt");},warning(){},clear(handle){assert(handle,"Never clear unrelated recovery/errors");cleared.push(handle);},error:m=>errors.push(m)},console:{debug(){},log(){},warn(){},error:(...e)=>errors.push(e.map(String).join(' '))},
  };
  vm.createContext(scope);
- for(const name of ['collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration','updateOverallCoreAfterCollection'])vm.runInContext(extract(name),scope);
+ for(const name of ['collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration','updateStateAfterCollection','updateOverallCoreAfterCollection'])vm.runInContext(extract(name),scope);
  return{scope,messages,saved,sides,markers,task,errors,counts,notices,cleared,receipts,readBook:()=>structuredClone(disk),run:()=>scope.collectArchiveDates({start:0,end:3,ranges:planDateCollection(messages,0,3)})};
 }
 test('native date batch saves each day, retains custom profiles, skips queueing, and sends all source messages to sides once',async()=>{
@@ -322,4 +323,56 @@ test('native working notices say split collection only for actual token-based sp
  const notices=split.notices.filter(n=>n.message.includes('나눠 수집 중'));
  assert.equal(notices.length,3);
  assert(notices[0].message.includes('1번째'));assert(notices[2].message.includes('3번째'));
+});
+
+const tick = () => new Promise(resolve=>setImmediate(resolve));
+test('simple collection overlaps only after the checkpoint and hides only after the direct follow-ups settle',async()=>{
+ const h=splitHarness({cost:1000}),started=[],release={};
+ let hidden=false;
+ function hold(name){
+  assert.deepEqual(h.checkpoints,[3]);
+  started.push(name);
+  return new Promise(resolve=>{release[name]=resolve;});
+ }
+ h.scope.archiveLoreStateIndex={bookScoped:true,run:({simpleBatch})=>{assert.equal(simpleBatch,true);return hold('state');}};
+ h.scope.archiveLoreOverallCore={automatic:()=>true,update:()=>hold('core')};
+ h.scope.runAfterMemory=(_scene,_profile,{parentJobId})=>Promise.all([1,2,3].map(n=>runCollectionSide(parentJobId,null,()=>hold('side'+n))));
+ h.scope.applySavedMemoryAutoHide=async()=>{hidden=true;};
+ const done=h.run();
+ await tick();
+ assert.deepEqual(started,['state','core','side1']);
+ release.core(); await tick(); assert.equal(started.at(-1),'side2');
+ release.side1(); await tick(); assert.equal(started.at(-1),'side3');
+ release.side2();release.side3();await tick();
+ assert.equal(hidden,false);assert.equal(h.receipts[0].complete,false);
+ release.state();await done;
+ assert.equal(hidden,true);assert.equal(h.receipts[0].complete,true);
+ assert.equal(h.counts.write,1);
+});
+test('advanced mode preserves serial execution, and a failed simple core never repeats a saved chunk',async()=>{
+ for(const simple of [false,true]){
+  const h=simple?splitHarness({cost:1000}):nativeHarness(),events=[];
+  h.scope.archiveLoreStateIndex={bookScoped:true,run:async()=>{events.push('state');await tick();events.push('state done');}};
+  h.scope.archiveLoreOverallCore={automatic:()=>true,update:async()=>{events.push('core');throw Error('invalid outline');}};
+  h.scope.runAfterMemory=async()=>{events.push('sides');};
+  await h.run();
+  assert.deepEqual(events,simple?['state','core','sides','state done']:['state','state done','core','sides']);
+  assert.equal(h.counts.write,1);assert.equal(h.counts.generate,1);assert.equal(h.markers.highestMemoryProcessed,3);
+ }
+});
+test('canceling a waiting side prevents a model call and lets the remaining queued job use the next slot',async()=>{
+ const id='queue',ctrl=new AbortController(),events=[];
+ let free,finish;
+ const a=new Promise(resolve=>{free=resolve;}),b=new Promise(resolve=>{finish=resolve;});
+ let jobs;
+ const done=runCollectionFollowups(id,()=>a,()=>b,async()=>{
+  jobs=[runCollectionSide(id,null,()=>b),
+   runCollectionSide(id,ctrl.signal,()=>events.push('cancelled')),
+   runCollectionSide(id,null,()=>events.push('last'))];
+ });
+ await tick();assert.deepEqual(events,[]);
+ ctrl.abort('archive-lore-job-cancel');
+ await assert.rejects(jobs[1],{name:'AbortError'});
+ free();await tick();assert.deepEqual(events,['last']);
+ finish();await Promise.all([done,jobs[0],jobs[2]]);
 });

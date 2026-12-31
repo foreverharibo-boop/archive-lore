@@ -1,6 +1,6 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { convertLegacyData, archiveBook } from './lore-namespace.js';
-import { createBookStateManager } from './lore-book-state.js';
+import { createBookStateManager } from './lore-book-state.js?v=simple-collection-0550';
 import { createLegacyStateReader } from './lore-state-legacy.js';
 import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt, overallCoreResponseLimit } from './lore-overall-core.js';
 import { createCoreEvidenceUpgrade } from './lore-overall-core-evidence.js';

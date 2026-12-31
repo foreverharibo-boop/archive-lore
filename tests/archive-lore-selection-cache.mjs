@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=new URL('../',import.meta.url),base='/scripts/extensions/third-party/archive-lore/';
 const read=name=>fs.readFile(new URL(name,root),'utf8');
-const sources=Object.fromEntries(await Promise.all(['archive-lore-fork.js','archive-lore.js','lore-controller.js','lore-api.js','lore-diagnostics.js','lore-generous-recall.js'].map(async name=>[name,await read(name)])));
+const sources=Object.fromEntries(await Promise.all(['archive-lore-fork.js','archive-lore.js','lore-book-state.js','lore-controller.js','lore-api.js','lore-diagnostics.js','lore-generous-recall.js'].map(async name=>[name,await read(name)])));
 const spec=(file,target)=>{
     const value=sources[file].match(new RegExp(`['"](\\./${target.replaceAll('.','\\.')}[^'"]*)['"]`))?.[1];
     assert(value,`${file} must import ${target}`);return value;
@@ -17,7 +17,9 @@ const edges={main:spec('archive-lore-fork.js','archive-lore.js'),controller:spec
     selector:spec('lore-controller.js','lore-generous-recall.js'),diagnostics:spec('archive-lore.js','lore-diagnostics.js'),
     audit:spec('lore-diagnostics.js','lore-recall-diagnostics.js'),api:spec('archive-lore.js','lore-api.js'),
     schema:spec('lore-api.js','lore-selection-output.js'),repair:spec('lore-generous-recall.js','lore-selection-repair.js')};
-for(const value of [manifest.js,...Object.values(edges)])assert.match(value,/\?v=selection-protocol-v2$/);
+const {main,...selectorEdges}=edges;
+for(const value of [manifest.js,main,spec('archive-lore-fork.js','index.build.js'),spec('archive-lore.js','lore-book-state.js'),spec('lore-book-state.js','lore-state-manager.js')])assert.match(value,/\?v=simple-collection-0550$/);
+for(const value of Object.values(selectorEdges))assert.match(value,/\?v=selection-protocol-v2$/);
 let phase='old';const requests=[];
 const server=http.createServer(async(req,res)=>{try{
     const url=new URL(req.url,'http://local'),file=url.pathname.slice(base.length);
@@ -28,7 +30,7 @@ const server=http.createServer(async(req,res)=>{try{
     if(file==='archive-lore-fork.js'){res.end(`export * from '${updated?edges.main:'./archive-lore.js?v=old'}';`);return;}
     if(file==='archive-lore.js'){
         // The previous fix only versioned this parent, leaving child URLs stable.
-        const fixed=url.searchParams.get('v')==='selection-protocol-v2';
+        const fixed=req.url===base+edges.main.slice(2);
         res.end(`export * from '${fixed?edges.controller:'./lore-controller.js'}';export {createDiagnostics} from '${fixed?edges.diagnostics:'./lore-diagnostics.js'}';`);return;
     }
     if(file==='lore-controller.js'){res.end(`export {parseGenerousSelections} from '${updated?edges.selector:'./lore-generous-recall.js'}';`);return;}

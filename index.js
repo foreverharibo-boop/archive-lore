@@ -1,3 +1,4 @@
+import { runCollectionFollowups } from './lore-collection-followups.js';
 import { simpleMode, simpleSettings, SIMPLE_CONSOLIDATION_ENTRY_SETTINGS } from './lore-simple-mode.js';
 import { createSimpleHome, createSimpleToggle } from './lore-simple-ui.js';
 import { createStatePanel } from './lore-state-ui.js';
@@ -3752,40 +3753,48 @@ async function executeMemoryGeneration(
       dateCollection.savedEnd = sceneData.sceneEnd;
       dateCollection.assertCurrent();
     }
-    if ((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && savedMemoryChat === chat && getStmbChatKeySafe() === memoryOriginSnapshot.chatKey) {
-      await updateStateAfterCollection(addResult,lorebookValidation.name,sceneData,compiledScene);
-    }
-    if(globalThis.archiveLoreOverallCore?.automatic() && savedMemoryChat===chat && getStmbChatKeySafe()===memoryOriginSnapshot.chatKey &&
-        (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast)){
-      await updateOverallCoreAfterCollection(lorebookValidation.name,dateCollection?.batch.autoSplit
-        ? dateCollection.batch.savedEntryIds : addResult.entryIds || [addResult.entryId],settings);
-    }
-    try {
-      const connDbg =
-        profileSettings?.effectiveConnection ||
-        profileSettings?.connection ||
-        {};
-      console.debug("ArchiveLore: Passing profile to runAfterMemory", {
-        api: connDbg.api,
-        model: connDbg.model,
-        temperature: connDbg.temperature,
-      });
-      if (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast) await runAfterMemory(
-        dateCollection?.batch.autoSplit ? dateCollection.batch.sideScene : compiledScene, profileSettings, {
-        collectionChunk: effectiveSettings.collectionChunk,
-        parentJobId:collectionReceipt?.id || '',
-        onSummary:summary=>{if(collectionReceipt)collectionReceipt.side=summary;},
-        chatRef: memoryOriginSnapshot.chatRef,
-        chatKey: memoryOriginSnapshot.chatKey,
-        lorebookName: lorebookValidation.name,
-        sceneContext: memoryOriginSnapshot.sceneContext,
-        sceneMarkers: dateCollection?.batch.autoSplit ? {...memoryOriginSnapshot.sceneMarkers,sceneStart:dateCollection.batch.start} : memoryOriginSnapshot.sceneMarkers,
-        settings,
-      });
-    } catch (e) {
-      if(collectionReceipt)collectionReceipt.side={updated:0,failed:1,failures:[{name:'사이드 작업',message:String(e?.message || e)}]};
-      console.warn("ArchiveLore: runAfterMemory failed:", e);
-    }
+    const simpleBatch = !!dateCollection?.batch.autoSplit && simpleMode(settings).enabled;
+    const updateState = async () => {
+      if ((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && savedMemoryChat === chat && getStmbChatKeySafe() === memoryOriginSnapshot.chatKey) {
+        await updateStateAfterCollection(addResult,lorebookValidation.name,sceneData,compiledScene,simpleBatch);
+      }
+    };
+    const updateCore = async () => {
+      if(globalThis.archiveLoreOverallCore?.automatic() && savedMemoryChat===chat && getStmbChatKeySafe()===memoryOriginSnapshot.chatKey &&
+          (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast)){
+        await updateOverallCoreAfterCollection(lorebookValidation.name,dateCollection?.batch.autoSplit
+          ? dateCollection.batch.savedEntryIds : addResult.entryIds || [addResult.entryId],settings);
+      }
+    };
+    const updateSides = async () => {
+      try {
+        const connDbg =
+          profileSettings?.effectiveConnection ||
+          profileSettings?.connection ||
+          {};
+        console.debug("ArchiveLore: Passing profile to runAfterMemory", {
+          api: connDbg.api,
+          model: connDbg.model,
+          temperature: connDbg.temperature,
+        });
+        if (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast) await runAfterMemory(
+          dateCollection?.batch.autoSplit ? dateCollection.batch.sideScene : compiledScene, profileSettings, {
+          collectionChunk: effectiveSettings.collectionChunk,
+          parentJobId:collectionReceipt?.id || '',
+          onSummary:summary=>{if(collectionReceipt)collectionReceipt.side=summary;},
+          chatRef: memoryOriginSnapshot.chatRef,
+          chatKey: memoryOriginSnapshot.chatKey,
+          lorebookName: lorebookValidation.name,
+          sceneContext: memoryOriginSnapshot.sceneContext,
+          sceneMarkers: dateCollection?.batch.autoSplit ? {...memoryOriginSnapshot.sceneMarkers,sceneStart:dateCollection.batch.start} : memoryOriginSnapshot.sceneMarkers,
+          settings,
+        });
+      } catch (e) {
+        if(collectionReceipt)collectionReceipt.side={updated:0,failed:1,failures:[{name:'사이드 작업',message:String(e?.message || e)}]};
+        console.warn("ArchiveLore: runAfterMemory failed:", e);
+      }
+    };
+    await runCollectionFollowups(simpleBatch ? collectionReceipt?.id : null, updateState, updateCore, updateSides);
     if (getStmbChatKeySafe(memoryOriginSnapshot.chatRef) === getStmbChatKeySafe()) {
       await applySavedMemoryAutoHide(finalMemoryResult, settings.moduleSettings, savedMemoryChat, result=>{
         if(collectionReceipt)collectionReceipt.hide=result.status==='done' && collectionReceipt.hide?.status==='done'
@@ -4185,12 +4194,12 @@ async function completeQueuedMemoryPostSave({
   }
 }
 
-async function updateStateAfterCollection(result,book,scene,compiled) {
+async function updateStateAfterCollection(result,book,scene,compiled,simpleBatch=false) {
   const manager=globalThis.archiveLoreStateIndex;
   const ids=new Set((result.entryIds || [result.entryId]).filter(id=>id!=null).map(String));
   if((!manager?.bookScoped && !manager?.enabled()) || !ids.size)return;
   try {
-    await manager.run({book,ids,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
+    await manager.run({book,ids,simpleBatch,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
   } catch(error) {
     if(error.name!=='AbortError')toastr.warning('기억을 저장했지만 상태 인덱스를 갱신하지 못했어요. 관리 화면에서 누락된 상태를 갱신해 주세요.','Archive Lore');
   }

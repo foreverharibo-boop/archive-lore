@@ -27,21 +27,30 @@ export function pendingFor(data,book,chatKey,chat){
         matchesSelection(row,chat));
 }
 
-export function stageFollowups(data,original,{book,chatKey,chat,batch,scene,ids,sides}){
+// Snapshot only the original selected message IDs and fingerprints. Queued
+// collection can finish after another chat has become active.
+export function captureFollowupSource(scene,chat){
+    return scene.messages.map(({id})=>({id,hash:fingerprint(chat[id])}));
+}
+
+export function stageFollowups(data,original,{book,chatKey,chat,batch,scene,ids,sides,core=true,source}){
     const entries=byUid(data);
     const anchors=[...ids].map(uid=>{
         const entry=entries.get(String(uid));
         return {uid:String(uid),length:entry.content.length,hash:stableHashString(entry.content),at:entry.ARCHIVE_LORE_collectedAt};
     });
-    const messages=scene.messages.map(({id})=>({id,hash:fingerprint(chat[id])}));
-    const tasks=['core',...Object.keys(sides).filter(id=>sides[id])];
+    const messages=source || captureFollowupSource(scene,chat);
+    const tasks=Object.keys(sides).filter(id=>sides[id]);
+    if(core)tasks.unshift('core');
     if(data.archiveLoreStateIndex?.enabled!==false)tasks.push('state');
     const {sceneStart:start,sceneEnd:end}=scene.metadata;
     const row={batchStart:batch.start,key:batch.id+'/'+end,batch:batch.id,book,chatKey,start,end,messages,anchors,tasks};
     // Validate before appending: undo followed by UID reuse must not revive work.
-    const previous=pendingFor(original,book,chatKey,chat);
-    const rows=[...previous,row];
-    data[KEY]=[...records(original).filter(r=>r && (r.book!==book || r.chatKey!==chatKey)),...rows];
+    const previous=chat?pendingFor(original,book,chatKey,chat):[];
+    const rows=tasks.length?[...previous,row]:previous;
+    const kept=records(original).filter(r=>r && (!chat || r.book!==book || r.chatKey!==chatKey));
+    if(kept.length || rows.length)data[KEY]=[...kept,...rows];
+    else delete data[KEY];
     return rows;
 }
 
@@ -68,7 +77,7 @@ export function sideRecovery(rows,sides,currentBatch,compile){
         const extra=pending.filter(r=>r.batch!==currentBatch).flatMap(r=>r.messages.map(m=>m.id));
         const key=extra.join(',');
         if(extra.length && !scenes.has(key))scenes.set(key,compile([...new Set(extra)].sort((a,b)=>a-b)).messages);
-        result[id]={start:pending.at(-1).batchStart,end:pending.at(-1).end,
+        result[id]={id,book:pending.at(-1).book,start:pending.at(-1).batchStart,end:pending.at(-1).end,
             keys:pending.map(r=>r.key),messages:scenes.get(key) || []};
     }
     return result;
@@ -85,11 +94,11 @@ export function retryableFollowup(error){
         || error.category==='response-format' || /failed to fetch|network ?error|connection (?:reset|failed)|temporarily unavailable|empty response|no (?:text|content) (?:in|returned)/i.test(message);
 }
 
-export async function runSideRequest(simple,signal,request){
+export async function runSideRequest(automatic,signal,request){
     try{return await request();}
     catch(error){
         signal?.throwIfAborted();
-        if(!simple || !retryableFollowup(error))throw error;
+        if(!automatic || !retryableFollowup(error))throw error;
         return request();
     }
 }

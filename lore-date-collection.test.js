@@ -1,4 +1,4 @@
-import {acknowledge,stageFollowups,pendingFor,sideRecovery} from './lore-followup-recovery.js';
+import {matchesSelection,captureFollowupSource,acknowledge,stageFollowups,pendingFor,sideRecovery} from './lore-followup-recovery.js';
 import { noteCollectionError, runCollectionFollowups, runCollectionSide } from './lore-collection-followups.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -75,7 +75,7 @@ function nativeHarness() {
  const settings={moduleSettings:{allowSceneOverlap:true},profiles:[]};
  const task={epoch:0,signal:new AbortController().signal,throwIfStopped(){if(task.stopped)throw Error('aborted');},finish(){}};
  const context={chatId:'chat',characterName:'Char',isGroupChat:false};
- const scope={lastFailureToast:null,noteCollectionError,runCollectionFollowups,stageFollowups,pendingFor,sideRecovery,createSimpleFollowupRequest:()=>null,
+ const scope={lastFailureToast:null,matchesSelection,captureFollowupSource,planCollectionSides:async()=>({items:[],sides:{},failures:[]}),noteCollectionError,runCollectionFollowups,stageFollowups,pendingFor,sideRecovery,createSimpleFollowupRequest:()=>null,
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
    validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,clipCollectionDates,fitCollectionChunk,runCollectionChunks,isSplitCollectionChunk,
    simpleMode,SIMPLE_DATE_MEMORY,appendSimpleDateMemory,finishSimpleDateBatch,
@@ -108,7 +108,7 @@ function nativeHarness() {
    toastr:{info(message){const handle={message};notices.push(handle);return handle;},success(){assert.fail("Collection completion must use its receipt");},warning(){},clear(handle){assert(handle,"Never clear unrelated recovery/errors");cleared.push(handle);},error:m=>errors.push(m)},console:{debug(){},log(){},warn(){},error:(...e)=>errors.push(e.map(String).join(' '))},
  };
  vm.createContext(scope);
- for(const name of ['compilePendingMessages','recoverSimpleFollowups','collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration','updateStateAfterCollection','updateOverallCoreAfterCollection'])vm.runInContext(extract(name),scope);
+ for(const name of ['compilePendingMessages','prepareCollectionWork','collectionSideOptions','runPendingCollectionWork','recoverCollectionFollowups','collectArchiveDates','saveArchiveDateMemories','runSceneMemoryRange','initiateMemoryCreation','executeMemoryGeneration','updateStateAfterCollection','updateOverallCoreAfterCollection'])vm.runInContext(extract(name),scope);
  return{scope,messages,saved,sides,markers,task,errors,counts,notices,cleared,receipts,readBook:()=>structuredClone(disk),run:()=>scope.collectArchiveDates({start:0,end:3,ranges:planDateCollection(messages,0,3)})};
 }
 test('native date batch saves each day, retains custom profiles, skips queueing, and sends all source messages to sides once',async()=>{
@@ -391,7 +391,7 @@ test('simple retry with no new dialogue only dispatches unacknowledged tasks and
   events.push('core');acknowledge(data,'core',options.keys);
  }};
  s.runAfterMemory=async(scene,profile,options)=>{
-  for(const [id,item] of Object.entries(options.simpleRecovery)){
+  for(const [id,item] of Object.entries(options.followupSides)){
    events.push(id+':'+item.messages.map(m=>m.id).join(','));
    acknowledge(data,id,item.keys);
   }
@@ -415,7 +415,7 @@ test('an interrupted split restores earlier hidden source only for the unfinishe
  await s.saveSidePromptLorebookChecked('Book',data);
  s.createMemory=generate;
  let captured;
- s.runAfterMemory=async(scene,profile,options)=>{captured={scene,items:options.simpleRecovery};};
+ s.runAfterMemory=async(scene,profile,options)=>{captured={scene,items:options.followupSides};};
  await h.run();
  assert.deepEqual(captured.scene.messages.map(m=>m.id),[2,3]);
  assert.deepEqual(captured.items.preferences.messages.map(m=>m.id),[0,1]);
@@ -483,4 +483,117 @@ test('queued ordinary collection starts its own sides, core and state after a si
   assert.equal(job.result.memorySaved,true);
   assert.deepEqual(events,['saved','checkpoint','state true','core','hide','ordinary post_save']);
  }finally{release();await work;}
+});
+
+test('ordinary date collection persists only enabled work and retries missing tasks with no new messages',async()=>{
+ const h=nativeHarness(),s=h.scope,events=[];
+ const sides={'side:custom':true,'side:second':true};
+ s.planCollectionSides=async()=>({sides,items:[],failures:[]});
+ s.archiveLoreStateIndex={bookScoped:true,run:async()=>{throw Error('HTTP 503');}};
+ s.archiveLoreOverallCore={automatic:()=>true,update:async()=>{throw Error('HTTP 503');}};
+ s.runAfterMemory=async()=>{};
+ await h.run();
+ const data=h.readBook(),[row]=data.archiveLorePendingFollowups;
+ assert.deepEqual(row.tasks,['core','side:custom','side:second','state']);
+ assert.equal(row.anchors.length,2);
+ assert.equal(h.counts.write,1);
+ acknowledge(data,'side:second',[row.key]);
+ s.loadWorldInfo=async()=>structuredClone(data);
+ s.archiveLoreStateIndex.run=async opts=>{
+  assert(opts.autoCollection && !opts.simpleBatch);
+  assert.deepEqual(opts.recovery.map(r=>r.key),[row.key]);
+  events.push('state');acknowledge(data,'state',[row.key]);
+ };
+ s.archiveLoreOverallCore.update=async(book,ids,{keys})=>{
+  assert.equal(book,'Book');assert.deepEqual([...ids],['0','1']);
+  events.push('core');acknowledge(data,'core',keys);
+ };
+ s.runAfterMemory=async(scene,profile,{followupSides,recoveryOnly,sidePlan})=>{
+  assert(recoveryOnly);assert.deepEqual(sidePlan.sides,sides);
+  assert.deepEqual(Object.keys(followupSides),['side:custom']);
+  assert.deepEqual(followupSides['side:custom'].messages.map(m=>m.id),[0,1,2,3]);
+  events.push('side');acknowledge(data,'side:custom',followupSides['side:custom'].keys);
+ };
+ s.nextCollectionRange=nextCollectionRange;
+ vm.runInContext(extract('collectNextArchiveLore'),s);
+ assert.equal(await s.collectNextArchiveLore(),true);
+ assert.deepEqual(events.sort(),['core','side','state']);
+ assert.equal(data.archiveLorePendingFollowups,undefined);
+ assert.equal(await s.collectNextArchiveLore(),false);
+ assert.equal(h.counts.generate,1);assert.equal(h.markers.highestMemoryProcessed,3);
+});
+
+test('ordinary queue saves a durable work list before auto-hide and does not replay acknowledged tasks',async()=>{
+ const h=nativeHarness(),s=h.scope,events=[];
+ let disk={entries:{}};
+ const scene=s.compileScene({sceneStart:0,sceneEnd:3});
+ const job={id:'q',type:'memory',chatKey:'chat',chatRef:{},payload:{
+   settings:s.initializeSettings(),profileSettings:{},sceneData:scene.metadata,lorebookName:'Book',compiledScene:scene,
+   followupSource:captureFollowupSource(scene,h.messages),coreEnabled:true,
+ }};
+ const context={setState:state=>job.state=state,patch:patch=>Object.assign(job,patch),throwIfCancelled(){}};
+ Object.assign(s,{
+  deepClone:structuredClone,isStmbJobChatCurrent:()=>true,createMemory:async()=>({content:'Body',metadata:{sceneRange:'0-3'}}),
+  loadWorldInfo:async()=>structuredClone(disk),extension_settings:{ArchiveLore:{}},simpleSettings:x=>x,
+  createLorebookEntryAtEnd:(_name,d)=>d.entries[0]={uid:0},generateEntryTitle:()=>'Body',
+  isArchiveLoreDateFormat:()=>false,populateLorebookEntry:e=>Object.assign(e,{archiveLoreMemory:true,content:'Body',ARCHIVE_LORE_start:0,ARCHIVE_LORE_end:3}),
+  applyCollectionEntryOptions(){},maintainArchiveDisplayOrder(){},collectionOptions(){},i18n:(k,v)=>v,MODULE_NAME:'test',
+  saveSidePromptLorebookChecked:async(_,data)=>{disk=structuredClone(data);events.push('body');},
+  planCollectionSides:async()=>({sides:{'side:a':true,'side:b':true},items:[],failures:[]}),
+  updateHighestMemoryProcessedForChatRef:async()=>{events.push('checkpoint');return {status:'saved'};},
+  archiveLoreStateIndex:{bookScoped:true,run:async({recovery})=>{
+   events.push('state');acknowledge(disk,'state',recovery.map(row=>row.key));
+  }},
+  archiveLoreOverallCore:{automatic:()=>true,update:async()=>{events.push('core');throw Error('HTTP 503');}},
+  applyQueuedMemoryAutoHide:async()=>{events.push('hide');h.messages.forEach(m=>m.is_system=true);},
+  runAfterMemory:async(scene,p,{followupSides})=>{
+   events.push('sides');acknowledge(disk,'side:a',followupSides['side:a'].keys);
+  },
+ });
+ const add=fs.readFileSync(new URL('./addlore.js',import.meta.url),'utf8');
+ const start=add.indexOf('async function addMemoryToLorebook(');
+ vm.runInContext(add.slice(start,add.indexOf('\n}\n',start)+2),s);
+ for(const name of ['executeQueuedMemoryJob','completeQueuedMemoryPostSave'])vm.runInContext(extract(name),s);
+ await s.executeQueuedMemoryJob(job,context);
+ assert.deepEqual(events,['body','checkpoint','state','core','hide','sides']);
+ assert.deepEqual(disk.archiveLorePendingFollowups[0].tasks,['core','side:b']);
+ const failed=structuredClone(disk);
+ context.setResult=result=>job.result=result;
+ s.archiveLoreOverallCore.update=async(book,ids,{keys})=>{events.push('resume core');acknowledge(disk,'core',keys);};
+ s.runAfterMemory=async(scene,p,{followupSides,recoveryOnly})=>{
+  if(!recoveryOnly || Object.keys(followupSides).join(',')!=='side:b')throw Error('replayed a successful side');
+  events.push('resume side');acknowledge(disk,'side:b',followupSides['side:b'].keys);
+ };
+ await s.executeQueuedMemoryJob(job,context);
+ assert.deepEqual(events.slice(6),['hide','resume core','resume side']);
+ assert.equal(disk.archiveLorePendingFollowups,undefined);
+ disk=failed;
+ h.messages.push(msg('Next'));
+ const next=s.compileScene({sceneStart:4,sceneEnd:4});
+ const work=await s.prepareCollectionWork({origin:{chatKey:'chat'},settings:s.initializeSettings(),scene:next,book:'Book'});
+ const data=structuredClone(disk);
+ data.entries[1]={uid:1,archiveLoreMemory:true,content:'Next'};
+ work.stage(data,disk,[1]);
+ const sideWork=s.collectionSideOptions(work).followupSides;
+ assert.deepEqual(sideWork['side:a'].messages,[]);
+ assert.deepEqual(sideWork['side:b'].messages.map(m=>m.id),[0,1,2,3]);
+ assert.equal(work.rows.filter(r=>r.tasks.includes('state')).length,1);
+ assert.equal(work.rows.filter(r=>r.tasks.includes('core')).length,2);
+});
+
+test('ordinary recovery keeps disabled tasks dormant and never accepts edited source or a different chat',async()=>{
+ const h=nativeHarness(),s=h.scope,scene=s.compileScene({sceneStart:0,sceneEnd:3});
+ const data={entries:{0:{uid:0,content:'Body',archiveLoreMemory:true}},archiveLoreStateIndex:{enabled:false}};
+ const origin={chatKey:'chat'},source=captureFollowupSource(scene,h.messages);
+ const work=await s.prepareCollectionWork({origin,scene,book:'Book',settings:s.initializeSettings(),source,core:false});
+ work.stage(data,{entries:{}},[0]);assert.equal(data.archiveLorePendingFollowups,undefined);
+ h.messages[0].mes='edited';
+ assert.throws(()=>work.stage(data,{entries:{}},[0]),/변경/);
+ const deferred=await s.prepareCollectionWork({origin,scene,book:'Book',settings:s.initializeSettings(),source,core:true});
+ s.getStmbChatKeySafe=()=>'different';
+ deferred.stage(data,{entries:{}},[0]);
+ assert.equal(pendingFor(data,'Book','different',h.messages).length,0);
+ assert.equal(pendingFor(data,'Book','chat',h.messages).length,0);
+ h.messages[0].mes='Date: 2028-11-12';
+ assert.deepEqual(pendingFor(data,'Book','chat',h.messages)[0].tasks,['core']);
 });

@@ -202,10 +202,10 @@ export function createStateManager(host) {
         const ctx=detached?{...live,detached:true,messages:structuredClone(live.messages),
             books:options.book?[options.book]:host.books(),metadata:{[STATE_KEY]:live.metadata[STATE_KEY],
                 ArchiveLore:structuredClone(live.metadata.ArchiveLore)},check:()=>{}}:live;
-        const simple=!!(options.range && options.simpleBatch);
-        const recovery=simple?options.recovery || []:[];
+        const recoverable=!!(options.range && (options.simpleBatch || options.autoCollection));
+        const recovery=recoverable?options.recovery || []:[];
         const receiptKeys=recovery.map(row=>row.key);
-        const request=detached?host.snapshotAsk():(simple && options.request) || host.ask;
+        const request=detached?host.snapshotAsk():(recoverable && options.request) || host.ask;
         let partial=null;
         const controller = new AbortController();
         active = controller;
@@ -265,14 +265,13 @@ export function createStateManager(host) {
             // Keep source boundaries and evidence keys stable. Only pack more
             // existing fragments per automatic collection request. The normal
             // split-and-retry path still handles malformed/truncated responses.
-            const automatic=options.range && (options.autoCollection || simple);
             // Keep the smaller groups for tight thresholds so known people
             // still fit alongside the sources. Never change evidence offsets.
-            const wide=automatic && payloadBudget>=18000;
-            let batchBudget=Math.min(wide ? 12000 : automatic ? 6000 : 3000,payloadBudget-45);
+            const wide=recoverable && payloadBudget>=18000;
+            let batchBudget=Math.min(wide ? 12000 : recoverable ? 6000 : 3000,payloadBudget-45);
             let completed=0, batchLimit=wide ? 8 : 4, retrySingle=false;
             const retried=new Set();
-            if(simple)partial=async()=>{
+            if(recoverable)partial=async()=>{
                 check();
                 const added=doc.processed.slice(base.processed.length);
                 if(!added.length)return original;
@@ -321,7 +320,7 @@ export function createStateManager(host) {
                         doc={...doc,changes:result.changes,processed:[...doc.processed,...result.processed.filter(e=>!processedKeys.has(e.key))]};
                     }else {
                         doc=applyStateResponse(doc,response,batch,{indexedOnly:true,personOnly:true});
-                        if(simple){
+                        if(recoverable){
                             const accepted=new Set(doc.processed.slice(-batch.length).map(e=>e.key));
                             const missing=batch.filter(input=>!accepted.has(input.evidence.key) && !retried.has(input));
                             if(missing.length){
@@ -335,14 +334,14 @@ export function createStateManager(host) {
                     }
                 }catch(error){
                     check();
-                    if(simple && batch.some(input=>retried.has(input)))throw error;
-                    if(simple && retryableFollowup(error)){
+                    if(recoverable && batch.some(input=>retried.has(input)))throw error;
+                    if(recoverable && retryableFollowup(error)){
                         batch.forEach(input=>retried.add(input));
                         cursor=start;
                         continue;
                     }
                     if(!['INVALID_JSON','INCOMPLETE_JSON','OUTPUT_TRUNCATED','STATE_RESPONSE_SHAPE'].includes(error.code))throw error;
-                    if(simple)batch.forEach(input=>retried.add(input));
+                    if(recoverable)batch.forEach(input=>retried.add(input));
                     if(batch.length===1 && retrySingle){
                         const detail=error.code==='OUTPUT_TRUNCATED'?'AI 응답이 출력 한도에서 잘렸어요.':'AI가 상태 분석용 JSON 형식으로 응답하지 않았어요.';
                         const resume=completed || saved?' 확인된 구간은 저장했어요. 중단된 작업 이어하기로 남은 구간을 다시 분석할 수 있어요.':' 첫 구간을 읽지 못했어요.';
@@ -366,7 +365,7 @@ export function createStateManager(host) {
             const fresh = await loadBooks(ctx,names);
             check();
             const keys = new Set(inputs.map(input=>input.evidence.key));
-            if (doc.processed.some(e=>keys.has(e.key) && (!validEvidence(e,ctx.messages,fresh) || (simple && !matchesRange(e.source,ctx.messages))))) throw Error('분석 중 원본이 바뀌었어요. 다시 확인해 주세요.');
+            if (doc.processed.some(e=>keys.has(e.key) && (!validEvidence(e,ctx.messages,fresh) || (recoverable && !matchesRange(e.source,ctx.messages))))) throw Error('분석 중 원본이 바뀌었어요. 다시 확인해 주세요.');
             const overrides = rebuild ? Object.fromEntries(Object.entries(original.overrides).filter(([id])=>doc.changes.some(change=>change.id===id))) : original.overrides;
             const completedKeys=new Set(doc.processed.map(e=>e.key));
             const unresolved=pending.filter(input=>findMissing
@@ -397,14 +396,14 @@ export function createStateManager(host) {
             const archivedOverrides=Object.fromEntries(archived.filter(change=>Object.hasOwn(original.overrides,change.id))
                 .map(change=>[change.id,original.overrides[change.id]]));
             await save(ctx,{...doc,changes:[...archived,...doc.changes],enabled:original.enabled,
-                overrides:{...archivedOverrides,...overrides},task:simple?original.task:null,error},unresolved?undefined:receiptKeys);
-            if(simple && unresolved)throw Error(error);
+                overrides:{...archivedOverrides,...overrides},task:recoverable?original.task:null,error},unresolved?undefined:receiptKeys);
+            if(recoverable && unresolved)throw Error(error);
             update(pending.length,pending.length);
             return pending.length;
         } catch (error) {
             try {
                 ctx.check();
-                if(error.name!=='AbortError' && !controller.signal.aborted && (!simple || partial)){
+                if(error.name!=='AbortError' && !controller.signal.aborted && (!recoverable || partial)){
                     const retained=partial?await partial():readState(ctx.metadata);
                     await save(ctx,{...retained,error:String(error.message).slice(0,500)});
                 }

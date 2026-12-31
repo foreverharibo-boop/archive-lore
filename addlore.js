@@ -639,6 +639,8 @@ export async function addMemoryToLorebook(memoryResult, lorebookValidation, opti
                 Object.assign(originalLorebookData,lorebookValidation.data);
                 return {success:true,entryId:newEntry.uid,entryTitle,lorebookName:lorebookValidation.name};
             }
+            // Commit the work list atomically with the body, before auto-hide.
+            options.stageCollection?.(lorebookValidation.data,originalLorebookData,[newEntry.uid]);
             await saveSidePromptLorebookChecked(lorebookValidation.name, lorebookValidation.data);
             Object.assign(originalLorebookData,lorebookValidation.data);
         } else await saveWorldInfo(lorebookValidation.name, lorebookValidation.data, true);

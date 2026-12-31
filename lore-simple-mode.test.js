@@ -54,11 +54,12 @@ const source=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
 const extract=name=>{const start=source.indexOf(`async function ${name}(`);assert(start>=0);return source.slice(start,source.indexOf('\n}\n',start)+2);};
 test('real collect entry point uses the checkpoint and date planner only while simple mode is enabled', async () => {
     const saved=enabled(), dated=[],regular=[];
-    const scope={simpleMode,planDateCollection,nextCollectionRange,initializeSettings:()=>saved,isMemoryProcessing:()=>false,getSceneMarkers:()=>({}),chat:[{mes:'Greeting'},{mes:'Date: 2025-08-01'},{mes:'Date: 2025-08-02'}],collectArchiveDates:async arg=>dated.push(arg),runSceneMemoryRange:async(...args)=>regular.push(args),toastr:{info(){}}};
+    let checked=0;
+    const scope={recoverCollectionFollowups:async()=>{checked++;return false;},simpleMode,planDateCollection,nextCollectionRange,initializeSettings:()=>saved,isMemoryProcessing:()=>false,getSceneMarkers:()=>({}),chat:[{mes:'Greeting'},{mes:'Date: 2025-08-01'},{mes:'Date: 2025-08-02'}],collectArchiveDates:async arg=>dated.push(arg),runSceneMemoryRange:async(...args)=>regular.push(args),toastr:{info(){}}};
     vm.runInNewContext(extract('collectNextArchiveLore'),scope);
     await scope.collectNextArchiveLore();assert.equal(dated.length,1);assert.equal(dated[0].autoSplit,true);assert.equal(dated[0].ranges.length,2);assert.equal(dated[0].ranges[0].start,0);assert.equal(regular.length,0);
     saved.moduleSettings.archiveLoreSimple.enabled=false;await scope.collectNextArchiveLore();assert.deepEqual(regular,[[0,2]]);
-    scope.getSceneMarkers=()=>({highestMemoryProcessed:2});await scope.collectNextArchiveLore();assert.equal(regular.length,1);
+    scope.getSceneMarkers=()=>({highestMemoryProcessed:2});await scope.collectNextArchiveLore();assert.equal(regular.length,1);assert.equal(checked,1);
 });
 test('real memory settings resolve one previous memory, the Archive prompt and saved AI without mutating the profile', async () => {
     const saved=enabled();saved.moduleSettings.archiveLoreSimple.connectionId='simple-ai';const before=structuredClone(saved);

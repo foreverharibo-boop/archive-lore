@@ -1,9 +1,9 @@
 import { simpleSearchSettings, simpleSettings } from './lore-simple-mode.js';
 import { convertLegacyData, archiveBook } from './lore-namespace.js';
 import {acknowledge} from './lore-followup-recovery.js';
-import { createBookStateManager } from './lore-book-state.js?v=simple-collection-0553';
+import { createBookStateManager } from './lore-book-state.js?v=collection-recovery-0554';
 import { createLegacyStateReader } from './lore-state-legacy.js';
-import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt, overallCoreResponseLimit } from './lore-overall-core.js?v=simple-collection-0553';
+import { applyOverallCore, draftOverallCore, materializeOverallCore, overallCoreEntry, overallCoreAutomatic, OVERALL_CORE_PROMPT, resolveOverallCorePrompt, overallCoreResponseLimit } from './lore-overall-core.js?v=collection-recovery-0554';
 import { createCoreEvidenceUpgrade } from './lore-overall-core-evidence.js';
 import { createStateSaveStore } from './lore-state-save-store.js';
 import { createStateDraftSelection } from './lore-state-ui.js';
@@ -136,7 +136,7 @@ async function updateOverallCore(book=target(),ids,{keys=[],request:collectionRe
             await saveBook(book,data);
         }):null;
         const draft=await draftOverallCore({entries,context:origin,request,threshold,maxResponseTokens,entryIds:ids,prompt,
-            signal:task.signal,simple:simple && !!ids,checkpoint,onPartial});
+            signal:task.signal,automatic:!!ids,checkpoint,onPartial});
         task.throwIfStopped();
         if(!draft){
             if(keys.length)await globalThis.archiveLoreMemoryBooks.writeLane(book,async()=>{

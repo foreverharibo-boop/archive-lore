@@ -1,4 +1,4 @@
-import {stageFollowups,pendingFor,sideRecovery} from './lore-followup-recovery.js';
+import {matchesSelection,captureFollowupSource,stageFollowups,pendingFor,sideRecovery} from './lore-followup-recovery.js';
 import { noteCollectionError, runCollectionFollowups } from './lore-collection-followups.js';
 import { simpleMode, simpleSettings, SIMPLE_CONSOLIDATION_ENTRY_SETTINGS } from './lore-simple-mode.js';
 import { createSimpleHome, createSimpleToggle } from './lore-simple-ui.js';
@@ -98,7 +98,7 @@ import {
   generateSidePromptFromSnapshot,
   isSidePromptEntryTitle,
   prepareSidePromptRegenerationRun,
-  runAfterMemory, createSimpleFollowupRequest,
+  runAfterMemory, planCollectionSides, createSimpleFollowupRequest,
   runSidePrompt,
   runSidePromptSet,
 } from "./sidePrompts.js";
@@ -695,7 +695,7 @@ function validateSceneMemoryRange(startId, endId) {
 async function collectNextArchiveLore() {
   if (isMemoryProcessing()) throw new Error('진행 중인 수집이 끝난 뒤 다시 눌러 주세요.');
   const range=nextCollectionRange(getSceneMarkers(),chat.length);
-  if (!range.count && simpleMode(initializeSettings()).enabled && await recoverSimpleFollowups()) return true;
+  if (!range.count && await recoverCollectionFollowups()) return true;
   if (!range.count) { toastr.info('새로 수집할 메시지가 없습니다.','Archive Lore'); return false; }
   if (simpleMode(initializeSettings()).enabled) return collectArchiveDates({start:range.start,end:range.end,ranges:planDateCollection(chat,range.start,range.end,{mergeUndatedOpening:true}),autoSplit:true});
   return runSceneMemoryRange(range.start,range.end);
@@ -705,9 +705,63 @@ function compilePendingMessages(indices) {
   return compileScene(createSceneRequest(indices[0],indices.at(-1)),{includeHiddenMessages:true,messageIndices:indices});
 }
 
+// Only selection and fingerprints are needed before the write. Reuse the
+// resolved templates after saving, including custom sets and target overrides.
+async function prepareCollectionWork({book,origin,settings,scene,source,chunk,core}) {
+  if(!globalThis.archiveLoreFork || !origin.chatKey)return null;
+  const mode=simpleMode(settings);
+  const plan=mode.enabled?null:await planCollectionSides({...origin,settings,collectionChunk:chunk});
+  const sides=plan?.sides || mode.sides;
+  const batch={start:scene.metadata.sceneStart,id:globalThis.crypto?.randomUUID?.() || 'collection-'+Date.now()+'-'+Math.random()};
+  const work={plan,sides,batch,rows:[]};
+  work.stage=(data,original,ids)=>{
+    const current=getStmbChatKeySafe()===origin.chatKey;
+    if(!current && !source)return;
+    if(current && source && !matchesSelection({start:batch.start,end:scene.metadata.sceneEnd,messages:source},chat))
+      throw Error('수집할 메시지가 변경되어 저장을 중단했어요.');
+    work.rows=stageFollowups(data,original,{book,chatKey:origin.chatKey,chat:current?chat:null,
+      batch,scene,source,ids,sides,core:core ?? !!globalThis.archiveLoreOverallCore?.automatic()});
+  };
+  return work;
+}
+
+function collectionSideOptions(work) {
+  if(!work)return {};
+  return {sidePlan:work.plan,followupSides:sideRecovery(work.rows,work.sides,work.batch.id,compilePendingMessages)};
+}
+
+// A resumed queue job and Collect Now use the same saved work list. Rebuild
+// prompts from the latest side history, not a canceled job's stale draft.
+async function runPendingCollectionWork({book,data,origin,settings,profileSettings,check,parentJobId,
+    keys,skipSides=false,parentSignal,onSummary}) {
+    const mode=simpleMode(settings);
+    const plan=mode.enabled?null:await planCollectionSides({...origin,settings});
+    check();
+    const valid=pendingFor(data,book,origin.chatKey,chat).filter(row=>!keys || keys.includes(row.key));
+    const state=valid.filter(r=>r.tasks.includes('state') && data.archiveLoreStateIndex?.enabled!==false);
+    const core=valid.filter(r=>r.tasks.includes('core') && globalThis.archiveLoreOverallCore?.automatic());
+    const sides=skipSides?{}:sideRecovery(valid,plan?.sides || mode.sides,null,compilePendingMessages);
+    const ids=items=>items.flatMap(row=>row.anchors.map(a=>a.uid));
+    if(!state.length && !core.length && !Object.keys(sides).length)return false;
+    const request=mode.enabled?createSimpleFollowupRequest(profileSettings):null;
+    await runCollectionFollowups(parentJobId,
+      async()=>{if(state.length)await updateStateAfterCollection({entryIds:ids(state)},book,
+        {sceneStart:state[0].start,sceneEnd:state.at(-1).end},{messages:[]},mode.enabled,state,request);},
+      async()=>{if(core.length && globalThis.archiveLoreOverallCore?.automatic())
+        await updateOverallCoreAfterCollection(book,ids(core),settings,core,request);},
+      async()=>{
+        const first=Object.values(sides)[0];
+        if(!first)return;
+        const scene=compilePendingMessages(first.messages.map(m=>m.id));
+        await runAfterMemory(scene,profileSettings,{...origin,settings,lorebookName:book,
+          parentJobId,parentSignal,onSummary,sidePlan:plan,followupSides:sides,recoveryOnly:true});
+      });
+    return true;
+}
+
 // A second click can finish a saved collection even without new dialogue.
 // Never re-enter memory generation, move markers, or hide messages here.
-async function recoverSimpleFollowups() {
+async function recoverCollectionFollowups() {
   const book=getCurrentCanonicalLorebookName(), origin=captureMemoryOriginSnapshot(), source=chat;
   if(!book || !origin.chatKey || guardPendingProgress())return false;
   const task=createStmbInFlightTask('ArchiveFollowups');
@@ -725,29 +779,7 @@ async function recoverSimpleFollowups() {
     if(!rows.length)return false;
     const {profileSettings,settings}=await showAndGetMemorySettings({}, {name:book,data});
     check();
-    const mode=simpleMode(settings);
-    if(!mode.enabled)return false;
-    const valid=pendingFor(data,book,origin.chatKey,chat);
-    const state=valid.filter(r=>r.tasks.includes('state') && data.archiveLoreStateIndex?.enabled!==false);
-    const core=valid.filter(r=>r.tasks.includes('core'));
-    const sides=sideRecovery(valid,mode.sides,null,compilePendingMessages);
-    const ids=items=>items.flatMap(row=>row.anchors.map(a=>a.uid));
-    if(!state.length && !core.length && !Object.keys(sides).length)return false;
-    const request=createSimpleFollowupRequest(profileSettings);
-    const parentJobId='recover-'+Date.now();
-    await runCollectionFollowups(parentJobId,
-      async()=>{if(state.length)await updateStateAfterCollection({entryIds:ids(state)},book,
-        {sceneStart:state[0].start,sceneEnd:state.at(-1).end},{messages:[]},true,state,request);},
-      async()=>{if(core.length && globalThis.archiveLoreOverallCore?.automatic())
-        await updateOverallCoreAfterCollection(book,ids(core),settings,core,request);},
-      async()=>{
-        const first=Object.values(sides)[0];
-        if(!first)return;
-        const scene=compilePendingMessages(first.messages.map(m=>m.id));
-        await runAfterMemory(scene,profileSettings,{...origin,settings,lorebookName:book,
-          parentJobId,simpleRecovery:sides,recoveryOnly:true});
-      });
-    return true;
+    return await runPendingCollectionWork({book,data,origin,settings,profileSettings,check,parentJobId:'recover-'+Date.now()});
   } finally {
     task.finish(); archiveDateCollection=null;
     refreshCollectionStatus(); notifyCollectionCompletion();
@@ -879,6 +911,7 @@ async function saveArchiveDateMemories({memoryResult,lorebookValidation,settings
         scene:compiledScene,ids:savedEntryIds,sides:simpleMode(settings).sides,
       });
     }
+    else automaticGroupAddOptions?.stageCollection?.(primary,states[0].originalData,savedEntryIds);
     dateCollection.onProgress?.({phase:'saving',total:memories.length});
     // All entries are staged before the first write; one checked save per book.
     // Reuse the existing optimistic checks and compensating multi-book writer.
@@ -3468,6 +3501,7 @@ async function executeMemoryGeneration(
   currentProfile = profileSettings;
   let compiledScene = null;
   let memoryFetchResult = null;
+  let followupSource;
 
   // Optional global conversion of recursion flags on existing STMB entries
   try {
@@ -3555,6 +3589,8 @@ async function executeMemoryGeneration(
       sceneData.sceneEnd,
     );
     compiledScene = compileScene(sceneRequest);
+    if(globalThis.archiveLoreFork && !effectiveSettings.dateCollection?.batch.autoSplit)
+      followupSource=captureFollowupSource(compiledScene,chat);
     if (effectiveSettings.dateCollection) {
       const ranges=effectiveSettings.dateCollection.ranges;
       for (const range of ranges) if (!compiledScene.messages.some(m=>m.id>=range.start && m.id<=range.end))
@@ -3781,7 +3817,12 @@ async function executeMemoryGeneration(
     // Add to lorebook silently
     const saveContext = memoryOriginSnapshot.sceneContext;
 
-    const automaticGroupAddOptions = {};
+    const work=dateCollection?.batch.autoSplit?null:await prepareCollectionWork({
+      book:lorebookValidation.name,origin:memoryOriginSnapshot,settings,scene:compiledScene,
+      source:followupSource,chunk:effectiveSettings.collectionChunk,
+    });
+    throwIfStmbStopped(runEpoch);
+    const automaticGroupAddOptions = {stageCollection:work?.stage};
     const copyTargets = [];
 
     const addResult = effectiveSettings.dateCollection
@@ -3825,12 +3866,12 @@ async function executeMemoryGeneration(
       dateCollection.assertCurrent();
     }
     const simpleBatch = !!dateCollection?.batch.autoSplit && simpleMode(settings).enabled;
-    const rows=dateCollection?.followups || [];
+    const rows=work?.rows || dateCollection?.followups || [];
     const request=simpleBatch?createSimpleFollowupRequest(profileSettings):null;
     const updateState = async () => {
       if ((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && savedMemoryChat === chat && getStmbChatKeySafe() === memoryOriginSnapshot.chatKey) {
         await updateStateAfterCollection(addResult,lorebookValidation.name,sceneData,compiledScene,simpleBatch,
-          rows.filter(row=>row.tasks.includes('state') && (row===rows.at(-1) || dateCollection.batch.number===1 && row.batch!==dateCollection.batch.id)),request);
+          rows.filter(row=>row.tasks.includes('state') && (!simpleBatch || row===rows.at(-1) || dateCollection.batch.number===1 && row.batch!==dateCollection.batch.id)),request);
       }
     };
     const updateCore = async () => {
@@ -3843,7 +3884,7 @@ async function executeMemoryGeneration(
     };
     const updateSides = async () => {
       try {
-        if(simpleBatch && (savedMemoryChat!==chat || getStmbChatKeySafe()!==memoryOriginSnapshot.chatKey))return;
+        if((simpleBatch || work) && (savedMemoryChat!==chat || getStmbChatKeySafe()!==memoryOriginSnapshot.chatKey))return;
         const connDbg =
           profileSettings?.effectiveConnection ||
           profileSettings?.connection ||
@@ -3855,7 +3896,8 @@ async function executeMemoryGeneration(
         });
         if (!dateCollection?.batch.autoSplit || effectiveSettings.collectionChunk.isLast) await runAfterMemory(
           dateCollection?.batch.autoSplit ? dateCollection.batch.sideScene : compiledScene, profileSettings, {
-          simpleRecovery:simpleBatch?sideRecovery(rows,simpleMode(settings).sides,dateCollection.batch.id,compilePendingMessages):null,
+          ...(simpleBatch?{followupSides:sideRecovery(rows,simpleMode(settings).sides,dateCollection.batch.id,compilePendingMessages)}
+            :collectionSideOptions(work)),
           collectionChunk: effectiveSettings.collectionChunk,
           parentJobId:collectionReceipt?.id || '',
           onSummary:summary=>{if(collectionReceipt)collectionReceipt.side=summary;},
@@ -3982,7 +4024,7 @@ async function executeMemoryGeneration(
       } catch (e) {}
       lastFailedAIError = error;
       lastFailedAIContext = {
-        sceneData,
+        followupSource,sceneData,
         compiledScene,
         profileSettings,
         lorebookValidation,
@@ -4081,6 +4123,8 @@ async function buildQueuedMemoryJob(
     );
   const sceneRequest = createSceneRequest(sceneData.sceneStart, sceneData.sceneEnd);
   const compiledScene = compileScene(sceneRequest);
+  const followupSource=captureFollowupSource(compiledScene,chat);
+  const coreEnabled=!!globalThis.archiveLoreOverallCore?.automatic();
   const promptContext = originSnapshot.sceneContext;
   compiledScene.metadata = {
     ...(compiledScene.metadata || {}),
@@ -4120,7 +4164,7 @@ async function buildQueuedMemoryJob(
       sceneData: deepClone(sceneData),
       collectionChunk: deepClone(effectiveSettings.collectionChunk || null),
       compiledScene: deepClone(compiledScene),
-      progressOrigin,
+      followupSource,coreEnabled,progressOrigin,
       lorebookName,
       profileSettings: profileSnapshot,
       summaryCount,
@@ -4244,14 +4288,16 @@ async function completeQueuedMemoryPostSave({
   queuedContext,
   latestLorebookData,
   lorebookNames,
+  work,
 }) {
-  if (payload.skipAfterMemoryJobs !== true) {
+  if (payload.skipAfterMemoryJobs !== true && (!work || isStmbJobChatCurrent(job.chatRef))) {
     const retryJobSnapshots = Array.isArray(payload.retryAfterMemoryJobs)
       ? payload.retryAfterMemoryJobs
       : [];
     try {
       jobContext.setState("post_save", { detail: translate("Running after-memory side prompts", "ArchiveLore_Jobs_PostSaveRunningSidePrompts") });
       await runAfterMemory(compiledScene, profileSettings, {
+        ...collectionSideOptions(work),
         collectionChunk: payload.collectionChunk,
         chatRef: job.chatRef,
         onSummary:summary=>{job.result={...job.result,sideSummary:summary};},
@@ -4286,7 +4332,7 @@ async function updateStateAfterCollection(result,book,scene,compiled,simpleBatch
   } catch(error) {
     noteCollectionError(error);
     try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'저장 후 상태 인덱스 갱신',book},error); } catch {}
-    if(error.name!=='AbortError')toastr.warning(simpleBatch
+    if(error.name!=='AbortError')toastr.warning(simpleBatch || recovery.length
       ? '기억은 저장했지만 상태 인덱스 일부를 갱신하지 못했어요. 다음 수집 때 남은 구간을 다시 확인해요.'
       : '기억을 저장했지만 상태 인덱스를 갱신하지 못했어요. 관리 화면에서 누락된 상태를 갱신해 주세요.','Archive Lore');
   }
@@ -4299,7 +4345,7 @@ async function updateOverallCoreAfterCollection(book,entryIds,settings,recovery=
   catch(error){
     noteCollectionError(error);
     try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'저장 후 전체 코어 갱신',book},error); } catch {}
-    if(error.name!=='AbortError')toastr.warning(simpleMode(settings).enabled
+    if(error.name!=='AbortError')toastr.warning(simpleMode(settings).enabled || recovery.length
       ? '기억은 저장했지만 전체 코어를 갱신하지 못했어요. 다음 기억 수집 때 다시 갱신해요. 일반모드의 전체 코어에서 직접 재시도할 수도 있어요.'
       : '기억은 저장했지만 전체 코어를 갱신하지 못했어요. 전체 코어에서 다시 시도할 수 있어요.','Archive Lore');
     console.warn('[Archive Lore] 전체 코어 갱신 실패',error);
@@ -4331,6 +4377,20 @@ async function executeQueuedMemoryJob(job, jobContext) {
       entryTitle: "",
     });
     await applyQueuedMemoryAutoHide(job, { metadata: { sceneRange: `${sceneData.sceneStart}-${sceneData.sceneEnd}` } }, settings);
+    if(Array.isArray(payload.followupKeys)){
+      if(!isStmbJobChatCurrent(job.chatRef))return;
+      const check=()=>{
+        jobContext.throwIfCancelled();
+        if(!isStmbJobChatCurrent(job.chatRef))throw Error('채팅이 바뀌어 갱신을 중단했어요.');
+      };
+      jobContext.setState('post_save');
+      await runPendingCollectionWork({book:lorebookName,data:latestLorebookData,settings,profileSettings,check,
+        origin:{chatKey:job.chatKey,chatRef:job.chatRef,sceneContext:queuedContext,sceneMarkers:getSceneMarkers()},
+        parentJobId:job.id,keys:payload.followupKeys,skipSides:payload.skipAfterMemoryJobs===true,
+        parentSignal:jobContext.signal,onSummary:summary=>{job.result={...job.result,sideSummary:summary};}});
+      jobContext.throwIfCancelled();
+      return;
+    }
     await completeQueuedMemoryPostSave({
       job,
       jobContext,
@@ -4388,7 +4448,11 @@ async function executeQueuedMemoryJob(job, jobContext) {
   let addResult = null;
   let latestLorebookData = null;
 
-  const automaticGroupAddOptions = {};
+  const work=await prepareCollectionWork({book:lorebookName,settings,scene:compiledScene,
+    origin:{chatKey:job.chatKey,sceneContext:queuedContext,sceneMarkers:payload.sceneMarkers || {}},
+    source:payload.followupSource,core:payload.coreEnabled,chunk:payload.collectionChunk});
+  jobContext.throwIfCancelled();
+  const automaticGroupAddOptions = {stageCollection:work?.stage};
 
   const lorebookWriteLaneNames = [lorebookName];
 
@@ -4425,6 +4489,7 @@ async function executeQueuedMemoryJob(job, jobContext) {
     memoryCount: 1+(addResult?.copiedCount||0),
   };
   payload.resumeSavedMemory = true;
+  if(work)payload.followupKeys=work.rows.map(row=>row.key);
   payload.retryMemoryResult = deepClone(job.result);
   const progressResult = await updateHighestMemoryProcessedForChatRef(job.chatRef, sceneData.sceneEnd, {
     jobId: job.id,
@@ -4437,18 +4502,20 @@ async function executeQueuedMemoryJob(job, jobContext) {
   await runCollectionFollowups(job.id,
     async()=>{
       if((globalThis.archiveLoreStateIndex?.bookScoped || globalThis.archiveLoreStateIndex?.enabled()) && isStmbJobChatCurrent(job.chatRef))
-        await updateStateAfterCollection(addResult,lorebookName,sceneData,compiledScene);
+        await updateStateAfterCollection(addResult,lorebookName,sceneData,compiledScene,false,
+          work?.rows.filter(row=>row.tasks.includes('state')));
     },
     async()=>{
       if(globalThis.archiveLoreOverallCore?.automatic() && isStmbJobChatCurrent(job.chatRef))
-        await updateOverallCoreAfterCollection(lorebookName,addResult.entryIds || [addResult.entryId],settings);
+        await updateOverallCoreAfterCollection(lorebookName,addResult.entryIds || [addResult.entryId],settings,
+          work?.rows.filter(row=>row.tasks.includes('core')));
     },
     async()=>{
       await applyQueuedMemoryAutoHide(job, finalMemoryResult, settings);
       jobContext.throwIfCancelled();
       await completeQueuedMemoryPostSave({
         job,jobContext,payload,compiledScene,profileSettings,settings,lorebookName,
-        queuedContext,latestLorebookData,lorebookNames:lorebookWriteLaneNames,
+        queuedContext,latestLorebookData,lorebookNames:lorebookWriteLaneNames,work,
       });
     });
   jobContext.throwIfCancelled();
@@ -9412,13 +9479,17 @@ async function applyManualFixedJson(correctedRaw) {
       manualGroupLorebookBindings: context.manualGroupLorebookBindings || null,
     };
 
-    const automaticGroupAddOptions = {};
-    const addResult =
-      await addMemoryToLorebook(
-            memoryResult,
-            context.lorebookValidation,
-            automaticGroupAddOptions,
-          );
+    const book=context.lorebookValidation.name;
+    const origin={...context,sceneContext:saveContext};
+    const work=await prepareCollectionWork({book,origin,settings,scene:compiledScene,source:context.followupSource});
+    const addResult=await withStmbWriteLane({type:'lorebook',name:book},async()=>{
+      const data=await loadWorldInfo(book);
+      throwIfStmbStopped(runEpoch);
+      if(!data?.entries || context.chatKey!==getStmbChatKeySafe() ||
+          !matchesSelection({start:context.sceneData.sceneStart,end:context.sceneData.sceneEnd,messages:context.followupSource},chat))
+        throw Error('채팅 또는 원본 메시지가 변경되어 저장을 중단했어요.');
+      return addMemoryToLorebook(memoryResult,{...context.lorebookValidation,data},{stageCollection:work?.stage});
+    });
     throwIfStmbStopped(runEpoch);
 
     if (!addResult.success) {
@@ -9436,7 +9507,14 @@ async function applyManualFixedJson(correctedRaw) {
         model: connDbg.model,
         temperature: connDbg.temperature,
       });
-      await runAfterMemory(compiledScene, profile, {
+      const current=()=>getStmbChatKeySafe()===context.chatKey;
+      await runCollectionFollowups(collectionReceipt?.id,
+        async()=>{if(current())await updateStateAfterCollection(addResult,book,context.sceneData,compiledScene,false,
+          work?.rows.filter(row=>row.tasks.includes('state')));},
+        async()=>{if(current() && globalThis.archiveLoreOverallCore?.automatic())
+          await updateOverallCoreAfterCollection(book,[addResult.entryId],settings,work?.rows.filter(row=>row.tasks.includes('core')));},
+        async()=>current() && runAfterMemory(compiledScene, profile, {
+        ...collectionSideOptions(work),
         parentJobId:collectionReceipt?.id || '',
         onSummary:summary=>{if(collectionReceipt)collectionReceipt.side=summary;},
         chatRef: context.chatRef || null,
@@ -9445,7 +9523,7 @@ async function applyManualFixedJson(correctedRaw) {
         sceneContext: context.memoryBooksContext || saveContext,
         sceneMarkers: context.sceneMarkers || {},
         settings,
-      });
+      }));
     } catch (e) {
       if(collectionReceipt)collectionReceipt.side={updated:0,failed:1,failures:[{name:'사이드 작업',message:String(e?.message || e)}]};
       console.warn("ArchiveLore: runAfterMemory failed:", e);

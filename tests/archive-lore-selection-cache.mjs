@@ -18,7 +18,7 @@ const edges={main:spec('archive-lore-fork.js','archive-lore.js'),controller:spec
     audit:spec('lore-diagnostics.js','lore-recall-diagnostics.js'),api:spec('archive-lore.js','lore-api.js'),
     schema:spec('lore-api.js','lore-selection-output.js'),repair:spec('lore-generous-recall.js','lore-selection-repair.js')};
 const {main,...selectorEdges}=edges;
-for(const value of [manifest.js,main,spec('archive-lore-fork.js','index.build.js'),spec('archive-lore.js','lore-book-state.js'),spec('archive-lore.js','lore-overall-core.js'),spec('lore-book-state.js','lore-state-manager.js')])assert.match(value,/\?v=simple-collection-0553$/);
+for(const value of [manifest.js,main,spec('archive-lore-fork.js','index.build.js'),spec('archive-lore.js','lore-book-state.js'),spec('archive-lore.js','lore-overall-core.js'),spec('lore-book-state.js','lore-state-manager.js')])assert.match(value,/\?v=collection-recovery-0554$/);
 for(const value of Object.values(selectorEdges))assert.match(value,/\?v=selection-protocol-v2$/);
 let phase='old';const requests=[];
 const server=http.createServer(async(req,res)=>{try{

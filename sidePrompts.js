@@ -1,4 +1,5 @@
-import {runSideRequest} from './lore-followup-recovery.js';
+import {stableHashString} from './stableHash.js';
+import {acknowledge,runSideRequest} from './lore-followup-recovery.js';
 import { runCollectionSide } from './lore-collection-followups.js';
 import { simpleMode, simpleSettings, simpleSideItems } from './lore-simple-mode.js';
 import { isRetiredSideIntervalRun } from './lore-retired-side-interval.js';
@@ -22,7 +23,7 @@ import { compileMessageRange } from './messageRange.js';
 import { getCurrentApiInfo, getUIModelSettings, getCurrentMemoryBooksContext, normalizeCompletionSource, resolveEffectiveConnectionFromProfile, createStmbInFlightTask, isStmbStopError, getStmbStopEpoch, throwIfStmbStopped } from './utils.js';
 import { applySelectedRegex, assertProviderDidNotTruncate, requestCompletion } from "./stmemory.js";
 import { listTemplates, findSetByName, getTemplate, listByTrigger, findTemplateByName, resolveSetItemsForRun } from './sidePromptsManager.js';
-import { upsertLorebookEntryByTitle, upsertLorebookEntriesBatch } from './addlore.js';
+import { saveSidePromptLorebookChecked, upsertLorebookEntryByTitle, upsertLorebookEntriesBatch } from './addlore.js';
 import { showMemoryPreviewPopup } from './confirmationPopup.js';
 import { t as __st_t_tag, translate } from '../../../i18n.js';
 import { oai_settings } from '../../../openai.js';
@@ -313,7 +314,7 @@ async function runLLM(prompt, overrides = null, options = {}) {
         console.warn('ArchiveLore: sideprompt incoming regex application failed', e);
     }
 
-    if(overrides?.simpleFollowup && !output.trim())throw Object.assign(Error('사이드 응답이 비어 있어요.'),{code:'EMPTY_RESPONSE'});
+    if((overrides?.collectionFollowup || overrides?.simpleFollowup) && !output.trim())throw Object.assign(Error('사이드 응답이 비어 있어요.'),{code:'EMPTY_RESPONSE'});
     if (overrides?.sideWriteMode === 'append') {
         if (String(output).trim() !== NO_SIDE_CHANGES && overrides?.archiveLorePlainRecord) output = validatePlainSideRecord(output);
         return appendSideRecord(overrides.sidePriorContent, output);
@@ -639,7 +640,7 @@ async function prepareSidePromptRun({
     if (isRetiredMemoryAssistanceTemplate(tpl)) throw new Error('Side prompt template no longer exists.');
     const unifiedTitle = getUnifiedSidePromptTitle(tpl, runtimeMacros);
     const sidePromptHistory = getSidePromptHistory(tpl, runtimeMacros, fallbackKinds, chatRef || getCurrentStmbChatRef());
-    if(recovery)sidePromptHistory.followup={id:tpl.archiveLoreBuiltin.id,keys:recovery.keys};
+    if(recovery)sidePromptHistory.followup={id:recovery.id || tpl.archiveLoreBuiltin.id,keys:recovery.keys,book:recovery.book};
     const existing = priorContentOverride === undefined
         ? resolveSidePromptHistory(loreData, sidePromptHistory).latest
         : null;
@@ -652,14 +653,14 @@ async function prepareSidePromptRun({
     const instructions = sidePresetInstructions(tpl, writeMode);
     const finalPrompt = buildPrompt(instructions.prompt, prior, compiledScene, instructions.responseFormat, [], runtimeMacros, writeMode);
     const conn = { ...(defaultOverrides || resolveSidePromptConnection(null)) };
-    conn.simpleFollowup = !!recovery;
+    conn.collectionFollowup = !!recovery;
     conn.archiveLorePlainRecord = tpl.settings?.archiveLorePlainRecord === true && (tpl.responseFormat === PLAIN_SIDE_FORMAT || isArchiveSideRecordFormat(tpl));
     conn.sideWriteMode = writeMode;
     conn.sidePriorContent = prior;
     if (priorContentOverride === undefined) sidePromptHistory.expectedPriorContent = prior;
 
     const chosenProfile=extension_settings.ArchiveLore?.profiles?.[extension_settings.ArchiveLore?.defaultProfile || 0];
-    if(!recovery && !conn.archiveLoreConnectionProfileId && chosenProfile?.archiveLoreConnectionProfileId)conn.archiveLoreConnectionProfileId=chosenProfile.archiveLoreConnectionProfileId;
+    if((!recovery || !tpl.settings?.archiveLoreSimple) && !conn.archiveLoreConnectionProfileId && chosenProfile?.archiveLoreConnectionProfileId)conn.archiveLoreConnectionProfileId=chosenProfile.archiveLoreConnectionProfileId;
     return { unifiedTitle, sidePromptHistory, existing, prior, finalPrompt, conn };
 }
 
@@ -742,7 +743,7 @@ async function runSidePromptAttempt({ taskLabel, finalPrompt, conn, runEpoch, pa
     const task = createStmbInFlightTask(taskLabel);
     try {
         const text = await runCollectionSide(parentJobId, task.signal, () =>
-            runSideRequest(conn?.simpleFollowup,task.signal,()=>runLLM(finalPrompt, conn, { signal: task.signal })));
+            runSideRequest(conn?.collectionFollowup || conn?.simpleFollowup,task.signal,()=>runLLM(finalPrompt, conn, { signal: task.signal })));
         task.throwIfStopped();
         return text;
     } finally {
@@ -943,7 +944,7 @@ async function executeQueuedSidePromptJob(job, context) {
     }
     context.setState('generating', { detail: tpl.name || 'Side Prompt' });
     let text = await runCollectionSide(job.parentJobId, context.signal, () =>
-        runSideRequest(payload.conn?.simpleFollowup,context.signal,()=>runLLM(payload.finalPrompt, payload.conn, { signal: context.signal })));
+        runSideRequest(payload.conn?.collectionFollowup || payload.conn?.simpleFollowup,context.signal,()=>runLLM(payload.finalPrompt, payload.conn, { signal: context.signal })));
     context.throwIfCancelled();
     if (!ensureSidePromptTextNotBlank(text, tpl, payload.trigger || 'queued')) {
         throw new Error('Blank side prompt response');
@@ -978,6 +979,7 @@ async function executeQueuedSidePromptJob(job, context) {
             { detail: job.detail },
         );
         if (approval?.decision === 'cancel') {
+            await finishSideFollowups([payload.sidePromptHistory],null);
             context.patch({ state: 'canceled', detail: 'Canceled in approval' });
             return;
         }
@@ -1020,6 +1022,7 @@ async function executeQueuedSidePromptJob(job, context) {
             },
         );
     });
+    await finishSideFollowups([payload.sidePromptHistory],lorebookName);
     context.setResult({ lorebookName, title: payload.unifiedTitle });
 }
 
@@ -1220,10 +1223,89 @@ function parseManualRange(range) {
     return { start, end };
 }
 
-/**
- * Run plotpoints and auto scoreboards after a memory run using the same compiled scene
- * @param {Object} compiledScene
- */
+// Resolve ordinary templates once, before committing the memory. The book
+// stores task identities only, never a prompt, connection or macro value.
+export async function planCollectionSides(options) {
+    const summaryFailures=[];
+    if (!sideAutoEnabled(options.sceneMarkers || getSceneMarkers())) return {items:[],sides:{},failures:[]};
+    try {
+        const sceneContext = options.sceneContext || getCurrentMemoryBooksContext();
+        const sceneMarkers = options.sceneMarkers || getSceneMarkers() || {};
+        const moduleSettings = options.settings?.moduleSettings
+            || extension_settings?.ArchiveLore?.moduleSettings
+            || {};
+        const { setKey: selectedSetKey } = resolveAutomaticSidePromptSet(
+            sceneMarkers,
+            moduleSettings,
+            sceneContext,
+        );
+        let runItems = [];
+        if (selectedSetKey) {
+            const resolvedSet = await resolveSetItemsForRun(selectedSetKey, {}, { allowUnresolved: false });
+            const skipped = getAutomaticSetSkippedItems(resolvedSet.skipped, 'onAfterMemory');
+            logSkippedSetItems(skipped, 'onAfterMemory');
+            if (!resolvedSet.set) {
+                summaryFailures.push({name: selectedSetKey, message: '선택한 사이드 세트를 찾을 수 없습니다.'});
+                toastr.warning(translate('Selected side prompt set was not found. No after-memory side prompts were run.', 'ArchiveLore_SidePromptSetMissingNoFallback'), 'ArchiveLore');
+                return {items:[],sides:{},failures:summaryFailures};
+            }
+            const missingMacros = summarizeMissingSetMacros(skipped);
+            if (missingMacros.length > 0) {
+                summaryFailures.push(...skipped.map(item => ({name: item.tpl?.name || item.item?.promptKey || '사이드 항목', message: `실행에 필요한 설정을 확인해 주세요: ${(item.missingRuntimeMacros || [item.reason]).join(', ')}`})));
+                toastr.warning(
+                    tr(
+                        'ArchiveLore_SidePromptSetSkippedUnresolvedMacros',
+                        'Skipped side prompt set items with unresolved macros: {{macros}}.',
+                        { macros: missingMacros.join(', ') },
+                    ),
+                    'ArchiveLore',
+                );
+            }
+            runItems = filterAutomaticSidePromptSetItems(resolvedSet.runnable, 'onAfterMemory');
+        } else {
+            const enabledAfter = await listByTrigger('onAfterMemory');
+            runItems = (enabledAfter || []).map(tpl => ({
+                tpl,
+                baseTpl: tpl,
+                runtimeMacros: {},
+                name: tpl.name,
+                set: null,
+                item: null,
+            }));
+        }
+
+        const items=filterSidePromptsForCollection(runItems,options.collectionChunk).map(item=>{
+            const tpl=item.tpl;
+            const target=sideRecordChatTarget(tpl,sceneMarkers.sidePromptLorebookOverrides || {});
+            const variant=stableHashString(JSON.stringify([item.runtimeMacros || {},target,tpl.settings?.lorebook?.targetLorebookName || '']));
+            const taskId='side:'+JSON.stringify([tpl.key,selectedSetKey || '',item.item?.id || '',variant]);
+            return {...item,taskId};
+        });
+        return {items,sides:Object.fromEntries(items.map(item=>[item.taskId,true])),failures:summaryFailures};
+    } catch(error) {
+        // A settings failure must not discard a successfully generated body.
+        return {items:[],sides:{},failures:[{name:'사이드 작업 준비',message:String(error?.message || error)}]};
+    }
+}
+
+// Same-book writes acknowledge in the side save itself. For an override,
+// release the destination lane before taking the source lane. Never nest them.
+async function finishSideFollowups(histories,destination) {
+    const books=new Map();
+    for(const history of histories){
+        const task=history?.followup;
+        if(!task?.book || task.book===destination)continue;
+        if(!books.has(task.book))books.set(task.book,[]);
+        books.get(task.book).push(task);
+    }
+    for(const [book,tasks] of books){
+        await withFreshSidePromptLorebook(book,async data=>{
+            for(const task of tasks)acknowledge(data,task.id,task.keys);
+            await saveSidePromptLorebookChecked(book,data);
+        });
+    }
+}
+
 export async function runAfterMemory(compiledScene, profile = null, options = {}) {
     if (globalThis.archiveLoreFork && isGroupChatContext(options.sceneContext || compiledScene?.metadata || getContext())) return;
     const simple = simpleMode(options.settings || extension_settings?.ArchiveLore).enabled;
@@ -1265,58 +1347,18 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
             return queued;
         }
 
-        const sceneContext = options.sceneContext || getCurrentMemoryBooksContext();
-        const sceneMarkers = options.sceneMarkers || getSceneMarkers() || {};
-        const moduleSettings = options.settings?.moduleSettings
-            || extension_settings?.ArchiveLore?.moduleSettings
-            || {};
-        const { setKey: selectedSetKey } = resolveAutomaticSidePromptSet(
-            sceneMarkers,
-            moduleSettings,
-            sceneContext,
-        );
-        let runItems = [];
-        if (simple) {
-            runItems = simpleSideItems(options.settings || extension_settings?.ArchiveLore, await listTemplates(), translate);
-        } else if (selectedSetKey) {
-            const resolvedSet = await resolveSetItemsForRun(selectedSetKey, {}, { allowUnresolved: false });
-            const skipped = getAutomaticSetSkippedItems(resolvedSet.skipped, 'onAfterMemory');
-            logSkippedSetItems(skipped, 'onAfterMemory');
-            if (!resolvedSet.set) {
-                summaryFailed++;
-                summaryFailures.push({name: selectedSetKey, message: '선택한 사이드 세트를 찾을 수 없습니다.'});
-                toastr.warning(translate('Selected side prompt set was not found. No after-memory side prompts were run.', 'ArchiveLore_SidePromptSetMissingNoFallback'), 'ArchiveLore');
-                return;
-            }
-            const missingMacros = summarizeMissingSetMacros(skipped);
-            if (missingMacros.length > 0) {
-                summaryFailed += skipped.length;
-                summaryFailures.push(...skipped.map(item => ({name: item.tpl?.name || item.item?.promptKey || '사이드 항목', message: `실행에 필요한 설정을 확인해 주세요: ${(item.missingRuntimeMacros || [item.reason]).join(', ')}`})));
-                toastr.warning(
-                    tr(
-                        'ArchiveLore_SidePromptSetSkippedUnresolvedMacros',
-                        'Skipped side prompt set items with unresolved macros: {{macros}}.',
-                        { macros: missingMacros.join(', ') },
-                    ),
-                    'ArchiveLore',
-                );
-            }
-            runItems = afterEnabled ? filterAutomaticSidePromptSetItems(resolvedSet.runnable, 'onAfterMemory') : [];
-        } else {
-            const enabledAfter = afterEnabled ? await listByTrigger('onAfterMemory') : [];
-            runItems = (enabledAfter || []).map(tpl => ({
-                tpl,
-                baseTpl: tpl,
-                runtimeMacros: {},
-                name: tpl.name,
-                set: null,
-                item: null,
-            }));
+        let runItems;
+        if(simple){
+            runItems=simpleSideItems(options.settings || extension_settings?.ArchiveLore,await listTemplates(),translate);
+        }else{
+            const plan=options.sidePlan || await planCollectionSides(options);
+            summaryFailures.push(...plan.failures);
+            summaryFailed+=plan.failures.length;
+            runItems=plan.items;
         }
-
-        if(simple && options.simpleRecovery){
+        if(options.followupSides){
             runItems=runItems.flatMap(item=>{
-                const recovery=options.simpleRecovery[item.tpl.archiveLoreBuiltin.id];
+                const recovery=options.followupSides[simple?item.tpl.archiveLoreBuiltin.id:item.taskId];
                 if(!recovery)return options.recoveryOnly?[]:[item];
                 const current=options.recoveryOnly?[]:compiledScene.messages;
                 if(!recovery.messages.length)return [{...item,recovery}];
@@ -1342,9 +1384,9 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
 
         const maxConcurrent = SIDE_PROMPT_CONCURRENCY;
         const lorebookResolveContext = {};
-        if (simple && options.lorebookName) {
-            // Keep side records beside the memory just saved, even if the user
-            // switches chats while templates or the destination are loading.
+        if ((simple || options.sidePlan) && options.lorebookName) {
+            // Pin the default to the committed book. Ordinary chat and template
+            // overrides still take precedence in resolveSidePromptLorebook.
             const data = await loadWorldInfo(options.lorebookName);
             if (!data?.entries) throw new Error('사이드 기록을 저장할 로어북을 불러오지 못했습니다.');
             lorebookResolveContext.memoryLorebookPromise = Promise.resolve({name: options.lorebookName, data});
@@ -1373,7 +1415,8 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                         runtimeMacros: runItem.runtimeMacros,
                     });
                 } catch (err) {
-                    if (!reportSidePromptHistoryConflict(err, runItem.name || tpl.name)) throw err;
+                    if (isStmbStopError(err)) throw err;
+                    reportSidePromptHistoryConflict(err, runItem.name || tpl.name);
                     summaryFailed++;
                     summaryFailures.push({name: runItem.name || tpl.name, message: String(err?.message || err)});
                     continue;
@@ -1560,6 +1603,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                     });
                     group.names.push(r.runItem?.name || tpl.name);
                 } else {
+                    await finishSideFollowups([r.sidePromptHistory],null);
                     results.push({ name: r.runItem?.name || r.tpl.name, ok: false, error: new Error('User canceled or retry in preview') });
                 }
             }
@@ -1571,6 +1615,7 @@ export async function runAfterMemory(compiledScene, profile = null, options = {}
                     await withFreshSidePromptLorebook(loreName, latest =>
                         upsertLorebookEntriesBatch(loreName, latest, group.items, { refreshEditor }));
 
+                    await finishSideFollowups(group.items.map(item=>item.sidePromptHistory),loreName);
                     // Only now count successes and toast per-template successes
                     for (const name of group.names) {
                         results.push({ name, ok: true });

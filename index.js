@@ -1,5 +1,5 @@
 import {stageFollowups,pendingFor,sideRecovery} from './lore-followup-recovery.js';
-import { runCollectionFollowups } from './lore-collection-followups.js';
+import { noteCollectionError, runCollectionFollowups } from './lore-collection-followups.js';
 import { simpleMode, simpleSettings, SIMPLE_CONSOLIDATION_ENTRY_SETTINGS } from './lore-simple-mode.js';
 import { createSimpleHome, createSimpleToggle } from './lore-simple-ui.js';
 import { createStatePanel } from './lore-state-ui.js';
@@ -821,6 +821,8 @@ async function collectArchiveDates({ start, end, ranges, onProgress, autoSplit =
   } finally {
     // A failed or stopped next chunk must not orphan a previous index write.
     await batch.stateWork;
+    // Publish only the final saved range, including a stopped partial batch.
+    if (batch.receipt) batch.receipt.complete = true;
     task.finish(); if (archiveDateCollection === batch) archiveDateCollection = null;
     refreshCollectionStatus(); notifyCollectionCompletion();
   }
@@ -3918,7 +3920,7 @@ async function executeMemoryGeneration(
       __st_t_tag`Memory "${addResult.entryTitle}" created successfully${contextMsg}${retryMsg}!`,
       "ArchiveLore",
     );
-    if(collectionReceipt){collectionReceipt.complete=true;refreshCollectionStatus();}
+    if(collectionReceipt && !dateCollection?.batch.autoSplit){collectionReceipt.complete=true;refreshCollectionStatus();}
     return true;
   } catch (error) {
     if (isStmbStopError(error)) {
@@ -4047,7 +4049,7 @@ async function executeMemoryGeneration(
     if (ownsTask) {
       stmbTask.finish();
     }
-    if(collectionReceipt){
+    if(collectionReceipt && effectiveSettings.dateCollection?.batch.receipt !== collectionReceipt){
       if(!collectionReceipt.complete){collectionReceipt.complete=true;collectionReceipt.interrupted=true;}
       refreshCollectionStatus();
     }
@@ -4282,6 +4284,7 @@ async function updateStateAfterCollection(result,book,scene,compiled,simpleBatch
   try {
     await manager.run({book,ids,simpleBatch,autoCollection:true,recovery,request,range:{start:scene.sceneStart,end:scene.sceneEnd},messageIds:new Set(compiled.messages.map(message=>message.id))});
   } catch(error) {
+    noteCollectionError(error);
     try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'저장 후 상태 인덱스 갱신',book},error); } catch {}
     if(error.name!=='AbortError')toastr.warning(simpleBatch
       ? '기억은 저장했지만 상태 인덱스 일부를 갱신하지 못했어요. 다음 수집 때 남은 구간을 다시 확인해요.'
@@ -4294,6 +4297,7 @@ async function updateOverallCoreAfterCollection(book,entryIds,settings,recovery=
   if(!ids.size)return;
   try{await core.update(book,ids,{keys:recovery.map(row=>row.key),request});}
   catch(error){
+    noteCollectionError(error);
     try { globalThis.archiveLoreCollectionDiagnostics?.failure({phase:'저장 후 전체 코어 갱신',book},error); } catch {}
     if(error.name!=='AbortError')toastr.warning(simpleMode(settings).enabled
       ? '기억은 저장했지만 전체 코어를 갱신하지 못했어요. 다음 기억 수집 때 다시 갱신해요. 일반모드의 전체 코어에서 직접 재시도할 수도 있어요.'

@@ -686,24 +686,26 @@ test('full analysis splits all linked lorebook text without a message range and 
 
 test('simple collection packs 19,000 characters into fewer calls with identical evidence and a smaller retry on truncation',async()=>{
     const chat=[{mes:'Meg is the doctor. '.repeat(1000)}];
-    async function collect(simpleBatch,truncate=false){
+    async function collect(simpleBatch,truncate=false,autoCollection=false,threshold=100000){
         const metadata={},calls=[];
         const manager=createStateManager({
             context:()=>({key:'one',chatId:'one',messages:chat,metadata,save:async()=>{}}),
-            books:()=>[book],loadBook:async()=>({entries:[entries[0]]}),tokenThreshold:()=>100000,
+            books:()=>[book],loadBook:async()=>({entries:[entries[0]]}),tokenThreshold:()=>threshold,
             ask:async(_system,{sources})=>{
                 calls.push(sources.map(s=>s.text));
                 if(truncate && calls.length===1)throw Object.assign(Error('cut'),{code:'OUTPUT_TRUNCATED'});
                 return {changes:[]};
             },
         });
-        await manager.run({book,ids:new Set(['0']),range:{start:0,end:0},simpleBatch});
+        await manager.run({book,ids:new Set(['0']),range:{start:0,end:0},simpleBatch,autoCollection});
         return {calls,processed:metadata[STATE_KEY].processed};
     }
     const old=await collect(false),fast=await collect(true),retry=await collect(true,true);
     assert.deepEqual(old.calls.map(a=>a.length),[2,2,2]);
-    assert.deepEqual(fast.calls.map(a=>a.length),[4,2]);
-    assert.deepEqual(retry.calls.map(a=>a.length),[4,2,2,2]);
+    assert.deepEqual(fast.calls.map(a=>a.length),[6]);
+    assert.deepEqual((await collect(false,false,true)).calls,fast.calls);
+    assert.deepEqual((await collect(true,false,false,18000)).calls.map(a=>a.length),[4,2]);
+    assert.deepEqual(retry.calls.map(a=>a.length),[6,3,3]);
     assert.deepEqual(fast.calls.flat(),old.calls.flat());
     assert.deepEqual(retry.calls.slice(1).flat(),old.calls.flat());
     assert.deepEqual(fast.processed,old.processed);

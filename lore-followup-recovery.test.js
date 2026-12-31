@@ -56,7 +56,7 @@ const person=quote=>({type:'person',subject:'Meg',facet:'story role',source:0,qu
     temporal:'current',confirmed:true,status:'Doctor',description:'Meg is a doctor.'});
 test('a late 503 preserves accepted state batches across reload and same-day append, including constant memories',async()=>{
     const calls=[];
-    const h=stateFixture(['Meg is the doctor. '.repeat(1000)],async(_,payload)=>{
+    const h=stateFixture(['Meg is the doctor. '.repeat(1800)],async(_,payload)=>{
         calls.push(payload.sources.map(s=>s.text));
         if(calls.length===1)return {changes:[person('Meg is the doctor.')]};
         if(calls.length<=3)throw Error('HTTP 503');
@@ -64,16 +64,16 @@ test('a late 503 preserves accepted state batches across reload and same-day app
     });
     await assert.rejects(h.run(),/503/);
     assert.equal(h.read().archiveLoreStateIndex.changes.length,1);
-    assert.equal(h.read().archiveLoreStateIndex.processed.length,4);
+    assert.equal(h.read().archiveLoreStateIndex.processed.length,8);
     const data=h.read(),original=structuredClone(data);
     h.chat[0].is_system=true;h.chat.push({mes:'New source'});
     data.entries[0].content+='\n\nMore';data.entries[0].ARCHIVE_LORE_end=1;
     stageFollowups(data,original,{book,chatKey,chat:h.chat,batch:{id:'b',start:1},
         scene:{metadata:{sceneStart:1,sceneEnd:1},messages:[{id:1}]},ids:['0'],sides});
     await h.run();
-    assert.deepEqual(calls.map(c=>c.length),[4,2,2,3]);assert.deepEqual(calls[1],calls[2]);
+    assert.deepEqual(calls.map(c=>c.length),[8,2,2,3]);assert.deepEqual(calls[1],calls[2]);
     assert.deepEqual(calls[3],[...calls[1],'New source']);
-    assert.equal(h.read().archiveLoreStateIndex.processed.length,7);
+    assert.equal(h.read().archiveLoreStateIndex.processed.length,11);
     assert(!h.read().archiveLorePendingFollowups.some(row=>row.tasks.includes('state')));
 });
 test('unverified quotes retry just that source once and never replace verified facts',async()=>{

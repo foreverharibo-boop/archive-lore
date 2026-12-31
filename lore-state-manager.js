@@ -265,8 +265,12 @@ export function createStateManager(host) {
             // Keep source boundaries and evidence keys stable. Only pack more
             // existing fragments per automatic collection request. The normal
             // split-and-retry path still handles malformed/truncated responses.
-            const batchBudget=Math.min(options.range && (options.autoCollection || options.simpleBatch) ? 6000 : 3000,payloadBudget-45);
-            let completed=0, batchLimit=4, retrySingle=false;
+            const automatic=options.range && (options.autoCollection || simple);
+            // Keep the smaller groups for tight thresholds so known people
+            // still fit alongside the sources. Never change evidence offsets.
+            const wide=automatic && payloadBudget>=18000;
+            let batchBudget=Math.min(wide ? 12000 : automatic ? 6000 : 3000,payloadBudget-45);
+            let completed=0, batchLimit=wide ? 8 : 4, retrySingle=false;
             const retried=new Set();
             if(simple)partial=async()=>{
                 check();
@@ -346,6 +350,7 @@ export function createStateManager(host) {
                     }
                     cursor=start;
                     retrySingle=batch.length===1;
+                    batchBudget=Math.min(batchBudget,6000);
                     batchLimit=Math.max(1,Math.floor(batch.length/2));
                     continue;
                 }

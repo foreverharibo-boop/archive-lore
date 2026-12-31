@@ -79,3 +79,28 @@ test('canceling the saved parent retains waiting and running side retries, skipp
     retain({recentHistory:[done],runningJobs:[parent]},parent);
     assert.equal(parent.payload.skipAfterMemoryJobs,true);
 });
+test('a 429 temporarily restores the shared limit, with no extra calls',async()=>{
+    const {runCollectionFollowups,runCollectionSide}=await import('./lore-collection-followups.js?cooldown-test');
+    const original=Date.now;
+    let now=original();
+    Date.now=()=>now;
+    async function measure(){
+        let active=0,peak=0,calls=0;
+        const wait=async()=>{
+            calls++;peak=Math.max(peak,++active);
+            await new Promise(resolve=>setImmediate(resolve));
+            active--;
+        };
+        await runCollectionFollowups('parent',wait,wait,()=>Promise.all(
+            Array.from({length:6},()=>runCollectionSide('parent',null,wait))));
+        assert.equal(calls,8);
+        return peak;
+    }
+    try {
+        assert.equal(await measure(),5);
+        await assert.rejects(runCollectionSide('queued',null,async()=>{throw Error('HTTP 429');}),/429/);
+        assert.equal(await measure(),3);
+        now+=300001;
+        assert.equal(await measure(),5);
+    } finally { Date.now=original; }
+});

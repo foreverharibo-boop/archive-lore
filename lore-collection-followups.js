@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Sharing a budget with both side executors keeps the peak at the three
-// requests already possible with all built-in sides enabled. Job snapshots
-// stay cloneable: they carry the existing receipt id, never a callback.
+// Both side executors share three slots. State and Core can each run one
+// independent request after the memory checkpoint. On provider rate limits,
+// temporarily share the original three slots across all follow-ups again.
 const pools = new Map();
 export const COLLECTION_LIMIT = 3;
 export const collectionRunning = id => pools.has(id);
+
+let limitedUntil = 0;
+export function noteCollectionError(error) {
+    for (const cause of [error, error?.cause]) {
+        const status = cause?.status ?? cause?.statusCode ?? cause?.response?.status ?? cause?.code;
+        if (Number(status) === 429 || cause?.category === 'rate-limit' ||
+            /\b429\b|too many requests|rate limit exceeded/i.test(String(cause?.message || ''))) {
+            limitedUntil = Date.now() + 5 * 60_000;
+            return;
+        }
+    }
+}
 
 function createPool() {
     let active = 0;
@@ -39,9 +51,14 @@ function createPool() {
     };
 }
 
-export function runCollectionSide(id, signal, work) {
+export async function runCollectionSide(id, signal, work) {
     const pool = pools.get(id);
-    return pool ? pool(work, signal) : work();
+    try {
+        return await (pool ? pool(work, signal) : work());
+    } catch (error) {
+        if (id) noteCollectionError(error);
+        throw error;
+    }
 }
 
 export async function runCollectionFollowups(id, state, core, sides) {
@@ -56,7 +73,8 @@ export async function runCollectionFollowups(id, state, core, sides) {
     try {
         // Side dispatch itself holds no slot. Each side request acquires one.
         // A failed sibling must never release the collection while others run.
-        const results = await Promise.allSettled([pool(state), pool(core), Promise.resolve().then(sides)]);
+        const analyze = Date.now() < limitedUntil ? pool : async work => work();
+        const results = await Promise.allSettled([analyze(state), analyze(core), Promise.resolve().then(sides)]);
         const failure = results.find(result => result.status === 'rejected');
         if (failure) throw failure.reason;
     } finally {

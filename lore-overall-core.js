@@ -256,14 +256,15 @@ export async function draftOverallCore({entries,context,request,signal,threshold
     }
     if(!selected.length)return null;
     const outputBudget=overallCoreResponseLimit(maxResponseTokens);
-    const payloadBudget=Math.min(6500,threshold-outputBudget-estimateTokens(system+'\n\n'+RETRY)-160);
+    const payloadBudget=Math.min(entryIds ? 12000 : 6500,threshold-outputBudget-estimateTokens(system+'\n\n'+RETRY)-160);
     if(payloadBudget<OVERALL_CORE_MAX_TOKENS+700)throw Error(`전체 코어를 만들려면 토큰 경고 임계값을 높여 주세요. 설정한 최대 응답 ${outputBudget}토큰과 코어 입력을 함께 담을 여유가 필요해요.`);
     let outline=prior?.outline || '';
     const pieces=[];
     for(const {title,text,ref} of selected){
         const addition=text.slice(refs.get(ref.uid)?.length || 0).trim();
         // Leave room for the previous outline even after a long source is split.
-        const chars=Math.max(100,Math.floor((payloadBudget-OVERALL_CORE_MAX_TOKENS-300)/3));
+        // Keep existing checkpoint proofs valid when packing more pieces.
+        const chars=Math.max(100,Math.floor((Math.min(6500,payloadBudget)-OVERALL_CORE_MAX_TOKENS-300)/3));
         for(let start=0;start<addition.length;start+=chars)pieces.push({title,text:addition.slice(start,start+chars)});
         refs.set(ref.uid,ref);
     }

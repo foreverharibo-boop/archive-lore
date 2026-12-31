@@ -1,5 +1,5 @@
 import {acknowledge,stageFollowups,pendingFor,sideRecovery} from './lore-followup-recovery.js';
-import { runCollectionFollowups, runCollectionSide } from './lore-collection-followups.js';
+import { noteCollectionError, runCollectionFollowups, runCollectionSide } from './lore-collection-followups.js';
 import { assertSoloChat, isGroupChatContext } from './lore-solo-chat.js';
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from 'node:test';
@@ -75,7 +75,7 @@ function nativeHarness() {
  const settings={moduleSettings:{allowSceneOverlap:true},profiles:[]};
  const task={epoch:0,signal:new AbortController().signal,throwIfStopped(){if(task.stopped)throw Error('aborted');},finish(){}};
  const context={chatId:'chat',characterName:'Char',isGroupChat:false};
- const scope={lastFailureToast:null,runCollectionFollowups,stageFollowups,pendingFor,sideRecovery,createSimpleFollowupRequest:()=>null,
+ const scope={lastFailureToast:null,noteCollectionError,runCollectionFollowups,stageFollowups,pendingFor,sideRecovery,createSimpleFollowupRequest:()=>null,
   assertSoloChat,isGroupChatContext,getContext:()=>({}),archiveLoreFork:true,archiveDateCollection:null,isProcessingMemory:false,currentPopupInstance:null,
    validateDateRanges,dateCollectionSource,runDateCollection,ARCHIVE_LORE_TITLE_FORMAT,clipCollectionDates,fitCollectionChunk,runCollectionChunks,isSplitCollectionChunk,
    simpleMode,SIMPLE_DATE_MEMORY,appendSimpleDateMemory,finishSimpleDateBatch,
@@ -196,6 +196,7 @@ function splitHarness({cost=40000,overhead=0}={}) {
 }
 test('simple auto-split remeasures after saves, covers every message, persists checkpoints and runs sides once with all source',async()=>{
  const h=splitHarness({overhead:30000}),result=await h.run();
+ assert.deepEqual(h.receipts.map(r=>r.complete),[false,false,true]);
  assert.equal(result.chunks,3,h.errors.join('\n'));assert.deepEqual(h.generated,[[0,1],[2,2],[3,3]]);
  assert.deepEqual(h.checkpoints,[1,2,3]);assert.equal(h.markers.highestMemoryProcessed,3);
  const entries=Object.values(h.readBook().entries);
@@ -231,7 +232,7 @@ for(const failure of ['generation','storage'])test(`simple split ${failure} fail
  await assert.rejects(h.run(),/중단/);
  assert.equal(h.markers.highestMemoryProcessed,1);assert.equal(h.sides.length,0);
  const prefix=Object.values(h.readBook().entries);assert.equal(prefix.length,1);assert.equal(prefix[0].ARCHIVE_LORE_dateCollection.end,1);
- assert(h.receipts.at(-1).interrupted);
+ assert(h.receipts.at(-1).interrupted && h.receipts.at(-1).complete);
  s[name]=original;const resumed=await h.run();assert.equal(resumed.chunks,1);
  assert.deepEqual(Object.values(h.readBook().entries).map(e=>e.metadata.sceneRange),['0-1','2-3']);
  assert.equal(h.markers.highestMemoryProcessed,3);assert.equal(h.sides.length,1);
@@ -341,9 +342,8 @@ test('simple collection overlaps only after the checkpoint and hides only after 
  h.scope.applySavedMemoryAutoHide=async()=>{hidden=true;};
  const done=h.run();
  await tick();
- assert.deepEqual(started,['state','core','side1']);
- release.core(); await tick(); assert.equal(started.at(-1),'side2');
- release.side1(); await tick(); assert.equal(started.at(-1),'side3');
+ assert.deepEqual(started,['state','core','side1','side2','side3']);
+ release.core();release.side1();
  release.side2();release.side3();await tick();
  assert.equal(hidden,false);assert.equal(h.receipts[0].complete,false);
  release.state();await done;
@@ -366,16 +366,17 @@ test('canceling a waiting side prevents a model call and lets the remaining queu
  let free,finish;
  const a=new Promise(resolve=>{free=resolve;}),b=new Promise(resolve=>{finish=resolve;});
  let jobs;
- const done=runCollectionFollowups(id,()=>a,()=>b,async()=>{
+ const done=runCollectionFollowups(id,()=>b,()=>b,async()=>{
   jobs=[runCollectionSide(id,null,()=>b),
+   runCollectionSide(id,null,()=>a),runCollectionSide(id,null,()=>b),
    runCollectionSide(id,ctrl.signal,()=>events.push('cancelled')),
    runCollectionSide(id,null,()=>events.push('last'))];
  });
  await tick();assert.deepEqual(events,[]);
  ctrl.abort('archive-lore-job-cancel');
- await assert.rejects(jobs[1],{name:'AbortError'});
+ await assert.rejects(jobs[3],{name:'AbortError'});
  free();await tick();assert.deepEqual(events,['last']);
- finish();await Promise.all([done,jobs[0],jobs[2]]);
+ finish();await Promise.all([done,...jobs.filter((_,i)=>i!==3)]);
 });
 
 test('simple retry with no new dialogue only dispatches unacknowledged tasks and never repeats collection',async()=>{

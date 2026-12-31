@@ -303,3 +303,22 @@ test('an insufficient request threshold never sends an over-budget request or mu
     await assert.rejects(draftOverallCore({entries,context,threshold:6000,request:async()=>{calls++;return {outline:'Unreachable'};}}),/토큰 경고 임계값/);
     assert.equal(calls,0);assert.deepEqual(entries,before);
 });
+
+test('both automatic modes pack more core evidence without changing manual batch boundaries or losing text',async()=>{
+    const text='오후에 만났다. '.repeat(910);
+    async function collect(entryIds,simple=false){
+        const calls=[];
+        await draftOverallCore({entries:[memory(1,text)],context,entryIds,simple,request:async(_,payload)=>{
+            calls.push(payload);
+            assert(estimateTokens(JSON.stringify(payload))<=(entryIds?12000:6500));
+            return {outline:'Story'};
+        }});
+        assert.equal(calls.flatMap(c=>c.memories).map(m=>m.text).join(''),text.trim());
+        return calls;
+    }
+    const manual=await collect(),auto=await collect(new Set(['1']));
+    assert.equal(auto.length,1);
+    assert(manual.length>auto.length);
+    assert.deepEqual(auto[0].memories,manual.flatMap(call=>call.memories));
+    assert.deepEqual(await collect(new Set(['1']),true),auto);
+});
